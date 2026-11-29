@@ -497,6 +497,9 @@ async function renderManageRooms() {
 
         ${isO ? `
           <div class="units-action-grid">
+            <button onclick="window.openPropertyAutoSyncModal()" style="background:linear-gradient(135deg, #10B981 0%, #059669 100%);color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 8px rgba(16,185,129,0.35);" title="Website ya Airbnb par nayi property list hote hi 1-Click me auto-fill karein">
+              <span>⚡</span> Fetch Properties
+            </button>
             <button onclick="renderAddRoom()" style="background:#2563EB;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(37,99,235,0.3);">
               <span>➕</span> Add Unit
             </button>
