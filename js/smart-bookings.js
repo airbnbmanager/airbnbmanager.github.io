@@ -49,6 +49,26 @@ function formatDate(dStr) {
   }
 }
 
+if (!window.isBkBlocked) {
+  window.isBkBlocked = function(b) {
+    if (!b) return false;
+    const bId = String(b.booking_id || '');
+    const mode = String(b.booking_mode || '');
+    const name = String(b.guest_name || '').toLowerCase();
+    const notes = String(b.notes || '').toLowerCase();
+    const src = (typeof window.getBookingSource === 'function') ? window.getBookingSource(b) : null;
+    if (src && src.type === 'blocked') return true;
+    return bId.startsWith('BLK_') ||
+           mode === 'Offline-Blocked' ||
+           mode.includes('blocked') ||
+           name.includes('blocked') ||
+           name.includes('🔒') ||
+           name.includes('🚫') ||
+           notes.includes('[blocked') ||
+           notes.includes('offline-blocked');
+  };
+}
+
 window.computeFilteredBookings = function(all, paidMap, today) {
   let filtered = [...(all || [])];
   if (window._myAssignedRooms?.length) {
@@ -124,7 +144,7 @@ window.computeFilteredBookings = function(all, paidMap, today) {
     // Normal Tab-based filtering when NOT searching
     if (tab === 'today') {
       filtered = filtered.filter(b => {
-        if (b.is_cancelled) return false;
+        if (b.is_cancelled || (window.isBkBlocked && window.isBkBlocked(b))) return false;
         const isArrival = b.check_in === today;
         const isDeparture = b.check_out === today;
         const isStaying = b.check_in < today && (b.check_out > today || (!b.check_out && b.checkout_confirmed === false));
@@ -137,20 +157,20 @@ window.computeFilteredBookings = function(all, paidMap, today) {
         return aScore - bScore;
       });
     } else if (tab === 'upcoming') {
-      filtered = filtered.filter(b => b.check_in > today && !b.is_cancelled);
+      filtered = filtered.filter(b => b.check_in > today && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
       filtered.sort((a, b) => (a.check_in || '').localeCompare(b.check_in || ''));
     } else if (tab === 'inhouse') {
-      filtered = filtered.filter(b => b.check_in <= today && (b.check_out > today || (!b.check_out && b.checkout_confirmed === false)) && !b.is_cancelled);
+      filtered = filtered.filter(b => b.check_in <= today && (b.check_out > today || (!b.check_out && b.checkout_confirmed === false)) && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
       filtered.sort((a, b) => (a.check_out || '').localeCompare(b.check_out || ''));
     } else if (tab === 'all') {
       filtered.sort((a, b) => (b.check_in || '').localeCompare(a.check_in || ''));
     } else if (tab === 'arrivals') {
-      filtered = filtered.filter(b => b.check_in === today && !b.is_cancelled);
+      filtered = filtered.filter(b => b.check_in === today && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
     } else if (tab === 'departures') {
-      filtered = filtered.filter(b => b.check_out === today && b.checkout_confirmed !== false && !b.is_cancelled);
+      filtered = filtered.filter(b => b.check_out === today && b.checkout_confirmed !== false && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
     } else if (tab === 'due') {
       filtered = filtered.filter(b => {
-        if (b.is_cancelled) return false;
+        if (b.is_cancelled || (window.isBkBlocked && window.isBkBlocked(b))) return false;
         const pd = paidMap[b.booking_id] || 0;
         return (b.total_amount || 0) - pd > 0.99;
       });
@@ -395,15 +415,18 @@ async function renderSmartManageBookings(forceRefresh = false) {
   }
 
 
-  const arrivalsCount = activeBookings.filter(b => b.check_in === today).length;
-  const departuresCount = activeBookings.filter(b => b.check_out === today && b.checkout_confirmed !== false).length;
+  // Real active unblocked bookings for operational feed counts
+  const realActiveBookings = activeBookings.filter(b => !(window.isBkBlocked && window.isBkBlocked(b)));
+
+  const arrivalsCount = realActiveBookings.filter(b => b.check_in === today).length;
+  const departuresCount = realActiveBookings.filter(b => b.check_out === today && b.checkout_confirmed !== false).length;
   // Real continuing in-house stays: check_in < today AND checkout is strictly in the future (or open-ended without checkout date)
-  const inHouseCount = activeBookings.filter(b => b.check_in < today && (b.check_out > today || (!b.check_out && b.checkout_confirmed === false))).length;
+  const inHouseCount = realActiveBookings.filter(b => b.check_in < today && (b.check_out > today || (!b.check_out && b.checkout_confirmed === false))).length;
 
   // Active reservations for Today: Departures today + Arrivals today + Continuing in-house stays
   const todayCount = arrivalsCount + departuresCount + inHouseCount;
 
-  const upcomingCount = activeBookings.filter(b => b.check_in > today).length;
+  const upcomingCount = realActiveBookings.filter(b => b.check_in > today).length;
   
   let totalBalanceDue = 0;
   let dueCount = 0;
@@ -864,7 +887,7 @@ function renderSingleAirbnbResCard(b, paidMap, canM, today) {
   const avatarInfo = getGuestAvatarInfo(b.guest_name);
   const propThumb = getPropertyCoverThumb(b);
   const hasId = !!(b.id_proof_photo_paths || b.id_proof_photo_path);
-  const isBlocked = (b.booking_id && String(b.booking_id).startsWith('BLK_')) || b.booking_mode === 'Offline-Blocked' || b.guest_name === '🔒 Blocked Slot' || (b.guest_name && (b.guest_name.includes('Blocked') || b.guest_name.includes('🔒')));
+  const isBlocked = (typeof window.isBkBlocked === 'function') ? window.isBkBlocked(b) : ((b.booking_id && String(b.booking_id).startsWith('BLK_')) || b.booking_mode === 'Offline-Blocked' || (b.guest_name && (b.guest_name.includes('Blocked') || b.guest_name.includes('🔒'))));
 
   const guestPhoto = b.guest_photo || (b.id_proof_photo_path && b.id_proof_photo_path.startsWith('http') ? b.id_proof_photo_path : null);
 
@@ -981,6 +1004,30 @@ function renderSingleAirbnbResCard(b, paidMap, canM, today) {
         </div>
 
         <div class="airbnb-card-actions" onclick="event.stopPropagation()">
+          ${isCheckoutToday ? `
+            <button type="button" class="airbnb-action-btn-main" onclick="event.stopPropagation(); if(typeof quickCheckout==='function') quickCheckout('${b.booking_id}','${b.room_id}'); else window.openBookingDrawer('${b.booking_id}');" style="background:#DC2626;color:#ffffff;border:none;font-weight:700;padding:5px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;box-shadow:0 1px 3px rgba(220,38,38,0.3);font-size:12px;" title="Check Out Guest">
+              <span>🚪</span> Check Out
+            </button>
+          ` : ''}
+
+          ${isArrivalToday ? `
+            <button type="button" class="airbnb-action-btn-main" onclick="event.stopPropagation(); window.openBookingDrawer('${b.booking_id}');" style="background:#059669;color:#ffffff;border:none;font-weight:700;padding:5px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;box-shadow:0 1px 3px rgba(5,150,105,0.3);font-size:12px;" title="Check In Guest">
+              <span>🔑</span> Check In
+            </button>
+          ` : ''}
+
+          ${isStayingAllDay ? `
+            <button type="button" class="airbnb-action-btn-main" onclick="event.stopPropagation(); if(typeof quickCheckout==='function') quickCheckout('${b.booking_id}','${b.room_id}'); else window.openBookingDrawer('${b.booking_id}');" style="background:#FFF1F2;border:1px solid #FECDD3;color:#E11D48;font-weight:700;padding:5px 10px;border-radius:999px;cursor:pointer;font-size:12px;" title="Checkout Guest">
+              <span>🚪</span> Checkout
+            </button>
+          ` : ''}
+
+          ${isUpcoming ? `
+            <button type="button" class="airbnb-action-btn-main" onclick="event.stopPropagation(); window.openBookingDrawer('${b.booking_id}');" style="background:#0F172A;color:#ffffff;border:none;font-weight:700;padding:5px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;" title="View Booking Details">
+              <span>⚡</span> Details
+            </button>
+          ` : ''}
+
           ${b.phone ? `
             <button class="airbnb-action-circle wa" onclick="window.drawerOpenWhatsApp('${b.booking_id}', '${b.phone}', '${escapeHtml(b.guest_name)}', this)" title="Chat on WhatsApp">
               💬
@@ -1011,11 +1058,11 @@ function renderAirbnbReservationsHtml(bookings, paidMap, canM, today) {
 
   // If on Today tab and no active text search, render the clean 4 operational sections
   if (isTodayTab && !sq) {
-    const departures = bookings.filter(b => b.check_out === today && !b.is_cancelled);
-    const arrivals = bookings.filter(b => b.check_in === today && !b.is_cancelled);
-    const inHouse = bookings.filter(b => b.check_in < today && (b.check_out > today || (!b.check_out && b.checkout_confirmed === false)) && !b.is_cancelled);
+    const departures = bookings.filter(b => b.check_out === today && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
+    const arrivals = bookings.filter(b => b.check_in === today && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
+    const inHouse = bookings.filter(b => b.check_in < today && (b.check_out > today || (!b.check_out && b.checkout_confirmed === false)) && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
     const allList = window._sbkState?.cachedBookings || window._allBookings || [];
-    const upcoming = allList.filter(b => b.check_in > today && !b.is_cancelled && b.verification_status !== 'rejected').sort((a,b) => (a.check_in||'').localeCompare(b.check_in||''));
+    const upcoming = allList.filter(b => b.check_in > today && !b.is_cancelled && b.verification_status !== 'rejected' && !(window.isBkBlocked && window.isBkBlocked(b))).sort((a,b) => (a.check_in||'').localeCompare(b.check_in||''));
 
     let html = '<div class="airbnb-reservations-list" style="display:flex;flex-direction:column;gap:12px;">';
 
@@ -1541,9 +1588,10 @@ window.openBookingDrawer = async function(bookingId) {
   const tot = b.total_amount || 0;
   const bal = tot - pd;
   const isOnline = b.booking_mode === 'Online-Airbnb' || !!b.airbnb_confirmation_code;
-  const isBlocked = (b.booking_id && String(b.booking_id).startsWith('BLK_')) ||
+  const isBlocked = (typeof window.isBkBlocked === 'function') ? window.isBkBlocked(b) : (
+                    (b.booking_id && String(b.booking_id).startsWith('BLK_')) ||
                     b.booking_mode === 'Offline-Blocked' ||
-                    (b.guest_name && (b.guest_name.includes('Blocked') || b.guest_name.includes('🔒')));
+                    (b.guest_name && (b.guest_name.includes('Blocked') || b.guest_name.includes('🔒'))));
   const bSrc = (typeof window.getBookingSource === 'function') ? window.getBookingSource(b) : null;
   const canM = ['owner','admin','manager','moderator','developer','caretaker'].includes(SESSION.role);
   const canD = ['developer','owner','admin'].includes(SESSION.role);

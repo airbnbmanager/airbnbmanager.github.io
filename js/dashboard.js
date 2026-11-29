@@ -7,6 +7,27 @@ function getLocalDateString(d = new Date()) {
 }
 
 // ═══════════════════════════════════════════════════════════
+// 🚫 ROBUST BLOCKED CALENDAR SLOT FILTER HELPER
+// ═══════════════════════════════════════════════════════════
+window.isBkBlocked = function(b) {
+  if (!b) return false;
+  const bId = String(b.booking_id || '');
+  const mode = String(b.booking_mode || '');
+  const name = String(b.guest_name || '').toLowerCase();
+  const notes = String(b.notes || '').toLowerCase();
+  const src = (typeof window.getBookingSource === 'function') ? window.getBookingSource(b) : null;
+  if (src && src.type === 'blocked') return true;
+  return bId.startsWith('BLK_') ||
+         mode === 'Offline-Blocked' ||
+         mode.includes('blocked') ||
+         name.includes('blocked') ||
+         name.includes('🔒') ||
+         name.includes('🚫') ||
+         notes.includes('[blocked') ||
+         notes.includes('offline-blocked');
+};
+
+// ═══════════════════════════════════════════════════════════
 // ⏰ ATTENTION NEEDED helper (late checkouts + arriving soon)
 // ═══════════════════════════════════════════════════════════
 function computeAttention(checkinsToday, checkoutsToday) {
@@ -256,11 +277,16 @@ window.renderAirbnbOverlappingMedia = function (b) {
 
 window.renderAirbnbResCard = function (b, feedType) {
   if (!b) return '';
-  const timeStr = feedType === 'checkout'
+  const isCheckout = feedType === 'checkout';
+  const isCheckin = feedType === 'checkin';
+  const isInHouse = feedType === 'inhouse';
+  const isUpcoming = feedType === 'upcoming';
+
+  const timeStr = isCheckout
     ? (b.check_out_time || '11:00 am')
-    : (feedType === 'checkin'
+    : (isCheckin
       ? (b.check_in_time || '2:00 pm')
-      : (feedType === 'inhouse' ? 'All day' : window.formatAirbnbDateRange(b.check_in, b.check_out)));
+      : (isInHouse ? 'All day' : window.formatAirbnbDateRange(b.check_in, b.check_out)));
 
   const title = window.getAirbnbGuestNarrative(b, feedType);
   const subtitle = window.getAirbnbPropertySubtitle(b);
@@ -276,17 +302,46 @@ window.renderAirbnbResCard = function (b, feedType) {
       <div class="airbnb-res-details">
         <div class="airbnb-res-title">${title}</div>
         <div class="airbnb-res-subtitle">${escapeHtml(subtitle)}</div>
-        ${totalAmt > 0 || b.phone ? `
         <div class="airbnb-res-badges" onclick="event.stopPropagation()">
+          ${isCheckout ? `
+            <button type="button" class="airbnb-btn-action" onclick="event.stopPropagation(); if(typeof quickCheckout==='function') quickCheckout('${b.booking_id}','${b.room_id}'); else openBookingFromDashboard('${b.booking_id}');" style="background:#DC2626;color:#ffffff;border:none;font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;box-shadow:0 1px 3px rgba(220,38,38,0.25);" title="Check Out Guest">
+              <span>🚪</span> Check Out
+            </button>
+          ` : ''}
+
+          ${isCheckin ? `
+            <button type="button" class="airbnb-btn-action" onclick="event.stopPropagation(); openBookingFromDashboard('${b.booking_id}');" style="background:#059669;color:#ffffff;border:none;font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;box-shadow:0 1px 3px rgba(5,150,105,0.25);" title="Check In Guest">
+              <span>🔑</span> Check In
+            </button>
+          ` : ''}
+
+          ${isInHouse ? `
+            <button type="button" class="airbnb-btn-action" onclick="event.stopPropagation(); if(typeof quickCheckout==='function') quickCheckout('${b.booking_id}','${b.room_id}'); else openBookingFromDashboard('${b.booking_id}');" style="background:#FFF1F2;border:1px solid #FECDD3;color:#E11D48;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;" title="Checkout Guest">
+              <span>🚪</span> Checkout
+            </button>
+          ` : ''}
+
+          ${isUpcoming ? `
+            <button type="button" class="airbnb-btn-action" onclick="event.stopPropagation(); openBookingFromDashboard('${b.booking_id}');" style="background:#0F172A;color:#ffffff;border:none;font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="View Booking Details">
+              <span>⚡</span> Details
+            </button>
+          ` : ''}
+
+          ${b.phone ? `
+            <a href="tel:${b.phone}" onclick="event.stopPropagation()" class="airbnb-btn-action" style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1D4ED8;font-weight:700;padding:4px 10px;border-radius:999px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Call Guest">
+              📞 Call
+            </a>
+            <button type="button" class="airbnb-btn-action" onclick="event.stopPropagation(); shareBookingWhatsApp('${b.booking_id}');" style="background:#ECFDF5;border:1px solid #A7F3D0;color:#047857;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Chat on WhatsApp">
+              💬 WhatsApp
+            </button>
+          ` : ''}
+
           ${totalAmt > 0 ? (
-        isPaid
-          ? `<span style="font-size:10.5px;font-weight:700;color:#047857;background:#ecfdf5;padding:2px 8px;border-radius:999px;border:1px solid #a7f3d0;">🟢 ₹${totalAmt.toLocaleString('en-IN')} Paid</span>`
-          : `<span style="font-size:10.5px;font-weight:700;color:#b91c1c;background:#fef2f2;padding:2px 8px;border-radius:999px;border:1px solid #fecaca;">⚠️ ₹${dueAmt.toLocaleString('en-IN')} Due</span>`
-      ) : ''}
-          ${b.phone ? `<a href="tel:${b.phone}" class="airbnb-btn-action" title="Call">📞 Call</a>` : ''}
-          ${b.phone ? `<button class="airbnb-btn-action wa" onclick="shareBookingWhatsApp('${b.booking_id}')" title="WhatsApp">💬 WhatsApp</button>` : ''}
+            isPaid
+              ? `<span style="font-size:10.5px;font-weight:700;color:#047857;background:#ecfdf5;padding:2px 8px;border-radius:999px;border:1px solid #a7f3d0;">🟢 Paid</span>`
+              : `<span style="font-size:10.5px;font-weight:700;color:#b91c1c;background:#fef2f2;padding:2px 8px;border-radius:999px;border:1px solid #fecaca;cursor:pointer;" onclick="event.stopPropagation(); if(typeof showPaymentModal==='function') showPaymentModal('${b.booking_id}'); else openBookingFromDashboard('${b.booking_id}');" title="Collect Balance">⚠️ ₹${Math.round(dueAmt).toLocaleString('en-IN')} Due</span>`
+          ) : ''}
         </div>
-        ` : ''}
       </div>
       ${window.renderAirbnbOverlappingMedia(b)}
     </div>
@@ -443,9 +498,9 @@ async function renderDashboard() {
     const filteredTasks = globalProp ? (tasks || []).filter(t => matchesRoom(t, globalProp)) : (tasks || []);
     const filteredMaint = globalProp ? (maint || []).filter(m => matchesRoom(m, globalProp)) : (maint || []);
 
-    // Today's check-ins/outs
-    const rawCheckins = allBookings.filter(x => x.check_in === today);
-    const rawCheckouts = allBookings.filter(x => x.check_out === today);
+    // Today's check-ins/outs (strictly exclude blocked dates, cancelled & rejected)
+    const rawCheckins = allBookings.filter(x => x.check_in === today && !window.isBkBlocked(x) && !x.is_cancelled && x.verification_status !== 'rejected');
+    const rawCheckouts = allBookings.filter(x => x.check_out === today && !window.isBkBlocked(x) && !x.is_cancelled && x.verification_status !== 'rejected');
 
     // Shifts detection
     const shiftGuests = new Set();
@@ -477,7 +532,7 @@ async function renderDashboard() {
       paidMap[p.booking_id] = (paidMap[p.booking_id] || 0) + (p.amount || 0);
     });
 
-    const todayCheckinBookings = allBookings.filter(b => b.check_in === today);
+    const todayCheckinBookings = allBookings.filter(b => b.check_in === today && !window.isBkBlocked(b) && !b.is_cancelled);
     const todayRevenue = todayCheckinBookings.reduce((s, b) => s + (b.total_amount || 0), 0);
     const todayCollected = todayCheckinBookings.reduce((s, b) => s + (paidMap[b.booking_id] || 0), 0);
     const todayPending = todayRevenue - todayCollected;
@@ -488,7 +543,7 @@ async function renderDashboard() {
 
     const monthCheckinBookings = allBookings.filter(b => {
       const ci = b.check_in || '';
-      return ci >= monthStart && ci <= monthEnd && !b.is_cancelled;
+      return ci >= monthStart && ci <= monthEnd && !b.is_cancelled && !window.isBkBlocked(b);
     });
     const monthRevenue = monthCheckinBookings.reduce((s, b) => s + (b.total_amount || 0), 0);
     const monthCollected = monthCheckinBookings.reduce((s, b) => s + (paidMap[b.booking_id] || 0), 0);
@@ -710,11 +765,11 @@ async function renderDashboard() {
     const monthBookings = monthCheckinBookings.length;
 
     const upcoming7 = allBookings
-      .filter(b => b.check_in > today && b.check_in <= day7)
+      .filter(b => b.check_in > today && b.check_in <= day7 && !window.isBkBlocked(b) && !b.is_cancelled && b.verification_status !== 'rejected')
       .sort((a, b) => (a.check_in || '').localeCompare(b.check_in || ''));
 
-    // Active stays
-    const activeNow = allBookings.filter(b => b.check_in <= today && (b.check_out > today || !b.check_out));
+    // Active stays (in-house currently)
+    const activeNow = allBookings.filter(b => b.check_in <= today && (b.check_out > today || !b.check_out) && !window.isBkBlocked(b) && !b.is_cancelled && b.verification_status !== 'rejected');
 
     // Attendance today
     const presentToday = (attendance || []).filter(a => a.status === 'Present').length;
@@ -733,7 +788,9 @@ async function renderDashboard() {
     const extendedStays = allBookings.filter(b =>
       b.parent_booking_id &&
       b.check_in >= today30Str &&
-      (b.check_out >= today || !b.check_out)
+      (b.check_out >= today || !b.check_out) &&
+      !window.isBkBlocked(b) &&
+      !b.is_cancelled
     ).sort((a, b) => (b.check_in || '').localeCompare(a.check_in || ''));
     const extendedWithParent = extendedStays.map(ext => {
       const parent = allBookings.find(pb => pb.booking_id === ext.parent_booking_id);
@@ -741,7 +798,7 @@ async function renderDashboard() {
     });
 
     const allShifts = [];
-    allBookings.filter(b => b.parent_booking_id && b.check_in >= today30Str)
+    allBookings.filter(b => b.parent_booking_id && b.check_in >= today30Str && !window.isBkBlocked(b) && !b.is_cancelled)
       .forEach(ext => {
         const parent = allBookings.find(pb => pb.booking_id === ext.parent_booking_id);
         if (parent && parent.room_id !== ext.room_id) {
@@ -759,38 +816,55 @@ async function renderDashboard() {
     const fName = fl => `${propLabel(fl.rooms) || fl.room_id || '-'}`;
 
     const upcomingReservations = allBookings
-      .filter(b => b.check_in > today)
+      .filter(b => b.check_in > today && !window.isBkBlocked(b) && !b.is_cancelled && b.verification_status !== 'rejected')
       .sort((a, b) => (a.check_in || '').localeCompare(b.check_in || ''));
 
-    const past7Days = dateAdd(today, -7);
+    const past14Days = dateAdd(today, -14);
     const checkoutFollowups = allBookings
-      .filter(b => b.check_out && b.check_out >= past7Days && b.check_out < today)
-      .slice(0, 4);
+      .filter(b => b.check_out && b.check_out >= past14Days && b.check_out < today && !window.isBkBlocked(b) && !b.is_cancelled && b.verification_status !== 'rejected')
+      .slice(0, 5);
 
     const totalTodayReservations = realCheckouts.length + realCheckins.length + activeNow.length;
     window._airbnbTodayCount = totalTodayReservations;
     window._airbnbUpcomingCount = upcomingReservations.length;
+    window._airbnbFeedTab = window._airbnbFeedTab || 'today';
 
     window.switchAirbnbFeedTab = function (tab) {
       window._airbnbFeedTab = tab;
-      const todayList = document.getElementById('airbnbFeedTodayList');
-      const upcomingList = document.getElementById('airbnbFeedUpcomingList');
+      const todaySec = document.getElementById('airbnbFeedTodaySection');
+      const upcomingSec = document.getElementById('airbnbFeedUpcomingSection');
       const heading = document.getElementById('airbnbFeedHeading');
       const btnToday = document.getElementById('airbnbTabBtnToday');
       const btnUpcoming = document.getElementById('airbnbTabBtnUpcoming');
 
       if (tab === 'today') {
-        if (todayList) todayList.style.display = 'flex';
-        if (upcomingList) upcomingList.style.display = 'none';
+        if (todaySec) todaySec.style.display = 'block';
+        if (upcomingSec) upcomingSec.style.display = 'none';
         if (heading) heading.textContent = `You have ${window._airbnbTodayCount || 0} reservations`;
-        if (btnToday) btnToday.classList.add('active');
-        if (btnUpcoming) btnUpcoming.classList.remove('active');
+        if (btnToday) {
+          btnToday.style.background = '#222222';
+          btnToday.style.color = '#ffffff';
+          btnToday.style.boxShadow = '0 2px 6px rgba(0,0,0,0.15)';
+        }
+        if (btnUpcoming) {
+          btnUpcoming.style.background = 'transparent';
+          btnUpcoming.style.color = '#475569';
+          btnUpcoming.style.boxShadow = 'none';
+        }
       } else {
-        if (todayList) todayList.style.display = 'none';
-        if (upcomingList) upcomingList.style.display = 'flex';
+        if (todaySec) todaySec.style.display = 'none';
+        if (upcomingSec) upcomingSec.style.display = 'block';
         if (heading) heading.textContent = `You have ${window._airbnbUpcomingCount || 0} upcoming reservations`;
-        if (btnToday) btnToday.classList.remove('active');
-        if (btnUpcoming) btnUpcoming.classList.add('active');
+        if (btnUpcoming) {
+          btnUpcoming.style.background = '#222222';
+          btnUpcoming.style.color = '#ffffff';
+          btnUpcoming.style.boxShadow = '0 2px 6px rgba(0,0,0,0.15)';
+        }
+        if (btnToday) {
+          btnToday.style.background = 'transparent';
+          btnToday.style.color = '#475569';
+          btnToday.style.boxShadow = 'none';
+        }
       }
     };
 
@@ -1615,31 +1689,33 @@ async function renderDashboard() {
       ` : ''}
 
       <!-- ═══════════════════════════════════════════════════════════ -->
-      <!-- 🏡 AIRBNB HOST "TODAY" EXECUTIVE HUB (MATCHES OFFICIAL APP)  -->
+      <!-- 🏡 AIRBNB HOST EXECUTIVE HUB (MATCHES OFFICIAL AIRBNB APP)    -->
       <!-- ═══════════════════════════════════════════════════════════ -->
       <div class="airbnb-today-portal" style="max-width:860px;margin:0 auto 28px;padding:0 8px;">
         <!-- Top Pill Bar: Today | Upcoming | Filter -->
-        <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0 24px;position:relative;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0 20px;position:relative;flex-wrap:wrap;gap:12px;">
           <div style="display:inline-flex;background:#F1F5F9;padding:4px;border-radius:999px;border:1px solid #E2E8F0;">
-            <button type="button" class="btn-sm" style="background:#222222;color:#ffffff;border:none;border-radius:999px;padding:7px 22px;font-size:13.5px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,0.15);cursor:pointer;">
+            <button type="button" id="airbnbTabBtnToday" onclick="window.switchAirbnbFeedTab('today')" style="background:${window._airbnbFeedTab === 'upcoming' ? 'transparent' : '#222222'};color:${window._airbnbFeedTab === 'upcoming' ? '#475569' : '#ffffff'};border:none;border-radius:999px;padding:8px 24px;font-size:14px;font-weight:700;box-shadow:${window._airbnbFeedTab === 'upcoming' ? 'none' : '0 2px 6px rgba(0,0,0,0.15)'};cursor:pointer;transition:all 0.15s ease;">
               Today
             </button>
-            <button type="button" class="btn-sm" onclick="document.getElementById('hhUpcomingSection')?.scrollIntoView({behavior:'smooth',block:'start'})" style="background:transparent;color:#475569;border:none;border-radius:999px;padding:7px 22px;font-size:13.5px;font-weight:600;cursor:pointer;">
+            <button type="button" id="airbnbTabBtnUpcoming" onclick="window.switchAirbnbFeedTab('upcoming')" style="background:${window._airbnbFeedTab === 'upcoming' ? '#222222' : 'transparent'};color:${window._airbnbFeedTab === 'upcoming' ? '#ffffff' : '#475569'};border:none;border-radius:999px;padding:8px 24px;font-size:14px;font-weight:700;box-shadow:${window._airbnbFeedTab === 'upcoming' ? '0 2px 6px rgba(0,0,0,0.15)' : 'none'};cursor:pointer;transition:all 0.15s ease;">
               Upcoming
             </button>
           </div>
 
-          <button type="button" onclick="window.openPropertyFilterDialog()" title="Filter by property" style="width:38px;height:38px;border-radius:50%;border:1.5px solid #CBD5E1;background:#ffffff;color:#1E293B;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.06);transition:all 0.15s ease;">
-            <i class="ti ti-adjustments-horizontal" style="font-size:17px;"></i>
-          </button>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" onclick="window.openPropertyFilterDialog()" title="Filter by property" style="width:38px;height:38px;border-radius:50%;border:1.5px solid #CBD5E1;background:#ffffff;color:#1E293B;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.06);transition:all 0.15s ease;">
+              <i class="ti ti-adjustments-horizontal" style="font-size:17px;"></i>
+            </button>
 
-          <button type="button" class="btn-sm" onclick="navigate('analytics')" style="background:#0F172A;color:#ffffff;border:none;border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:700;box-shadow:0 2px 6px rgba(15,23,42,0.18);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s ease;">
-            <span>📊 Financial Dashboard ➔</span>
-          </button>
+            <button type="button" class="btn-sm" onclick="navigate('analytics')" style="background:#0F172A;color:#ffffff;border:none;border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:700;box-shadow:0 2px 6px rgba(15,23,42,0.18);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s ease;">
+              <span>📊 Financials ➔</span>
+            </button>
 
-          <button type="button" class="btn-sm" onclick="typeof window.openBlossomSkylineDailyStatusModal === 'function' ? window.openBlossomSkylineDailyStatusModal() : (window.navigate('daily-report'), setTimeout(() => window.openBlossomSkylineDailyStatusModal?.(), 500))" style="background:#25D366;color:#ffffff;border:none;border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:700;box-shadow:0 2px 8px rgba(37,211,102,0.35);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s ease;" title="Generate 1-Click WhatsApp Booking Data Status (Flats 101–501)">
-            <span>📋 WhatsApp Status</span>
-          </button>
+            <button type="button" class="btn-sm" onclick="typeof window.openBlossomSkylineDailyStatusModal === 'function' ? window.openBlossomSkylineDailyStatusModal() : (window.navigate('daily-report'), setTimeout(() => window.openBlossomSkylineDailyStatusModal?.(), 500))" style="background:#25D366;color:#ffffff;border:none;border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:700;box-shadow:0 2px 8px rgba(37,211,102,0.35);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s ease;" title="Generate 1-Click WhatsApp Booking Data Status">
+              <span>📋 WhatsApp Status</span>
+            </button>
+          </div>
         </div>
 
         ${globalProp ? `
@@ -1654,18 +1730,18 @@ async function renderDashboard() {
           </div>
         ` : ''}
 
+        <!-- Dynamic Big Heading (Airbnb Mobile App Parity) -->
+        <h1 id="airbnbFeedHeading" style="font-size:26px;font-weight:800;color:#111827;margin:8px 0 16px;letter-spacing:-0.6px;font-family:'Plus Jakarta Sans',sans-serif;">
+          ${window._airbnbFeedTab === 'upcoming' ? `You have ${upcomingReservations.length} upcoming reservations` : `You have ${totalTodayReservations} reservations`}
+        </h1>
+
         <!-- ═══════════════════════════════════════════════════════════ -->
-        <!-- 1. TODAY'S RESERVATIONS (CHECK-INS & CHECK-OUTS FIRST!)     -->
+        <!-- VIEW 1: TODAY'S RESERVATIONS & FOLLOW-UPS                   -->
         <!-- ═══════════════════════════════════════════════════════════ -->
-        <div style="margin-bottom:30px;">
+        <div id="airbnbFeedTodaySection" style="display:${window._airbnbFeedTab === 'upcoming' ? 'none' : 'block'};">
           <div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 14px;padding:0 2px;flex-wrap:wrap;gap:8px;">
-            <div>
-              <h1 style="font-size:24px;font-weight:800;color:#111827;margin:0;letter-spacing:-0.5px;font-family:'Plus Jakarta Sans',sans-serif;">
-                Today's reservations (${totalTodayReservations})
-              </h1>
-              <div style="font-size:13px;color:#64748B;font-weight:600;margin-top:3px;">
-                ${realCheckouts.length} checking out &bull; ${realCheckins.length} checking in &bull; ${activeNow.length} in-house
-              </div>
+            <div style="font-size:13px;color:#64748B;font-weight:600;">
+              ${realCheckouts.length} checking out &bull; ${realCheckins.length} checking in &bull; ${activeNow.length} in-house
             </div>
             ${totalTodayReservations > 0 ? `
               <div style="display:inline-flex;gap:6px;flex-wrap:wrap;">
@@ -1683,7 +1759,7 @@ async function renderDashboard() {
           </div>
 
           <!-- Reservation Cards List -->
-          <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;flex-direction:column;gap:12px;">
             ${totalTodayReservations === 0 ? `
               <div style="background:#ffffff;border:1px solid #E2E8F0;border-radius:16px;padding:28px 16px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
                 <div style="font-size:28px;margin-bottom:6px;">🏖️</div>
@@ -1699,14 +1775,14 @@ async function renderDashboard() {
               ` : ''}
 
               ${realCheckins.length > 0 ? `
-                <div style="font-size:11.5px;font-weight:800;color:#059669;text-transform:uppercase;letter-spacing:0.8px;margin:12px 0 2px 4px;display:flex;align-items:center;gap:6px;">
+                <div style="font-size:11.5px;font-weight:800;color:#059669;text-transform:uppercase;letter-spacing:0.8px;margin:14px 0 2px 4px;display:flex;align-items:center;gap:6px;">
                   <span>🔑</span> Checking in today (${realCheckins.length})
                 </div>
                 ${realCheckins.map(b => window.renderAirbnbResCard(b, 'checkin')).join('')}
               ` : ''}
 
               ${activeNow.length > 0 ? `
-                <div style="font-size:11.5px;font-weight:800;color:#0284C7;text-transform:uppercase;letter-spacing:0.8px;margin:12px 0 2px 4px;display:flex;align-items:center;gap:6px;">
+                <div style="font-size:11.5px;font-weight:800;color:#0284C7;text-transform:uppercase;letter-spacing:0.8px;margin:14px 0 2px 4px;display:flex;align-items:center;gap:6px;">
                   <span>🏠</span> Currently In-House (${activeNow.length})
                 </div>
                 ${activeNow.slice(0, 6).map(b => window.renderAirbnbResCard(b, 'inhouse')).join('')}
@@ -1723,35 +1799,79 @@ async function renderDashboard() {
               ` : ''}
             `}
           </div>
+
+          <!-- Your Follow-ups (Screenshot 3 Airbnb Host Parity) -->
+          ${checkoutFollowups.length > 0 ? `
+            <div style="margin-top:32px;margin-bottom:20px;">
+              <h2 style="font-size:20px;font-weight:800;color:#111827;margin:0 0 12px;letter-spacing:-0.4px;">
+                Your follow-ups
+              </h2>
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                ${checkoutFollowups.map(b => {
+                  const coDate = new Date((b.check_out || today) + 'T00:00:00');
+                  const nowD = new Date();
+                  const diffDays = Math.max(0, Math.round((nowD - coDate) / (1000 * 60 * 60 * 24)));
+                  const daysLeft = Math.max(1, 14 - diffDays);
+                  const guestName = escapeHtml(b.guest_name || 'Guest');
+                  const propName = escapeHtml(propLabel(b.rooms) || b.room_id || 'Property');
+                  return `
+                    <div class="airbnb-res-card" style="cursor:pointer;" onclick="openBookingFromDashboard('${b.booking_id}')">
+                      <div class="airbnb-res-main">
+                        <div class="airbnb-res-time" style="color:#64748B;font-size:12px;font-weight:600;">
+                          ${daysLeft} days left
+                        </div>
+                        <div class="airbnb-res-details">
+                          <div class="airbnb-res-title" style="font-size:15px;font-weight:700;">Leave ${guestName} a review</div>
+                          <div class="airbnb-res-subtitle" style="font-size:13px;color:#64748B;">${propName}</div>
+                          <div class="airbnb-res-badges" onclick="event.stopPropagation()" style="margin-top:6px;">
+                            ${b.phone ? `
+                              <button type="button" class="airbnb-btn-action" onclick="event.stopPropagation(); shareBookingWhatsApp('${b.booking_id}');" style="background:#ECFDF5;border:1px solid #A7F3D0;color:#047857;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Request Review on WhatsApp">
+                                ⭐ Request Review
+                              </button>
+                            ` : ''}
+                            <button type="button" class="airbnb-btn-action" onclick="event.stopPropagation(); openBookingFromDashboard('${b.booking_id}');" style="background:#F1F5F9;border:1px solid #CBD5E1;color:#334155;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;">
+                              ⚡ View Booking
+                            </button>
+                          </div>
+                        </div>
+                        ${window.renderAirbnbOverlappingMedia(b)}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
         </div>
 
         <!-- ═══════════════════════════════════════════════════════════ -->
-        <!-- 2. UPCOMING RESERVATIONS                                    -->
+        <!-- VIEW 2: UPCOMING RESERVATIONS                               -->
         <!-- ═══════════════════════════════════════════════════════════ -->
-        <div id="hhUpcomingSection" style="margin-bottom:32px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 12px;padding:0 2px;">
-            <h2 style="font-size:18px;font-weight:800;color:#111827;margin:0;letter-spacing:-0.3px;">
-              Upcoming reservations (${upcomingReservations.length})
-            </h2>
+        <div id="airbnbFeedUpcomingSection" style="display:${window._airbnbFeedTab === 'upcoming' ? 'block' : 'none'};">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 14px;padding:0 2px;">
+            <div style="font-size:13px;color:#64748B;font-weight:600;">
+              Showing all confirmed upcoming arrivals starting tomorrow
+            </div>
             <button type="button" onclick="navigate('calendar')" style="background:none;border:none;color:#0284C7;font-size:12.5px;font-weight:700;cursor:pointer;padding:0;">
               View in Calendar &rarr;
             </button>
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;flex-direction:column;gap:12px;">
             ${upcomingReservations.length === 0 ? `
-              <div style="background:#ffffff;border:1px solid #E2E8F0;border-radius:16px;padding:24px 16px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
-                <div style="font-size:24px;margin-bottom:4px;">📅</div>
-                <div style="font-size:14px;font-weight:700;color:#0F172A;">No upcoming bookings scheduled</div>
+              <div style="background:#ffffff;border:1px solid #E2E8F0;border-radius:16px;padding:28px 16px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+                <div style="font-size:28px;margin-bottom:6px;">📅</div>
+                <div style="font-size:15px;font-weight:800;color:#0F172A;">No upcoming bookings scheduled</div>
+                <div style="font-size:12.5px;color:#64748B;margin-top:2px;">New reservations from Airbnb or direct bookings will appear here instantly.</div>
               </div>
             ` : `
-              ${upcomingReservations.slice(0, 8).map(b => window.renderAirbnbResCard(b, 'upcoming')).join('')}
-              ${upcomingReservations.length > 8 ? `
+              ${upcomingReservations.slice(0, 10).map(b => window.renderAirbnbResCard(b, 'upcoming')).join('')}
+              ${upcomingReservations.length > 10 ? `
                 <div id="airbnbUpcomingExpandedList" style="display:none;flex-direction:column;gap:10px;">
-                  ${upcomingReservations.slice(8).map(b => window.renderAirbnbResCard(b, 'upcoming')).join('')}
+                  ${upcomingReservations.slice(10).map(b => window.renderAirbnbResCard(b, 'upcoming')).join('')}
                 </div>
-                <div style="text-align:center;margin-top:6px;">
-                  <button type="button" onclick="document.getElementById('airbnbUpcomingExpandedList').style.display='flex';this.style.display='none';" style="background:#FFFFFF;border:1.5px solid #E2E8F0;color:#0284C7;font-size:12.5px;font-weight:700;padding:8px 18px;border-radius:999px;cursor:pointer;">
+                <div style="text-align:center;margin-top:8px;">
+                  <button type="button" onclick="document.getElementById('airbnbUpcomingExpandedList').style.display='flex';this.style.display='none';" style="background:#FFFFFF;border:1.5px solid #CBD5E1;color:#0284C7;font-size:13px;font-weight:700;padding:9px 20px;border-radius:999px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
                     + View all ${upcomingReservations.length} upcoming reservations &darr;
                   </button>
                 </div>
@@ -1759,6 +1879,7 @@ async function renderDashboard() {
             `}
           </div>
         </div>
+      </div>
       </div>
 
     </div>
@@ -2765,11 +2886,11 @@ async function renderCheckinManagerView() {
   const allBookings = g.data || [];
   const allFlats = f.data || [];
 
-  const checkins = allBookings.filter(x => x.check_in === today);
-  const checkouts = allBookings.filter(x => x.check_out === today);
-  const upcoming = allBookings.filter(b => b.check_in > today && b.check_in <= day7)
+  const checkins = allBookings.filter(x => x.check_in === today && !window.isBkBlocked(x) && !x.is_cancelled);
+  const checkouts = allBookings.filter(x => x.check_out === today && !window.isBkBlocked(x) && !x.is_cancelled);
+  const upcoming = allBookings.filter(b => b.check_in > today && b.check_in <= day7 && !window.isBkBlocked(b) && !b.is_cancelled)
     .sort((a, b) => (a.check_in || '').localeCompare(b.check_in || ''));
-  const activeNow = allBookings.filter(b => b.check_in <= today && b.check_out > today);
+  const activeNow = allBookings.filter(b => b.check_in <= today && b.check_out > today && !window.isBkBlocked(b) && !b.is_cancelled);
   const bookedNow = allFlats.filter(x => x.status === 'Booked');
   const dirty = allFlats.filter(x => x.cleaning_status === 'Dirty');
 
@@ -2892,11 +3013,11 @@ async function renderCheckinManagerViewNew() {
   const allBookings = g.data || [];
   const allFlats = f.data || [];
 
-  const checkins = allBookings.filter(x => x.check_in === today);
-  const checkouts = allBookings.filter(x => x.check_out === today);
-  const upcoming = allBookings.filter(b => b.check_in > today && b.check_in <= day7)
+  const checkins = allBookings.filter(x => x.check_in === today && !window.isBkBlocked(x) && !x.is_cancelled);
+  const checkouts = allBookings.filter(x => x.check_out === today && !window.isBkBlocked(x) && !x.is_cancelled);
+  const upcoming = allBookings.filter(b => b.check_in > today && b.check_in <= day7 && !window.isBkBlocked(b) && !b.is_cancelled)
     .sort((a, b) => (a.check_in || '').localeCompare(b.check_in || ''));
-  const activeNow = allBookings.filter(b => b.check_in <= today && b.check_out > today);
+  const activeNow = allBookings.filter(b => b.check_in <= today && b.check_out > today && !window.isBkBlocked(b) && !b.is_cancelled);
   const bookedNow = allFlats.filter(x => x.status === 'Booked');
   const dirty = allFlats.filter(x => x.cleaning_status === 'Dirty');
 

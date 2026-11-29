@@ -4807,6 +4807,7 @@ async function quickCheckout(bkId, roomId) {
   // Show rating modal instead of simple confirm
   showCheckoutRatingModal(bkId, roomId, bk, nights, calcTotal, today, nowTime);
 }
+window.quickCheckout = quickCheckout;
 
 // Rating modal for checkout
 window.showCheckoutRatingModal = function(bkId, roomId, bk, nights, calcTotal, today, nowTime) {
