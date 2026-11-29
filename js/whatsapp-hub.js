@@ -19,6 +19,7 @@
     meta_verify_token: 'uhhs_meta_secure_2026',
 
     // 3 Essential Auto-Dispatches for New Bookings
+    ai_auto_reply_enabled: false, // 🤖 AI Guest Greeting & Menu Auto-Reply (OFF by default — only fires if explicitly enabled)
     send_welcome: false, // 🔑 Direct Guest Booking Pass (OFF by default — only fires if explicitly enabled)
     send_booking_group: true, // 🛎️ 📒Booking Data Group Alert (ON by default)
     send_investor_booking: false, // 💼 Property Investor Group Alert (OFF by default — only fires if enabled)
@@ -154,6 +155,15 @@
     } catch (e) {
       console.warn('⚠️ Cloud sync error for whatsapp_hub_config:', e);
     }
+    // Also sync AI toggle & persistent config to active Gateway (Baileys Node Server)
+    try {
+      const gwUrl = (c?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+      await fetch(gwUrl + '/api/ai-toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: c.ai_auto_reply_enabled === true })
+      });
+    } catch (e) {}
   }
 
   async function loadConfig() {
@@ -198,6 +208,7 @@
     HUB.config = merged;
 
     // Strict preservation of explicit booleans
+    if (HUB.config.ai_auto_reply_enabled === undefined) HUB.config.ai_auto_reply_enabled = false;
     if (HUB.config.auto_send_enabled === undefined) HUB.config.auto_send_enabled = true;
     if (HUB.config.send_welcome === undefined) HUB.config.send_welcome = false;
     if (HUB.config.send_booking_group === undefined) HUB.config.send_booking_group = true;
@@ -1812,9 +1823,12 @@ The Unique Haven Homes Property Management`;
               Zero-cost automated alerts for Booking Groups, Cleaning Staff, Investor Groups & Guests
             </p>
           </div>
-          <div class="hub-header-actions">
+          <div class="hub-header-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button onclick="setHubTab('device')" style="background:#2563EB;color:#fff;padding:9px 16px;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(37,99,235,0.25);">
               📱 Link WhatsApp / Scan QR
+            </button>
+            <button onclick="window.toggleAiAutoReply()" style="background:${c.ai_auto_reply_enabled === true ? '#DC2626' : '#16A34A'};color:#fff;padding:9px 16px;border:none;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.15);display:inline-flex;align-items:center;gap:6px;" title="Guest incoming WhatsApp message par AI greeting menu ON / OFF karein">
+              <span>🤖</span> ${c.ai_auto_reply_enabled === true ? '🛑 Turn OFF AI Auto-Reply' : '▶️ Turn ON AI Auto-Reply'}
             </button>
             <button onclick="toggleAutoSend()" style="background:${enabled ? '#DC2626' : '#16A34A'};color:#fff;padding:9px 18px;border:none;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
               ${enabled ? '⏸ Pause Master Automation' : '▶️ Resume Master Automation'}
@@ -1846,11 +1860,33 @@ The Unique Haven Homes Property Management`;
                 </button>
               </div>
             </div>
+            <div class="hub-stat-tile" style="border-left:1.5px solid #E2E8F0;padding-left:12px;">
+              <div class="hub-stat-label">AI GUEST AUTO-REPLY</div>
+              <div class="hub-stat-val" style="margin-top:3px;">
+                <button onclick="window.toggleAiAutoReply()" style="
+                  background:${c.ai_auto_reply_enabled === true ? '#DCFCE7' : '#FEE2E2'};
+                  color:${c.ai_auto_reply_enabled === true ? '#15803D' : '#991B1B'};
+                  border:1.5px solid ${c.ai_auto_reply_enabled === true ? '#86EFAC' : '#FCA5A5'};
+                  padding:5px 12px;
+                  border-radius:20px;
+                  font-size:12px;
+                  font-weight:800;
+                  cursor:pointer;
+                  display:inline-flex;
+                  align-items:center;
+                  gap:6px;
+                  box-shadow:0 1px 3px rgba(0,0,0,0.06);
+                " title="Toggle AI Greeting & Menu Auto-Reply ON / OFF">
+                  ${c.ai_auto_reply_enabled === true ? '🤖 AI AUTO-REPLY ON' : '🛑 AI AUTO-REPLY OFF'}
+                </button>
+              </div>
+            </div>
             <div class="hub-stat-tile">
               <div class="hub-stat-label">ACTIVE SUB-AUTOMATIONS</div>
               <div class="hub-stat-val" style="color:#15803D;font-size:12.5px;font-weight:700;margin-top:5px;line-height:1.3;">
                 ${
                   [
+                    c.ai_auto_reply_enabled === true ? '🤖 AI Auto-Reply' : null,
                     c.send_welcome === true ? '🔑 Guest Pass' : null,
                     c.send_booking_group === true ? '📒 Booking Group' : null,
                     c.send_investor_booking === true ? '💼 Investor' : null
@@ -1920,6 +1956,31 @@ The Unique Haven Homes Property Management`;
         </div>
 
         <div class="hub-trigger-grid">
+          <!-- 0. AI Guest Greeting & Menu Auto-Reply -->
+          <div style="border:1.5px solid ${c.ai_auto_reply_enabled === true ? '#86EFAC' : '#E2E8F0'};background:${c.ai_auto_reply_enabled === true ? '#F0FDF4' : '#F8FAFC'};border-radius:10px;padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="color:#0F172A;">🤖 AI Guest Greeting &amp; Auto-Reply</strong>
+              <button type="button" onclick="window.toggleAiAutoReply()" style="
+                border:1.5px solid ${c.ai_auto_reply_enabled === true ? '#86EFAC' : '#CBD5E1'};
+                background:${c.ai_auto_reply_enabled === true ? '#DCFCE7' : '#FFFFFF'};
+                color:${c.ai_auto_reply_enabled === true ? '#15803D' : '#64748B'};
+                font-weight:800;
+                font-size:11.5px;
+                padding:4px 10px;
+                border-radius:20px;
+                cursor:pointer;
+              ">
+                ${c.ai_auto_reply_enabled === true ? '🟢 ACTIVE (ON)' : '🛑 MUTED (OFF)'}
+              </button>
+            </div>
+            <p style="font-size:12px;color:#64748B;margin:6px 0 10px 0;">
+              Guest ke incoming WhatsApp message aate hi welcome menu greeting bhejta hai. Turn OFF par staff manually reply karega.
+            </p>
+            <div style="font-size:11px;color:#334155;background:rgba(0,0,0,0.04);padding:6px 8px;border-radius:6px;">
+              Status: <b>${c.ai_auto_reply_enabled === true ? 'Auto-Replying to incoming messages' : 'OFF — Muted (Staff handles replies manually)'}</b>
+            </div>
+          </div>
+
           <!-- 1. Direct Guest Booking Pass & GST Invoice -->
           <div style="border:1.5px solid ${c.send_welcome === true ? '#86EFAC' : '#E2E8F0'};background:${c.send_welcome === true ? '#F0FDF4' : '#F8FAFC'};border-radius:10px;padding:14px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2257,6 +2318,12 @@ The Unique Haven Homes Property Management`;
         <h4 style="margin:0 0 10px 0;color:#0F172A;">🔘 Sub-Automations (Guest + Booking Group + Investor)</h4>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:18px;">
           ${renderSwitchCard({
+            id: 'cfgAiAutoReply',
+            checked: c.ai_auto_reply_enabled === true,
+            title: '🤖 AI Guest Greeting & Menu Auto-Reply',
+            subtitle: 'Guest ke incoming WhatsApp message aate hi automated menu greeting bhejta hai (Turn OFF to reply manually).'
+          })}
+          ${renderSwitchCard({
             id: 'cfgSendWelcome',
             checked: c.send_welcome === true,
             title: '🔑 Guest Booking Pass & Check-In Details',
@@ -2408,6 +2475,16 @@ The Unique Haven Homes Property Management`;
     `;
   }
 
+  window.toggleAiAutoReply = async function() {
+    await loadConfig();
+    const newState = !(HUB.config.ai_auto_reply_enabled === true);
+    HUB.config.ai_auto_reply_enabled = newState;
+    await saveCloudAndLocalConfig(HUB.config);
+
+    if (window.fsn) fsn.success('AI Auto-Reply', `AI Guest Greeting & Menu is now ${newState ? '🟢 ACTIVE (ON)' : '🛑 TURNED OFF'}`);
+    renderWhatsAppHub();
+  };
+
   window.toggleAutoSend = async function() {
     await loadConfig();
     const newState = !HUB.config.auto_send_enabled;
@@ -2430,6 +2507,7 @@ The Unique Haven Homes Property Management`;
     }
 
     const updates = {
+      ai_auto_reply_enabled: document.getElementById('cfgAiAutoReply') ? document.getElementById('cfgAiAutoReply').checked : (HUB.config.ai_auto_reply_enabled === true),
       auto_send_enabled: document.getElementById('cfgAutoSend') ? document.getElementById('cfgAutoSend').checked : (HUB.config.auto_send_enabled !== false),
       send_welcome: document.getElementById('cfgSendWelcome') ? document.getElementById('cfgSendWelcome').checked : (HUB.config.send_welcome === true),
       send_booking_group: document.getElementById('cfgSendBookingGroup') ? document.getElementById('cfgSendBookingGroup').checked : (HUB.config.send_booking_group === true),

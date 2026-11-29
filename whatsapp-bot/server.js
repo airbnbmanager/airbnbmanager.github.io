@@ -39,6 +39,26 @@ const PORT = process.env.PORT || 3000;
 const AUTH_FOLDER = path.join(__dirname, 'auth_session');
 const CHATS_FILE = path.join(AUTH_FOLDER, 'chats_store.json');
 const AUDIT_FILE = path.join(AUTH_FOLDER, 'audit_logs.json');
+const CONFIG_FILE = path.join(AUTH_FOLDER, 'config.json');
+
+function loadPersistentConfig() {
+  try {
+    if (fs.existsSync(CONFIG_FILE)) {
+      return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+    }
+  } catch (e) {
+    console.error('Error reading config file:', e);
+  }
+  return null;
+}
+
+function savePersistentConfig(cfg) {
+  try {
+    fs.writeFileSync(CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
+  } catch (e) {
+    console.error('Error saving config file:', e);
+  }
+}
 
 let sock = null;
 let connectionStatus = 'disconnected'; // 'disconnected' | 'connecting' | 'connected'
@@ -405,12 +425,15 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   console.log(`📩 Incoming WhatsApp from ${phone} (${name}) via ${channel.toUpperCase()}: "${text}"`);
 
   // 1. Get or create conversation record
+  const persistentConfig = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
+  const isAiGlobalEnabled = persistentConfig.ai_auto_reply_enabled === true; // Default is strictly OFF unless explicitly enabled!
+
   let chat = chatsStore.get(phone);
   if (!chat) {
     chat = {
       phone,
       name,
-      mode: 'ai', // default is 'ai' mode!
+      mode: isAiGlobalEnabled ? 'ai' : 'human',
       channel,
       lastMessage: text,
       lastTime: new Date(msgTime * 1000).toISOString(),
@@ -433,6 +456,12 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   });
   if (chat.history.length > 50) chat.history.shift(); // keep last 50 messages
   saveChatsStore();
+
+  // 1.5 CHECK GLOBAL AI AUTO-REPLY MASTER SWITCH
+  if (!isAiGlobalEnabled) {
+    console.log(`🤖 [Global AI Auto-Reply is OFF] Muted automated menu reply for ${phone}. Staff will reply manually.`);
+    return;
+  }
 
   // 2. CHECK MODE: If in Human Mode, DO NOT AUTO-REPLY!
   if (chat.mode === 'human') {
@@ -944,6 +973,21 @@ app.get('/api/chat/:phone', (req, res) => {
   res.json({ ok: true, chat });
 });
 
+// 6.5 AI Auto-Reply Master Toggle Endpoints
+app.get('/api/ai-status', (req, res) => {
+  const cfg = loadPersistentConfig() || {};
+  res.json({ ok: true, ai_auto_reply_enabled: cfg.ai_auto_reply_enabled === true });
+});
+
+app.post('/api/ai-toggle', (req, res) => {
+  const { enabled } = req.body;
+  const cfg = loadPersistentConfig() || {};
+  cfg.ai_auto_reply_enabled = !!enabled;
+  savePersistentConfig(cfg);
+  console.log(`🤖 [AI Auto-Reply Master Toggle] Updated to: ${cfg.ai_auto_reply_enabled ? 'ENABLED (ON)' : 'DISABLED (OFF)'}`);
+  res.json({ ok: true, ai_auto_reply_enabled: cfg.ai_auto_reply_enabled });
+});
+
 // 7. Toggle Mode: AI Mode vs Human Mode!
 app.post('/api/chat/mode', (req, res) => {
   const { phone, mode } = req.body;
@@ -1410,27 +1454,6 @@ app.post('/send-group', async (req, res) => {
 });
 
 // 11. Delivery Audit Logs & Persistent Config API (For Live Automation & Message Tracking Panel)
-const CONFIG_FILE = path.join(AUTH_FOLDER, 'config.json');
-
-function loadPersistentConfig() {
-  try {
-    if (fs.existsSync(CONFIG_FILE)) {
-      return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-    }
-  } catch (e) {
-    console.error('Error reading config file:', e);
-  }
-  return null;
-}
-
-function savePersistentConfig(cfg) {
-  try {
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
-  } catch (e) {
-    console.error('Error saving config file:', e);
-  }
-}
-
 app.get('/api/config', (req, res) => {
   const cfg = loadPersistentConfig();
   res.json({ ok: true, config: cfg });

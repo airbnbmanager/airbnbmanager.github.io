@@ -109,7 +109,7 @@
   <script src="js/my-ledger.js?v=492"></script>
   <script src="js/employee-ledger.js?v=492"></script>
   <script src="js/analytics.js?v=492"></script>
-  <script src="js/whatsapp-hub.js?v=512"></script>
+  <script src="js/whatsapp-hub.js?v=538"></script>
   <script src="js/showcase-admin.js?v=490"></script>
   <script src="js/review-followup.js?v=490"></script>
   <script src="js/command-palette.js?v=490"></script>
@@ -122,7 +122,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=522').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=538').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
