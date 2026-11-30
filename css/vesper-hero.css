@@ -2892,13 +2892,20 @@ body.properties-directory-page {
   margin: 0;
 }
 
-/* 2 Owners Profile Cards Grid (Mr. Firoz Khan & Mr. Shahanshah) */
+/* Leadership Profile Cards Grid (Mr. Shahanshah, Mr. Firoz Khan & Mr. Praveen Singh) */
 .vesper-hosts-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  max-width: 900px;
+  grid-template-columns: repeat(3, 1fr);
+  max-width: 1200px;
   margin: 0 auto;
-  gap: 32px;
+  gap: 28px;
+}
+
+@media (max-width: 1024px) {
+  .vesper-hosts-grid {
+    grid-template-columns: repeat(2, 1fr);
+    max-width: 800px;
+  }
 }
 
 @media (max-width: 768px) {
@@ -2908,6 +2915,7 @@ body.properties-directory-page {
     margin: 0 auto;
     gap: 20px;
   }
+}
 }
 
 .vesper-host-card {

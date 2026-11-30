@@ -2259,7 +2259,11 @@ function renderShell(content, activePage = 'dashboard') {
 
             <!-- User Avatar Pill (Unified Account & Profile) -->
             <div class="topbar-avatar-pill" onclick="navigate('menu')" title="Account, Role &amp; Preferences" style="display:inline-flex;align-items:center;gap:8px;padding:4px 10px 4px 6px;background:#F8FAFC;border:1px solid var(--crm-border);border-radius:999px;cursor:pointer;">
-              <div class="user-avatar-mini" style="width:28px;height:28px;border-radius:50%;background:var(--crm-primary);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;">${shortName.charAt(0).toUpperCase()}</div>
+              ${(shortName.toLowerCase().includes('praveen') || (SESSION.email || '').toLowerCase().includes('praveen')) ? `
+                <img src="assets/founders/praveen-singh.jpg" alt="Praveen Singh" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid #0284C7;box-shadow:0 1px 4px rgba(2,132,199,0.25);flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'user-avatar-mini\\\' style=\\\'width:28px;height:28px;border-radius:50%;background:var(--crm-primary);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;\\\'>${shortName.charAt(0).toUpperCase()}</div>'" />
+              ` : `
+                <div class="user-avatar-mini" style="width:28px;height:28px;border-radius:50%;background:var(--crm-primary);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;">${shortName.charAt(0).toUpperCase()}</div>
+              `}
               <div style="display:flex;flex-direction:column;line-height:1.15;text-align:left;">
                 <span class="user-name-mini" style="font-size:12px;font-weight:700;color:#0F172A;">${escapeHtml(shortName)}</span>
                 <span class="user-role-mini" style="font-size:9.5px;color:#64748B;font-weight:700;text-transform:uppercase;letter-spacing:0.3px;">${escapeHtml(displayBadge || SESSION.role || 'Admin')}</span>
@@ -6997,7 +7001,11 @@ function renderAppMenu() {
     <div class="tuhh-menu-wrap">
       <!-- Profile Header Card -->
       <div class="tuhh-profile-card" onclick="window.openPreferences && window.openPreferences()">
-        <div class="tuhh-avatar-circle">${initial}</div>
+        ${(shortName.toLowerCase().includes('praveen') || (SESSION.email || '').toLowerCase().includes('praveen')) ? `
+          <img src="assets/founders/praveen-singh.jpg" alt="${escapeHtml(shortName)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2.5px solid #0284C7;box-shadow:0 3px 10px rgba(2,132,199,0.35);flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'tuhh-avatar-circle\\\'>${initial}</div>'" />
+        ` : `
+          <div class="tuhh-avatar-circle">${initial}</div>
+        `}
         <div class="tuhh-profile-info">
           <div class="tuhh-profile-name">${escapeHtml(shortName)}</div>
           <div class="tuhh-profile-role"><span>●</span> ${roleLabel} · Account &amp; Settings</div>
