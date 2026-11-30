@@ -1712,6 +1712,10 @@ async function renderDashboard() {
               <span>📊 Financials ➔</span>
             </button>
 
+            <button type="button" class="btn-sm" onclick="typeof window.openCaretakerDeskSheetModal === 'function' ? window.openCaretakerDeskSheetModal() : (window.navigate('daily-report'), setTimeout(() => window.openCaretakerDeskSheetModal?.(), 500))" style="background:linear-gradient(135deg, #D97706 0%, #B45309 100%);color:#ffffff;border:none;border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:700;box-shadow:0 2px 8px rgba(217,119,6,0.35);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s ease;" title="Generate 1-Page A4 Caretaker Desk Sheet">
+              <span>🖨️ Caretaker Desk Sheet</span>
+            </button>
+
             <button type="button" class="btn-sm" onclick="typeof window.openBlossomSkylineDailyStatusModal === 'function' ? window.openBlossomSkylineDailyStatusModal() : (window.navigate('daily-report'), setTimeout(() => window.openBlossomSkylineDailyStatusModal?.(), 500))" style="background:#25D366;color:#ffffff;border:none;border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:700;box-shadow:0 2px 8px rgba(37,211,102,0.35);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s ease;" title="Generate 1-Click WhatsApp Booking Data Status">
               <span>📋 WhatsApp Status</span>
             </button>

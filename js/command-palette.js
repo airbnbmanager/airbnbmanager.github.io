@@ -339,6 +339,16 @@
       action: () => window.openDailyReportShortcut()
     },
     {
+      id: 'caretakerDeskSheet',
+      type: 'menu',
+      group: 'Reports & Analytics',
+      icon: '🖨️',
+      title: 'Caretaker Desk Sheet (A4 Daily Print)',
+      sub: 'Single-page A4 daily room occupancy, guest contacts & pending dues for desk pinning',
+      keywords: ['caretaker', 'desk sheet', 'a4 print', 'room occupancy', 'khali', 'daily print', 'front desk', 'desk report', 'caretaker report', 'print a4'],
+      action: () => typeof window.openCaretakerDeskSheetModal === 'function' ? window.openCaretakerDeskSheetModal() : (window.navigate('daily-report'), setTimeout(() => window.openCaretakerDeskSheetModal?.(), 500))
+    },
+    {
       id: 'blossomWhatsAppStatus',
       type: 'menu',
       group: 'Reports & Analytics',
