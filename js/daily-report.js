@@ -1200,6 +1200,22 @@ async function openCaretakerDeskSheetModal(targetDate) {
 }
 window.openCaretakerDeskSheetModal = openCaretakerDeskSheetModal;
 
+function getCleanShortFlatName(r) {
+  const nick = (r.nickname || r.property_name || r.room_id || '').trim();
+  const unit = (r.unit_no || '').trim();
+  if (nick) {
+    return nick
+      .replace(/^The\s+/i, '')
+      .replace(/\s*\(1st Floor\)/i, ' (1st Fl)')
+      .replace(/\s*\(2nd Floor\)/i, ' (2nd Fl)')
+      .replace(/\s*\(3rd Floor\)/i, ' (3rd Fl)')
+      .replace(/\s*\(Ground Floor\)/i, ' (Gr Fl)')
+      .replace(/PentHouse/i, 'Penthouse')
+      .replace(/entire Palace/i, 'Palace');
+  }
+  return unit || r.room_id || 'Flat';
+}
+
 function computeCaretakerDeskItems() {
   const cache = window._caretakerDeskCache;
   if (!cache) return { items: [], totalPending: 0, totalPaid: 0, totalBookingAmt: 0, bookedCount: 0, vacantCount: 0, blockedCount: 0 };
@@ -1243,6 +1259,8 @@ function computeCaretakerDeskItems() {
     const unitNo = (r.unit_no || '').trim();
     const rentPerNight = r.rent_per_night || 3499;
 
+    const shortName = getCleanShortFlatName(r);
+
     if (!activeBk) {
       if (isMaintenance) {
         blockedCount++;
@@ -1250,6 +1268,7 @@ function computeCaretakerDeskItems() {
           idx: idx + 1,
           roomId: r.room_id,
           flatName: flatTitle,
+          shortFlatName: shortName,
           unitNo,
           rentPerNight,
           guestName: 'Blocked Slot',
@@ -1267,6 +1286,7 @@ function computeCaretakerDeskItems() {
           idx: idx + 1,
           roomId: r.room_id,
           flatName: flatTitle,
+          shortFlatName: shortName,
           unitNo,
           rentPerNight,
           guestName: '',
@@ -1322,6 +1342,7 @@ function computeCaretakerDeskItems() {
       bookingId: activeBk.booking_id,
       roomId: r.room_id,
       flatName: flatTitle,
+      shortFlatName: shortName,
       unitNo,
       rentPerNight,
       guestName: gName,
@@ -1455,46 +1476,61 @@ function renderCaretakerDeskModalUI(repDate) {
               <div class="caretaker-box-card" data-khali="${isKhali}" data-pending="${hasPending}" data-busy="${isBusy}" style="border:1.5px solid ${cardBorder};border-radius:12px;padding:12px 14px;background:${cardBg};position:relative;box-shadow:0 1px 3px rgba(0,0,0,0.03);display:flex;flex-direction:column;justify-content:space-between;transition:transform 0.1s, box-shadow 0.1s;">
                 
                 <div>
-                  <!-- Flat Name & Unit Subtitle -->
-                  <div style="font-weight:800;font-size:13.5px;color:#0F172A;line-height:1.25;">
-                    ${escapeHtml(it.flatName)}
-                  </div>
-                  <div style="font-size:11.5px;color:#64748B;margin-top:2px;">
-                    Unit ${escapeHtml(it.unitNo || '-')} &bull; ₹${it.rentPerNight.toLocaleString('en-IN')}/night ${it.guestCount && !isKhali ? `&bull; ${it.totalGuest} Guests` : ''}
-                  </div>
-
-                  <!-- Status Badge (Matching Screenshot) -->
-                  <div style="margin-top:8px;">
-                    <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:12px;display:inline-block;background:${isKhali ? '#DCFCE7' : (isBlocked ? '#F1F5F9' : '#FEF2F2')};color:${isKhali ? '#15803D' : (isBlocked ? '#475569' : '#DC2626')};border:1px solid ${isKhali ? '#86EFAC' : (isBlocked ? '#CBD5E1' : '#FECACA')};">
-                      ${isKhali ? '✅ Available' : (isBlocked ? '⚠️ Busy (🔒 Blocked Slot)' : `⚠️ Busy (${escapeHtml(it.guestName)})`)}
+                  <!-- Flat Name (Short me) & Status Badge -->
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
+                    <div>
+                      <div style="font-weight:900;font-size:14px;color:#0F172A;line-height:1.2;">
+                        ${escapeHtml(it.shortFlatName)}
+                      </div>
+                      <div style="font-size:11px;color:#64748B;margin-top:1px;">
+                        Unit ${escapeHtml(it.unitNo || '-')}
+                      </div>
+                    </div>
+                    <span style="font-size:10.5px;font-weight:800;padding:2.5px 8px;border-radius:12px;display:inline-block;background:${isKhali ? '#DCFCE7' : (isBlocked ? '#F1F5F9' : '#FEF2F2')};color:${isKhali ? '#15803D' : (isBlocked ? '#475569' : '#DC2626')};border:1px solid ${isKhali ? '#86EFAC' : (isBlocked ? '#CBD5E1' : '#FECACA')};white-space:nowrap;">
+                      ${isKhali ? '✅ Available' : (isBlocked ? '🔒 Blocked' : '⚠️ Booked')}
                     </span>
                   </div>
-                </div>
 
-                <!-- Guest & Payment Details (When Busy) -->
-                ${isBusy ? `
-                  <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #E2E8F0;font-size:11.5px;line-height:1.5;color:#334155;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <span style="color:#64748B;">Mobile:</span>
-                      <strong style="color:#0F172A;">${it.mobile && it.mobile !== '—' ? `<a href="tel:${it.mobile.replace(/[^0-9+]/g,'')}" style="color:#0284C7;text-decoration:none;">${escapeHtml(it.mobile)}</a>` : '—'}</strong>
+                  <!-- Details Section (Required 7 fields) -->
+                  ${isBusy ? `
+                    <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #E2E8F0;font-size:11.5px;line-height:1.65;color:#1E293B;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span style="color:#64748B;font-weight:600;">Guest Name:</span>
+                        <strong style="color:#0F172A;text-align:right;">${escapeHtml(it.guestName)}</strong>
+                      </div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span style="color:#64748B;font-weight:600;">Mobile No:</span>
+                        <strong style="color:#0284C7;">${it.mobile && it.mobile !== '—' ? `<a href="tel:${it.mobile.replace(/[^0-9+]/g,'')}" style="color:#0284C7;text-decoration:none;">${escapeHtml(it.mobile)}</a>` : '—'}</strong>
+                      </div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span style="color:#64748B;font-weight:600;">Total Guest:</span>
+                        <strong style="color:#0F172A;">${it.totalGuest} Guests</strong>
+                      </div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;padding-top:4px;border-top:1px dashed #F1F5F9;">
+                        <span style="color:#64748B;font-weight:600;">Total Booking Amt:</span>
+                        <strong style="color:#0F172A;">₹${it.totalAmt.toLocaleString('en-IN')}</strong>
+                      </div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span style="color:#64748B;font-weight:600;">Paid Amt:</span>
+                        <strong style="color:#15803D;">₹${it.paidAmt.toLocaleString('en-IN')}</strong>
+                      </div>
+                      <div style="margin-top:6px;padding:4px 8px;border-radius:6px;font-size:11.5px;font-weight:900;display:flex;justify-content:space-between;align-items:center;background:${hasPending ? '#FEF2F2' : '#F0FDF4'};color:${hasPending ? '#B91C1C' : '#15803D'};border:1px solid ${hasPending ? '#FECACA' : '#BBF7D0'};">
+                        <span>${hasPending ? '⚠️ Pending Payment:' : '✅ Pending Payment:'}</span>
+                        <span>₹${it.pendingAmt.toLocaleString('en-IN')} ${hasPending ? '(COLLECT)' : '(PAID)'}</span>
+                      </div>
                     </div>
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
-                      <span style="color:#64748B;">Booking / Paid:</span>
-                      <span><strong>₹${it.totalAmt.toLocaleString('en-IN')}</strong> / <strong style="color:#15803D;">₹${it.paidAmt.toLocaleString('en-IN')}</strong></span>
+                  ` : (isKhali ? `
+                    <div style="margin-top:14px;padding:12px 8px;border-radius:8px;background:#DCFCE7;border:1px solid #86EFAC;text-align:center;">
+                      <div style="font-size:13px;color:#15803D;font-weight:900;">🟢 FLAT KHALI HAI</div>
+                      <div style="font-size:11px;color:#166534;margin-top:2px;">No guest booked &bull; Ready for check-in</div>
                     </div>
-                    <div style="margin-top:6px;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:800;text-align:center;background:${hasPending ? '#FEF2F2' : '#F0FDF4'};color:${hasPending ? '#B91C1C' : '#15803D'};border:1px solid ${hasPending ? '#FECACA' : '#BBF7D0'};">
-                      ${hasPending ? `⚠️ Pending Due: ₹${it.pendingAmt.toLocaleString('en-IN')} (COLLECT)` : `✅ Fully Paid (₹0 Due)`}
+                  ` : `
+                    <div style="margin-top:14px;padding:12px 8px;border-radius:8px;background:#F1F5F9;border:1px solid #CBD5E1;text-align:center;">
+                      <div style="font-size:13px;color:#475569;font-weight:900;">🔒 SLOT BLOCKED</div>
+                      <div style="font-size:11px;color:#64748B;margin-top:2px;">Under Maintenance / Hold</div>
                     </div>
-                  </div>
-                ` : (isKhali ? `
-                  <div style="margin-top:12px;font-size:11px;color:#15803D;font-weight:700;">
-                    Ready for Check-in
-                  </div>
-                ` : `
-                  <div style="margin-top:12px;font-size:11px;color:#64748B;font-weight:700;">
-                    Slot Blocked
-                  </div>
-                `)}
+                  `)}
+                </div>
 
               </div>
             `;
@@ -1589,21 +1625,21 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
       .box-grid-a4 {
         display: grid !important;
         grid-template-columns: repeat(4, 1fr) !important;
-        gap: 3.5mm !important;
+        gap: 2.5mm !important;
         width: 100% !important;
       }
       .print-room-card {
         border: 1px solid #CBD5E1 !important;
         border-radius: 6px !important;
-        padding: 2.8mm 3.2mm !important;
+        padding: 2mm 2.5mm !important;
         background: #FFFFFF !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
         display: flex !important;
         flex-direction: column !important;
         justify-content: space-between !important;
-        min-height: 48mm !important;
-        max-height: 50mm !important;
+        min-height: 44mm !important;
+        max-height: 48mm !important;
         box-sizing: border-box !important;
       }
       .print-room-card.is-khali {
@@ -1611,34 +1647,35 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
         background: #F0FDF4 !important;
       }
       .print-room-card.is-busy {
-        border: 1px solid #FECACA !important;
+        border: 1.5px solid #FECACA !important;
+        background: #FFFFFF !important;
       }
     </style>
 
     <div class="a4-page-box-container">
       
       <!-- Minimalist Clean Top Header -->
-      <div style="border-bottom:1.5px solid #0F172A;padding-bottom:3.5mm;margin-bottom:3.5mm;display:flex;align-items:center;justify-content:space-between;">
+      <div style="border-bottom:1.5px solid #0F172A;padding-bottom:2.5mm;margin-bottom:2.5mm;display:flex;align-items:center;justify-content:space-between;">
         <div>
-          <div style="font-size:13px;font-weight:900;color:#0F172A;letter-spacing:0.3px;text-transform:uppercase;">
-            THE UNIQUE HAVEN HOMES &bull; ROOM STATUS
+          <div style="font-size:12.5px;font-weight:900;color:#0F172A;letter-spacing:0.3px;text-transform:uppercase;">
+            THE UNIQUE HAVEN HOMES &bull; CARETAKER DESK SHEET
           </div>
-          <div style="font-size:9.5px;color:#64748B;margin-top:1px;">
-            Daily Front Desk Occupancy &bull; <strong>${dateFormatted}</strong>
+          <div style="font-size:9px;color:#64748B;margin-top:1px;">
+            Daily Room Status & Occupancy &bull; <strong>${dateFormatted}</strong>
           </div>
         </div>
 
-        <div style="text-align:right;display:flex;align-items:center;gap:8px;">
-          <span style="font-size:9px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F1F5F9;border:1px solid #CBD5E1;">
+        <div style="text-align:right;display:flex;align-items:center;gap:6px;">
+          <span style="font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:#F1F5F9;border:1px solid #CBD5E1;">
             All: 20
           </span>
-          <span style="font-size:9px;font-weight:800;padding:2px 7px;border-radius:4px;background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;">
+          <span style="font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;">
             Busy: ${bookedCount}
           </span>
-          <span style="font-size:9px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F0FDF4;color:#15803D;border:1px solid #86EFAC;">
+          <span style="font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:#F0FDF4;color:#15803D;border:1px solid #86EFAC;">
             Available: ${vacantCount}
           </span>
-          <span style="font-size:9px;font-weight:900;padding:2px 7px;border-radius:4px;background:${totalPending > 0 ? '#FEF2F2' : '#F0FDF4'};color:${totalPending > 0 ? '#B91C1C' : '#15803D'};border:1px solid ${totalPending > 0 ? '#FECACA' : '#86EFAC'};">
+          <span style="font-size:8.5px;font-weight:900;padding:2px 6px;border-radius:4px;background:${totalPending > 0 ? '#FEF2F2' : '#F0FDF4'};color:${totalPending > 0 ? '#B91C1C' : '#15803D'};border:1px solid ${totalPending > 0 ? '#FECACA' : '#86EFAC'};">
             ${totalPending > 0 ? `⚠️ Dues: ₹${totalPending.toLocaleString('en-IN')}` : `Dues: ₹0`}
           </span>
         </div>
@@ -1657,35 +1694,57 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
             <div class="print-room-card ${cardClass}">
               
               <div>
-                <div style="font-weight:900;font-size:10px;color:#0F172A;line-height:1.2;">
-                  ${escapeHtml(it.flatName)}
-                </div>
-                <div style="font-size:8px;color:#64748B;margin-top:1px;">
-                  Unit ${escapeHtml(it.unitNo || '-')} &bull; ₹${it.rentPerNight.toLocaleString('en-IN')}/night ${it.guestCount && !isKhali ? `&bull; ${it.totalGuest} G` : ''}
-                </div>
-
-                <div style="margin-top:2mm;">
-                  <span style="font-size:8px;font-weight:900;padding:1.5px 5px;border-radius:8px;display:inline-block;background:${isKhali ? '#DCFCE7' : (isBlocked ? '#F1F5F9' : '#FEF2F2')};color:${isKhali ? '#15803D' : (isBlocked ? '#475569' : '#DC2626')};border:1px solid ${isKhali ? '#86EFAC' : (isBlocked ? '#CBD5E1' : '#FECACA')};">
-                    ${isKhali ? '✅ Available' : (isBlocked ? '⚠️ Busy (Blocked)' : `⚠️ Busy (${escapeHtml(it.guestName)})`)}
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px;">
+                  <div>
+                    <div style="font-weight:900;font-size:9.5px;color:#0F172A;line-height:1.15;">
+                      ${escapeHtml(it.shortFlatName)}
+                    </div>
+                    <div style="font-size:7px;color:#64748B;margin-top:0.5px;">
+                      Unit ${escapeHtml(it.unitNo || '-')}
+                    </div>
+                  </div>
+                  <span style="font-size:7px;font-weight:900;padding:1px 4px;border-radius:4px;background:${isKhali ? '#DCFCE7' : (isBlocked ? '#F1F5F9' : '#FEF2F2')};color:${isKhali ? '#15803D' : (isBlocked ? '#475569' : '#DC2626')};border:0.5px solid ${isKhali ? '#86EFAC' : (isBlocked ? '#CBD5E1' : '#FECACA')};white-space:nowrap;">
+                    ${isKhali ? 'AVAILABLE' : (isBlocked ? 'BLOCKED' : 'BOOKED')}
                   </span>
                 </div>
               </div>
 
               ${isBusy ? `
-                <div style="margin-top:2mm;padding-top:1.5mm;border-top:1px dashed #CBD5E1;font-size:8px;line-height:1.35;color:#1E293B;">
-                  <div>📞 <strong>${escapeHtml(it.mobile)}</strong></div>
-                  <div>₹${it.totalAmt.toLocaleString('en-IN')} (Paid: ₹${it.paidAmt.toLocaleString('en-IN')})</div>
-                  <div style="margin-top:1.5px;padding:1px 4px;border-radius:3px;font-weight:900;font-size:8px;text-align:center;background:${hasPending ? '#FEF2F2' : '#F0FDF4'};color:${hasPending ? '#B91C1C' : '#15803D'};border:1px solid ${hasPending ? '#FECACA' : '#86EFAC'};">
-                    ${hasPending ? `⚠️ Due: ₹${it.pendingAmt.toLocaleString('en-IN')}` : `Paid in Full`}
+                <div style="margin-top:1.5mm;padding-top:1mm;border-top:1px dashed #CBD5E1;font-size:7.5px;line-height:1.35;color:#1E293B;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="color:#64748B;">Guest:</span>
+                    <strong style="color:#0F172A;text-align:right;max-width:28mm;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(it.guestName)}</strong>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="color:#64748B;">Mobile:</span>
+                    <strong style="color:#0284C7;">${escapeHtml(it.mobile)}</strong>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="color:#64748B;">Total Guest:</span>
+                    <strong>${it.totalGuest} ${it.totalGuest === 1 ? 'Guest' : 'Guests'}</strong>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:0.5mm;padding-top:0.5mm;border-top:0.5px dashed #E2E8F0;">
+                    <span style="color:#64748B;">Total Amt:</span>
+                    <strong>₹${it.totalAmt.toLocaleString('en-IN')}</strong>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="color:#64748B;">Paid Amt:</span>
+                    <strong style="color:#15803D;">₹${it.paidAmt.toLocaleString('en-IN')}</strong>
+                  </div>
+                  <div style="margin-top:1mm;padding:1px 3px;border-radius:3px;font-weight:900;font-size:7.5px;display:flex;justify-content:space-between;align-items:center;background:${hasPending ? '#FEF2F2' : '#F0FDF4'};color:${hasPending ? '#B91C1C' : '#15803D'};border:0.5px solid ${hasPending ? '#FECACA' : '#86EFAC'};">
+                    <span>${hasPending ? 'Pending:' : 'Paid:'}</span>
+                    <span>₹${it.pendingAmt.toLocaleString('en-IN')} ${hasPending ? '(DUE)' : '(PAID)'}</span>
                   </div>
                 </div>
               ` : (isKhali ? `
-                <div style="margin-top:2mm;font-size:8px;color:#15803D;font-weight:800;">
-                  🟢 Ready for Check-in
+                <div style="margin-top:2mm;padding:2.5mm 1mm;background:#F0FDF4;border:1px dashed #86EFAC;border-radius:4px;text-align:center;">
+                  <div style="font-size:8px;color:#15803D;font-weight:900;">🟢 FLAT KHALI HAI</div>
+                  <div style="font-size:6.5px;color:#166534;margin-top:1px;">Ready for Check-in</div>
                 </div>
               ` : `
-                <div style="margin-top:2mm;font-size:8px;color:#64748B;font-weight:800;">
-                  🔒 Slot Blocked
+                <div style="margin-top:2mm;padding:2.5mm 1mm;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:4px;text-align:center;">
+                  <div style="font-size:8px;color:#475569;font-weight:900;">🔒 SLOT BLOCKED</div>
+                  <div style="font-size:6.5px;color:#64748B;margin-top:1px;">Hold / Maintenance</div>
                 </div>
               `)}
 
