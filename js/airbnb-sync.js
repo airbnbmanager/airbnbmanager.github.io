@@ -481,11 +481,20 @@
 
         const nights = parseInt(r['Nights'] || '1', 10) || 1;
         const { checkIn, checkOut } = parseDatePair(sDate, eDate, nights);
+        const bookingDate = parseDate(r['Booking date'] || r['Booking Date']);
+
+        const rawPhone = (r['Contact'] || r['Phone'] || r['Guest Phone'] || '').trim();
+        const cleanPhone = rawPhone && rawPhone.length >= 7 ? rawPhone.replace(/\s+/g, ' ') : null;
+
+        const adults = parseInt(r['Adults'] || r['# of adults'] || '1', 10) || 1;
+        const children = parseInt(r['Children'] || r['# of children'] || '0', 10) || 0;
+        const totalGuests = Math.max(adults + children, 1);
 
         const gross = parseFloat((r['Gross earnings'] || r['Gross Earnings'] || '0').replace(/,/g, '')) || 0;
         const resAmount = parseFloat((r['Amount'] || '0').replace(/,/g, '')) || 0;
         const paidOutCol = parseFloat((r['Paid out'] || r['Paid Out'] || '0').replace(/,/g, '')) || 0;
         const hostFeeCol = parseFloat((r['Host Fee'] || r['Host fee'] || r['Service Fee'] || r['Service fee'] || '0').replace(/,/g, '')) || 0;
+        const cleaningFeeCol = parseFloat((r['Cleaning fee'] || r['Cleaning Fee'] || '0').replace(/,/g, '')) || 0;
         const calculatedHostFee = Math.abs(hostFeeCol) > 0 ? Math.abs(hostFeeCol) : (gross > resAmount ? Math.round((gross - resAmount) * 100) / 100 : 0);
 
         // Net host payout ("You Earn"): Exact algebraic sum of all line items for this confirmation code
@@ -503,16 +512,18 @@
           reservationsByCode[code] = {
             confirmation_code: code,
             guest_name: guest || 'Airbnb Guest',
-            phone: null,
+            phone: cleanPhone,
             check_in: checkIn,
             check_out: checkOut,
+            booking_date: bookingDate,
             nights: nights,
-            guests: 1,
+            guests: totalGuests,
             matched_room_id: matchedRoomId,
             listing_name: listing,
             gross: gross > 0 ? gross : (resAmount + calculatedHostFee),
             amount: gross > 0 ? gross : resAmount,
             host_fee: calculatedHostFee,
+            cleaning_fee: cleaningFeeCol,
             tax_withheld: agg.taxWithheld,
             host_remitted_tax: agg.hostRemittedTax,
             you_earn: Math.round(finalYouEarn * 100) / 100,
@@ -645,7 +656,14 @@
             notes: 'CSV Auto-Enriched: Exact Net Payout'
           };
           if (r.gross) updates.gross_amount = r.gross;
-          if (r.host_fee) updates.platform_fee = r.host_fee;
+          if (r.host_fee) {
+            updates.platform_fee = r.host_fee;
+            updates.airbnb_service_fee = r.host_fee;
+          }
+          if (r.cleaning_fee) updates.airbnb_cleaning_fee = r.cleaning_fee;
+          if (r.booking_date) updates.airbnb_booking_date = r.booking_date;
+          if (r.tax_withheld) updates.airbnb_tax_withheld = r.tax_withheld;
+          if (r.you_earn > 0) updates.airbnb_net_payout = r.you_earn;
 
           await sb.from('guest_register').update(updates).eq('booking_id', matchedDb.booking_id);
           Object.assign(matchedDb, updates);
@@ -1020,9 +1038,16 @@
         total_amount: r.you_earn,
         per_day_rate: r.nights > 0 ? Math.round((r.you_earn / r.nights) * 100) / 100 : r.you_earn,
         gross_amount: r.gross || r.amount,
+        platform_fee: r.host_fee || 0,
+        airbnb_booking_date: r.booking_date || null,
+        airbnb_cleaning_fee: r.cleaning_fee || 0,
+        airbnb_service_fee: r.host_fee || 0,
+        airbnb_tax_withheld: r.tax_withheld || 0,
+        airbnb_net_payout: r.you_earn || 0,
         payment_status: 'Paid',
         booking_mode: 'Online-Airbnb',
         airbnb_confirmation_code: code,
+        guests: r.guests || 1,
         notes: `CSV Enriched: Details & Paid Status Updated`
       }).eq('booking_id', bookingId);
 
@@ -1046,7 +1071,13 @@
         checkout_confirmed: true,
         total_amount: r.you_earn,
         per_day_rate: r.nights > 0 ? Math.round((r.you_earn / r.nights) * 100) / 100 : r.you_earn,
-        gross_amount: r.amount,
+        gross_amount: r.gross || r.amount,
+        platform_fee: r.host_fee || 0,
+        airbnb_booking_date: r.booking_date || null,
+        airbnb_cleaning_fee: r.cleaning_fee || 0,
+        airbnb_service_fee: r.host_fee || 0,
+        airbnb_tax_withheld: r.tax_withheld || 0,
+        airbnb_net_payout: r.you_earn || 0,
         booking_mode: 'Online-Airbnb',
         payment_status: 'Paid',
         verification_status: 'verified',
@@ -1337,9 +1368,16 @@
           total_amount: r.you_earn,
           per_day_rate: r.nights > 0 ? Math.round((r.you_earn / r.nights) * 100) / 100 : r.you_earn,
           gross_amount: r.gross || r.amount,
+          platform_fee: r.host_fee || 0,
+          airbnb_booking_date: r.booking_date || null,
+          airbnb_cleaning_fee: r.cleaning_fee || 0,
+          airbnb_service_fee: r.host_fee || 0,
+          airbnb_tax_withheld: r.tax_withheld || 0,
+          airbnb_net_payout: r.you_earn || 0,
           payment_status: 'Paid',
           booking_mode: 'Online-Airbnb',
           airbnb_confirmation_code: r.confirmation_code,
+          guests: r.guests || 1,
           notes: `CSV Enriched: Details & Paid Status Updated`
         }).eq('booking_id', bookingId);
         opError = error;
@@ -1358,7 +1396,13 @@
           checkout_confirmed: true,
           total_amount: r.you_earn,
           per_day_rate: r.nights > 0 ? Math.round((r.you_earn / r.nights) * 100) / 100 : r.you_earn,
-          gross_amount: r.amount,
+          gross_amount: r.gross || r.amount,
+          platform_fee: r.host_fee || 0,
+          airbnb_booking_date: r.booking_date || null,
+          airbnb_cleaning_fee: r.cleaning_fee || 0,
+          airbnb_service_fee: r.host_fee || 0,
+          airbnb_tax_withheld: r.tax_withheld || 0,
+          airbnb_net_payout: r.you_earn || 0,
           booking_mode: 'Online-Airbnb',
           payment_status: 'Paid',
           verification_status: 'verified',
