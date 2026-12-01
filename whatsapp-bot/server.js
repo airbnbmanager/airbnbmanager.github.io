@@ -1648,7 +1648,7 @@ function fmtShortDate(dt) {
   const parts = String(dt).slice(0, 10).split('-');
   if (parts.length !== 3) return dt;
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1] || parts[1]}`;
+  return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1] || parts[1]} ${parts[0]}`;
 }
 
 function loadDailyLedger() {
@@ -1764,7 +1764,7 @@ async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm' }
   try {
     const [todayActiveRaw, monthBksRaw, roomsRaw, groupData] = await Promise.all([
       fetchSupabaseJson(`guest_register?select=*&check_in=lte.${today}&check_out=gt.${today}`),
-      fetchSupabaseJson(`guest_register?select=booking_id,room_id,check_in,check_out,is_cancelled,verification_status,payment_status,is_review_booking,guest_name,booking_mode&check_in=gte.${ist.monthStart}&check_in=lt.${ist.monthEndExclusive}`),
+      fetchSupabaseJson(`guest_register?select=booking_id,room_id,check_in,check_out,is_cancelled,verification_status,payment_status,is_review_booking,show_to_investor,guest_name,booking_mode&check_in=gte.${ist.monthStart}&check_in=lt.${ist.monthEndExclusive}`),
       fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone,map_link,whatsapp_group_name`),
       sock.groupFetchAllParticipating().catch(() => ({}))
     ]);
@@ -1774,7 +1774,7 @@ async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm' }
     const joinedGroupIds = new Set(Object.keys(groupData || {}));
 
     const activeToday = (todayActiveRaw || []).filter(isValidDispatchBooking);
-    const monthValid = (monthBksRaw || []).filter(isValidDispatchBooking);
+    const monthValid = (monthBksRaw || []).filter(b => isValidDispatchBooking(b) && b.show_to_investor !== false);
 
     // Build monthly totals per room for owner-investor transparency
     const monthlyStatsByRoom = {};
@@ -1856,6 +1856,10 @@ _The Unique Haven Homes_`;
     const sendInvestorsEnabled = force || cfg.send_investor_booking !== false;
     if (sendInvestorsEnabled) {
       for (const b of activeToday) {
+        if (b.show_to_investor === false) {
+          summary.investorsSkipped++;
+          continue;
+        }
         const room = roomMap[b.room_id] || {};
         const targetGroup = resolveBotInvestorGroup(room, b.room_id, cfg);
         if (!targetGroup || !joinedGroupIds.has(targetGroup)) {
@@ -1870,6 +1874,7 @@ _The Unique Haven Homes_`;
 
         const propName = room.nickname || room.property_name || b.room_id || 'Property';
         const unitLabel = room.unit_no ? ` (${room.unit_no})` : '';
+        const guestName = (b.guest_name || 'Guest').trim();
         const nights = (b.check_in && b.check_out)
           ? Math.max(1, Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000))
           : 1;
@@ -1877,10 +1882,12 @@ _The Unique Haven Homes_`;
         const stats = monthlyStatsByRoom[b.room_id] || { count: 1, nights };
 
         const invMsg =
-`📌 *Property Booked Today (${ist.dayLabel})*
+`📌 *Booking Update (${ist.dayLabel})*
 🏠 *Property:* ${propName}${unitLabel}
-📅 *Stay:* ${fmtShortDate(b.check_in)} → ${fmtShortDate(b.check_out)} (${nights}N)
-💰 *Amount:* ₹${amt}
+👤 *Guest Name:* ${guestName}
+📅 *Check-in Date:* ${fmtShortDate(b.check_in)}
+📅 *Check-out Date:* ${fmtShortDate(b.check_out)} (${nights}N)
+💰 *Total Booking Amount:* ₹${amt}
 📊 *Total Bookings (${ist.monthLabel}):* ${stats.count} Bookings (${stats.nights} Nights)
 
 _The Unique Haven Homes_`;

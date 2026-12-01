@@ -95,7 +95,7 @@
   <script src="js/maintenance.js?v=492"></script>
   <script src="js/investors.js?v=503"></script>
   <script src="js/sop.js?v=492"></script>
-  <script src="js/whatsapp.js?v=492"></script>
+  <script src="js/whatsapp.js?v=550"></script>
   <script src="js/reconciliation.js?v=492"></script>
 
   <script src="js/airbnb-sync.js?v=492"></script>
@@ -109,7 +109,7 @@
   <script src="js/my-ledger.js?v=492"></script>
   <script src="js/employee-ledger.js?v=492"></script>
   <script src="js/analytics.js?v=492"></script>
-  <script src="js/whatsapp-hub.js?v=546"></script>
+  <script src="js/whatsapp-hub.js?v=550"></script>
   <script src="js/showcase-admin.js?v=490"></script>
   <script src="js/property-sync-engine.js?v=539"></script>
   <script src="js/review-followup.js?v=490"></script>
@@ -123,7 +123,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=549').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=550').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

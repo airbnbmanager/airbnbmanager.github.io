@@ -698,7 +698,7 @@
     if (!b) return;
     const bidStr = String(b.booking_id || '');
     const gnameStr = String(b.guest_name || '');
-    if (bidStr.startsWith('BLK_') || b.booking_mode === 'Offline-Blocked' || /blocked/i.test(gnameStr) || gnameStr.includes('🔒') || b.is_cancelled || b.verification_status === 'rejected' || b.is_review_booking) {
+    if (bidStr.startsWith('BLK_') || b.booking_mode === 'Offline-Blocked' || /blocked/i.test(gnameStr) || gnameStr.includes('🔒') || b.is_cancelled || b.verification_status === 'rejected' || b.is_review_booking || b.show_to_investor === false) {
       return;
     }
     if (b.booking_id && window._dispatchedInvestorAlerts.has(b.booking_id)) {
@@ -839,14 +839,17 @@
       }
     } catch (e) {}
 
+    const guestName = (b.guest_name || 'Guest').trim();
     const text =
 `📌 *Booking Update — Property Booked*
 
 🏠 *Property:* ${propDisplay}
+👤 *Guest Name:* ${guestName}
+📅 *Check-in Date:* ${ciDate} (${ciTime})
+📅 *Check-out Date:* ${coDate} (${coTime})
+🌙 *Nights:* ${nights}
+💰 *Total Booking Amount:* ₹${tot.toLocaleString('en-IN')}${monthTotalLine}
 🔖 *Mode:* ${bookingMode}
-📅 *Check-in:* ${ciDate}, ${ciTime}
-📅 *Check-out:* ${coDate}, ${coTime}
-🌙 *Nights:* ${nights} | 💰 *Amount:* ₹${tot.toLocaleString('en-IN')}${monthTotalLine}
 
 _The Unique Haven Homes_`;
 
@@ -3806,9 +3809,10 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
         const n = (b.check_in && b.check_out && window.calcNights) ? calcNights(b.check_in, b.check_out) : 1;
         const ci = b.check_in;
         const co = b.check_out;
+        const guest = (b.guest_name || 'Guest').trim();
         const mode = b.booking_mode || 'Offline (Direct)';
         const amt = Number(b.total_amount || 0).toLocaleString('en-IN');
-        return `${i + 1}. 📅 *${ci}* to *${co}* (${n}N)\n   • Booking: ${mode}\n   • Amount: ₹${amt}`;
+        return `${i + 1}. 👤 *Guest Name:* ${guest}\n   📅 *Check-in Date:* ${ci}\n   📅 *Check-out Date:* ${co} (${n}N)\n   💰 *Total Booking Amount:* ₹${amt} (${mode})`;
       }).join('\n\n');
 
       return `Booking Update — Investor Statement

@@ -449,12 +449,13 @@ Save our number — we'd love to host you again.
 function tplInvestorAlert(d) {
   return `*Booking Update*
 
-Property: ${d.propertyName} (${d.flat})
-Booking: ${d.isAirbnb ? 'Online (Airbnb)' : 'Offline (Direct)'}
-Check-in: ${fmtDate(d.checkIn)}, ${d.checkInTime}
-Check-out: ${fmtDate(d.checkOut)}, ${d.checkOutTime}
-Nights: ${d.nights}
-Amount: ₹${d.total.toLocaleString('en-IN')}
+🏠 *Property:* ${d.propertyName} (${d.flat})
+👤 *Guest Name:* ${d.guestName || 'Guest'}
+📅 *Check-in Date:* ${fmtDate(d.checkIn)}, ${d.checkInTime}
+📅 *Check-out Date:* ${fmtDate(d.checkOut)}, ${d.checkOutTime}
+🌙 *Nights:* ${d.nights}
+💰 *Total Booking Amount:* ₹${d.total.toLocaleString('en-IN')}
+🔖 *Booking Mode:* ${d.isAirbnb ? 'Online (Airbnb)' : 'Offline (Direct)'}
 
 — Team ${BRAND_NAME}`;
 }
