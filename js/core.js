@@ -6379,8 +6379,14 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
   let extractedStyles = '';
   const styleMatches = cleanHtml.match(/<style[^>]*>[\s\S]*?<\/style>/gi);
   if (styleMatches) {
-    extractedStyles = styleMatches.join('\n');
+    extractedStyles = styleMatches
+      .join('\n')
+      .replace(/@page\s*\{[^}]*\}/gi, '');
   }
+  const pageSizeRule = options.orientation === 'landscape'
+    ? 'A4 landscape'
+    : (options.orientation === 'portrait' ? 'A4 portrait' : 'auto');
+  const bodyPrintPadding = options.compactPage ? '4mm 5mm' : '8mm 10mm';
 
   const bodyMatch = cleanHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
   if (bodyMatch) {
@@ -6790,7 +6796,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
         <title>${escapeHtml(cleanTitle)}</title>
         <style>
           @page {
-            size: auto;
+            size: ${pageSizeRule};
             margin: 0 !important; /* Zero margin suppresses about:blank URL footer in Chrome/Edge/Safari */
           }
           * {
@@ -6807,16 +6813,16 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
             width: 100% !important;
           }
           body {
-            padding: 8mm 10mm !important; /* Safe printable padding inside page */
+            padding: ${bodyPrintPadding} !important; /* Safe printable padding inside page */
           }
           @media print {
             @page {
-              size: auto;
+              size: ${pageSizeRule};
               margin: 0 !important;
             }
             html, body {
               margin: 0 !important;
-              padding: 8mm 10mm !important;
+              padding: ${bodyPrintPadding} !important;
             }
             .no-print {
               display: none !important;

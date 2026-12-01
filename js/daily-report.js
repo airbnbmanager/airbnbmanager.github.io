@@ -1498,10 +1498,15 @@ function renderCaretakerDeskModalUI(repDate) {
             🔄 Clear Cache & Sync
           </button>
 
-          <!-- Print A4 Button -->
-          <button onclick="printCaretakerDeskSheet('portrait')" class="btn-sm" style="background:linear-gradient(135deg, #0F172A 0%, #1E293B 100%);color:#FFF;border:none;padding:7px 15px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(15,23,42,0.25);" title="Print clean single-page A4 boxes">
-            🖨️ Print 1-Page A4 (Boxes)
-          </button>
+          <!-- Print A4 Buttons: Vertical (Portrait) & Horizontal (Landscape) -->
+          <div style="display:inline-flex;align-items:center;gap:6px;">
+            <button onclick="printCaretakerDeskSheet('portrait')" class="btn-sm" style="background:linear-gradient(135deg, #0F172A 0%, #1E293B 100%);color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(15,23,42,0.25);" title="Print 1-Page Vertical (Portrait 4x5)">
+              🖨️ Print Vertical
+            </button>
+            <button onclick="printCaretakerDeskSheet('landscape')" class="btn-sm" style="background:linear-gradient(135deg, #1E40AF 0%, #1D4ED8 100%);color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(29,78,216,0.25);" title="Print 1-Page Horizontal (Landscape 5x4)">
+              🖨️ Print Horizontal
+            </button>
+          </div>
           
           <button onclick="copyCaretakerDeskWhatsApp('${repDate}')" id="caretakerWaCopyBtn" class="btn-sm" style="background:#25D366;color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" title="Copy summary for WhatsApp Caretakers group">
             📋 Copy WA
@@ -1680,18 +1685,27 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
     blockedCount
   } = computeCaretakerDeskItems();
 
+  const isLand = orientation === 'landscape';
+  const cols = isLand ? 5 : 4;
+  const rows = Math.max(1, Math.ceil((items.length || 20) / cols));
+  // Full A4 printable height (minus 4mm top+bottom body padding in compactPage):
+  // Portrait: 297mm - 10mm = 287mm -> 282mm safe container
+  // Landscape: 210mm - 10mm = 200mm -> 196mm safe container
+  const sheetHeight = isLand ? '196mm' : '283mm';
+  const titleFont = isLand ? '10.5px' : '10px';
+  const unitFont = isLand ? '7.5px' : '7.2px';
+  const badgeFont = isLand ? '7.2px' : '7px';
+  const detailFont = isLand ? '8.5px' : '8.2px';
+  const detailLine = isLand ? '1.38' : '1.42';
+
   const dObj = new Date(repDate);
   const dateFormatted = dObj.toLocaleDateString('en-IN', {
     weekday: 'short', day: '2-digit', month: 'short', year: 'numeric'
   });
 
-  // Exactly 4 columns x 5 rows = 20 uniform boxes on 1 single A4 sheet!
+  // Portrait: 4x5 grid | Landscape: 5x4 grid — stretches evenly across 1 full A4 sheet!
   return `
     <style>
-      @page {
-        size: A4 ${orientation};
-        margin: 5mm 6mm !important;
-      }
       * {
         box-sizing: border-box !important;
         -webkit-print-color-adjust: exact !important;
@@ -1704,42 +1718,46 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
         background: #FFFFFF !important;
         color: #0F172A !important;
         width: 100% !important;
-        height: 100% !important;
       }
       .a4-page-box-container {
         width: 100% !important;
-        max-width: 100% !important;
+        height: ${sheetHeight} !important;
         margin: 0 auto !important;
         padding: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
       }
       .box-grid-a4 {
+        flex: 1 1 auto !important;
         display: grid !important;
-        grid-template-columns: repeat(4, 1fr) !important;
-        gap: 2.5mm !important;
+        grid-template-columns: repeat(${cols}, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(${rows}, minmax(0, 1fr)) !important;
+        gap: 2.2mm !important;
         width: 100% !important;
+        height: 100% !important;
       }
       .print-room-card {
-        border: 1px solid #CBD5E1 !important;
+        border: 1.4px solid #CBD5E1 !important;
         border-radius: 6px !important;
-        padding: 2mm 2.5mm !important;
+        padding: 2mm 2.3mm !important;
         background: #FFFFFF !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
         display: flex !important;
         flex-direction: column !important;
-        justify-content: space-between !important;
-        min-height: 44mm !important;
-        max-height: 48mm !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
         box-sizing: border-box !important;
       }
       .print-room-card.is-khali {
-        border: 1.5px solid #16A34A !important;
+        border: 1.8px solid #16A34A !important;
         background: #F0FDF4 !important;
       }
       .print-room-card.is-busy {
-        border: 1.5px solid #FECACA !important;
+        border: 1.5px solid #F87171 !important;
         background: #FFFFFF !important;
       }
     </style>
@@ -1747,34 +1765,34 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
     <div class="a4-page-box-container">
       
       <!-- Minimalist Clean Top Header -->
-      <div style="border-bottom:1.5px solid #0F172A;padding-bottom:2.5mm;margin-bottom:2.5mm;display:flex;align-items:center;justify-content:space-between;">
+      <div style="border-bottom:1.8px solid #0F172A;padding-bottom:2mm;margin-bottom:2.2mm;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
         <div>
-          <div style="font-size:12.5px;font-weight:900;color:#0F172A;letter-spacing:0.3px;text-transform:uppercase;">
+          <div style="font-size:13px;font-weight:900;color:#0F172A;letter-spacing:0.3px;text-transform:uppercase;">
             THE UNIQUE HAVEN HOMES &bull; CARETAKER DESK SHEET
           </div>
-          <div style="font-size:9px;color:#64748B;margin-top:1px;">
-            Daily Room Status & Occupancy &bull; <strong>${dateFormatted}</strong>
+          <div style="font-size:9.5px;color:#475569;margin-top:0.5mm;">
+            Daily Room Status &amp; Occupancy (${isLand ? 'Landscape' : 'Portrait'}) &bull; <strong>${dateFormatted}</strong>
           </div>
         </div>
 
-        <div style="text-align:right;display:flex;align-items:center;gap:6px;">
-          <span style="font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:#F1F5F9;border:1px solid #CBD5E1;">
+        <div style="text-align:right;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+          <span style="font-size:9px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F1F5F9;border:1px solid #CBD5E1;">
             All: ${items.length}
           </span>
-          <span style="font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;">
+          <span style="font-size:9px;font-weight:800;padding:2px 7px;border-radius:4px;background:#FEF2F2;color:#DC2626;border:1px solid #F87171;">
             Busy: ${bookedCount}
           </span>
-          <span style="font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:#F0FDF4;color:#15803D;border:1px solid #86EFAC;">
+          <span style="font-size:9px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F0FDF4;color:#15803D;border:1px solid #16A34A;">
             Available: ${vacantCount}
           </span>
-          ${blockedCount > 0 ? `<span style="font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">Blocked: ${blockedCount}</span>` : ''}
-          <span style="font-size:8.5px;font-weight:900;padding:2px 6px;border-radius:4px;background:${totalPending > 0 ? '#FEF2F2' : '#F0FDF4'};color:${totalPending > 0 ? '#B91C1C' : '#15803D'};border:1px solid ${totalPending > 0 ? '#FECACA' : '#86EFAC'};">
+          ${blockedCount > 0 ? `<span style="font-size:9px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">Blocked: ${blockedCount}</span>` : ''}
+          <span style="font-size:9px;font-weight:900;padding:2px 7px;border-radius:4px;background:${totalPending > 0 ? '#FEF2F2' : '#F0FDF4'};color:${totalPending > 0 ? '#B91C1C' : '#15803D'};border:1.2px solid ${totalPending > 0 ? '#DC2626' : '#16A34A'};">
             ${totalPending > 0 ? `⚠️ Dues: ₹${totalPending.toLocaleString('en-IN')}` : `Dues: ₹0`}
           </span>
         </div>
       </div>
 
-      <!-- 4 Columns x 5 Rows Grid (Exactly 20 Uniform Boxes) -->
+      <!-- Uniform Edge-to-Edge Boxes Grid -->
       <div class="box-grid-a4">
         ${items.map(it => {
           const isKhali = it.isVacant;
@@ -1786,37 +1804,37 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
           return `
             <div class="print-room-card ${cardClass}">
               
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px;">
-                  <div>
-                    <div style="font-weight:900;font-size:9.5px;color:#0F172A;line-height:1.15;">
+              <div style="flex-shrink:0;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:3px;">
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-weight:900;font-size:${titleFont};color:#0F172A;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                       ${escapeHtml(it.shortFlatName)}
                     </div>
-                    <div style="font-size:7px;color:#64748B;margin-top:0.5px;">
+                    <div style="font-size:${unitFont};color:#64748B;margin-top:0.4mm;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                       Unit ${escapeHtml(it.unitNo || '-')}
                     </div>
                   </div>
-                  <span style="font-size:7px;font-weight:900;padding:1px 4px;border-radius:4px;background:${isKhali ? '#DCFCE7' : (isBlocked ? '#F1F5F9' : '#FEF2F2')};color:${isKhali ? '#15803D' : (isBlocked ? '#475569' : '#DC2626')};border:0.5px solid ${isKhali ? '#86EFAC' : (isBlocked ? '#CBD5E1' : '#FECACA')};white-space:nowrap;">
+                  <span style="font-size:${badgeFont};font-weight:900;padding:1.5px 4.5px;border-radius:4px;background:${isKhali ? '#DCFCE7' : (isBlocked ? '#F1F5F9' : '#FEF2F2')};color:${isKhali ? '#15803D' : (isBlocked ? '#475569' : '#DC2626')};border:0.8px solid ${isKhali ? '#16A34A' : (isBlocked ? '#94A3B8' : '#F87171')};white-space:nowrap;flex-shrink:0;">
                     ${isKhali ? 'AVAILABLE' : (isBlocked ? 'BLOCKED' : 'BOOKED')}
                   </span>
                 </div>
               </div>
 
               ${isBusy ? `
-                <div style="margin-top:1.5mm;padding-top:1mm;border-top:1px dashed #CBD5E1;font-size:7.5px;line-height:1.35;color:#1E293B;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span style="color:#64748B;">Guest:</span>
-                    <strong style="color:#0F172A;text-align:right;max-width:28mm;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(it.guestName)}</strong>
+                <div style="flex:1;display:flex;flex-direction:column;margin-top:1.5mm;padding-top:1.2mm;border-top:1px dashed #CBD5E1;font-size:${detailFont};line-height:${detailLine};color:#1E293B;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                    <span style="color:#64748B;flex-shrink:0;">Guest:</span>
+                    <strong style="color:#0F172A;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(it.guestName)}</strong>
                   </div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span style="color:#64748B;">Mobile:</span>
-                    <strong style="color:#0284C7;">${escapeHtml(it.mobile)}</strong>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                    <span style="color:#64748B;flex-shrink:0;">Mobile:</span>
+                    <strong style="color:#0284C7;white-space:nowrap;">${escapeHtml(it.mobile)}</strong>
                   </div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span style="color:#64748B;">Total Guest:</span>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                    <span style="color:#64748B;flex-shrink:0;">Guests:</span>
                     <strong>${it.totalGuest} ${it.totalGuest === 1 ? 'Guest' : 'Guests'}</strong>
                   </div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:0.5mm;padding-top:0.5mm;border-top:0.5px dashed #E2E8F0;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1mm;padding-top:1mm;border-top:0.6px dashed #E2E8F0;">
                     <span style="color:#64748B;">Total Amt:</span>
                     <strong>₹${it.totalAmt.toLocaleString('en-IN')}</strong>
                   </div>
@@ -1824,20 +1842,20 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
                     <span style="color:#64748B;">Paid Amt:</span>
                     <strong style="color:#15803D;">₹${it.paidAmt.toLocaleString('en-IN')}</strong>
                   </div>
-                  <div style="margin-top:1mm;padding:1px 3px;border-radius:3px;font-weight:900;font-size:7.5px;display:flex;justify-content:space-between;align-items:center;background:${hasPending ? '#FEF2F2' : '#F0FDF4'};color:${hasPending ? '#B91C1C' : '#15803D'};border:0.5px solid ${hasPending ? '#FECACA' : '#86EFAC'};">
-                    <span>${hasPending ? 'Pending:' : 'Paid:'}</span>
-                    <span>₹${it.pendingAmt.toLocaleString('en-IN')} ${hasPending ? '(DUE)' : '(PAID)'}</span>
+                  <div style="margin-top:auto;padding:2px 5px;border-radius:4px;font-weight:900;font-size:${detailFont};display:flex;justify-content:space-between;align-items:center;background:${hasPending ? '#FEF2F2' : '#F0FDF4'};color:${hasPending ? '#B91C1C' : '#15803D'};border:1px solid ${hasPending ? '#F87171' : '#16A34A'};">
+                    <span>${hasPending ? 'Due:' : 'Status:'}</span>
+                    <span>₹${it.pendingAmt.toLocaleString('en-IN')} ${hasPending ? '(COLLECT)' : '(PAID)'}</span>
                   </div>
                 </div>
               ` : (isKhali ? `
-                <div style="margin-top:2mm;padding:2mm 1mm;background:#F0FDF4;border:1px dashed #86EFAC;border-radius:4px;text-align:center;">
-                  <div style="font-size:8px;color:#15803D;font-weight:900;">🟢 FLAT KHALI HAI</div>
-                  <div style="font-size:6.5px;color:#166534;margin-top:1px;">${it.cancelledGuest ? `Cancelled: ${escapeHtml(it.cancelledGuest)}` : (it.outGuestNote ? `Out today: ${escapeHtml(it.outGuestNote)}` : 'Ready for Check-in')}</div>
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;margin-top:1.5mm;padding:2mm;background:#DCFCE7;border:1.2px dashed #16A34A;border-radius:5px;text-align:center;">
+                  <div style="font-size:${isLand ? '9.5px' : '9px'};color:#15803D;font-weight:900;">🟢 FLAT KHALI HAI</div>
+                  <div style="font-size:${isLand ? '7.5px' : '7.2px'};color:#166534;margin-top:1mm;font-weight:700;">${it.cancelledGuest ? `Cancelled: ${escapeHtml(it.cancelledGuest)}` : (it.outGuestNote ? `Out today: ${escapeHtml(it.outGuestNote)}` : 'Ready for Check-in')}</div>
                 </div>
               ` : `
-                <div style="margin-top:2mm;padding:2.5mm 1mm;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:4px;text-align:center;">
-                  <div style="font-size:8px;color:#475569;font-weight:900;">🔒 SLOT BLOCKED</div>
-                  <div style="font-size:6.5px;color:#64748B;margin-top:1px;">Hold / Maintenance</div>
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;margin-top:1.5mm;padding:2mm;background:#F8FAFC;border:1.2px dashed #94A3B8;border-radius:5px;text-align:center;">
+                  <div style="font-size:${isLand ? '9.5px' : '9px'};color:#475569;font-weight:900;">🔒 SLOT BLOCKED</div>
+                  <div style="font-size:${isLand ? '7.5px' : '7.2px'};color:#64748B;margin-top:1mm;">Hold / Maintenance</div>
                 </div>
               `)}
 
@@ -1855,8 +1873,8 @@ function printCaretakerDeskSheet(orientation = 'portrait') {
   const cache = window._caretakerDeskCache;
   const repDate = cache?.repDate || new Date().toISOString().slice(0, 10);
   const html = generateCaretakerDeskSheetHTML(repDate, orientation);
-  const title = `TUHH_Room_Status_Boxes_${repDate}`;
-  window.printDocumentHTML(html, title, { orientation });
+  const title = `TUHH_Room_Status_${orientation === 'landscape' ? 'Horizontal' : 'Vertical'}_${repDate}`;
+  window.printDocumentHTML(html, title, { orientation, compactPage: true });
 }
 window.printCaretakerDeskSheet = printCaretakerDeskSheet;
 

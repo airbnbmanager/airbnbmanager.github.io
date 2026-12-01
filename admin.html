@@ -69,11 +69,11 @@
   <script src="config.js"></script>
 
   <!-- App Modules — order matters -->
-  <script src="js/core.js?v=545"></script>
+  <script src="js/core.js?v=547"></script>
   <script src="js/user-audit.js?v=506"></script>
   <script src="js/notifications.js?v=546"></script>
   <script src="js/dashboard.js?v=537"></script>
-  <script src="js/daily-report.js?v=545"></script>
+  <script src="js/daily-report.js?v=547"></script>
   <script src="js/reminders.js?v=492"></script>
   <script src="js/showcase-data.js?v=492"></script>
   <script src="js/calendar.js?v=500"></script>
@@ -123,7 +123,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=546').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=547').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
