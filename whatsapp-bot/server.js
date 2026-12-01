@@ -1768,9 +1768,8 @@ async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm' }
   };
 
   try {
-    const [todayActiveRaw, monthBksRaw, roomsRaw, groupData] = await Promise.all([
+    const [todayActiveRaw, roomsRaw, groupData] = await Promise.all([
       fetchSupabaseJson(`guest_register?select=*&check_in=lte.${today}&check_out=gt.${today}`),
-      fetchSupabaseJson(`guest_register?select=booking_id,room_id,check_in,check_out,is_cancelled,verification_status,payment_status,is_review_booking,show_to_investor,guest_name,booking_mode&check_in=gte.${ist.monthStart}&check_in=lt.${ist.monthEndExclusive}`),
       fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone,map_link,whatsapp_group_name`),
       sock.groupFetchAllParticipating().catch(() => ({}))
     ]);
@@ -1781,19 +1780,6 @@ async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm' }
 
     const activeToday = (todayActiveRaw || []).filter(isValidDispatchBooking);
     const arrivalsToday = activeToday.filter(b => String(b.check_in || '').slice(0, 10) === today);
-    const monthValid = (monthBksRaw || []).filter(b => isValidDispatchBooking(b) && b.show_to_investor !== false);
-
-    // Build monthly totals per room for owner-investor transparency
-    const monthlyStatsByRoom = {};
-    monthValid.forEach(b => {
-      const rid = b.room_id || '';
-      if (!monthlyStatsByRoom[rid]) monthlyStatsByRoom[rid] = { count: 0, nights: 0 };
-      monthlyStatsByRoom[rid].count += 1;
-      const n = (b.check_in && b.check_out)
-        ? Math.max(1, Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000))
-        : 1;
-      monthlyStatsByRoom[rid].nights += n;
-    });
 
     // ─── PART A: 1:00 PM SHORT CHECK-IN MESSAGE (CARETAKER + MAPS) TO TODAY'S ARRIVALS ───
     const sendGuestsEnabled = force || cfg.send_daily_1pm_checkin !== false;
@@ -1885,7 +1871,6 @@ _The Unique Haven Homes_`;
           ? Math.max(1, Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000))
           : 1;
         const amt = Number(b.total_amount || 0).toLocaleString('en-IN');
-        const stats = monthlyStatsByRoom[b.room_id] || { count: 1, nights };
 
         const invMsg =
 `📌 *Booking Update (${ist.dayLabel})*
@@ -1894,7 +1879,6 @@ _The Unique Haven Homes_`;
 📅 *Check-in Date:* ${fmtShortDate(b.check_in)}
 📅 *Check-out Date:* ${fmtShortDate(b.check_out)} (${nights}N)
 💰 *Total Booking Amount:* ₹${amt}
-📊 *Total Bookings (${ist.monthLabel}):* ${stats.count} Bookings (${stats.nights} Nights)
 
 _The Unique Haven Homes_`;
 

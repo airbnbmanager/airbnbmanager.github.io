@@ -808,62 +808,16 @@
 
     const ciDate = fmtD(b.check_in);
     const coDate = fmtD(b.check_out);
-    const ciTime = b.check_in_time || '14:00';
-    const coTime = b.check_out_time || '11:00';
-
-    let bookingMode = b.booking_mode || 'Offline (Direct)';
-    if (bookingMode.toLowerCase() === 'direct' || bookingMode.toLowerCase() === 'offline') {
-      bookingMode = 'Offline (Direct)';
-    }
-
-    // Fetch current month's booking count for this property to show total bookings for trust
-    let monthTotalLine = '';
-    try {
-      if (window.sb && roomId) {
-        const refDt = b.check_in ? String(b.check_in).slice(0, 7) : new Date().toISOString().slice(0, 7);
-        const [yr, mo] = refDt.split('-').map(Number);
-        const mStart = `${yr}-${String(mo).padStart(2, '0')}-01`;
-        const nextM = mo === 12 ? 1 : mo + 1;
-        const nextY = mo === 12 ? yr + 1 : yr;
-        const mEnd = `${nextY}-${String(nextM).padStart(2, '0')}-01`;
-        const mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        const mLabel = `${mNames[(mo - 1)] || mo} ${yr}`;
-
-        const { data: mBks } = await window.sb.from('guest_register')
-          .select('booking_id, check_in, check_out, is_cancelled, verification_status, payment_status, is_review_booking, guest_name, booking_mode')
-          .eq('room_id', roomId)
-          .gte('check_in', mStart)
-          .lt('check_in', mEnd);
-
-        const validMBks = (mBks || []).filter(x =>
-          x.is_cancelled !== true &&
-          x.verification_status !== 'rejected' &&
-          !/^cancel(l)?ed$/i.test((x.payment_status || '').trim()) &&
-          !x.is_review_booking &&
-          !String(x.booking_id || '').startsWith('BLK_') &&
-          x.booking_mode !== 'Offline-Blocked' &&
-          !/blocked/i.test(x.guest_name || '')
-        );
-        const totalBksCount = validMBks.length || 1;
-        const totalNightsCount = validMBks.reduce((s, x) => {
-          const n = (x.check_in && x.check_out && window.calcNights) ? calcNights(x.check_in, x.check_out) : 1;
-          return s + Math.max(1, n);
-        }, 0) || nights;
-        monthTotalLine = `\n📊 *Total Bookings (${mLabel}):* ${totalBksCount} Bookings (${totalNightsCount} Nights)`;
-      }
-    } catch (e) {}
+    const todayLabel = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
     const guestName = (b.guest_name || 'Guest').trim();
     const text =
-`📌 *Booking Update — Property Booked*
-
+`📌 *Booking Update (${todayLabel})*
 🏠 *Property:* ${propDisplay}
 👤 *Guest Name:* ${guestName}
-📅 *Check-in Date:* ${ciDate} (${ciTime})
-📅 *Check-out Date:* ${coDate} (${coTime})
-🌙 *Nights:* ${nights}
-💰 *Total Booking Amount:* ₹${tot.toLocaleString('en-IN')}${monthTotalLine}
-🔖 *Mode:* ${bookingMode}
+📅 *Check-in Date:* ${ciDate}
+📅 *Check-out Date:* ${coDate} (${nights}N)
+💰 *Total Booking Amount:* ₹${tot.toLocaleString('en-IN')}
 
 _The Unique Haven Homes_`;
 

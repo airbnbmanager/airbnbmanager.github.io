@@ -447,17 +447,15 @@ Save our number — we'd love to host you again.
 
 // ═══ INVESTOR CHECK-IN ALERT — short, no payment breakdown ═══
 function tplInvestorAlert(d) {
-  return `*Booking Update*
-
+  const todayLabel = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  return `📌 *Booking Update (${todayLabel})*
 🏠 *Property:* ${d.propertyName} (${d.flat})
 👤 *Guest Name:* ${d.guestName || 'Guest'}
-📅 *Check-in Date:* ${fmtDate(d.checkIn)}, ${d.checkInTime}
-📅 *Check-out Date:* ${fmtDate(d.checkOut)}, ${d.checkOutTime}
-🌙 *Nights:* ${d.nights}
+📅 *Check-in Date:* ${fmtDate(d.checkIn)}
+📅 *Check-out Date:* ${fmtDate(d.checkOut)} (${d.nights}N)
 💰 *Total Booking Amount:* ₹${d.total.toLocaleString('en-IN')}
-🔖 *Booking Mode:* ${d.isAirbnb ? 'Online (Airbnb)' : 'Offline (Direct)'}
 
-— Team ${BRAND_NAME}`;
+_${BRAND_NAME}_`;
 }
 
 // ═══ SECURITY DEPOSIT RECEIPT (On Collection) ═══
