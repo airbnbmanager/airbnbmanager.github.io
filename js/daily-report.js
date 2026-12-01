@@ -628,8 +628,7 @@ async function openBlossomSkylineDailyStatusModal(targetDate) {
       sb.from('guest_register')
         .select('*')
         .lte('check_in', repDate)
-        .gte('check_out', repDate)
-        .eq('is_cancelled', false),
+        .gte('check_out', repDate),
       sb.from('payment_history')
         .select('booking_id, amount')
         .neq('verification_status', 'rejected'),
@@ -683,6 +682,21 @@ async function openBlossomSkylineDailyStatusModal(targetDate) {
   }
 }
 
+function isDeskCancelledBooking(b) {
+  if (!b) return false;
+  if (b.is_cancelled === true || b.is_cancelled === 'true') return true;
+  if (b.verification_status === 'rejected') return true;
+  if (/^cancel(l)?ed$/i.test((b.payment_status || '').trim())) return true;
+  return false;
+}
+
+function isDeskActiveBooking(b) {
+  if (!b) return false;
+  if (isDeskCancelledBooking(b)) return false;
+  if (b.is_review_booking === true) return false;
+  return true;
+}
+
 function computeBlossomUnitDetails() {
   const cache = window._blossomStatusCache;
   if (!cache) return { items: [], totalPending: 0, totalPaid: 0, pendingCount: 0, paidCount: 0, vacantCount: 0 };
@@ -702,6 +716,7 @@ function computeBlossomUnitDetails() {
     // Guests where check_in < repDate AND check_out <= repDate have ALREADY CHECKED OUT today morning/earlier,
     // so the flat is VACANT today!
     const roomBks = bks.filter(b => {
+      if (!isDeskActiveBooking(b)) return false;
       if (!u.roomIds.includes(b.room_id)) return false;
       if (b.check_in === repDate) return true;
       if (b.check_in < repDate && b.check_out > repDate) return true;
@@ -812,6 +827,7 @@ function generateBlossomStatusText(includeTags, vacantLabel, includeVillas, useR
     ];
     villaUnits.forEach(v => {
       const vbk = bks.find(b => {
+        if (!isDeskActiveBooking(b)) return false;
         if (b.room_id !== v.num) return false;
         if (b.check_in === repDate) return true;
         if (b.check_in < repDate && b.check_out > repDate) return true;
@@ -1150,8 +1166,7 @@ async function openCaretakerDeskSheetModal(targetDate) {
       sb.from('guest_register')
         .select('*')
         .lte('check_in', repDate)
-        .gte('check_out', repDate)
-        .eq('is_cancelled', false),
+        .gte('check_out', repDate),
       sb.from('payment_history')
         .select('booking_id, amount')
         .neq('verification_status', 'rejected'),
@@ -1216,9 +1231,39 @@ function getCleanShortFlatName(r) {
   return unit || r.room_id || 'Flat';
 }
 
+function matchRoomForDesk(r, b) {
+  if (b.room_id === r.room_id) return true;
+  if ((r.room_id === 'Flat 402' || r.room_id === 'GOM-402') && (b.room_id === 'Flat 402' || b.room_id === 'GOM-402')) return true;
+  if (r.unit_no && b.room_id === r.unit_no) return true;
+  return false;
+}
+
+function isBlockedSlotBooking(b) {
+  if (!b) return false;
+  const bid = String(b.booking_id || '');
+  const mode = String(b.booking_mode || '');
+  const gname = String(b.guest_name || '');
+  return bid.startsWith('BLK_') || mode === 'Offline-Blocked' || /blocked/i.test(gname) || gname.includes('🔒');
+}
+
+function calcBookingPaidAndPending(bk, paidMap) {
+  const total = Number(bk.total_amount) || 0;
+  let paid = paidMap[bk.booking_id];
+  if (paid === undefined) {
+    paid = bk.payment_status === 'Paid' ? total : 0;
+  }
+  if (bk.payment_status === 'Paid' && paid < total) {
+    paid = total;
+  } else if (bk.payment_status === 'Unpaid' && paid === 0) {
+    paid = 0;
+  }
+  const pending = Math.max(0, total - paid);
+  return { total, paid, pending };
+}
+
 function computeCaretakerDeskItems() {
   const cache = window._caretakerDeskCache;
-  if (!cache) return { items: [], totalPending: 0, totalPaid: 0, totalBookingAmt: 0, bookedCount: 0, vacantCount: 0, blockedCount: 0 };
+  if (!cache) return { items: [], totalPending: 0, totalPaid: 0, totalBookingAmt: 0, bookedCount: 0, vacantCount: 0, blockedCount: 0, cancelledCount: 0 };
 
   const { repDate, rooms, bks, paidMap, statusMap } = cache;
   const items = [];
@@ -1228,33 +1273,34 @@ function computeCaretakerDeskItems() {
   let bookedCount = 0;
   let vacantCount = 0;
   let blockedCount = 0;
+  let cancelledCount = 0;
 
   rooms.forEach((r, idx) => {
-    // Match bookings for this room (handles GOM-402 / Flat 402 aliases)
-    const roomBks = bks.filter(b => {
-      if (b.is_cancelled) return false;
-      if (b.room_id === r.room_id) return true;
-      if ((r.room_id === 'Flat 402' || r.room_id === 'GOM-402') && (b.room_id === 'Flat 402' || b.room_id === 'GOM-402')) return true;
-      if (r.unit_no && b.room_id === r.unit_no) return true;
-      return false;
-    });
+    const allRoomBks = bks.filter(b => matchRoomForDesk(r, b));
+    const roomBks = allRoomBks.filter(isDeskActiveBooking);
+    const cancelledBks = allRoomBks.filter(b =>
+      isDeskCancelledBooking(b) &&
+      !isBlockedSlotBooking(b) &&
+      (b.check_in === repDate || (b.check_in < repDate && b.check_out > repDate))
+    );
 
     const inStay = roomBks.filter(b => b.check_in === repDate || (b.check_in < repDate && b.check_out > repDate));
-    const outToday = roomBks.filter(b => b.check_in < repDate && b.check_out === repDate);
+    const outToday = roomBks.filter(b => !isBlockedSlotBooking(b) && b.check_in < repDate && b.check_out === repDate);
 
     // Prioritize actual guest bookings over 'Blocked Slot'
     inStay.sort((a, b) => {
-      const aBlocked = /blocked/i.test(a.guest_name || '');
-      const bBlocked = /blocked/i.test(b.guest_name || '');
+      const aBlocked = isBlockedSlotBooking(a);
+      const bBlocked = isBlockedSlotBooking(b);
       if (aBlocked !== bBlocked) return aBlocked ? 1 : -1;
       return (b.total_amount || 0) - (a.total_amount || 0);
     });
 
-    let activeBk = inStay[0] || outToday[0];
-    const isOutTodayOnly = !inStay[0] && !!outToday[0];
+    const activeBk = inStay[0] || null;
+    const outBk = !activeBk ? (outToday[0] || null) : null;
+    const cancelledBk = !activeBk ? (cancelledBks[0] || null) : null;
 
     const flatSt = statusMap[r.room_id];
-    const isMaintenance = flatSt && (flatSt.status === 'Maintenance' || flatSt.status === 'Blocked');
+    const isMaintenance = flatSt && (flatSt.status === 'Maintenance' || flatSt.status === 'Blocked' || flatSt.status === 'Blocked-Maintenance');
     const flatTitle = (r.nickname || r.property_name || r.room_id || 'Flat').trim();
     const unitNo = (r.unit_no || '').trim();
     const rentPerNight = r.rent_per_night || 3499;
@@ -1262,6 +1308,17 @@ function computeCaretakerDeskItems() {
     const shortName = getCleanShortFlatName(r);
 
     if (!activeBk) {
+      if (cancelledBk) cancelledCount++;
+      let outGuestNote = '';
+      let outPendingAmt = 0;
+      if (outBk) {
+        const outFin = calcBookingPaidAndPending(outBk, paidMap);
+        outPendingAmt = outFin.pending;
+        outGuestNote = (outBk.guest_name || 'Guest').trim();
+      }
+      const cancelledGuest = cancelledBk ? (cancelledBk.guest_name || 'Guest').trim() : '';
+      const cancelledReason = cancelledBk ? (cancelledBk.cancellation_reason || (cancelledBk.verification_status === 'rejected' ? 'Rejected' : 'Cancelled')).trim() : '';
+
       if (isMaintenance) {
         blockedCount++;
         items.push({
@@ -1278,7 +1335,11 @@ function computeCaretakerDeskItems() {
           pendingAmt: 0,
           totalGuest: '—',
           isVacant: false,
-          isBlocked: true
+          isBlocked: true,
+          cancelledGuest,
+          cancelledReason,
+          outGuestNote,
+          outPendingAmt
         });
       } else {
         vacantCount++;
@@ -1296,13 +1357,17 @@ function computeCaretakerDeskItems() {
           pendingAmt: 0,
           totalGuest: '—',
           isVacant: true,
-          isBlocked: false
+          isBlocked: false,
+          cancelledGuest,
+          cancelledReason,
+          outGuestNote,
+          outPendingAmt
         });
       }
       return;
     }
 
-    const isBlocked = /blocked/i.test(activeBk.guest_name || '');
+    const isBlocked = isBlockedSlotBooking(activeBk);
     if (isBlocked) {
       blockedCount++;
     } else {
@@ -1316,22 +1381,13 @@ function computeCaretakerDeskItems() {
       gName = cleanBase ? `${cleanBase} (Influencer)` : 'Influencer';
     }
 
-    const total = Number(activeBk.total_amount) || 0;
-    let paid = paidMap[activeBk.booking_id];
-    if (paid === undefined) {
-      paid = activeBk.payment_status === 'Paid' ? total : 0;
-    }
-    if (activeBk.payment_status === 'Paid' && paid < total) {
-      paid = total;
-    } else if (activeBk.payment_status === 'Unpaid' && paid === 0) {
-      paid = 0;
-    }
+    const { total, paid, pending } = calcBookingPaidAndPending(activeBk, paidMap);
 
-    const pending = Math.max(0, total - paid);
-
-    if (pending > 0) totalPending += pending;
-    totalPaid += paid;
-    totalBookingAmt += total;
+    if (!isBlocked) {
+      if (pending > 0) totalPending += pending;
+      totalPaid += paid;
+      totalBookingAmt += total;
+    }
 
     const phoneRaw = (activeBk.phone || activeBk.guest_phone || '').trim();
     const cleanPhone = phoneRaw && phoneRaw !== '—' ? phoneRaw : '—';
@@ -1349,11 +1405,10 @@ function computeCaretakerDeskItems() {
       mobile: cleanPhone,
       totalAmt: total,
       paidAmt: paid,
-      pendingAmt: pending,
+      pendingAmt: isBlocked ? 0 : pending,
       totalGuest: guestCount,
       isVacant: false,
       isBlocked,
-      isOutTodayOnly,
       isInToday: activeBk.check_in === repDate
     });
   });
@@ -1365,9 +1420,25 @@ function computeCaretakerDeskItems() {
     totalBookingAmt,
     bookedCount,
     vacantCount,
-    blockedCount
+    blockedCount,
+    cancelledCount
   };
 }
+
+async function refreshCaretakerDeskSheet(targetDate) {
+  const repDate = targetDate || window._caretakerDeskCache?.repDate || new Date().toISOString().slice(0, 10);
+  if (typeof window.clearAllAppCaches === 'function') {
+    await window.clearAllAppCaches({ reload: false, clearDbStatus: true, silent: true });
+  } else {
+    window._caretakerDeskCache = null;
+    window._blossomStatusCache = null;
+  }
+  await openCaretakerDeskSheetModal(repDate);
+  if (window.fsn?.success) {
+    window.fsn.success('Refreshed', '✅ Database & Browser cache cleared. Live Desk Sheet updated!');
+  }
+}
+window.refreshCaretakerDeskSheet = refreshCaretakerDeskSheet;
 
 function renderCaretakerDeskModalUI(repDate) {
   const modal = document.getElementById('caretakerDeskSheetModalOverlay');
@@ -1378,7 +1449,9 @@ function renderCaretakerDeskModalUI(repDate) {
     totalPending,
     totalBookingAmt,
     bookedCount,
-    vacantCount
+    vacantCount,
+    blockedCount,
+    cancelledCount
   } = computeCaretakerDeskItems();
 
   const dObj = new Date(repDate);
@@ -1403,10 +1476,10 @@ function renderCaretakerDeskModalUI(repDate) {
           </div>
           <div>
             <div style="font-size:16px;font-weight:900;color:#0F172A;line-height:1.2;">
-              Select Homestays (${items.length} Total Available)
+              Caretaker Desk Sheet (${items.length} Homestays)
             </div>
             <div style="font-size:12px;color:#64748B;margin-top:1px;">
-              Live Desk Status &bull; <strong>${dateFormatted}</strong>
+              Live Desk Status &bull; <strong>${dateFormatted}</strong> &bull; <strong style="color:#15803D;">${vacantCount} Available</strong>
             </div>
           </div>
         </div>
@@ -1420,6 +1493,10 @@ function renderCaretakerDeskModalUI(repDate) {
             <button onclick="openCaretakerDeskSheetModal('${today}')" class="btn-sm" style="background:#0F172A;border:none;color:#FFF;padding:4px 9px;margin:0 4px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;" title="Today">Today</button>
             <button onclick="openCaretakerDeskSheetModal('${nextDate}')" class="btn-sm" style="background:transparent;border:none;color:#0F172A;padding:4px 8px;cursor:pointer;font-size:12px;font-weight:700;" title="Next Day">▶</button>
           </div>
+
+          <button onclick="refreshCaretakerDeskSheet('${repDate}')" class="btn-sm" style="background:#EEF2FF;color:#4338CA;border:1px solid #C7D2FE;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" title="Clear DB & browser cache and reload live status">
+            🔄 Clear Cache & Sync
+          </button>
 
           <!-- Print A4 Button -->
           <button onclick="printCaretakerDeskSheet('portrait')" class="btn-sm" style="background:linear-gradient(135deg, #0F172A 0%, #1E293B 100%);color:#FFF;border:none;padding:7px 15px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(15,23,42,0.25);" title="Print clean single-page A4 boxes">
@@ -1448,6 +1525,16 @@ function renderCaretakerDeskModalUI(repDate) {
           <button onclick="filterDeskCards('available')" class="desk-chip" data-chip="available" style="padding:4px 10px;border-radius:20px;border:1px solid #BBF7D0;background:#F0FDF4;color:#15803D;font-weight:800;font-size:11.5px;cursor:pointer;">
             ✅ Available (${vacantCount})
           </button>
+          ${blockedCount > 0 ? `
+          <button onclick="filterDeskCards('blocked')" class="desk-chip" data-chip="blocked" style="padding:4px 10px;border-radius:20px;border:1px solid #CBD5E1;background:#F1F5F9;color:#475569;font-weight:800;font-size:11.5px;cursor:pointer;">
+            🔒 Blocked (${blockedCount})
+          </button>
+          ` : ''}
+          ${cancelledCount > 0 ? `
+          <span style="padding:4px 10px;border-radius:20px;border:1px solid #FDBA74;background:#FFF7ED;color:#C2410C;font-weight:800;font-size:11.5px;">
+            🚫 Cancelled/Freed (${cancelledCount})
+          </span>
+          ` : ''}
           <button onclick="filterDeskCards('dues')" class="desk-chip" data-chip="dues" style="padding:4px 10px;border-radius:20px;border:1px solid #FDE047;background:#FEFCE8;color:#A16207;font-weight:800;font-size:11.5px;cursor:pointer;">
             ⚠️ Pending Dues
           </button>
@@ -1473,7 +1560,7 @@ function renderCaretakerDeskModalUI(repDate) {
             const cardBg = isKhali ? '#F0FDF4' : '#FFFFFF';
 
             return `
-              <div class="caretaker-box-card" data-khali="${isKhali}" data-pending="${hasPending}" data-busy="${isBusy}" style="border:1.5px solid ${cardBorder};border-radius:12px;padding:12px 14px;background:${cardBg};position:relative;box-shadow:0 1px 3px rgba(0,0,0,0.03);display:flex;flex-direction:column;justify-content:space-between;transition:transform 0.1s, box-shadow 0.1s;">
+              <div class="caretaker-box-card" data-khali="${isKhali}" data-pending="${hasPending}" data-busy="${isBusy}" data-blocked="${isBlocked}" style="border:1.5px solid ${cardBorder};border-radius:12px;padding:12px 14px;background:${cardBg};position:relative;box-shadow:0 1px 3px rgba(0,0,0,0.03);display:flex;flex-direction:column;justify-content:space-between;transition:transform 0.1s, box-shadow 0.1s;">
                 
                 <div>
                   <!-- Flat Name (Short me) & Status Badge -->
@@ -1523,6 +1610,8 @@ function renderCaretakerDeskModalUI(repDate) {
                     <div style="margin-top:14px;padding:12px 8px;border-radius:8px;background:#DCFCE7;border:1px solid #86EFAC;text-align:center;">
                       <div style="font-size:13px;color:#15803D;font-weight:900;">🟢 FLAT KHALI HAI</div>
                       <div style="font-size:11px;color:#166534;margin-top:2px;">No guest booked &bull; Ready for check-in</div>
+                      ${it.cancelledGuest ? `<div style="margin-top:6px;padding:3px 6px;border-radius:5px;background:#FFF7ED;border:1px solid #FDBA74;color:#9A3412;font-size:10.5px;font-weight:700;">🚫 Cancelled: ${escapeHtml(it.cancelledGuest)} (${escapeHtml(it.cancelledReason || 'No-show')})</div>` : ''}
+                      ${it.outGuestNote ? `<div style="margin-top:5px;padding:2px 6px;border-radius:5px;background:#F8FAFC;border:1px solid #CBD5E1;color:#475569;font-size:10.5px;font-weight:700;">📤 Out today: ${escapeHtml(it.outGuestNote)}${it.outPendingAmt > 0 ? ` · <span style="color:#DC2626;">Due ₹${it.outPendingAmt.toLocaleString('en-IN')}</span>` : ''}</div>` : ''}
                     </div>
                   ` : `
                     <div style="margin-top:14px;padding:12px 8px;border-radius:8px;background:#F1F5F9;border:1px solid #CBD5E1;text-align:center;">
@@ -1563,10 +1652,12 @@ function filterDeskCards(type) {
     const isKhali = c.getAttribute('data-khali') === 'true';
     const isPending = c.getAttribute('data-pending') === 'true';
     const isBusy = c.getAttribute('data-busy') === 'true';
+    const isBlocked = c.getAttribute('data-blocked') === 'true';
 
     let show = true;
     if (type === 'busy') show = isBusy;
     else if (type === 'available') show = isKhali;
+    else if (type === 'blocked') show = isBlocked;
     else if (type === 'dues') show = isPending;
 
     c.style.display = show ? 'flex' : 'none';
@@ -1585,7 +1676,8 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
     totalPending,
     totalBookingAmt,
     bookedCount,
-    vacantCount
+    vacantCount,
+    blockedCount
   } = computeCaretakerDeskItems();
 
   const dObj = new Date(repDate);
@@ -1667,7 +1759,7 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
 
         <div style="text-align:right;display:flex;align-items:center;gap:6px;">
           <span style="font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:#F1F5F9;border:1px solid #CBD5E1;">
-            All: 20
+            All: ${items.length}
           </span>
           <span style="font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;">
             Busy: ${bookedCount}
@@ -1675,6 +1767,7 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
           <span style="font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:#F0FDF4;color:#15803D;border:1px solid #86EFAC;">
             Available: ${vacantCount}
           </span>
+          ${blockedCount > 0 ? `<span style="font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">Blocked: ${blockedCount}</span>` : ''}
           <span style="font-size:8.5px;font-weight:900;padding:2px 6px;border-radius:4px;background:${totalPending > 0 ? '#FEF2F2' : '#F0FDF4'};color:${totalPending > 0 ? '#B91C1C' : '#15803D'};border:1px solid ${totalPending > 0 ? '#FECACA' : '#86EFAC'};">
             ${totalPending > 0 ? `⚠️ Dues: ₹${totalPending.toLocaleString('en-IN')}` : `Dues: ₹0`}
           </span>
@@ -1737,9 +1830,9 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
                   </div>
                 </div>
               ` : (isKhali ? `
-                <div style="margin-top:2mm;padding:2.5mm 1mm;background:#F0FDF4;border:1px dashed #86EFAC;border-radius:4px;text-align:center;">
+                <div style="margin-top:2mm;padding:2mm 1mm;background:#F0FDF4;border:1px dashed #86EFAC;border-radius:4px;text-align:center;">
                   <div style="font-size:8px;color:#15803D;font-weight:900;">🟢 FLAT KHALI HAI</div>
-                  <div style="font-size:6.5px;color:#166534;margin-top:1px;">Ready for Check-in</div>
+                  <div style="font-size:6.5px;color:#166534;margin-top:1px;">${it.cancelledGuest ? `Cancelled: ${escapeHtml(it.cancelledGuest)}` : (it.outGuestNote ? `Out today: ${escapeHtml(it.outGuestNote)}` : 'Ready for Check-in')}</div>
                 </div>
               ` : `
                 <div style="margin-top:2mm;padding:2.5mm 1mm;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:4px;text-align:center;">

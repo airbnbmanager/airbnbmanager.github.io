@@ -3121,7 +3121,7 @@ function findOverlappingBookings(bookings) {
   const grouped = {};
   (bookings || []).forEach(b => {
     if (!b.room_id || !b.check_in || !b.check_out) return;
-    if (b.is_review_booking) return; // Skip ghost/review bookings
+    if (b.is_review_booking || b.is_cancelled || b.verification_status === 'rejected' || /^cancel(l)?ed$/i.test((b.payment_status || '').trim())) return; // Skip ghost, cancelled & rejected bookings
     if (!grouped[b.room_id]) grouped[b.room_id] = [];
     grouped[b.room_id].push(b);
   });
@@ -3148,7 +3148,7 @@ async function autoCheckout() {
   const [{ data: allRooms }, { data: flats }, { data: bookings }] = await Promise.all([
     sb.from('rooms').select('room_id'),
     sb.from('flats_status').select('room_id, status, cleaning_status, last_cleaned'),
-    sb.from('guest_register').select('booking_id, room_id, guest_name, check_in, check_out, check_in_time, check_out_time')
+    sb.from('guest_register').select('booking_id, room_id, guest_name, check_in, check_out, check_in_time, check_out_time, is_cancelled, verification_status, payment_status, is_review_booking')
   ]);
   const flatMap = {};
   (flats || []).forEach(f => { flatMap[f.room_id] = f; });
@@ -3156,8 +3156,15 @@ async function autoCheckout() {
 
   for (const roomId of roomIds) {
     const cf = flatMap[roomId] || {};
-    const rb = (bookings || []).filter(b => b.room_id === roomId);
-    if (cf.status === 'Blocked-Maintenance') continue;
+    const rb = (bookings || []).filter(b =>
+      b.room_id === roomId &&
+      b.is_cancelled !== true &&
+      b.verification_status !== 'rejected' &&
+      !/^cancel(l)?ed$/i.test((b.payment_status || '').trim()) &&
+      !b.is_review_booking &&
+      !String(b.booking_id || '').startsWith('BLK_')
+    );
+    if (cf.status === 'Blocked-Maintenance' || cf.status === 'Maintenance' || cf.status === 'Blocked') continue;
 
     const activeNow = rb.some(b => isBookingActiveNow(b, now));
     const ended = rb.filter(b => hasBookingEnded(b, now)).sort((a, b) => (b.check_out || '').localeCompare(a.check_out || ''));
@@ -5872,6 +5879,87 @@ window.forceLogoutAll = async function() {
 if (typeof autoCheckout === 'function') {
   window.autoCheckout = autoCheckout;
 }
+
+// ═══════════════════════════════════════════════════════════
+// 🧹 GLOBAL DATABASE & BROWSER MEMORY CACHE CLEANER
+// ═══════════════════════════════════════════════════════════
+window.clearAllAppCaches = async function({ reload = false, clearDbStatus = true, silent = false } = {}) {
+  try {
+    // 1. Clear in-memory JS caches
+    window._caretakerDeskCache = null;
+    window._blossomStatusCache = null;
+    window._allBookings = null;
+    window._rawBookingsList = null;
+    window._bkPaidMap = null;
+    window._cashHoldersCache = null;
+    window._lastSync = '';
+    if (window._sbkState) {
+      window._sbkState.cachedBookings = [];
+      window._sbkState.cachedPaidMap = {};
+    }
+    if (window.HYBRID_SYNC) {
+      window.HYBRID_SYNC.mergedBookings = [];
+    }
+
+    // 2. Clear stale data caches from localStorage & sessionStorage (preserve auth, API keys, iCal URLs & preferences)
+    const staleKeys = [
+      'uh_caretaker_rooms',
+      'uh_deleted_bookings_vault',
+      'uh_user_activity_logs',
+      'uh_notif_history',
+      'uh_last_page',
+      'ical_last_sync',
+      'uhhs_my_bookings',
+      'uh_page_visits',
+      'uh_latest_login_alert'
+    ];
+    try {
+      staleKeys.forEach(k => localStorage.removeItem(k));
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith('uhhs_cache_') || k.startsWith('uh_cache_'))) {
+          localStorage.removeItem(k);
+        }
+      }
+    } catch (e) {}
+    try { sessionStorage.clear(); } catch (e) {}
+
+    // 3. Clear Service Worker CacheStorage (API runtime cache & old bundles)
+    if (typeof caches !== 'undefined') {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      } catch (e) {}
+    }
+    if ('serviceWorker' in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          if (reg.active) reg.active.postMessage({ type: 'CLEAR_ALL_CACHES' });
+          await reg.update();
+        }
+      } catch (e) {}
+    }
+
+    // 4. Sync live flats_status in Supabase database so no stale 'Booked' rows persist
+    if (clearDbStatus && typeof autoCheckout === 'function') {
+      try {
+        await autoCheckout();
+      } catch (e) { console.warn('DB flats_status sync warning:', e); }
+    }
+
+    if (!silent && window.fsn?.success) {
+      window.fsn.success('Cache Cleared', '✅ Database & browser cache cleared cleanly.');
+    }
+    if (reload) {
+      window.location.reload();
+    }
+    return true;
+  } catch (err) {
+    console.warn('clearAllAppCaches warning:', err);
+    return false;
+  }
+};
 
 // ═══════════════════════════════════════════════════════════
 // 💰 UNIVERSAL CASH HOLDERS DROPDOWN

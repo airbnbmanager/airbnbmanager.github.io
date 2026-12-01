@@ -110,6 +110,7 @@ window.rejectBooking = async function(bkId) {
   if (!isTrustedUser()) { fsn.error('Denied', 'Only owner/developer can reject'); return; }
   const reason = prompt('Reason for rejection? (e.g. Dates already blocked, Pricing mismatch)');
   if (!reason || !reason.trim()) return;
+  const { data: bk } = await sb.from('guest_register').select('room_id').eq('booking_id', bkId).single();
   const { error } = await sb.from('guest_register').update({
     verification_status: 'rejected',
     verified_by: SESSION.userId,
@@ -117,16 +118,45 @@ window.rejectBooking = async function(bkId) {
     rejection_reason: reason.trim()
   }).eq('booking_id', bkId);
   if (error) { fsn.error('Error', error.message); return; }
+
+  if (bk?.room_id) {
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: active } = await sb.from('guest_register')
+      .select('booking_id')
+      .eq('room_id', bk.room_id)
+      .lte('check_in', today)
+      .gt('check_out', today)
+      .neq('is_cancelled', true)
+      .neq('verification_status', 'rejected');
+    if (!active || !active.length) {
+      await sb.from('flats_status').upsert({
+        room_id: bk.room_id,
+        status: 'Free',
+        cleaning_status: 'Dirty'
+      }, { onConflict: 'room_id' });
+    }
+  }
+
   fsn.warning('Rejected', 'Booking marked rejected');
   
   if (window._sbkState && window._sbkState.cachedBookings) {
     const c = window._sbkState.cachedBookings.find(x => x.booking_id === bkId);
     if (c) c.verification_status = 'rejected';
   }
+  if (window._allBookings) {
+    const c = window._allBookings.find(x => x.booking_id === bkId);
+    if (c) c.verification_status = 'rejected';
+  }
+  window._caretakerDeskCache = null;
+  window._blossomStatusCache = null;
+  if (typeof window.clearAllAppCaches === 'function') {
+    window.clearAllAppCaches({ reload: false, clearDbStatus: false, silent: true });
+  }
   if (window.renderManageBookings) renderManageBookings();
-  if (window.renderSmartManageBookings) renderSmartManageBookings();
+  if (window.renderSmartManageBookings) renderSmartManageBookings(true);
   if (window.renderPendingApprovals) renderPendingApprovals();
   if (window.renderCalendar && document.getElementById('calGrid')) renderCalendar();
+  if (document.getElementById('caretakerDeskSheetModalOverlay') && window.openCaretakerDeskSheetModal) openCaretakerDeskSheetModal();
   if (window.closeBookingDrawer) closeBookingDrawer();
 };
 
@@ -5910,6 +5940,8 @@ async function delBooking(bkId, guestName, roomId) {
     if (window._bkPaidMap) {
       delete window._bkPaidMap[bkId];
     }
+    window._caretakerDeskCache = null;
+    window._blossomStatusCache = null;
 
     // Instantly remove card from DOM if present
     const cardEl = document.getElementById('abCard_' + bkId);
@@ -5926,7 +5958,10 @@ async function delBooking(bkId, guestName, roomId) {
       const { data: active } = await sb.from('guest_register')
         .select('booking_id')
         .eq('room_id', rid)
-        .gt('check_out', today);
+        .lte('check_in', today)
+        .gt('check_out', today)
+        .neq('is_cancelled', true)
+        .neq('verification_status', 'rejected');
 
       if (!active || !active.length) {
         await sb.from('flats_status').update({
@@ -7435,20 +7470,53 @@ window.saveCancelBooking = async function(bkId) {
     return;
   }
 
-  // Free up the room
+  // Free up the room if no other active stay today
   const { data: bk } = await sb.from('guest_register').select('room_id').eq('booking_id', bkId).single();
   if (bk?.room_id) {
-    await sb.from('flats_status').upsert({
-      room_id: bk.room_id,
-      status: 'Free',
-      cleaning_status: 'Dirty',
-      last_checkout: new Date().toISOString().slice(0, 10)
-    }, { onConflict: 'room_id' });
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: otherActive } = await sb.from('guest_register')
+      .select('booking_id')
+      .eq('room_id', bk.room_id)
+      .lte('check_in', today)
+      .gt('check_out', today)
+      .neq('is_cancelled', true)
+      .neq('verification_status', 'rejected');
+    if (!otherActive || !otherActive.length) {
+      await sb.from('flats_status').upsert({
+        room_id: bk.room_id,
+        status: 'Free',
+        cleaning_status: 'Dirty',
+        last_checkout: today
+      }, { onConflict: 'room_id' });
+    }
+  }
+
+  // Purge in-memory & SW runtime caches immediately
+  if (window._sbkState && window._sbkState.cachedBookings) {
+    const c = window._sbkState.cachedBookings.find(x => x.booking_id === bkId);
+    if (c) { c.is_cancelled = true; c.cancellation_reason = fullReason; c.payment_status = 'Cancelled'; }
+  }
+  if (window._allBookings) {
+    const c = window._allBookings.find(x => x.booking_id === bkId);
+    if (c) { c.is_cancelled = true; c.cancellation_reason = fullReason; c.payment_status = 'Cancelled'; }
+  }
+  window._caretakerDeskCache = null;
+  window._blossomStatusCache = null;
+  if (typeof window.clearAllAppCaches === 'function') {
+    window.clearAllAppCaches({ reload: false, clearDbStatus: false, silent: true });
   }
 
   fsn.warning('Cancelled', '❌ Booking cancelled\n💰 Refund: ₹' + refund.toLocaleString('en-IN'));
   document.querySelector('.modal-overlay')?.remove();
-  renderManageBookings();
+  if (typeof window.renderSmartManageBookings === 'function') {
+    await window.renderSmartManageBookings(true);
+  } else {
+    renderManageBookings();
+  }
+  if (window.renderCalendar && document.getElementById('calGrid')) renderCalendar();
+  if (document.getElementById('caretakerDeskSheetModalOverlay') && window.openCaretakerDeskSheetModal) {
+    openCaretakerDeskSheetModal();
+  }
 };
 
 window.uncancelBooking = async function(bkId) {

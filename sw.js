@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v544';
-const RUNTIME_CACHE = 'tuhh-runtime-v500';
+const CACHE_NAME = 'tuhh-live-v545';
+const RUNTIME_CACHE = 'tuhh-runtime-v501';
 
 const CORE_ASSETS = [
   '/admin.html',
@@ -80,6 +80,11 @@ self.addEventListener('activate', event => {
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  }
+  if (event.data && event.data.type === 'CLEAR_ALL_CACHES') {
+    event.waitUntil(
+      caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k))))
+    );
   }
 });
 
