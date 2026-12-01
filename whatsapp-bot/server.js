@@ -1528,14 +1528,25 @@ app.get('/groups', async (req, res) => {
     return res.status(503).json({ ok: false, error: 'WhatsApp is not connected yet.' });
   }
   try {
+    const includeParticipants = req.query?.participants === '1';
     const groupData = await sock.groupFetchAllParticipating();
-    const groups = Object.values(groupData).map(g => ({
-      id: g.id,
-      subject: g.subject,
-      size: g.participants?.length || 0,
-      creation: g.creation,
-      owner: g.owner
-    }));
+    const groups = Object.values(groupData).map(g => {
+      const out = {
+        id: g.id,
+        subject: g.subject,
+        size: g.participants?.length || 0,
+        creation: g.creation,
+        owner: g.owner
+      };
+      if (includeParticipants) {
+        out.participants = (g.participants || []).map(p => ({
+          id: p.id || '',
+          phone: String(p.phoneNumber || p.id || '').split('@')[0].split(':')[0].replace(/\D/g, ''),
+          admin: p.admin || null
+        }));
+      }
+      return out;
+    });
     res.json({ ok: true, count: groups.length, groups });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -1714,28 +1725,54 @@ function resolveBotMapLink(room, roomId) {
   return 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7';
 }
 
-function resolveBotInvestorGroup(room, roomId, cfg) {
+function normalizeGroupTargets(raw) {
+  if (!raw || raw === 'disabled' || raw === 'off' || raw === false) return [];
+  const arr = Array.isArray(raw) ? raw : String(raw).split(',');
+  const out = [];
+  const seen = new Set();
+  for (const item of arr) {
+    const t = String(item || '').trim();
+    if (!t || t === 'disabled' || t === 'off' || t === 'false') continue;
+    if (!seen.has(t)) {
+      seen.add(t);
+      out.push(t);
+    }
+  }
+  return out;
+}
+
+function resolveBotInvestorGroups(room, roomId, cfg) {
   const map = { ...DEFAULT_INVESTOR_GROUPS_BOT, ...(cfg?.investor_groups || {}) };
   const nick = (room?.nickname || '').trim();
   const wgName = (room?.whatsapp_group_name || '').trim();
   const wgAlt = wgName.replace(/^UHHS\s*[—-]\s*/i, 'TUHH — ');
 
-  let target = map[roomId] || map[nick] || map[wgName] || map[wgAlt];
-  if (!target) {
+  if (map[roomId] === 'disabled' || map[roomId] === 'off' || map[roomId] === false || map[roomId] === '') {
+    return [];
+  }
+
+  let rawTarget = map[roomId];
+  if (!rawTarget || normalizeGroupTargets(rawTarget).length === 0) {
+    rawTarget = map[nick] || map[wgName] || map[wgAlt];
+  }
+  if (!rawTarget || normalizeGroupTargets(rawTarget).length === 0) {
     for (const [k, gid] of Object.entries(map)) {
       if (k && ((nick && nick.toLowerCase().includes(k.toLowerCase())) || (roomId && roomId.toLowerCase() === k.toLowerCase()))) {
-        target = gid;
+        rawTarget = gid;
         break;
       }
     }
   }
-  if (!target || target === 'disabled' || target === 'off' || target === false) return null;
-  return String(target).trim();
+  return normalizeGroupTargets(rawTarget);
+}
+
+function resolveBotInvestorGroup(room, roomId, cfg) {
+  return resolveBotInvestorGroups(room, roomId, cfg)[0] || null;
 }
 
 let _isRunningDaily1Pm = false;
 
-async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm' } = {}) {
+async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm', investorsOnly = false } = {}) {
   if (_isRunningDaily1Pm) {
     return { ok: false, reason: 'already_running' };
   }
@@ -1782,7 +1819,7 @@ async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm' }
     const arrivalsToday = activeToday.filter(b => String(b.check_in || '').slice(0, 10) === today);
 
     // ─── PART A: 1:00 PM SHORT CHECK-IN MESSAGE (CARETAKER + MAPS) TO TODAY'S ARRIVALS ───
-    const sendGuestsEnabled = force || cfg.send_daily_1pm_checkin !== false;
+    const sendGuestsEnabled = !investorsOnly && (force || cfg.send_daily_1pm_checkin !== false);
     if (sendGuestsEnabled) {
       for (const b of arrivalsToday) {
         if (!force && ledger[today].guests.includes(b.booking_id)) {
@@ -1844,7 +1881,7 @@ _The Unique Haven Homes_`;
       }
     }
 
-    // ─── PART B: 1:00 PM INVESTOR GROUP BOOKING UPDATE (ONLY TODAY'S CHECK-IN BOOKINGS + MONTHLY TOTAL) ───
+    // ─── PART B: 1:00 PM INVESTOR GROUP BOOKING UPDATE (ONLY TODAY'S CHECK-IN BOOKINGS, MULTI-INVESTOR AWARE) ───
     const sendInvestorsEnabled = force || cfg.send_investor_booking !== false;
     if (sendInvestorsEnabled) {
       for (const b of arrivalsToday) {
@@ -1853,13 +1890,8 @@ _The Unique Haven Homes_`;
           continue;
         }
         const room = roomMap[b.room_id] || {};
-        const targetGroup = resolveBotInvestorGroup(room, b.room_id, cfg);
-        if (!targetGroup || !joinedGroupIds.has(targetGroup)) {
-          summary.investorsSkipped++;
-          continue;
-        }
-        const invKey = `${b.room_id}_${b.booking_id}`;
-        if (!force && ledger[today].investors.includes(invKey)) {
+        const targetGroups = resolveBotInvestorGroups(room, b.room_id, cfg).filter(gid => joinedGroupIds.has(gid));
+        if (!targetGroups.length) {
           summary.investorsSkipped++;
           continue;
         }
@@ -1882,26 +1914,34 @@ _The Unique Haven Homes_`;
 
 _The Unique Haven Homes_`;
 
-        try {
-          const sent = await sock.sendMessage(targetGroup, { text: invMsg });
-          ledger[today].investors.push(invKey);
-          saveDailyLedger(ledger);
-          recordAuditLog({
-            id: sent?.key?.id,
-            to: targetGroup,
-            isGroup: true,
-            text: invMsg,
-            type: 'new_booking_investor',
-            bookingId: b.booking_id,
-            guestName: `Investor (${propName})`,
-            propertyName: propName,
-            status: 'sent',
-            gateway: 'Auto 1:00 PM Investor Update (+91 9194109911)'
-          });
-          summary.investorsSent++;
-          await new Promise(r => setTimeout(r, 1200));
-        } catch (err) {
-          summary.errors.push(`Investor ${b.room_id}: ${err.message}`);
+        for (const targetGroup of targetGroups) {
+          const invKey = `${b.room_id}_${b.booking_id}_${targetGroup}`;
+          const legacyKey = `${b.room_id}_${b.booking_id}`;
+          if (!force && (ledger[today].investors.includes(invKey) || (targetGroups.length === 1 && ledger[today].investors.includes(legacyKey)))) {
+            summary.investorsSkipped++;
+            continue;
+          }
+          try {
+            const sent = await sock.sendMessage(targetGroup, { text: invMsg });
+            ledger[today].investors.push(invKey);
+            saveDailyLedger(ledger);
+            recordAuditLog({
+              id: sent?.key?.id,
+              to: targetGroup,
+              isGroup: true,
+              text: invMsg,
+              type: 'new_booking_investor',
+              bookingId: b.booking_id,
+              guestName: `Investor (${propName})`,
+              propertyName: propName,
+              status: 'sent',
+              gateway: 'Auto 1:00 PM Investor Update (+91 9194109911)'
+            });
+            summary.investorsSent++;
+            await new Promise(r => setTimeout(r, 1200));
+          } catch (err) {
+            summary.errors.push(`Investor ${b.room_id} (${targetGroup}): ${err.message}`);
+          }
         }
       }
     }
@@ -1975,7 +2015,8 @@ app.get('/api/daily-1pm-status', (req, res) => {
 
 app.post('/api/run-daily-1pm', async (req, res) => {
   const force = !!req.body?.force;
-  const result = await runDaily1PmDispatch({ force, triggerSource: 'manual_trigger' });
+  const investorsOnly = !!req.body?.investorsOnly;
+  const result = await runDaily1PmDispatch({ force, triggerSource: 'manual_trigger', investorsOnly });
   res.json(result);
 });
 

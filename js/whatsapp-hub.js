@@ -240,6 +240,10 @@
     delete HUB.config.dry_run_mode;
     setLocalConfig(HUB.config);
     startGatewayKeepAlive();
+    if (!window._invAutoSyncedOnce && typeof window.syncInvestorGroupsFromTable === 'function') {
+      window._invAutoSyncedOnce = true;
+      setTimeout(() => { window.syncInvestorGroupsFromTable(false).catch(() => {}); }, 1800);
+    }
     return HUB.config;
   }
 
@@ -700,7 +704,184 @@
 
   window._dispatchedInvestorAlerts = window._dispatchedInvestorAlerts || new Set();
 
-  // A1. Trigger New Booking Alert to Dedicated Property Investor Group
+  function normalizeGroupTargets(raw) {
+    if (!raw || raw === 'disabled' || raw === 'off' || raw === false) return [];
+    const arr = Array.isArray(raw) ? raw : String(raw).split(',');
+    const out = [];
+    const seen = new Set();
+    for (const item of arr) {
+      const t = String(item || '').trim();
+      if (!t || t === 'disabled' || t === 'off' || t === 'false') continue;
+      if (!seen.has(t)) {
+        seen.add(t);
+        out.push(t);
+      }
+    }
+    return out;
+  }
+
+  function resolveInvestorTargets(groupMap, roomId, roomNickname, whatsappGroupName, roomName) {
+    const map = groupMap || {};
+    const directVal = map[roomId];
+    if (directVal === 'disabled' || directVal === 'off' || directVal === false || directVal === '') {
+      return { disabled: true, targets: [] };
+    }
+    let raw = directVal;
+    if (!raw || normalizeGroupTargets(raw).length === 0) {
+      raw = map[roomNickname] || map[whatsappGroupName];
+    }
+    if (!raw || normalizeGroupTargets(raw).length === 0) {
+      for (const [key, gid] of Object.entries(map)) {
+        if (key && ((roomName && roomName.toLowerCase().includes(key.toLowerCase())) ||
+                    (roomNickname && roomNickname.toLowerCase().includes(key.toLowerCase())) ||
+                    (roomId && roomId.toLowerCase() === key.toLowerCase()))) {
+          raw = gid;
+          break;
+        }
+      }
+    }
+    if (raw === 'disabled' || raw === 'off' || raw === false || raw === '') {
+      return { disabled: true, targets: [] };
+    }
+    return { disabled: false, targets: normalizeGroupTargets(raw) };
+  }
+
+  function matchInvestorToWhatsAppGroups(investorName, investorPhone, waGroups) {
+    const cleanStr = (s) => String(s || '')
+      .toLowerCase()
+      .replace(/^(tuhh|uhhs)\s*[—\-–:]\s*/i, '')
+      .replace(/\b(mr|mrs|ms|dr|sahab|sb|bhai|bhaijaan|group|ji)\b/g, ' ')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+    const invClean = cleanStr(investorName);
+    const invTokens = invClean.split(/\s+/).filter(t => t.length >= 3);
+    const ownerPhones = new Set(['9450055554', '8299600709', '9454470872', '9194109911']);
+    const invDigits = String(investorPhone || '').replace(/\D/g, '').slice(-10);
+
+    const invGroupsOnly = (waGroups || []).filter(g => /^(tuhh|uhhs)\s*[—\-–]/i.test(g.subject || ''));
+    const pool = invGroupsOnly.length ? invGroupsOnly : (waGroups || []);
+
+    let bestScore = 0;
+    let bestGroup = null;
+    for (const g of pool) {
+      const subjClean = cleanStr(g.subject);
+      const subjTokens = subjClean.split(/\s+/).filter(t => t.length >= 2);
+      let score = 0;
+      if (invClean && subjClean === invClean) score += 100;
+      else if (invClean && (subjClean.includes(invClean) || invClean.includes(subjClean))) score += 60;
+      for (const tok of invTokens) {
+        if (subjTokens.includes(tok)) score += 25;
+        else if (subjClean.includes(tok)) score += 12;
+      }
+      // Prefer exact dedicated group over shared "Afzal & Hazi" if single token vs multi-token
+      if (score > 0 && subjTokens.length === invTokens.length) score += 10;
+      if (invDigits.length === 10 && !ownerPhones.has(invDigits) && Array.isArray(g.participants)) {
+        const hasMember = g.participants.some(p => String(p.phone || '').slice(-10) === invDigits);
+        if (hasMember) score += 45;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestGroup = g;
+      }
+    }
+    return bestScore >= 20 ? bestGroup : null;
+  }
+
+  window.syncInvestorGroupsFromTable = async function(showToast = false) {
+    try {
+      const client = window.sb || window.supabaseClient;
+      if (!client || !client.auth) return { ok: false, reason: 'no_supabase' };
+      const { data: sessData } = await client.auth.getSession();
+      if (!sessData || !sessData.session) return { ok: false, reason: 'not_authenticated' };
+
+      const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+      const [invRes, linkRes, roomRes, grpRes] = await Promise.all([
+        client.from('investors').select('investor_id, name, phone'),
+        client.from('investor_properties').select('investor_id, room_id, share_percent, is_active'),
+        client.from('rooms').select('room_id, unit_no, nickname, property_name, whatsapp_group_name').order('room_id'),
+        fetch(gwUrl + '/groups?participants=1').then(r => r.json()).catch(() => ({ ok: false, groups: [] }))
+      ]);
+
+      if (invRes.error || linkRes.error) {
+        return { ok: false, reason: invRes.error?.message || linkRes.error?.message || 'query_failed' };
+      }
+
+      const invById = {};
+      (invRes.data || []).forEach(i => { invById[i.investor_id] = i; });
+      const waGroups = grpRes?.groups || [];
+      const groupById = {};
+      waGroups.forEach(g => { groupById[g.id] = g; });
+
+      const activeLinksByRoom = {};
+      (linkRes.data || []).forEach(l => {
+        if (l.is_active === false) return;
+        if (!activeLinksByRoom[l.room_id]) activeLinksByRoom[l.room_id] = [];
+        activeLinksByRoom[l.room_id].push(l);
+      });
+
+      HUB.config = HUB.config || { ...DEFAULT_WA_CONFIG };
+      HUB.config.investor_groups = HUB.config.investor_groups || {};
+      const syncPreview = [];
+
+      for (const r of (roomRes.data || [])) {
+        const links = activeLinksByRoom[r.room_id] || [];
+        const matchedGroupIds = [];
+        const invDetails = [];
+
+        for (const l of links) {
+          const inv = invById[l.investor_id];
+          if (!inv) continue;
+          const matched = matchInvestorToWhatsAppGroups(inv.name, inv.phone, waGroups);
+          if (matched && !matchedGroupIds.includes(matched.id)) {
+            matchedGroupIds.push(matched.id);
+          }
+          invDetails.push({
+            investor_id: l.investor_id,
+            name: inv.name,
+            share_percent: l.share_percent || 0,
+            groupId: matched?.id || null,
+            groupSubject: matched?.subject || null
+          });
+        }
+
+        // Fallback to existing configured group if no investor link matched a WhatsApp group yet
+        const curVal = HUB.config.investor_groups[r.room_id];
+        const isDisabled = (curVal === 'disabled' || curVal === 'off' || curVal === false);
+        if (!isDisabled && matchedGroupIds.length > 0) {
+          HUB.config.investor_groups[r.room_id] = matchedGroupIds.length === 1 ? matchedGroupIds[0] : matchedGroupIds;
+          if (r.nickname) {
+            HUB.config.investor_groups[r.nickname] = HUB.config.investor_groups[r.room_id];
+          }
+        }
+
+        const effectiveTargets = isDisabled ? [] : (matchedGroupIds.length ? matchedGroupIds : normalizeGroupTargets(curVal));
+        syncPreview.push({
+          room_id: r.room_id,
+          nickname: r.nickname || r.property_name || r.room_id,
+          unit_no: r.unit_no || '',
+          disabled: isDisabled,
+          investors: invDetails,
+          groups: effectiveTargets.map(gid => ({ id: gid, subject: groupById[gid]?.subject || r.whatsapp_group_name || gid }))
+        });
+      }
+
+      HUB.config.investor_table_sync = syncPreview;
+      await saveCloudAndLocalConfig(HUB.config);
+
+      const el = document.getElementById('hubBody');
+      if (el && HUB.activeTab === 'settings') el.innerHTML = renderSettingsTab();
+      if (showToast && window.fsn?.toast) {
+        const linkedProps = syncPreview.filter(x => x.investors.length > 0).length;
+        fsn.toast(`🔄 Synced ${linkedProps} properties from Investor Table!`);
+      }
+      return { ok: true, count: syncPreview.length, preview: syncPreview };
+    } catch (err) {
+      console.warn('syncInvestorGroupsFromTable error:', err);
+      return { ok: false, reason: err.message };
+    }
+  };
+
+  // A1. Trigger New Booking Alert to Dedicated Property Investor Group(s)
   window.triggerInvestorBookingAlert = async function(b) {
     if (!b) return;
     const bidStr = String(b.booking_id || '');
@@ -715,10 +896,6 @@
         return; // Never send investor alerts for past/backdated bookings
       }
     } catch (e) {}
-    if (b.booking_id && window._dispatchedInvestorAlerts.has(b.booking_id)) {
-      console.log('ℹ️ Investor booking alert already dispatched for:', b.booking_id);
-      return;
-    }
     await loadConfig();
 
     if (HUB.config.auto_send_enabled !== true) {
@@ -755,38 +932,24 @@
     }
 
     const groupMap = HUB.config.investor_groups || {};
+    const resolved = resolveInvestorTargets(groupMap, roomId, roomNickname, b.rooms?.whatsapp_group_name, b.room_name);
 
-    // Match target: Room ID -> Room Nickname -> DB Group Name
-    let target = groupMap[roomId] ||
-                 groupMap[roomNickname] ||
-                 groupMap[b.rooms?.whatsapp_group_name] ||
-                 groupMap[b.rooms?.nickname];
-
-    if (!target) {
-      for (const [key, gid] of Object.entries(groupMap)) {
-        if (key && ((b.room_name && b.room_name.toLowerCase().includes(key.toLowerCase())) ||
-                    (roomNickname && roomNickname.toLowerCase().includes(key.toLowerCase())) ||
-                    (roomId && roomId.toLowerCase() === key.toLowerCase()))) {
-          target = gid;
-          break;
-        }
-      }
-    }
-
-    // Check if alerts for this property were explicitly disabled by user
-    if (target === 'disabled' || target === 'off' || target === false || target === '') {
+    if (resolved.disabled) {
       console.log('ℹ️ Investor alerts explicitly DISABLED by user for property:', propDisplay);
       return { ok: false, reason: 'disabled_for_this_property' };
     }
 
-    if (!target) {
+    if (!resolved.targets.length) {
       console.warn('⚠️ No Investor Group mapped for property:', roomId, propDisplay);
       return { ok: false, reason: 'no_investor_group_mapped' };
     }
 
-    if (b.booking_id) window._dispatchedInvestorAlerts.add(b.booking_id);
+    const pendingTargets = resolved.targets.filter(t => !b.booking_id || !window._dispatchedInvestorAlerts.has(`${b.booking_id}::${t}`));
+    if (!pendingTargets.length) {
+      console.log('ℹ️ Investor booking alert already dispatched for:', b.booking_id);
+      return;
+    }
 
-    const isGroup = String(target).includes('@g.us');
     const nights = (b.check_in && b.check_out && window.calcNights) ? calcNights(b.check_in, b.check_out) : 1;
     const tot = b.total_amount || 0;
 
@@ -821,14 +984,19 @@
 
 _The Unique Haven Homes_`;
 
-    return await dispatchWhatsAppMessage({
-      to: target,
-      isGroup: isGroup,
-      text: text,
-      type: 'new_booking_investor',
-      bookingId: b.booking_id,
-      guestName: 'Investor Alert'
-    });
+    let lastRes = null;
+    for (const target of pendingTargets) {
+      if (b.booking_id) window._dispatchedInvestorAlerts.add(`${b.booking_id}::${target}`);
+      lastRes = await dispatchWhatsAppMessage({
+        to: target,
+        isGroup: String(target).includes('@g.us'),
+        text: text,
+        type: 'new_booking_investor',
+        bookingId: b.booking_id,
+        guestName: 'Investor Alert'
+      });
+    }
+    return lastRes;
   };
 
   window._dispatchedBkPasses = window._dispatchedBkPasses || new Set();
@@ -2299,7 +2467,10 @@ _The Unique Haven Homes_`;
   window.updatePropGroupTarget = function(key, val) {
     HUB.config = HUB.config || {};
     HUB.config.investor_groups = HUB.config.investor_groups || {};
-    HUB.config.investor_groups[key] = val.trim();
+    const list = normalizeGroupTargets(val);
+    if (list.length > 1) HUB.config.investor_groups[key] = list;
+    else if (list.length === 1) HUB.config.investor_groups[key] = list[0];
+    else HUB.config.investor_groups[key] = val.trim();
     setLocalConfig(HUB.config);
   };
 
@@ -2307,11 +2478,34 @@ _The Unique Haven Homes_`;
     const c = HUB.config || {};
     const groupsJson = JSON.stringify(c.investor_groups || {}, null, 2);
 
+    const invSyncRows = Array.isArray(c.investor_table_sync) && c.investor_table_sync.length
+      ? c.investor_table_sync.map(item => `
+          <tr style="border-bottom:1px solid #F1F5F9;">
+            <td style="padding:8px 10px;">
+              <div style="font-weight:700;color:#0F172A;font-size:12px;">${escapeHtml(item.nickname)}</div>
+              <div style="font-size:10.5px;color:#64748B;font-family:monospace;">${escapeHtml(item.room_id)}</div>
+            </td>
+            <td style="padding:8px 10px;font-size:11.5px;color:#334155;">
+              ${item.investors.length
+                ? item.investors.map(i => `<div>👤 <b>${escapeHtml(i.name)}</b> <span style="color:#64748B;">(${i.share_percent}%)</span></div>`).join('')
+                : '<span style="color:#94A3B8;">No linked investor</span>'}
+            </td>
+            <td style="padding:8px 10px;font-size:11px;color:#0F172A;">
+              ${item.disabled
+                ? '<span style="color:#DC2626;font-weight:700;">⚪ Disabled</span>'
+                : (item.groups.length
+                  ? item.groups.map(g => `<div style="font-weight:700;color:#15803D;">💬 ${escapeHtml(g.subject)}</div>`).join('')
+                  : '<span style="color:#D97706;">⚠️ No WhatsApp group matched</span>')}
+            </td>
+          </tr>
+        `).join('')
+      : `<tr><td colspan="3" style="padding:14px;text-align:center;color:#64748B;font-size:12px;">Click <b>🔄 Sync Investor Table → Groups</b> to pull co-investors &amp; multi-property links from Supabase.</td></tr>`;
+
     const propRows = PROPERTY_ROSTER.map(p => {
       const map = c.investor_groups || {};
       const current = map[p.key] !== undefined ? map[p.key] : (map[p.name] !== undefined ? map[p.name] : p.defaultGroup);
       const isEnabled = (current !== 'disabled' && current !== 'off' && current !== '' && current !== false);
-      const targetVal = isEnabled ? (current || p.defaultGroup) : '';
+      const targetVal = isEnabled ? (Array.isArray(current) ? current.join(', ') : (current || p.defaultGroup)) : '';
 
       return `
         <tr style="border-bottom:1px solid #F1F5F9;transition:background 0.15s ease;">
@@ -2451,6 +2645,33 @@ _The Unique Haven Homes_`;
           <input type="text" id="cfgBookingGroup" value="${c.booking_group_id || '120363425834560086@g.us'}" style="width:100%;box-sizing:border-box;font-family:monospace;padding:8px;border-radius:6px;border:1px solid #CBD5E1;" />
           <div style="font-size:11.5px;color:#64748B;margin-top:4px;">
             Target group receives immediate notification for every booking across all properties when "📒Booking Data Group Alert" toggle is ON.
+          </div>
+        </div>
+
+        <!-- 💼 Investor Table Synced Multi-Investor Routing -->
+        <div style="margin-bottom:20px;background:#F8FAFC;border:1.5px solid #CBD5E1;border-radius:12px;padding:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <div>
+              <h4 style="margin:0;color:#0F172A;font-size:14.5px;">💼 Investor Table → WhatsApp Group Mapping</h4>
+              <p style="margin:2px 0 0 0;font-size:12px;color:#64748B;">
+                Database ke <b>investors &amp; investor_properties</b> table se 1 ya multiple investors ko unke WhatsApp groups par route karta hai.
+              </p>
+            </div>
+            <button type="button" onclick="window.syncInvestorGroupsFromTable(true)" class="btn-sm" style="background:#4F46E5;color:#fff;border:none;padding:6px 14px;font-size:12px;font-weight:800;border-radius:8px;cursor:pointer;">
+              🔄 Sync Investor Table → Groups
+            </button>
+          </div>
+          <div style="max-height:280px;overflow-y:auto;border:1px solid #E2E8F0;border-radius:8px;background:#fff;">
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+              <thead>
+                <tr style="background:#F1F5F9;border-bottom:1px solid #E2E8F0;text-align:left;color:#475569;font-size:11px;">
+                  <th style="padding:8px 10px;">PROPERTY</th>
+                  <th style="padding:8px 10px;">INVESTORS (DB TABLE)</th>
+                  <th style="padding:8px 10px;">WHATSAPP GROUP TARGETS</th>
+                </tr>
+              </thead>
+              <tbody>${invSyncRows}</tbody>
+            </table>
           </div>
         </div>
 
@@ -3589,34 +3810,32 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
             const nick = roomObj.nickname || roomObj.property_name || rid;
             const unit = roomObj.unit_no || '';
 
-            // Find target group
-            let targetGroup = groupMap[rid] || groupMap[nick] || groupMap[roomObj.whatsapp_group_name];
-            if (!targetGroup) {
+            // Find target group(s) — supports multiple co-investors per property
+            const resolved = resolveInvestorTargets(groupMap, rid, nick, roomObj.whatsapp_group_name, roomObj.property_name);
+            let targetGroups = resolved.targets.slice();
+            if (!resolved.disabled && !targetGroups.length && (rid === 'VIL-105' || nick.toLowerCase().includes('yellow') || rid.startsWith('VIL-'))) {
+              targetGroups = ['120363427551867491@g.us'];
+            }
+            const targetGroup = targetGroups[0] || null;
+
+            // Find friendly investor name(s)
+            const invNames = [];
+            for (const tg of targetGroups) {
               for (const [k, gid] of Object.entries(groupMap)) {
-                if (k && nick.toLowerCase().includes(k.toLowerCase())) {
-                  targetGroup = gid;
+                if (!Array.isArray(gid) && gid === tg && !k.startsWith('VIL-') && !k.startsWith('GOM-') && !k.startsWith('LUL-') && !invNames.includes(k)) {
+                  invNames.push(k);
                   break;
                 }
               }
             }
-            if (!targetGroup && (rid === 'VIL-105' || nick.toLowerCase().includes('yellow') || rid.startsWith('VIL-'))) {
-              targetGroup = '120363427551867491@g.us';
-            }
-
-            // Find friendly investor name
-            let investorName = 'Investor Group';
-            for (const [k, gid] of Object.entries(groupMap)) {
-              if (gid === targetGroup && !k.startsWith('VIL-') && !k.startsWith('GOM-') && !k.startsWith('LUL-')) {
-                investorName = k;
-                break;
-              }
-            }
+            const investorName = invNames.length ? invNames.join(' & ') : 'Investor Group';
 
             propertyGroups.set(rid, {
               roomId: rid,
               roomNickname: nick,
               unitNo: unit,
-              targetGroup: targetGroup || null,
+              targetGroup: targetGroup,
+              targetGroups: targetGroups,
               investorName: investorName,
               bookings: []
             });
@@ -3846,7 +4065,8 @@ The Unique Haven Homes Property Management`;
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending...'; }
       if (statusEl) statusEl.innerHTML = '<span style="color:#4F46E5;">⏳ Sending...</span>';
 
-      if (!p.targetGroup) {
+      const targets = Array.isArray(p.targetGroups) && p.targetGroups.length ? p.targetGroups : normalizeGroupTargets(p.targetGroup);
+      if (!targets.length) {
         alert(`⚠️ No target WhatsApp group mapped for property: ${p.roomNickname}.\nPlease send manually via WhatsApp Web or map the group in WhatsApp Hub.`);
         if (btn) { btn.disabled = false; btn.textContent = '📤 Send to Investor'; }
         if (statusEl) statusEl.innerHTML = '<span style="color:#DC2626;">❌ Group not mapped</span>';
@@ -3854,19 +4074,23 @@ The Unique Haven Homes Property Management`;
       }
 
       try {
-        const res = await dispatchWhatsAppMessage({
-          to: p.targetGroup,
-          isGroup: p.targetGroup.includes('@g.us'),
-          text: msg,
-          type: 'new_booking_investor',
-          guestName: `Investor Statement (${p.roomNickname})`
-        });
+        let lastRes = null;
+        for (const tg of targets) {
+          lastRes = await dispatchWhatsAppMessage({
+            to: tg,
+            isGroup: String(tg).includes('@g.us'),
+            text: msg,
+            type: 'new_booking_investor',
+            guestName: `Investor Statement (${p.roomNickname})`
+          });
+          if (!lastRes || !lastRes.ok) {
+            throw new Error(lastRes?.error || `Failed for ${tg}`);
+          }
+        }
 
-        if (res && res.ok) {
-          if (btn) { btn.disabled = false; btn.textContent = '✅ Sent'; btn.style.background = '#059669'; }
-          if (statusEl) statusEl.innerHTML = '<span style="color:#059669;font-weight:800;">✅ Dispatched</span>';
-        } else {
-          throw new Error(res?.error || 'Failed to dispatch via gateway');
+        if (lastRes && lastRes.ok) {
+          if (btn) { btn.disabled = false; btn.textContent = targets.length > 1 ? `✅ Sent (${targets.length})` : '✅ Sent'; btn.style.background = '#059669'; }
+          if (statusEl) statusEl.innerHTML = `<span style="color:#059669;font-weight:800;">✅ Dispatched${targets.length > 1 ? ` to ${targets.length} groups` : ''}</span>`;
         }
       } catch(err) {
         console.warn('Dispatch failed:', err);
@@ -3905,7 +4129,8 @@ The Unique Haven Homes Property Management`;
         const statusEl = document.getElementById(`propStatus_${i}`);
         if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending...'; }
 
-        if (!p.targetGroup) {
+        const targets = Array.isArray(p.targetGroups) && p.targetGroups.length ? p.targetGroups : normalizeGroupTargets(p.targetGroup);
+        if (!targets.length) {
           failCount++;
           if (statusEl) statusEl.innerHTML = '<span style="color:#DC2626;">❌ Group not mapped</span>';
           continue;
@@ -3916,21 +4141,19 @@ The Unique Haven Homes Property Management`;
         const msg = window._buildInvestorPropMessage(p, sDate, eDate);
 
         try {
-          const res = await dispatchWhatsAppMessage({
-            to: p.targetGroup,
-            isGroup: p.targetGroup.includes('@g.us'),
-            text: msg,
-            type: 'new_booking_investor',
-            guestName: `Investor Statement (${p.roomNickname})`
-          });
-
-          if (res && res.ok) {
-            successCount++;
-            if (btn) { btn.disabled = false; btn.textContent = '✅ Sent'; btn.style.background = '#059669'; }
-            if (statusEl) statusEl.innerHTML = '<span style="color:#059669;font-weight:800;">✅ Dispatched</span>';
-          } else {
-            throw new Error(res?.error || 'Failed');
+          for (const tg of targets) {
+            const res = await dispatchWhatsAppMessage({
+              to: tg,
+              isGroup: String(tg).includes('@g.us'),
+              text: msg,
+              type: 'new_booking_investor',
+              guestName: `Investor Statement (${p.roomNickname})`
+            });
+            if (!res || !res.ok) throw new Error(res?.error || 'Failed');
           }
+          successCount++;
+          if (btn) { btn.disabled = false; btn.textContent = '✅ Sent'; btn.style.background = '#059669'; }
+          if (statusEl) statusEl.innerHTML = `<span style="color:#059669;font-weight:800;">✅ Dispatched${targets.length > 1 ? ` (${targets.length})` : ''}</span>`;
         } catch(err) {
           failCount++;
           if (btn) { btn.disabled = false; btn.textContent = '⚠️ Retry'; }
