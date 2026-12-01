@@ -148,6 +148,9 @@
   }
 
   async function saveCloudAndLocalConfig(c) {
+    if (c && typeof c === 'object') {
+      c.updated_at = new Date().toISOString();
+    }
     setLocalConfig(c);
     // Realtime Cloud Persistence across all devices via Supabase app_settings
     try {
@@ -204,12 +207,16 @@
     } catch (e) {}
 
     const localSaved = getLocalConfig();
-    const merged = {
-      ...DEFAULT_WA_CONFIG,
-      ...(serverCfg || {}),
-      ...(localSaved || {}),
-      ...(cloudCfg || {})
+    const tsOf = (obj) => {
+      const t = obj && obj.updated_at ? Date.parse(obj.updated_at) : 0;
+      return Number.isFinite(t) ? t : 0;
     };
+    const candidates = [
+      { src: serverCfg, ts: tsOf(serverCfg) },
+      { src: localSaved, ts: tsOf(localSaved) },
+      { src: cloudCfg, ts: tsOf(cloudCfg) }
+    ].filter(x => x.src).sort((a, b) => a.ts - b.ts);
+    const merged = Object.assign({}, DEFAULT_WA_CONFIG, ...candidates.map(x => x.src));
 
     HUB.config = merged;
 
