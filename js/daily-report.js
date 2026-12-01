@@ -1498,17 +1498,26 @@ function renderCaretakerDeskModalUI(repDate) {
             🔄 Clear Cache & Sync
           </button>
 
-          <!-- Print A4 Buttons: Vertical (Portrait) & Horizontal (Landscape) + 300 DPI PNG -->
+          <!-- Print A4 Buttons: Vertical (Portrait) & Horizontal (Landscape) + 500/1000 DPI PNG -->
           <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <button onclick="printCaretakerDeskSheet('portrait')" class="btn-sm" style="background:linear-gradient(135deg, #0F172A 0%, #1E293B 100%);color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(15,23,42,0.25);" title="Print 1-Page Vertical (Portrait 4x5 - High DPI)">
+            <button onclick="printCaretakerDeskSheet('portrait')" class="btn-sm" style="background:linear-gradient(135deg, #0F172A 0%, #1E293B 100%);color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(15,23,42,0.25);" title="Print 1-Page Vertical (Portrait 4x5 - Vector 1000+ DPI)">
               🖨️ Print Vertical
             </button>
-            <button onclick="printCaretakerDeskSheet('landscape')" class="btn-sm" style="background:linear-gradient(135deg, #1E40AF 0%, #1D4ED8 100%);color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(29,78,216,0.25);" title="Print 1-Page Horizontal (Landscape 5x4 - High DPI)">
+            <button onclick="printCaretakerDeskSheet('landscape')" class="btn-sm" style="background:linear-gradient(135deg, #1E40AF 0%, #1D4ED8 100%);color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(29,78,216,0.25);" title="Print 1-Page Horizontal (Landscape 5x4 - Vector 1000+ DPI)">
               🖨️ Print Horizontal
             </button>
-            <button onclick="downloadCaretakerDeskHDImage('portrait')" id="btnDeskHdPng" class="btn-sm" style="background:#0F766E;color:#FFF;border:none;padding:7px 11px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" title="Download 300+ DPI Ultra-HD PNG image">
-              📸 300 DPI PNG
-            </button>
+            <div style="display:inline-flex;align-items:center;background:#F0FDFA;border:1px solid #0F766E;border-radius:8px;overflow:hidden;">
+              <select id="deskHdDpiSelect" style="background:#FFFFFF;color:#0F766E;border:none;border-right:1px solid #99F6E4;padding:6px 6px;font-size:11.5px;font-weight:800;cursor:pointer;outline:none;">
+                <option value="500" selected>500 DPI</option>
+                <option value="1000">1000 DPI</option>
+              </select>
+              <button onclick="downloadCaretakerDeskHDImage('portrait')" id="btnDeskHdPng" class="btn-sm" style="background:#0F766E;color:#FFF;border:none;padding:7px 10px;border-radius:0;font-weight:800;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Download Vertical 500/1000 DPI PNG">
+                📸 PNG ↕
+              </button>
+              <button onclick="downloadCaretakerDeskHDImage('landscape')" id="btnDeskHdPngLand" class="btn-sm" style="background:#115E59;color:#FFF;border:none;border-left:1px solid rgba(255,255,255,0.25);padding:7px 10px;border-radius:0;font-weight:800;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Download Horizontal 500/1000 DPI PNG">
+                ↔
+              </button>
+            </div>
           </div>
           
           <button onclick="copyCaretakerDeskWhatsApp('${repDate}')" id="caretakerWaCopyBtn" class="btn-sm" style="background:#25D366;color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" title="Copy summary for WhatsApp Caretakers group">
@@ -1874,45 +1883,79 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
 }
 window.generateCaretakerDeskSheetHTML = generateCaretakerDeskSheetHTML;
 
-async function downloadCaretakerDeskHDImage(orientation = 'portrait') {
+async function downloadCaretakerDeskHDImage(orientation = 'portrait', explicitDpi = null) {
   if (typeof html2canvas === 'undefined') {
     alert('Image renderer loading, please retry in 2 seconds.');
     return;
   }
+  const dpiSel = document.getElementById('deskHdDpiSelect');
+  const requestedDpi = explicitDpi || Number(dpiSel?.value || 500) || 500;
   const btn = document.getElementById('btnDeskHdPng');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Rendering 300+ DPI...'; }
+  const btnLand = document.getElementById('btnDeskHdPngLand');
+  if (btn) { btn.disabled = true; btn.textContent = `⏳ ${requestedDpi} DPI...`; }
+  if (btnLand) { btnLand.disabled = true; }
+
+  let holder = null;
   try {
     const cache = window._caretakerDeskCache;
     const repDate = cache?.repDate || new Date().toISOString().slice(0, 10);
     const html = generateCaretakerDeskSheetHTML(repDate, orientation);
-    const holder = document.createElement('div');
+    holder = document.createElement('div');
     holder.style.cssText = `position:fixed;left:-99999px;top:0;width:${orientation === 'landscape' ? '297mm' : '210mm'};padding:5mm;background:#ffffff;z-index:-1;`;
     holder.innerHTML = html;
     document.body.appendChild(holder);
     const target = holder.querySelector('.a4-page-box-container') || holder;
-    const canvas = await html2canvas(target, {
-      scale: 4,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: '#ffffff'
-    });
-    holder.remove();
-    canvas.toBlob(blob => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `TUHH_Desk_Sheet_${repDate}_300DPI.png`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-      if (window.fsn?.success) window.fsn.success('300+ DPI Ready', 'Ultra-HD Desk Sheet PNG downloaded!');
-    }, 'image/png', 1.0);
+
+    // Try requested DPI (e.g. 1000 or 500), fallback gracefully to 600 / 500 / 300 if browser canvas limit hit
+    const attempts = [requestedDpi, 600, 500, 300].filter((v, i, a) => v <= requestedDpi && a.indexOf(v) === i);
+    let canvas = null;
+    let actualDpi = requestedDpi;
+
+    for (const dpi of attempts) {
+      const scale = Number((dpi / 96).toFixed(4));
+      try {
+        const c = await html2canvas(target, {
+          scale,
+          useCORS: true,
+          allowTaint: true,
+          backgroundColor: '#ffffff'
+        });
+        if (c && c.width > 0 && c.height > 0) {
+          const testBlob = await new Promise(resolve => c.toBlob(resolve, 'image/png', 1.0));
+          if (testBlob && testBlob.size > 1024) {
+            canvas = { c, blob: testBlob };
+            actualDpi = dpi;
+            break;
+          }
+        }
+      } catch (e) {
+        console.warn(`DPI ${dpi} fallback:`, e.message);
+      }
+    }
+
+    if (!canvas) throw new Error('Could not render PNG within browser canvas memory limits.');
+
+    const finalBlob = typeof window.injectPngDpiMetadata === 'function'
+      ? await window.injectPngDpiMetadata(canvas.blob, actualDpi)
+      : canvas.blob;
+
+    const url = URL.createObjectURL(finalBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `TUHH_Desk_Sheet_${orientation}_${repDate}_${actualDpi}DPI.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    if (window.fsn?.success) {
+      window.fsn.success(`${actualDpi} DPI Ready`, `Ultra-HD (${actualDpi} DPI) PNG downloaded!`);
+    }
   } catch (err) {
-    alert('Could not export 300 DPI PNG: ' + err.message);
+    alert('Could not export HD PNG: ' + err.message);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '📸 300 DPI PNG'; }
+    if (holder) holder.remove();
+    if (btn) { btn.disabled = false; btn.textContent = '📸 PNG ↕'; }
+    if (btnLand) { btnLand.disabled = false; }
   }
 }
 window.downloadCaretakerDeskHDImage = downloadCaretakerDeskHDImage;

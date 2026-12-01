@@ -6718,7 +6718,44 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     }
   }
 
-  window.downloadPrintDocAsImage = async function(title) {
+  window.injectPngDpiMetadata = async function(pngBlob, dpi = 500) {
+    try {
+      const buf = await pngBlob.arrayBuffer();
+      const src = new Uint8Array(buf);
+      // Verify PNG signature (8 bytes) + IHDR chunk (25 bytes -> ends at offset 33)
+      if (src.length < 34 || src[0] !== 137 || src[1] !== 80 || src[2] !== 78 || src[3] !== 71) {
+        return pngBlob;
+      }
+      const ppm = Math.round(dpi / 0.0254); // pixels per meter
+      const physChunk = new Uint8Array(21); // 4 len + 4 type + 9 data + 4 crc
+      const view = new DataView(physChunk.buffer);
+      view.setUint32(0, 9, false); // chunk data length = 9
+      physChunk[4] = 112; physChunk[5] = 72; physChunk[6] = 89; physChunk[7] = 115; // 'pHYs'
+      view.setUint32(8, ppm, false);  // X pixels per unit
+      view.setUint32(12, ppm, false); // Y pixels per unit
+      physChunk[16] = 1; // unit = meter
+
+      // CRC32 over type + data (bytes 4..16)
+      let crc = 0xffffffff;
+      for (let i = 4; i < 17; i++) {
+        crc ^= physChunk[i];
+        for (let b = 0; b < 8; b++) {
+          crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+        }
+      }
+      view.setUint32(17, (crc ^ 0xffffffff) >>> 0, false);
+
+      const out = new Uint8Array(src.length + physChunk.length);
+      out.set(src.subarray(0, 33), 0);
+      out.set(physChunk, 33);
+      out.set(src.subarray(33), 33 + physChunk.length);
+      return new Blob([out], { type: 'image/png' });
+    } catch (e) {
+      return pngBlob;
+    }
+  };
+
+  window.downloadPrintDocAsImage = async function(title, targetDpi = 500) {
     const el = document.getElementById('uhhPrintCardInner');
     if (!el) return;
     if (typeof html2canvas === 'undefined') {
@@ -6726,16 +6763,31 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
       return;
     }
     try {
-      const canvas = await html2canvas(el, {
-        scale: 4,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: '#ffffff'
-      });
-      canvas.toBlob((blob) => {
+      const dpiList = [targetDpi, 500, 300].filter((v, i, a) => a.indexOf(v) === i);
+      let canvas = null;
+      let usedDpi = 300;
+      for (const dpi of dpiList) {
+        const sc = Number((dpi / 96).toFixed(4));
+        try {
+          const c = await html2canvas(el, {
+            scale: sc,
+            useCORS: true,
+            allowTaint: true,
+            backgroundColor: '#ffffff'
+          });
+          if (c && c.width > 0 && c.height > 0) {
+            canvas = c;
+            usedDpi = dpi;
+            break;
+          }
+        } catch (err) {}
+      }
+      if (!canvas) throw new Error('Canvas limit exceeded');
+      canvas.toBlob(async (blob) => {
         if (!blob) return;
-        const filename = `${String(title || 'TUHH_Document').replace(/[\s\/:*?"<>|]/g, '_')}.png`;
-        const file = new File([blob], filename, { type: 'image/png' });
+        const hdBlob = await window.injectPngDpiMetadata(blob, usedDpi);
+        const filename = `${String(title || 'TUHH_Document').replace(/[\s\/:*?"<>|]/g, '_')}_${usedDpi}DPI.png`;
+        const file = new File([hdBlob], filename, { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           navigator.share({
             files: [file],
@@ -6743,7 +6795,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
           }).catch(() => {});
           return;
         }
-        const url = URL.createObjectURL(blob);
+        const url = URL.createObjectURL(hdBlob);
         const a = document.createElement('a');
         a.href = url;
         a.download = filename;
@@ -6751,8 +6803,8 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        if (window.fsn?.success) fsn.success('Saved', 'Document image saved!');
-      }, 'image/png');
+        if (window.fsn?.success) fsn.success('Saved', `Document saved at ${usedDpi} DPI!`);
+      }, 'image/png', 1.0);
     } catch(err) {
       console.error('Image capture error:', err);
       alert('Could not generate image: ' + err.message);
