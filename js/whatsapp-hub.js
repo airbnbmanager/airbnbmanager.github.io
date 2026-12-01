@@ -18,11 +18,14 @@
     meta_access_token: '',
     meta_verify_token: 'uhhs_meta_secure_2026',
 
-    // 3 Essential Auto-Dispatches for New Bookings
+    // Essential Auto-Dispatches for New Bookings & Daily 1 PM Engine
     ai_auto_reply_enabled: false, // 🤖 AI Guest Greeting & Menu Auto-Reply (OFF by default — only fires if explicitly enabled)
-    send_welcome: false, // 🔑 Direct Guest Booking Pass (OFF by default — only fires if explicitly enabled)
+    send_welcome: false, // 🔑 Direct Guest Booking Pass on create (OFF by default — 1 PM Check-in handles daily arrivals)
     send_booking_group: true, // 🛎️ 📒Booking Data Group Alert (ON by default)
-    send_investor_booking: false, // 💼 Property Investor Group Alert (OFF by default — only fires if enabled)
+    send_investor_booking: true, // 💼 Property Investor Group Alert (ON — sends property booked + monthly total)
+    send_daily_1pm_checkin: true, // 🕐 1:00 PM Short Guest Check-in Pass (Caretaker + Google Maps) & Today Investor Update
+    laptop_reminder_1230_enabled: true, // ⏰ 12:30 PM Mobile/WhatsApp Reminder ("Laptop ON Karo")
+    reminder_phones: '919454470872',
     send_housekeeping_checkout: false, // OFF
     send_investor_reports: false, // OFF
     send_arrival: false, // OFF
@@ -33,31 +36,26 @@
     housekeeping_group_id: '120363426832875312@g.us', // Chinhat All booking offline
     investor_groups: {
       // Room IDs
-      'VIL-105': '120363427551867491@g.us', // The Yellow House -> UHHS Owners Group
-      'VIL-103': '120363427551867491@g.us', // The Pink House -> UHHS Owners Group
-      'VIL-104': '120363427551867491@g.us', // The Green House -> UHHS Owners Group
-      'VIL-106': '120363427551867491@g.us', // Green forest View -> UHHS Owners Group
-      'VIL-107': '120363427551867491@g.us', // The Velvet House -> UHHS Owners Group
-      'LUL-101': '120363427551867491@g.us', // The Luxe Haven (1BHK) -> UHHS Owners Group (Firoz & Shahenshah)
+      'LUL-101': '120363427551867491@g.us', // The Luxe Haven (1BHK) -> UHHS Owners Group
       'LUL-402': '120363427551867491@g.us', // Celebrity Garden -> UHHS Owners Group
       'VIL-103': '120363427551867491@g.us', // The Pink House -> UHHS Owners Group
       'VIL-104': '120363427551867491@g.us', // The Green House -> UHHS Owners Group
       'VIL-105': '120363427551867491@g.us', // The Yellow House -> UHHS Owners Group
-      'VIL-106': '120363427551867491@g.us', // Green Forest View -> UHHS Owners Group (Firoz & Shahenshah)
-      'VIL-107': '120363427551867491@g.us', // The Velvet House -> UHHS Owners Group (Firoz & Shahenshah)
-      'VIL-108': '120363427551867491@g.us', // Pink Paradise Villa -> UHHS Owners Group (Firoz & Shahenshah)
-      'VIL-101': '120363412244446528@g.us', // Gomti Grand Villa -> Afzal & Hazi Group
-      'VIL-102': '120363412244446528@g.us', // Royal White House -> Afzal & Hazi Group
-      'GOM-102': '120363427249232463@g.us', // Black Beauty -> Alam Sahab
-      'GOM-302': '120363427249232463@g.us', // The Unique -> Alam Sahab
-      'GOM-201': '120363430510952329@g.us', // The Dark Blue -> Sabir Bhai
-      'GOM-101': '120363411536897935@g.us', // RedRose Palace -> Afzal Khan
-      'GOM-202': '120363412078246077@g.us', // The Brown -> Ammy Papa
-      'GOM-301': '120363409825792343@g.us', // The Light Green -> Shanu Bhaijaan
-      'GOM-401': '120363426678446574@g.us', // The Nawabi Stay -> Sanaul Mustafa
-      'GOM-501': '120363411439466222@g.us', // Starlight Blue PentHouse -> Shahil Khan
+      'VIL-106': '120363427551867491@g.us', // Green Forest View -> UHHS Owners Group
+      'VIL-107': '120363427551867491@g.us', // The Velvet House -> UHHS Owners Group
+      'VIL-108': '120363427551867491@g.us', // Pink Paradise Villa -> UHHS Owners Group
+      'VIL-101': '120363412244446528@g.us', // Gomti Grand Villa -> TUHH — Afzal & Hazi Group
+      'VIL-102': '120363412244446528@g.us', // Royal White House -> TUHH — Afzal & Hazi Group
+      'GOM-102': '120363427249232463@g.us', // Black Beauty -> TUHH — Alam Sahab
+      'GOM-302': '120363427249232463@g.us', // The Unique -> TUHH — Alam Sahab
+      'GOM-201': '120363430510952329@g.us', // The Dark Blue -> TUHH — Sabir Bhai
+      'GOM-101': '120363411536897935@g.us', // RedRose Palace -> TUHH — Afzal Khan
+      'GOM-202': '120363412078246077@g.us', // The Brown -> TUHH — Ammy Papa
+      'GOM-301': '120363409825792343@g.us', // The Light Green -> TUHH — Shanu Bhaijaan
+      'GOM-401': '120363426678446574@g.us', // The Nawabi Stay -> TUHH — Sanaul Mustafa
+      'GOM-501': '120363411439466222@g.us', // Starlight Blue PentHouse -> TUHH — Shahil Khan
 
-      // Property & Group Names
+      // Property & Group Names (TUHH + UHHS Aliases)
       'UHHS Owners Group': '120363427551867491@g.us',
       'The Luxe Haven': '120363427551867491@g.us',
       'Pink Paradise Villa': '120363427551867491@g.us',
@@ -72,20 +70,28 @@
       'Yellow House': '120363427551867491@g.us',
       'Firoz& Shahenshah': '120363427551867491@g.us',
       'Firoz & Shahenshah': '120363427551867491@g.us',
+      'TUHH — Sabir Bhai': '120363430510952329@g.us',
       'UHHS — Sabir Bhai': '120363430510952329@g.us',
       'Sabir Bhai': '120363430510952329@g.us',
+      'TUHH — Afzal & Hazi Group': '120363412244446528@g.us',
       'UHHS — Afzal & Hazi Group': '120363412244446528@g.us',
       'Afzal & Hazi Group': '120363412244446528@g.us',
+      'TUHH — Alam Sahab': '120363427249232463@g.us',
       'UHHS — Alam Sahab': '120363427249232463@g.us',
       'Alam Sahab': '120363427249232463@g.us',
+      'TUHH — Sanaul Mustafa': '120363426678446574@g.us',
       'UHHS — Sanaul Mustafa': '120363426678446574@g.us',
       'Sanaul Mustafa': '120363426678446574@g.us',
+      'TUHH — Afzal Khan': '120363411536897935@g.us',
       'UHHS — Afzal Khan': '120363411536897935@g.us',
       'Afzal Khan': '120363411536897935@g.us',
+      'TUHH — Ammy Papa': '120363412078246077@g.us',
       'UHHS — Ammy Papa': '120363412078246077@g.us',
       'Ammy Papa': '120363412078246077@g.us',
+      'TUHH — Shanu Bhaijaan': '120363409825792343@g.us',
       'UHHS — Shanu Bhaijaan': '120363409825792343@g.us',
       'Shanu Bhaijaan': '120363409825792343@g.us',
+      'TUHH — Shahil Khan': '120363411439466222@g.us',
       'UHHS — Shahil Khan': '120363411439466222@g.us',
       'Shahil Khan': '120363411439466222@g.us'
     },
@@ -212,7 +218,11 @@
     if (HUB.config.auto_send_enabled === undefined) HUB.config.auto_send_enabled = true;
     if (HUB.config.send_welcome === undefined) HUB.config.send_welcome = false;
     if (HUB.config.send_booking_group === undefined) HUB.config.send_booking_group = true;
-    if (HUB.config.send_investor_booking === undefined) HUB.config.send_investor_booking = false;
+    if (HUB.config.send_investor_booking === undefined) HUB.config.send_investor_booking = true;
+    if (HUB.config.send_daily_1pm_checkin === undefined) HUB.config.send_daily_1pm_checkin = true;
+    if (HUB.config.laptop_reminder_1230_enabled === undefined) HUB.config.laptop_reminder_1230_enabled = true;
+    if (!HUB.config.reminder_phones) HUB.config.reminder_phones = '919454470872';
+    HUB.config.investor_groups = { ...DEFAULT_WA_CONFIG.investor_groups, ...(HUB.config.investor_groups || {}) };
 
     if (!HUB.config.booking_group_id) {
       HUB.config.booking_group_id = DEFAULT_WA_CONFIG.booking_group_id;
@@ -686,6 +696,11 @@
   // A1. Trigger New Booking Alert to Dedicated Property Investor Group
   window.triggerInvestorBookingAlert = async function(b) {
     if (!b) return;
+    const bidStr = String(b.booking_id || '');
+    const gnameStr = String(b.guest_name || '');
+    if (bidStr.startsWith('BLK_') || b.booking_mode === 'Offline-Blocked' || /blocked/i.test(gnameStr) || gnameStr.includes('🔒') || b.is_cancelled || b.verification_status === 'rejected' || b.is_review_booking) {
+      return;
+    }
     if (b.booking_id && window._dispatchedInvestorAlerts.has(b.booking_id)) {
       console.log('ℹ️ Investor booking alert already dispatched for:', b.booking_id);
       return;
@@ -787,17 +802,53 @@
       bookingMode = 'Offline (Direct)';
     }
 
+    // Fetch current month's booking count for this property to show total bookings for trust
+    let monthTotalLine = '';
+    try {
+      if (window.sb && roomId) {
+        const refDt = b.check_in ? String(b.check_in).slice(0, 7) : new Date().toISOString().slice(0, 7);
+        const [yr, mo] = refDt.split('-').map(Number);
+        const mStart = `${yr}-${String(mo).padStart(2, '0')}-01`;
+        const nextM = mo === 12 ? 1 : mo + 1;
+        const nextY = mo === 12 ? yr + 1 : yr;
+        const mEnd = `${nextY}-${String(nextM).padStart(2, '0')}-01`;
+        const mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const mLabel = `${mNames[(mo - 1)] || mo} ${yr}`;
+
+        const { data: mBks } = await window.sb.from('guest_register')
+          .select('booking_id, check_in, check_out, is_cancelled, verification_status, payment_status, is_review_booking, guest_name, booking_mode')
+          .eq('room_id', roomId)
+          .gte('check_in', mStart)
+          .lt('check_in', mEnd);
+
+        const validMBks = (mBks || []).filter(x =>
+          x.is_cancelled !== true &&
+          x.verification_status !== 'rejected' &&
+          !/^cancel(l)?ed$/i.test((x.payment_status || '').trim()) &&
+          !x.is_review_booking &&
+          !String(x.booking_id || '').startsWith('BLK_') &&
+          x.booking_mode !== 'Offline-Blocked' &&
+          !/blocked/i.test(x.guest_name || '')
+        );
+        const totalBksCount = validMBks.length || 1;
+        const totalNightsCount = validMBks.reduce((s, x) => {
+          const n = (x.check_in && x.check_out && window.calcNights) ? calcNights(x.check_in, x.check_out) : 1;
+          return s + Math.max(1, n);
+        }, 0) || nights;
+        monthTotalLine = `\n📊 *Total Bookings (${mLabel}):* ${totalBksCount} Bookings (${totalNightsCount} Nights)`;
+      }
+    } catch (e) {}
+
     const text =
-`Booking Update
+`📌 *Booking Update — Property Booked*
 
-Property: ${propDisplay}
-Booking: ${bookingMode}
-Check-in: ${ciDate}, ${ciTime}
-Check-out: ${coDate}, ${coTime}
-Nights: ${nights}
-Amount: ₹${tot.toLocaleString('en-IN')}
+🏠 *Property:* ${propDisplay}
+🔖 *Mode:* ${bookingMode}
+📅 *Check-in:* ${ciDate}, ${ciTime}
+📅 *Check-out:* ${coDate}, ${coTime}
+🌙 *Nights:* ${nights} | 💰 *Amount:* ₹${tot.toLocaleString('en-IN')}${monthTotalLine}
 
-The Unique Haven Homes Property Management`;
+_The Unique Haven Homes_`;
 
     return await dispatchWhatsAppMessage({
       to: target,
@@ -2014,20 +2065,41 @@ The Unique Haven Homes Property Management`;
           </div>
 
           <!-- 3. Investor Booking Alert -->
-          <div style="border:1.5px solid ${c.send_investor_booking !== false ? '#86EFAC' : '#E2E8F0'};background:${c.send_investor_booking !== false ? '#F0FDF4' : '#F8FAFC'};border-radius:10px;padding:14px;">
+          <div style="border:1.5px solid ${c.send_investor_booking === true ? '#86EFAC' : '#E2E8F0'};background:${c.send_investor_booking === true ? '#F0FDF4' : '#F8FAFC'};border-radius:10px;padding:14px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <strong style="color:#0F172A;">💼 Investor Booking Alerts</strong>
-              <span class="badge ${c.send_investor_booking !== false && enabled ? 'green' : 'yellow'}">
-                ${c.send_investor_booking !== false && enabled ? 'Active' : 'Disabled'}
+              <span class="badge ${c.send_investor_booking === true && enabled ? 'green' : 'yellow'}">
+                ${c.send_investor_booking === true && enabled ? 'Active' : 'Disabled'}
               </span>
             </div>
             <p style="font-size:12px;color:#64748B;margin:6px 0 10px 0;">
-              Dispatches new booking details directly to that property's dedicated Investor WhatsApp Group.
+              Dispatches property booked details + total monthly bookings directly to that property's Investor WhatsApp Group.
             </p>
             <div style="font-size:11px;color:#334155;background:rgba(0,0,0,0.04);padding:6px 8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
               <span>Mapped Groups: <b>${Object.keys(c.investor_groups || {}).length} properties/groups</b></span>
               <button type="button" class="btn-sm" style="background:#4F46E5;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;" onclick="window.openInvestorBookingBroadcastModal()">
                 📢 Date-Range Dispatcher
+              </button>
+            </div>
+          </div>
+
+          <!-- 3b. Daily 1:00 PM Check-In (Caretaker + Maps) & 12:30 PM Reminder -->
+          <div style="border:1.5px solid ${c.send_daily_1pm_checkin !== false ? '#86EFAC' : '#E2E8F0'};background:${c.send_daily_1pm_checkin !== false ? '#F0FDF4' : '#F8FAFC'};border-radius:10px;padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="color:#0F172A;">🕐 1:00 PM Guest Pass &amp; Investor Auto-Send</strong>
+              <span class="badge ${c.send_daily_1pm_checkin !== false && enabled ? 'green' : 'yellow'}">
+                ${c.send_daily_1pm_checkin !== false && enabled ? 'Active @ 1 PM' : 'Disabled'}
+              </span>
+            </div>
+            <p style="font-size:12px;color:#64748B;margin:6px 0 10px 0;">
+              Har roz 1:00 PM par aaj ke Guests ko short Caretaker + Google Maps message aur Investors ko Today Booked + Monthly Total bhejta hai. 12:30 PM par Laptop ON reminder deta hai.
+            </p>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn-sm" style="background:#0F172A;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;" onclick="window.triggerManual1PmDispatch()">
+                🚀 Send 1 PM Batch Now
+              </button>
+              <button type="button" class="btn-sm" style="background:#D97706;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;" onclick="window.open1230GoogleCalendarReminder()">
+                ⏰ Set 12:30 PM Phone Alarm
               </button>
             </div>
           </div>
@@ -2158,9 +2230,12 @@ The Unique Haven Homes Property Management`;
     // Instantly save state to HUB.config, localStorage & Supabase Cloud so it NEVER reverts!
     HUB.config = HUB.config || {};
     if (id === 'cfgAutoSend') HUB.config.auto_send_enabled = isChecked;
+    else if (id === 'cfgAiAutoReply') HUB.config.ai_auto_reply_enabled = isChecked;
     else if (id === 'cfgSendWelcome') HUB.config.send_welcome = isChecked;
     else if (id === 'cfgSendBookingGroup') HUB.config.send_booking_group = isChecked;
     else if (id === 'cfgSendInvestorBooking') HUB.config.send_investor_booking = isChecked;
+    else if (id === 'cfgDaily1PmCheckin') HUB.config.send_daily_1pm_checkin = isChecked;
+    else if (id === 'cfgLaptopReminder1230') HUB.config.laptop_reminder_1230_enabled = isChecked;
     else if (id === 'cfgSendInvestor') HUB.config.send_investor_reports = isChecked;
     else if (id === 'cfgSendCheckout') HUB.config.send_checkout = isChecked;
 
@@ -2169,9 +2244,12 @@ The Unique Haven Homes Property Management`;
 
     const switchNames = {
       cfgAutoSend: 'Master Automation',
+      cfgAiAutoReply: 'AI Guest Greeting',
       cfgSendWelcome: 'Guest Booking Pass',
       cfgSendBookingGroup: 'Booking Data Group Alert',
       cfgSendInvestorBooking: 'Investor Booking Alert',
+      cfgDaily1PmCheckin: '1:00 PM Guest Check-in & Investor Auto-Send',
+      cfgLaptopReminder1230: '12:30 PM Laptop Reminder',
       cfgSendInvestor: 'Investor Monthly Reports',
       cfgSendCheckout: 'Checkout Review Message'
     };
@@ -2339,7 +2417,19 @@ The Unique Haven Homes Property Management`;
             id: 'cfgSendInvestorBooking',
             checked: c.send_investor_booking === true,
             title: '💼 Investor Group Booking Alert',
-            subtitle: 'New booking confirm hote hi us property ke Investor WhatsApp group me alert bhejta hai.'
+            subtitle: 'Booking confirm hote hi & 1 PM par property booked + monthly total bookings Investor WhatsApp group me bhejta hai.'
+          })}
+          ${renderSwitchCard({
+            id: 'cfgDaily1PmCheckin',
+            checked: c.send_daily_1pm_checkin !== false,
+            title: '🕐 1:00 PM Daily Check-in (Caretaker + Maps)',
+            subtitle: 'Har roz 1:00 PM par aaj ke Guests ko short message me Caretaker details & Google Maps auto-send karta hai.'
+          })}
+          ${renderSwitchCard({
+            id: 'cfgLaptopReminder1230',
+            checked: c.laptop_reminder_1230_enabled !== false,
+            title: '⏰ 12:30 PM Laptop ON Reminder',
+            subtitle: '1:00 PM se 30 min pehle (12:30 PM) Mobile Screen & WhatsApp par Laptop ON karne ka alert deta hai.'
           })}
           ${renderSwitchCard({
             id: 'cfgSendInvestor',
@@ -2353,6 +2443,33 @@ The Unique Haven Homes Property Management`;
             title: '👋 Checkout Review & Feedback Message',
             subtitle: 'Checkout ke baad guest se feedback aur Google review request karta hai.'
           })}
+        </div>
+
+        <!-- 🕐 1:00 PM Dispatch & 12:30 PM Phone Screen Reminder Tools -->
+        <div style="margin-bottom:18px;background:#FFFBEB;padding:14px 16px;border-radius:12px;border:1.5px solid #FDE68A;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+            <div>
+              <strong style="font-size:13.5px;color:#92400E;">⏰ 12:30 PM Mobile Reminder &amp; 1:00 PM Auto-Dispatch Controls</strong>
+              <div style="font-size:11.5px;color:#78350F;margin-top:2px;">
+                Laptop band hone par bhi Mobile Screen par exact 12:30 PM alarm pane ke liye Google Calendar daily reminder add karein.
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" onclick="window.open1230GoogleCalendarReminder()" style="background:#D97706;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
+                📅 Add 12:30 PM Daily Mobile Alarm
+              </button>
+              <button type="button" onclick="window.notifications?.requestPushPermission?.()" style="background:#4F46E5;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
+                🔔 Enable Mobile Screen Alerts
+              </button>
+              <button type="button" id="btnRun1PmNow" onclick="window.triggerManual1PmDispatch()" style="background:#0F172A;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
+                🚀 Send Today's 1 PM Batch Now
+              </button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <label style="font-size:12px;font-weight:700;color:#78350F;">📲 12:30 PM WhatsApp Reminder Number(s):</label>
+            <input type="text" id="cfgReminderPhones" value="${c.reminder_phones || '919454470872'}" placeholder="e.g. 919454470872, 918299600709" style="flex:1;min-width:200px;padding:6px 10px;border-radius:6px;border:1px solid #FCD34D;font-family:monospace;font-size:12px;background:#fff;" />
+          </div>
         </div>
 
         <h4 style="margin:0 0 10px 0;color:#0F172A;">👥 General Booking Group Identifier</h4>
@@ -2512,6 +2629,9 @@ The Unique Haven Homes Property Management`;
       send_welcome: document.getElementById('cfgSendWelcome') ? document.getElementById('cfgSendWelcome').checked : (HUB.config.send_welcome === true),
       send_booking_group: document.getElementById('cfgSendBookingGroup') ? document.getElementById('cfgSendBookingGroup').checked : (HUB.config.send_booking_group === true),
       send_investor_booking: document.getElementById('cfgSendInvestorBooking') ? document.getElementById('cfgSendInvestorBooking').checked : (HUB.config.send_investor_booking === true),
+      send_daily_1pm_checkin: document.getElementById('cfgDaily1PmCheckin') ? document.getElementById('cfgDaily1PmCheckin').checked : (HUB.config.send_daily_1pm_checkin !== false),
+      laptop_reminder_1230_enabled: document.getElementById('cfgLaptopReminder1230') ? document.getElementById('cfgLaptopReminder1230').checked : (HUB.config.laptop_reminder_1230_enabled !== false),
+      reminder_phones: document.getElementById('cfgReminderPhones')?.value?.trim() || HUB.config.reminder_phones || '919454470872',
       send_housekeeping_checkout: false,
       send_investor_reports: document.getElementById('cfgSendInvestor')?.checked === true,
       send_checkout: document.getElementById('cfgSendCheckout')?.checked === true,
@@ -2533,6 +2653,48 @@ The Unique Haven Homes Property Management`;
 
     if (window.fsn) fsn.success('Saved', '✅ Automation settings updated & synced to cloud!');
     renderWhatsAppHub();
+  };
+
+  window.open1230GoogleCalendarReminder = function() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    // 12:30 PM to 12:40 PM IST (07:00 UTC to 07:10 UTC)
+    const dates = `${y}${m}${d}T123000/${y}${m}${d}T124000`;
+    const title = '💻 Laptop ON Karo — TUHH 1 PM Guest & Investor WhatsApp';
+    const details = '1:00 PM par aaj ke Check-in Guests ko Caretaker + Maps aur Investors ko Property Booking Update WhatsApp Bot se auto-send hona hai. Laptop ON karke WhatsApp Gateway chalu rakhein!';
+    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(details)}&dates=${dates}&ctz=Asia/Kolkata&recur=${encodeURIComponent('RRULE:FREQ=DAILY')}`;
+    window.open(url, '_blank');
+  };
+
+  window.triggerManual1PmDispatch = async function() {
+    const btn = document.getElementById('btnRun1PmNow');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Dispatching...'; }
+    try {
+      await loadConfig();
+      const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+      const res = await fetch(gwUrl + '/api/run-daily-1pm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force: false })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        const msg = `✅ 1 PM Batch Done!\nGuests Sent: ${data.guestsSent} (Skipped: ${data.guestsSkipped})\nInvestors Sent: ${data.investorsSent} (Skipped: ${data.investorsSkipped})`;
+        if (window.fsn?.success) window.fsn.success('1 PM Batch Complete', msg);
+        else alert(msg);
+        await loadLogs(100);
+        if (HUB.activeTab === 'log') renderWhatsAppHub();
+      } else {
+        throw new Error(data.reason || data.error || 'Dispatch failed');
+      }
+    } catch (err) {
+      if (window.fsn?.error) window.fsn.error('Gateway Offline', err.message);
+      else alert('❌ Could not reach WhatsApp Bot: ' + err.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "🚀 Send Today's 1 PM Batch Now"; }
+    }
   };
 
   window.testMetaWhatsApp = async function() {
@@ -2750,8 +2912,11 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
       const tNames = {
         'guest_confirmation': '🎉 Guest Booking Pass',
         'guest_welcome': '🎉 Guest Booking Pass',
+        'daily_1pm_guest_checkin': '🕐 1 PM Check-in (Caretaker + Maps)',
         'new_booking_group': '🛎️ Booking Alert (Group)',
         'booking_group_alert': '🛎️ Booking Alert (Group)',
+        'new_booking_investor': '💼 Investor Booking Alert',
+        'laptop_reminder_1230': '⏰ 12:30 PM Laptop Reminder',
         'housekeeping_checkout': '🧹 Housekeeping Checkout',
         'checkout_reminder': '👋 10 AM Checkout Reminder',
         'arrival_details': '🔑 Check-in & WiFi Pass',
@@ -2821,8 +2986,11 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
       const tNames = {
         'guest_confirmation': '🎉 Guest Booking Pass',
         'guest_welcome': '🎉 Guest Booking Pass',
+        'daily_1pm_guest_checkin': '🕐 1 PM Check-in (Caretaker + Maps)',
         'new_booking_group': '🛎️ Booking Alert (Group)',
         'booking_group_alert': '🛎️ Booking Alert (Group)',
+        'new_booking_investor': '💼 Investor Booking Alert',
+        'laptop_reminder_1230': '⏰ 12:30 PM Laptop Reminder',
         'housekeeping_checkout': '🧹 Housekeeping Checkout',
         'checkout_reminder': '👋 10 AM Checkout Reminder',
         'arrival_details': '🔑 Check-in & WiFi Pass',

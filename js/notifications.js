@@ -1003,6 +1003,41 @@
   window.testNotificationSound = testNotificationSound;
   window.requestPushPermission = requestPushPermission;
 
+  // ─── Daily 12:30 PM IST Mobile/Desktop Screen Reminder ("Laptop ON Karo") ───
+  function checkLaptop1230Reminder() {
+    try {
+      const now = new Date();
+      const fmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      });
+      const p = {};
+      fmt.formatToParts(now).forEach(x => { p[x.type] = x.value; });
+      const todayIST = `${p.year}-${p.month}-${p.day}`;
+      const hr = parseInt(p.hour, 10);
+      const min = parseInt(p.minute, 10);
+
+      if (hr === 12 && min >= 30 && min <= 59) {
+        const key = 'uh_laptop_1230_reminded_' + todayIST;
+        if (!localStorage.getItem(key)) {
+          localStorage.setItem(key, '1');
+          notify({
+            type: 'checkin',
+            icon: '💻',
+            title: '💻 Laptop ON Karo! (1:00 PM in 30 Min)',
+            message: '1:00 PM par aaj ke Guests ko Caretaker/Maps aur Investors ko Booking details auto-send hone hain.',
+            sub: 'WhatsApp Hub • Daily 12:30 PM Reminder',
+            page: 'whatsapp-hub',
+            sound: 'booking',
+            entityId: 'laptop_1230_' + todayIST,
+            entityType: 'reminder'
+          });
+        }
+      }
+    } catch (e) {}
+  }
+
   // Auto-start when session ready
   let tries = 0;
   const timer = setInterval(() => {
@@ -1013,7 +1048,9 @@
       updateBadge();
       fetchUnreadFromDB(); // ✅ Load persistent notifications on login
       checkPendingWebsiteBookings(); // ✅ Proactive check for website bookings awaiting approval
+      checkLaptop1230Reminder(); // ⏰ Check 12:30 PM Laptop ON reminder
       setInterval(checkPendingWebsiteBookings, 25000); // 🔁 Auto-poll queue every 25s for bulletproof reliability
+      setInterval(checkLaptop1230Reminder, 30000); // ⏰ Check 12:30 PM Laptop ON reminder every 30s
     }
     if (tries > 120) {
       clearInterval(timer);

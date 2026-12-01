@@ -40,6 +40,9 @@ const AUTH_FOLDER = path.join(__dirname, 'auth_session');
 const CHATS_FILE = path.join(AUTH_FOLDER, 'chats_store.json');
 const AUDIT_FILE = path.join(AUTH_FOLDER, 'audit_logs.json');
 const CONFIG_FILE = path.join(AUTH_FOLDER, 'config.json');
+const DAILY_DISPATCH_FILE = path.join(AUTH_FOLDER, 'daily_1pm_sent.json');
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
+const SUPABASE_KEY = process.env.SUPABASE_KEY || 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
 
 function loadPersistentConfig() {
   try {
@@ -298,6 +301,9 @@ async function startWhatsApp() {
         botBootTimestamp = Math.floor(Date.now() / 1000);
         console.log('✅ WHATSAPP CONNECTED SUCCESSFULLY!');
         console.log('👤 Connected as:', sock.user?.id || sock.user?.name);
+        setTimeout(() => {
+          runDailySchedulerTick().catch(e => console.warn('Scheduler tick notice:', e.message));
+        }, 12000);
       }
     });
 
@@ -1223,7 +1229,18 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg) {
     }
   }
 
-  // 5. GUEST CONFIRMATION PASS CHECK
+  // 5. DAILY 1 PM CHECK-IN PASS & 12:30 PM LAPTOP REMINDER CHECK
+  if (type === 'daily_1pm_guest_checkin') {
+    if (cfg.send_daily_1pm_checkin === false || cfg.send_daily_1pm_checkin === 'disabled' || cfg.send_daily_1pm_checkin === 'off') {
+      return { allowed: false, reason: 'daily_1pm_checkin_disabled' };
+    }
+    return { allowed: true };
+  }
+  if (type === 'laptop_reminder_1230') {
+    return { allowed: true };
+  }
+
+  // 6. GUEST CONFIRMATION PASS CHECK
   const isGuestPass = !isGroupMsg && (type === 'guest_welcome' || type === 'guest_confirmation' || (text && (text.includes('BOOKING CONFIRMED') || text.includes('Namaste') || text.includes('Dear'))));
   if (isGuestPass) {
     if (cfg.send_welcome === false || cfg.send_welcome === 'disabled' || cfg.send_welcome === 'off') {
@@ -1559,6 +1576,415 @@ app.get('/api/knowledge-base', (req, res) => {
     faqs: GLOBAL_FAQS
   });
 });
+
+// ═══════════════════════════════════════════════════════════
+// 🕐 DAILY 1:00 PM GUEST CHECK-IN & INVESTOR DISPATCHER + 12:30 PM REMINDER
+// ═══════════════════════════════════════════════════════════
+const DEFAULT_INVESTOR_GROUPS_BOT = {
+  'VIL-101': '120363412244446528@g.us',
+  'VIL-102': '120363412244446528@g.us',
+  'GOM-102': '120363427249232463@g.us',
+  'GOM-302': '120363427249232463@g.us',
+  'GOM-201': '120363430510952329@g.us',
+  'GOM-101': '120363411536897935@g.us',
+  'GOM-202': '120363412078246077@g.us',
+  'GOM-301': '120363409825792343@g.us',
+  'GOM-401': '120363426678446574@g.us',
+  'GOM-501': '120363411439466222@g.us',
+  'TUHH — Sabir Bhai': '120363430510952329@g.us',
+  'UHHS — Sabir Bhai': '120363430510952329@g.us',
+  'TUHH — Afzal & Hazi Group': '120363412244446528@g.us',
+  'UHHS — Afzal & Hazi Group': '120363412244446528@g.us',
+  'TUHH — Alam Sahab': '120363427249232463@g.us',
+  'UHHS — Alam Sahab': '120363427249232463@g.us',
+  'TUHH — Sanaul Mustafa': '120363426678446574@g.us',
+  'UHHS — Sanaul Mustafa': '120363426678446574@g.us',
+  'TUHH — Afzal Khan': '120363411536897935@g.us',
+  'UHHS — Afzal Khan': '120363411536897935@g.us',
+  'TUHH — Ammy Papa': '120363412078246077@g.us',
+  'UHHS — Ammy Papa': '120363412078246077@g.us',
+  'TUHH — Shanu Bhaijaan': '120363409825792343@g.us',
+  'UHHS — Shanu Bhaijaan': '120363409825792343@g.us',
+  'TUHH — Shahil Khan': '120363411439466222@g.us',
+  'UHHS — Shahil Khan': '120363411439466222@g.us'
+};
+
+function getISTParts() {
+  const now = new Date();
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+  const parts = {};
+  fmt.formatToParts(now).forEach(p => { parts[p.type] = p.value; });
+  const dateStr = `${parts.year}-${parts.month}-${parts.day}`;
+  const monthKey = `${parts.year}-${parts.month}`;
+  const monthStart = `${monthKey}-01`;
+  const nextM = Number(parts.month) === 12 ? 1 : Number(parts.month) + 1;
+  const nextY = Number(parts.month) === 12 ? Number(parts.year) + 1 : Number(parts.year);
+  const monthEndExclusive = `${nextY}-${String(nextM).padStart(2, '0')}-01`;
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthLabel = `${monthNames[parseInt(parts.month, 10) - 1]} ${parts.year}`;
+  const dayLabel = `${parseInt(parts.day, 10)} ${monthNames[parseInt(parts.month, 10) - 1]} ${parts.year}`;
+  return {
+    dateStr,
+    monthKey,
+    monthStart,
+    monthEndExclusive,
+    monthLabel,
+    dayLabel,
+    hour: parseInt(parts.hour, 10),
+    minute: parseInt(parts.minute, 10)
+  };
+}
+
+function fmtShortDate(dt) {
+  if (!dt) return '';
+  const parts = String(dt).slice(0, 10).split('-');
+  if (parts.length !== 3) return dt;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1] || parts[1]}`;
+}
+
+function loadDailyLedger() {
+  try {
+    if (fs.existsSync(DAILY_DISPATCH_FILE)) {
+      return JSON.parse(fs.readFileSync(DAILY_DISPATCH_FILE, 'utf8')) || {};
+    }
+  } catch (e) {}
+  return {};
+}
+
+function saveDailyLedger(ledger) {
+  try {
+    if (!fs.existsSync(AUTH_FOLDER)) fs.mkdirSync(AUTH_FOLDER, { recursive: true });
+    // Keep only last 14 days
+    const keys = Object.keys(ledger).sort().slice(-14);
+    const trimmed = {};
+    keys.forEach(k => { trimmed[k] = ledger[k]; });
+    fs.writeFileSync(DAILY_DISPATCH_FILE, JSON.stringify(trimmed, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('⚠️ Could not save daily_1pm_sent.json:', e.message);
+  }
+}
+
+async function fetchSupabaseJson(relUrl) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${relUrl}`, {
+    headers: { apikey: SUPABASE_KEY }
+  });
+  if (!res.ok) {
+    throw new Error(`Supabase REST ${res.status}: ${await res.text()}`);
+  }
+  return await res.json();
+}
+
+function isValidDispatchBooking(b) {
+  if (!b) return false;
+  if (b.is_cancelled === true || b.is_cancelled === 'true') return false;
+  if (b.verification_status === 'rejected') return false;
+  if (/^cancel(l)?ed$/i.test((b.payment_status || '').trim())) return false;
+  if (b.is_review_booking === true) return false;
+  const bid = String(b.booking_id || '');
+  const gname = String(b.guest_name || '');
+  if (bid.startsWith('BLK_') || b.booking_mode === 'Offline-Blocked' || /blocked/i.test(gname) || gname.includes('🔒')) {
+    return false;
+  }
+  return true;
+}
+
+function resolveBotMapLink(room, roomId) {
+  if (room && room.map_link) return room.map_link;
+  const rid = `${roomId || ''} ${room?.nickname || ''} ${room?.property_name || ''}`.toUpperCase();
+  if (rid.includes('VIL-102') || rid.includes('WHITE HOUSE') || rid.includes('ROYAL WHITE')) return 'https://maps.app.goo.gl/oHSaUjbBXr5Qaxc47';
+  if (rid.includes('VIL-101') || rid.includes('GRAND VILLA') || rid.includes('KHARGAPUR')) return 'https://maps.app.goo.gl/aX1bimVPmSDapdk67';
+  if (rid.includes('LUL-402') || rid.includes('CELEBRITY')) return 'https://maps.app.goo.gl/Sev89di4cKGBuR289';
+  if (rid.includes('VIL-106') || rid.includes('VIL-107') || rid.includes('VIL-108') || rid.includes('LUL-101') || rid.includes('VELVET') || rid.includes('GREEN FOREST') || rid.includes('PINK PARADISE') || rid.includes('LUXE')) return 'https://maps.app.goo.gl/Fd3KmnT9PLYrRtTX9';
+  if (rid.includes('VIL-103') || rid.includes('VIL-104') || rid.includes('VIL-105') || rid.includes('PINK HOUSE') || rid.includes('GREEN HOUSE') || rid.includes('YELLOW HOUSE')) return 'https://maps.app.goo.gl/hCYdm2zNrfsK7yN78';
+  return 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7';
+}
+
+function resolveBotInvestorGroup(room, roomId, cfg) {
+  const map = { ...DEFAULT_INVESTOR_GROUPS_BOT, ...(cfg?.investor_groups || {}) };
+  const nick = (room?.nickname || '').trim();
+  const wgName = (room?.whatsapp_group_name || '').trim();
+  const wgAlt = wgName.replace(/^UHHS\s*[—-]\s*/i, 'TUHH — ');
+
+  let target = map[roomId] || map[nick] || map[wgName] || map[wgAlt];
+  if (!target) {
+    for (const [k, gid] of Object.entries(map)) {
+      if (k && ((nick && nick.toLowerCase().includes(k.toLowerCase())) || (roomId && roomId.toLowerCase() === k.toLowerCase()))) {
+        target = gid;
+        break;
+      }
+    }
+  }
+  if (!target || target === 'disabled' || target === 'off' || target === false) return null;
+  return String(target).trim();
+}
+
+let _isRunningDaily1Pm = false;
+
+async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm' } = {}) {
+  if (_isRunningDaily1Pm) {
+    return { ok: false, reason: 'already_running' };
+  }
+  if (connectionStatus !== 'connected' || !sock) {
+    return { ok: false, reason: 'whatsapp_disconnected' };
+  }
+
+  const cfg = loadPersistentConfig() || {};
+  if (!force && cfg.auto_send_enabled === false) {
+    return { ok: false, reason: 'master_automation_paused' };
+  }
+
+  _isRunningDaily1Pm = true;
+  const ist = getISTParts();
+  const today = ist.dateStr;
+  const ledger = loadDailyLedger();
+  if (!ledger[today]) {
+    ledger[today] = { guests: [], investors: [], reminded1230: false };
+  }
+
+  const summary = {
+    ok: true,
+    date: today,
+    triggerSource,
+    guestsSent: 0,
+    guestsSkipped: 0,
+    investorsSent: 0,
+    investorsSkipped: 0,
+    errors: []
+  };
+
+  try {
+    const [todayActiveRaw, monthBksRaw, roomsRaw, groupData] = await Promise.all([
+      fetchSupabaseJson(`guest_register?select=*&check_in=lte.${today}&check_out=gt.${today}`),
+      fetchSupabaseJson(`guest_register?select=booking_id,room_id,check_in,check_out,is_cancelled,verification_status,payment_status,is_review_booking,guest_name,booking_mode&check_in=gte.${ist.monthStart}&check_in=lt.${ist.monthEndExclusive}`),
+      fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone,map_link,whatsapp_group_name`),
+      sock.groupFetchAllParticipating().catch(() => ({}))
+    ]);
+
+    const roomMap = {};
+    (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+    const joinedGroupIds = new Set(Object.keys(groupData || {}));
+
+    const activeToday = (todayActiveRaw || []).filter(isValidDispatchBooking);
+    const monthValid = (monthBksRaw || []).filter(isValidDispatchBooking);
+
+    // Build monthly totals per room for owner-investor transparency
+    const monthlyStatsByRoom = {};
+    monthValid.forEach(b => {
+      const rid = b.room_id || '';
+      if (!monthlyStatsByRoom[rid]) monthlyStatsByRoom[rid] = { count: 0, nights: 0 };
+      monthlyStatsByRoom[rid].count += 1;
+      const n = (b.check_in && b.check_out)
+        ? Math.max(1, Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000))
+        : 1;
+      monthlyStatsByRoom[rid].nights += n;
+    });
+
+    // ─── PART A: 1:00 PM SHORT CHECK-IN MESSAGE (CARETAKER + MAPS) TO TODAY'S ARRIVALS ───
+    const sendGuestsEnabled = force || cfg.send_daily_1pm_checkin !== false;
+    if (sendGuestsEnabled) {
+      const arrivalsToday = activeToday.filter(b => b.check_in === today);
+      for (const b of arrivalsToday) {
+        if (!force && ledger[today].guests.includes(b.booking_id)) {
+          summary.guestsSkipped++;
+          continue;
+        }
+        const rawPhone = String(b.phone || '').trim();
+        if (!rawPhone || /x/i.test(rawPhone)) {
+          summary.guestsSkipped++;
+          continue;
+        }
+        const digits = rawPhone.replace(/\D/g, '');
+        if (digits.length < 10) {
+          summary.guestsSkipped++;
+          continue;
+        }
+
+        const room = roomMap[b.room_id] || {};
+        const propName = room.nickname || room.property_name || b.room_id || 'TUHH Homestay';
+        const unitLabel = room.unit_no ? ` (${room.unit_no})` : '';
+        const careName = (room.caretaker_name && room.caretaker_name !== 'Pending') ? room.caretaker_name : 'Arman & Shuaib';
+        const carePhone = (room.caretaker_phone && room.caretaker_phone.trim()) ? room.caretaker_phone.trim() : '8467080284 / 8957725081';
+        const mapLink = resolveBotMapLink(room, b.room_id);
+        const guestName = (b.guest_name || 'Guest').trim();
+
+        const shortGuestMsg =
+`👋 Namaste *${guestName}*,
+Welcome to *${propName}${unitLabel}*! Aaj aapka check-in *2:00 PM* se hai.
+
+📍 *Google Maps:* ${mapLink}
+🛡️ *Caretaker:* ${careName} (${carePhone})
+📞 *Host Support:* 9450055554 / 8299600709
+
+Have a pleasant stay!
+_The Unique Haven Homes_`;
+
+        try {
+          const jid = formatJid(digits);
+          const sent = await sock.sendMessage(jid, { text: shortGuestMsg });
+          ledger[today].guests.push(b.booking_id);
+          saveDailyLedger(ledger);
+          recordAuditLog({
+            id: sent?.key?.id,
+            to: digits,
+            isGroup: false,
+            text: shortGuestMsg,
+            type: 'daily_1pm_guest_checkin',
+            bookingId: b.booking_id,
+            guestName,
+            propertyName: propName,
+            status: 'sent',
+            gateway: 'Auto 1:00 PM Scheduler (+91 9194109911)'
+          });
+          summary.guestsSent++;
+          await new Promise(r => setTimeout(r, 1200));
+        } catch (err) {
+          summary.errors.push(`Guest ${b.booking_id}: ${err.message}`);
+        }
+      }
+    }
+
+    // ─── PART B: 1:00 PM INVESTOR GROUP BOOKING UPDATE (TODAY + TOTAL MONTHLY BOOKINGS) ───
+    const sendInvestorsEnabled = force || cfg.send_investor_booking !== false;
+    if (sendInvestorsEnabled) {
+      for (const b of activeToday) {
+        const room = roomMap[b.room_id] || {};
+        const targetGroup = resolveBotInvestorGroup(room, b.room_id, cfg);
+        if (!targetGroup || !joinedGroupIds.has(targetGroup)) {
+          summary.investorsSkipped++;
+          continue;
+        }
+        const invKey = `${b.room_id}_${b.booking_id}`;
+        if (!force && ledger[today].investors.includes(invKey)) {
+          summary.investorsSkipped++;
+          continue;
+        }
+
+        const propName = room.nickname || room.property_name || b.room_id || 'Property';
+        const unitLabel = room.unit_no ? ` (${room.unit_no})` : '';
+        const nights = (b.check_in && b.check_out)
+          ? Math.max(1, Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000))
+          : 1;
+        const amt = Number(b.total_amount || 0).toLocaleString('en-IN');
+        const stats = monthlyStatsByRoom[b.room_id] || { count: 1, nights };
+
+        const invMsg =
+`📌 *Property Booked Today (${ist.dayLabel})*
+🏠 *Property:* ${propName}${unitLabel}
+📅 *Stay:* ${fmtShortDate(b.check_in)} → ${fmtShortDate(b.check_out)} (${nights}N)
+💰 *Amount:* ₹${amt}
+📊 *Total Bookings (${ist.monthLabel}):* ${stats.count} Bookings (${stats.nights} Nights)
+
+_The Unique Haven Homes_`;
+
+        try {
+          const sent = await sock.sendMessage(targetGroup, { text: invMsg });
+          ledger[today].investors.push(invKey);
+          saveDailyLedger(ledger);
+          recordAuditLog({
+            id: sent?.key?.id,
+            to: targetGroup,
+            isGroup: true,
+            text: invMsg,
+            type: 'new_booking_investor',
+            bookingId: b.booking_id,
+            guestName: `Investor (${propName})`,
+            propertyName: propName,
+            status: 'sent',
+            gateway: 'Auto 1:00 PM Investor Update (+91 9194109911)'
+          });
+          summary.investorsSent++;
+          await new Promise(r => setTimeout(r, 1200));
+        } catch (err) {
+          summary.errors.push(`Investor ${b.room_id}: ${err.message}`);
+        }
+      }
+    }
+  } catch (err) {
+    summary.ok = false;
+    summary.errors.push(err.message);
+    console.error('❌ [Daily 1 PM Dispatch Error]:', err);
+  } finally {
+    _isRunningDaily1Pm = false;
+  }
+
+  console.log('🕐 [Daily 1 PM Dispatch Summary]:', JSON.stringify(summary));
+  return summary;
+}
+
+async function runDailySchedulerTick() {
+  if (connectionStatus !== 'connected' || !sock) return;
+  const cfg = loadPersistentConfig() || {};
+  if (cfg.auto_send_enabled === false) return;
+
+  const ist = getISTParts();
+  const ledger = loadDailyLedger();
+  if (!ledger[ist.dateStr]) {
+    ledger[ist.dateStr] = { guests: [], investors: [], reminded1230: false };
+  }
+
+  // 1) 12:30 PM Reminder (30 mins before 1:00 PM dispatch)
+  if (cfg.laptop_reminder_1230_enabled !== false && ist.hour === 12 && ist.minute >= 30 && !ledger[ist.dateStr].reminded1230) {
+    const phones = String(cfg.reminder_phones || '919454470872')
+      .split(',')
+      .map(s => s.replace(/\D/g, ''))
+      .filter(s => s.length >= 10);
+    if (phones.length) {
+      const remText = `💻 *TUHH Reminder (12:30 PM):* 30 mins me (1:00 PM) aaj ke Guests ko Caretaker & Maps aur Investors ko Booking Updates auto-send honge. Kripya Laptop & WhatsApp Gateway ON rakhein!`;
+      for (const ph of phones) {
+        try {
+          const sent = await sock.sendMessage(formatJid(ph), { text: remText });
+          recordAuditLog({
+            id: sent?.key?.id,
+            to: ph,
+            isGroup: false,
+            text: remText,
+            type: 'laptop_reminder_1230',
+            guestName: 'Admin 12:30 Reminder',
+            status: 'sent',
+            gateway: 'Auto 12:30 PM Scheduler (+91 9194109911)'
+          });
+        } catch (e) {}
+      }
+    }
+    ledger[ist.dateStr].reminded1230 = true;
+    saveDailyLedger(ledger);
+  }
+
+  // 2) 1:00 PM Daily Dispatch (fires at 13:00 IST, with catch-up up to 15:59 IST if laptop boots late)
+  if (ist.hour >= 13 && ist.hour < 16) {
+    await runDaily1PmDispatch({ force: false, triggerSource: 'auto_1pm_ist' });
+  }
+}
+
+app.get('/api/daily-1pm-status', (req, res) => {
+  const ist = getISTParts();
+  const ledger = loadDailyLedger();
+  res.json({
+    ok: true,
+    istDate: ist.dateStr,
+    istTime: `${String(ist.hour).padStart(2, '0')}:${String(ist.minute).padStart(2, '0')} IST`,
+    todayLedger: ledger[ist.dateStr] || { guests: [], investors: [], reminded1230: false }
+  });
+});
+
+app.post('/api/run-daily-1pm', async (req, res) => {
+  const force = !!req.body?.force;
+  const result = await runDaily1PmDispatch({ force, triggerSource: 'manual_trigger' });
+  res.json(result);
+});
+
+setInterval(() => {
+  runDailySchedulerTick().catch(e => console.warn('Daily scheduler tick warning:', e.message));
+}, 60 * 1000);
 
 // ─── START SERVER & DAEMON ───
 app.listen(PORT, () => {
