@@ -6727,7 +6727,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     }
     try {
       const canvas = await html2canvas(el, {
-        scale: 2.5,
+        scale: 4,
         useCORS: true,
         allowTaint: true,
         backgroundColor: '#ffffff'
