@@ -1477,9 +1477,15 @@ app.get('/api/config', (req, res) => {
 });
 
 app.post('/api/config', (req, res) => {
-  const cfg = req.body || {};
-  savePersistentConfig(cfg);
-  res.json({ ok: true, config: cfg });
+  const incoming = req.body || {};
+  const existing = loadPersistentConfig() || {};
+  const inTs = incoming.updated_at ? Date.parse(incoming.updated_at) : 0;
+  const exTs = existing.updated_at ? Date.parse(existing.updated_at) : 0;
+  if (exTs && (!inTs || inTs < exTs)) {
+    return res.json({ ok: true, ignored_stale: true, config: existing });
+  }
+  savePersistentConfig(incoming);
+  res.json({ ok: true, config: incoming });
 });
 
 app.get('/api/audit-logs', (req, res) => {
