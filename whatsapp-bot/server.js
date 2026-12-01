@@ -1780,6 +1780,7 @@ async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm' }
     const joinedGroupIds = new Set(Object.keys(groupData || {}));
 
     const activeToday = (todayActiveRaw || []).filter(isValidDispatchBooking);
+    const arrivalsToday = activeToday.filter(b => String(b.check_in || '').slice(0, 10) === today);
     const monthValid = (monthBksRaw || []).filter(b => isValidDispatchBooking(b) && b.show_to_investor !== false);
 
     // Build monthly totals per room for owner-investor transparency
@@ -1797,7 +1798,6 @@ async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm' }
     // ─── PART A: 1:00 PM SHORT CHECK-IN MESSAGE (CARETAKER + MAPS) TO TODAY'S ARRIVALS ───
     const sendGuestsEnabled = force || cfg.send_daily_1pm_checkin !== false;
     if (sendGuestsEnabled) {
-      const arrivalsToday = activeToday.filter(b => b.check_in === today);
       for (const b of arrivalsToday) {
         if (!force && ledger[today].guests.includes(b.booking_id)) {
           summary.guestsSkipped++;
@@ -1858,10 +1858,10 @@ _The Unique Haven Homes_`;
       }
     }
 
-    // ─── PART B: 1:00 PM INVESTOR GROUP BOOKING UPDATE (TODAY + TOTAL MONTHLY BOOKINGS) ───
+    // ─── PART B: 1:00 PM INVESTOR GROUP BOOKING UPDATE (ONLY TODAY'S CHECK-IN BOOKINGS + MONTHLY TOTAL) ───
     const sendInvestorsEnabled = force || cfg.send_investor_booking !== false;
     if (sendInvestorsEnabled) {
-      for (const b of activeToday) {
+      for (const b of arrivalsToday) {
         if (b.show_to_investor === false) {
           summary.investorsSkipped++;
           continue;

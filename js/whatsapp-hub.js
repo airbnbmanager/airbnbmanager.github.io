@@ -708,6 +708,13 @@
     if (bidStr.startsWith('BLK_') || b.booking_mode === 'Offline-Blocked' || /blocked/i.test(gnameStr) || gnameStr.includes('🔒') || b.is_cancelled || b.verification_status === 'rejected' || b.is_review_booking || b.show_to_investor === false) {
       return;
     }
+    try {
+      const istToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      const ciOnly = String(b.check_in || '').slice(0, 10);
+      if (ciOnly && istToday && ciOnly < istToday) {
+        return; // Never send investor alerts for past/backdated bookings
+      }
+    } catch (e) {}
     if (b.booking_id && window._dispatchedInvestorAlerts.has(b.booking_id)) {
       console.log('ℹ️ Investor booking alert already dispatched for:', b.booking_id);
       return;
