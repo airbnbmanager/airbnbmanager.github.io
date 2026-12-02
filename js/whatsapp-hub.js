@@ -833,7 +833,9 @@
       HUB.config.investor_groups = HUB.config.investor_groups || {};
       const syncPreview = [];
 
+      const OWNERS_GROUP_ID = '120363427551867491@g.us';
       for (const r of (roomRes.data || [])) {
+        const isOwnersRoom = DEFAULT_WA_CONFIG.investor_groups[r.room_id] === OWNERS_GROUP_ID || /owners group/i.test(r.whatsapp_group_name || '');
         const links = activeLinksByRoom[r.room_id] || [];
         const matchedGroupIds = [];
         const invDetails = [];
@@ -841,7 +843,9 @@
         for (const l of links) {
           const inv = invById[l.investor_id];
           if (!inv) continue;
-          const matched = matchInvestorToWhatsAppGroups(inv.name, inv.phone, waGroups);
+          const matched = isOwnersRoom
+            ? { id: OWNERS_GROUP_ID, subject: groupById[OWNERS_GROUP_ID]?.subject || 'TUHH Owners Group' }
+            : matchInvestorToWhatsAppGroups(inv.name, inv.phone, waGroups);
           if (matched && !matchedGroupIds.includes(matched.id)) {
             matchedGroupIds.push(matched.id);
           }
@@ -854,17 +858,22 @@
           });
         }
 
-        // Fallback to existing configured group if no investor link matched a WhatsApp group yet
+        // Preserve TUHH Owners Group for owner rooms; never let Firoz personal group overwrite Owners Group
         const curVal = HUB.config.investor_groups[r.room_id];
         const isDisabled = (curVal === 'disabled' || curVal === 'off' || curVal === false);
-        if (!isDisabled && matchedGroupIds.length > 0) {
-          HUB.config.investor_groups[r.room_id] = matchedGroupIds.length === 1 ? matchedGroupIds[0] : matchedGroupIds;
-          if (r.nickname) {
-            HUB.config.investor_groups[r.nickname] = HUB.config.investor_groups[r.room_id];
+        if (!isDisabled) {
+          if (isOwnersRoom) {
+            HUB.config.investor_groups[r.room_id] = OWNERS_GROUP_ID;
+            if (r.nickname) HUB.config.investor_groups[r.nickname] = OWNERS_GROUP_ID;
+          } else if (matchedGroupIds.length > 0) {
+            HUB.config.investor_groups[r.room_id] = matchedGroupIds.length === 1 ? matchedGroupIds[0] : matchedGroupIds;
+            if (r.nickname) {
+              HUB.config.investor_groups[r.nickname] = HUB.config.investor_groups[r.room_id];
+            }
           }
         }
 
-        const effectiveTargets = isDisabled ? [] : (matchedGroupIds.length ? matchedGroupIds : normalizeGroupTargets(curVal));
+        const effectiveTargets = isDisabled ? [] : (isOwnersRoom ? [OWNERS_GROUP_ID] : (matchedGroupIds.length ? matchedGroupIds : normalizeGroupTargets(curVal)));
         syncPreview.push({
           room_id: r.room_id,
           nickname: r.nickname || r.property_name || r.room_id,
