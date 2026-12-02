@@ -36,7 +36,7 @@
     booking_group_id: '120363425834560086@g.us', // 📒Booking Data
     housekeeping_group_id: '120363426832875312@g.us', // Chinhat All booking offline
     investor_groups: {
-      // Owners Group (10 Properties: Visheshkhand 3, Madhavkunj 4, Celebrity Garden, Tehzeeb, Sukoon)
+      // Owners Group (8 Properties: Visheshkhand 3, Madhavkunj 4, Celebrity Garden 1)
       'LUL-101': '120363427551867491@g.us', // The Luxe Haven (1BHK) -> TUHH Owners Group
       'LUL-402': '120363427551867491@g.us', // Celebrity Garden -> TUHH Owners Group
       'VIL-103': '120363427551867491@g.us', // The Pink House -> TUHH Owners Group
@@ -45,11 +45,14 @@
       'VIL-106': '120363427551867491@g.us', // Green Forest -> TUHH Owners Group
       'VIL-107': '120363427551867491@g.us', // The Velvet House -> TUHH Owners Group
       'VIL-108': '120363427551867491@g.us', // Pink Paradise -> TUHH Owners Group
-      'Flat 402': '120363427551867491@g.us', // The Tehzeeb Nest -> TUHH Owners Group
-      'GOM-402': '120363427551867491@g.us', // The Tehzeeb Nest alias -> TUHH Owners Group
-      'GOM-502': '120363427551867491@g.us', // Sukoon Stay -> TUHH Owners Group
-      'The Tehzeeb Nest': '120363427551867491@g.us',
-      'Sukoon Stay': '120363427551867491@g.us',
+      // Blossom Skyline (Same Property, 2 Listings -> TUHH — Firoz Khan)
+      'Flat 402': '120363433396490743@g.us', // The Tehzeeb Nest -> TUHH — Firoz Khan
+      'GOM-402': '120363433396490743@g.us', // The Tehzeeb Nest alias -> TUHH — Firoz Khan
+      'GOM-502': '120363433396490743@g.us', // Sukoon Stay -> TUHH — Firoz Khan
+      'The Tehzeeb Nest': '120363433396490743@g.us',
+      'Sukoon Stay': '120363433396490743@g.us',
+      'TUHH — Firoz Khan': '120363433396490743@g.us',
+      'Firoz Khan': '120363433396490743@g.us',
       'TUHH Owners Group': '120363427551867491@g.us',
       'VIL-101': '120363412244446528@g.us', // Gomti Grand Villa -> TUHH — Afzal & Hazi Group
       'VIL-102': '120363412244446528@g.us', // Royal White House -> TUHH — Afzal & Hazi Group
@@ -2424,8 +2427,8 @@ _The Unique Haven Homes_`;
     { key: '115-Royal White', name: 'Royal White House (115)', defaultGroup: '120363412244446528@g.us' },
     { key: '116-Dark Blue', name: 'The Dark Blue (116)', defaultGroup: '120363430510952329@g.us' },
     { key: '117-RedRose Palace', name: 'RedRose Palace (117)', defaultGroup: '120363411536897935@g.us' },
-    { key: 'FLAT402-The Tehzeeb Nest', name: 'The Tehzeeb Nest (FLAT402)', defaultGroup: '120363427551867491@g.us' },
-    { key: 'GOM-502', name: 'Sukoon Stay (FLAT502)', defaultGroup: '120363427551867491@g.us' },
+    { key: 'FLAT402-The Tehzeeb Nest', name: 'The Tehzeeb Nest (FLAT402)', defaultGroup: '120363433396490743@g.us' },
+    { key: 'GOM-502', name: 'Sukoon Stay (FLAT502)', defaultGroup: '120363433396490743@g.us' },
     { key: '101-The Luxe Haven', name: 'The Luxe Haven (101)', defaultGroup: '120363427551867491@g.us' }
   ];
 

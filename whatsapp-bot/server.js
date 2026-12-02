@@ -1553,6 +1553,39 @@ app.get('/groups', async (req, res) => {
   }
 });
 
+app.post('/api/create-group', async (req, res) => {
+  if (connectionStatus !== 'connected' || !sock) {
+    return res.status(503).json({ ok: false, error: 'WhatsApp is not connected yet.' });
+  }
+  try {
+    const subject = String(req.body?.subject || '').trim();
+    const rawParticipants = Array.isArray(req.body?.participants) ? req.body.participants : [];
+    const description = String(req.body?.description || '').trim();
+    const promoteAdmins = Array.isArray(req.body?.promote) ? req.body.promote : [];
+    if (!subject || !rawParticipants.length) {
+      return res.status(400).json({ ok: false, error: 'subject and non-empty participants array required.' });
+    }
+    const jids = [...new Set(rawParticipants.map(p => String(p).includes('@') ? String(p).trim() : formatJid(p)))];
+    const group = await sock.groupCreate(subject, jids);
+    const groupId = group.id;
+    if (description) {
+      await sock.groupUpdateDescription(groupId, description).catch(() => {});
+    }
+    let inviteLink = '';
+    try {
+      const code = await sock.groupInviteCode(groupId);
+      if (code) inviteLink = `https://chat.whatsapp.com/${code}`;
+    } catch (e) {}
+    if (promoteAdmins.length) {
+      const adminJids = promoteAdmins.map(p => String(p).includes('@') ? String(p).trim() : formatJid(p));
+      await sock.groupParticipantsUpdate(groupId, adminJids, 'promote').catch(() => {});
+    }
+    res.json({ ok: true, id: groupId, subject: group.subject || subject, inviteLink, participants: group.participants || jids });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 // ─── 12. MULTIMODAL VISION AI (PAYMENT & ID PARSER) ───
 app.post('/api/ai/vision-parse', async (req, res) => {
   try {
@@ -1598,7 +1631,7 @@ app.get('/api/knowledge-base', (req, res) => {
 // 🕐 DAILY 1:00 PM GUEST CHECK-IN & INVESTOR DISPATCHER + 12:30 PM REMINDER
 // ═══════════════════════════════════════════════════════════
 const DEFAULT_INVESTOR_GROUPS_BOT = {
-  // Owners Group (10 Properties: Visheshkhand 3, Madhavkunj 4, Celebrity Garden, Tehzeeb, Sukoon)
+  // Owners Group (8 Properties: Visheshkhand 3, Madhavkunj 4, Celebrity Garden 1)
   'LUL-101': '120363427551867491@g.us',
   'LUL-402': '120363427551867491@g.us',
   'VIL-103': '120363427551867491@g.us',
@@ -1607,13 +1640,17 @@ const DEFAULT_INVESTOR_GROUPS_BOT = {
   'VIL-106': '120363427551867491@g.us',
   'VIL-107': '120363427551867491@g.us',
   'VIL-108': '120363427551867491@g.us',
-  'Flat 402': '120363427551867491@g.us',
-  'GOM-402': '120363427551867491@g.us',
-  'GOM-502': '120363427551867491@g.us',
-  'The Tehzeeb Nest': '120363427551867491@g.us',
-  'Sukoon Stay': '120363427551867491@g.us',
   'TUHH Owners Group': '120363427551867491@g.us',
   'UHHS Owners Group': '120363427551867491@g.us',
+
+  // Blossom Skyline (Same Property, 2 Listings -> Dedicated Investor Group: TUHH — Firoz Khan)
+  'Flat 402': '120363433396490743@g.us',
+  'GOM-402': '120363433396490743@g.us',
+  'GOM-502': '120363433396490743@g.us',
+  'The Tehzeeb Nest': '120363433396490743@g.us',
+  'Sukoon Stay': '120363433396490743@g.us',
+  'TUHH — Firoz Khan': '120363433396490743@g.us',
+  'Firoz Khan': '120363433396490743@g.us',
 
   // Dedicated Investor Groups (10 Properties)
   'VIL-101': '120363412244446528@g.us',
