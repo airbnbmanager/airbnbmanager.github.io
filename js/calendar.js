@@ -68,7 +68,7 @@ async function renderReports() {
       .range(pageFrom, pageFrom + pageChunkSize - 1);
 
     if (bErr || !chunk || !chunk.length) break;
-    allActiveBookings.push(...chunk);
+    allActiveBookings.push(...chunk.filter(b => b.verification_status !== 'pending' && b.verification_status !== 'phone_verified'));
     if (chunk.length < pageChunkSize) break;
     pageFrom += pageChunkSize;
   }

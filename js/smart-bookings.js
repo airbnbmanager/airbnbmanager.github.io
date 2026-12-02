@@ -69,6 +69,12 @@ if (!window.isBkBlocked) {
   };
 }
 
+window.isPendingSbkBooking = function(b) {
+  if (!b) return false;
+  const vs = String(b.verification_status || '').trim().toLowerCase();
+  return vs === 'pending' || vs === 'phone_verified';
+};
+
 window.computeFilteredBookings = function(all, paidMap, today) {
   let filtered = [...(all || [])];
   if (window._myAssignedRooms?.length) {
@@ -77,6 +83,9 @@ window.computeFilteredBookings = function(all, paidMap, today) {
 
   const sq = (window._sbkState.searchQuery || '').trim().toLowerCase();
   const tab = window._sbkState.activeTab || 'today';
+  if (tab !== 'pending' && !sq) {
+    filtered = filtered.filter(b => !window.isPendingSbkBooking(b));
+  }
 
   if (sq) {
     const rawTokens = sq.split(/\s+/).filter(Boolean);
@@ -175,7 +184,7 @@ window.computeFilteredBookings = function(all, paidMap, today) {
         return (b.total_amount || 0) - pd > 0.99;
       });
     } else if (tab === 'pending') {
-      filtered = filtered.filter(b => b.verification_status === 'pending');
+      filtered = filtered.filter(b => !b.is_cancelled && window.isPendingSbkBooking(b));
     } else if (tab === 'airbnb') {
       filtered = filtered.filter(b => b.booking_mode === 'Online-Airbnb' || !!b.airbnb_confirmation_code);
     } else if (tab === 'direct') {
@@ -338,7 +347,7 @@ async function renderSmartManageBookings(forceRefresh = false) {
   // Compute guest phone frequencies to detect multi-stay / group guests even without stay_group_id
   const phoneCounts = {};
   (all || []).forEach(x => {
-    if (x.phone && !x.is_cancelled && x.verification_status !== 'rejected') {
+    if (x.phone && !x.is_cancelled && x.verification_status !== 'rejected' && !window.isPendingSbkBooking(x)) {
       const p = String(x.phone).replace(/\D/g, '').slice(-10);
       if (p.length === 10) phoneCounts[p] = (phoneCounts[p] || 0) + 1;
     }
@@ -350,7 +359,7 @@ async function renderSmartManageBookings(forceRefresh = false) {
   const curPropFilter = (globalProp !== '') ? globalProp : (window._sbkState.propertyFilter || '');
   window._sbkState.propertyFilter = curPropFilter;
 
-  let rawActive = (all || []).filter(b => !b.is_cancelled && b.verification_status !== 'rejected');
+  let rawActive = (all || []).filter(b => !b.is_cancelled && b.verification_status !== 'rejected' && !window.isPendingSbkBooking(b));
 
   // STRICT PROTECTION: Deduplicate overlapping online channel bookings on the same physical room
   // (Prevents duplicate Airbnb/Booking.com reservations on the same room for overlapping dates)
@@ -442,7 +451,7 @@ async function renderSmartManageBookings(forceRefresh = false) {
     }
   });
 
-  const pendingApprovalsCount = (all || []).filter(b => b.verification_status === 'pending').length;
+  const pendingApprovalsCount = (all || []).filter(b => !b.is_cancelled && window.isPendingSbkBooking(b)).length;
 
   // Sync global search if present
   if (window.SESSION?.bookingSearch && !window._sbkState.searchQuery) {
@@ -1062,7 +1071,7 @@ function renderAirbnbReservationsHtml(bookings, paidMap, canM, today) {
     const arrivals = bookings.filter(b => b.check_in === today && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
     const inHouse = bookings.filter(b => b.check_in < today && (b.check_out > today || (!b.check_out && b.checkout_confirmed === false)) && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
     const allList = window._sbkState?.cachedBookings || window._allBookings || [];
-    const upcoming = allList.filter(b => b.check_in > today && !b.is_cancelled && b.verification_status !== 'rejected' && !(window.isBkBlocked && window.isBkBlocked(b))).sort((a,b) => (a.check_in||'').localeCompare(b.check_in||''));
+    const upcoming = allList.filter(b => b.check_in > today && !b.is_cancelled && b.verification_status !== 'rejected' && !window.isPendingSbkBooking(b) && !(window.isBkBlocked && window.isBkBlocked(b))).sort((a,b) => (a.check_in||'').localeCompare(b.check_in||''));
 
     let html = '<div class="airbnb-reservations-list" style="display:flex;flex-direction:column;gap:12px;">';
 
@@ -1165,7 +1174,7 @@ function renderAirbnbFollowupsHtml(allBookings, paidMap, canM, today) {
     const isOnline = b.booking_mode === 'Online-Airbnb' || !!b.airbnb_confirmation_code;
 
     // 1. Pending Verification (Top Priority — Direct Website & Staff Bookings)
-    if (b.verification_status === 'pending') {
+    if (window.isPendingSbkBooking(b)) {
       approvals.push({
         type: 'approval',
         title: `Pending booking approval`,
@@ -2472,7 +2481,7 @@ window.renderSmartBookingsResultsOnly = function() {
   const subHeading = document.getElementById('sbkHeroSubheading');
   if (subHeading) {
     if (tab === 'today' && !sq) {
-      let activeBookings = (all || []).filter(b => !b.is_cancelled && b.verification_status !== 'rejected');
+      let activeBookings = (all || []).filter(b => !b.is_cancelled && b.verification_status !== 'rejected' && !window.isPendingSbkBooking(b));
       const curProp = window._sbkState.propertyFilter || (typeof window.getGlobalSelectedProperty === 'function' ? window.getGlobalSelectedProperty() : '');
       if (curProp) {
         activeBookings = activeBookings.filter(b => b.room_id === curProp);
@@ -2503,7 +2512,7 @@ window.renderSmartBookingsResultsOnly = function() {
   }
 
   if (filtered.length === 0) {
-    const upcomingCount = (all || []).filter(b => !b.is_cancelled && b.verification_status !== 'rejected' && b.check_in > today).length;
+    const upcomingCount = (all || []).filter(b => !b.is_cancelled && b.verification_status !== 'rejected' && !window.isPendingSbkBooking(b) && b.check_in > today).length;
     contentHtml += `
       <div style="background:#ffffff;border:1px solid #E2E8F0;border-radius:16px;text-align:center;padding:50px 20px;max-width:560px;margin:0 auto;">
         <div style="font-size:36px;margin-bottom:12px;">🏡</div>

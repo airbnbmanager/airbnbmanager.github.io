@@ -279,7 +279,7 @@
     try {
       const { data: pendings, error } = await sb.from('guest_register')
         .select('booking_id, guest_name, phone, room_id, total_amount, check_in, check_out, notes')
-        .eq('verification_status', 'pending')
+        .in('verification_status', ['pending', 'phone_verified'])
         .neq('is_cancelled', true);
 
       const pwaBadge = document.getElementById('pwa-approvals-badge');
@@ -835,7 +835,7 @@
           const modeStr = String(b.booking_mode || '').toLowerCase();
           const sourceStr = String(b.booked_by || '').toLowerCase();
           const isAirbnb = modeStr.includes('airbnb') || sourceStr.includes('airbnb');
-          const isWeb = b.booked_by === 'Website' || b.booking_mode === 'Direct-Website' || b.verification_status === 'pending';
+          const isWeb = b.booked_by === 'Website' || sourceStr.includes('website') || b.booking_mode === 'Direct-Website' || b.verification_status === 'pending' || b.verification_status === 'phone_verified';
           const totalFormatted = Number(b.total_amount || 0).toLocaleString('en-IN');
 
           let notifTitle = `📅 New Booking: ${roomName} (₹${totalFormatted})`;
@@ -860,8 +860,12 @@
             entityType: 'booking'
           });
 
-          // Fail-safe WhatsApp confirmation pass & group triggers
-          if (b && b.phone && typeof window.triggerGuestBookingPass === 'function') {
+          if (isWeb && typeof window.fetchPendingCount === 'function') {
+            window.fetchPendingCount();
+          }
+
+          // Fail-safe WhatsApp confirmation pass & group triggers (only for confirmed non-pending bookings)
+          if (!isWeb && b && b.phone && typeof window.triggerGuestBookingPass === 'function') {
             window.triggerGuestBookingPass(b).catch(err => console.warn('Realtime booking pass error:', err));
           }
           if (b && typeof window.triggerBookingGroupAlert === 'function') {

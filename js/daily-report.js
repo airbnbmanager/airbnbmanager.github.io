@@ -24,7 +24,7 @@ async function renderDailyReport(selectedDate) {
   ]);
 
   const globalProp = (typeof window.getGlobalSelectedProperty === 'function') ? window.getGlobalSelectedProperty() : '';
-  const activeBks = (allBks || []).filter(b => !globalProp || b.room_id === globalProp);
+  const activeBks = (allBks || []).filter(b => (!globalProp || b.room_id === globalProp) && b.verification_status !== 'pending' && b.verification_status !== 'phone_verified' && b.verification_status !== 'rejected');
   const activeRooms = (rooms || []).filter(r => !globalProp || r.room_id === globalProp);
   const validBkIds = new Set(activeBks.map(b => b.booking_id));
   const activePays = (allPays || []).filter(p => !globalProp || validBkIds.has(p.booking_id));
@@ -68,7 +68,7 @@ async function renderDailyReport(selectedDate) {
   ]);
 
   const totalDueOverall = (allBks || []).reduce((s, b) => {
-    if (b.is_cancelled || b.verification_status === 'rejected') return s;
+    if (b.is_cancelled || b.verification_status === 'rejected' || b.verification_status === 'pending' || b.verification_status === 'phone_verified') return s;
     if (!activeBookingIds.has(b.booking_id)) return s;
     const paid = paidMapFull[b.booking_id] || 0;
     const due = Math.max((b.total_amount || 0) - paid, 0);

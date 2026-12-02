@@ -514,12 +514,12 @@ async function fetchBookedDates() {
     const from = new Date(calViewDate.getFullYear(), calViewDate.getMonth() - 1, 1).toISOString().slice(0, 10);
     const to   = new Date(calViewDate.getFullYear(), calViewDate.getMonth() + 3, 0).toISOString().slice(0, 10);
     const { data } = await sb.from('guest_register')
-      .select('check_in, check_out')
+      .select('check_in, check_out, verification_status')
       .eq('room_id', selectedProp.id)
       .neq('is_cancelled', true)
       .gte('check_out', from)
       .lte('check_in', to);
-    bookedDates = data || [];
+    bookedDates = (data || []).filter(b => b.verification_status !== 'rejected');
   } catch(e) { console.warn('fetchBookedDates error:', e); }
   renderCalendar();
   checkAvailability();
@@ -1260,7 +1260,7 @@ async function submitBookingRequest() {
         notes: notesText,
         booked_by: 'Website Direct (SMS Verified)',
         is_cancelled: false,
-        verification_status: 'phone_verified',
+        verification_status: 'pending',
         checkout_confirmed: false
       }).select();
 

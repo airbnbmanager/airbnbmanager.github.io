@@ -80,6 +80,13 @@ async function preloadUserNames() {
   } catch(e) {}
 }
 
+// ═══ PENDING APPROVAL HELPER ═══
+window.isPendingBookingApproval = function(b) {
+  if (!b) return false;
+  const vs = String(b.verification_status || '').trim().toLowerCase();
+  return vs === 'pending' || vs === 'phone_verified';
+};
+
 // ═══ APPROVE / REJECT BOOKING ═══
 window.approveBooking = async function(bkId) {
   if (!isTrustedUser()) { fsn.error('Denied', 'Only owner/developer can approve'); return; }
@@ -90,16 +97,23 @@ window.approveBooking = async function(bkId) {
     rejection_reason: null
   }).eq('booking_id', bkId);
   if (error) { fsn.error('Error', error.message); return; }
-  fsn.success('Approved', '✅ Booking approved & confirmed in register!');
+  fsn.success('Approved', '✅ Booking approved & added to confirmed bookings!');
   
-  // Update cached state if exists
+  // Update cached state & clear stale desk caches so approved booking appears everywhere immediately
   if (window._sbkState && window._sbkState.cachedBookings) {
     const c = window._sbkState.cachedBookings.find(x => x.booking_id === bkId);
     if (c) c.verification_status = 'verified';
   }
-  if (window.renderManageBookings) renderManageBookings();
-  if (window.renderSmartManageBookings) renderSmartManageBookings();
-  if (window.renderPendingApprovals) renderPendingApprovals();
+  if (window._allBookings) {
+    const c = window._allBookings.find(x => x.booking_id === bkId);
+    if (c) c.verification_status = 'verified';
+  }
+  window._caretakerDeskCache = null;
+  window._blossomStatusCache = null;
+  if (window.fetchPendingCount) window.fetchPendingCount();
+  if (window.renderManageBookings && document.getElementById('bkTable')) renderManageBookings();
+  if (window.renderSmartManageBookings) renderSmartManageBookings(true);
+  if (window.renderPendingApprovals && document.getElementById('sectionBookings')) renderPendingApprovals();
   if (window.renderCalendar && document.getElementById('calGrid')) renderCalendar();
   if (window.openBookingDrawer && document.getElementById('sbkDrawerContainer')) {
     openBookingDrawer(bkId);
@@ -395,9 +409,11 @@ window.submitFounderDiscount = async function(bkId, origTotal, andApprove) {
     }
   }
 
+  if (window.fetchPendingCount) window.fetchPendingCount();
   if (window.renderPendingApprovals) renderPendingApprovals();
-  if (window.renderManageBookings) renderManageBookings();
-  if (window.renderSmartManageBookings) renderSmartManageBookings();
+  if (window.renderManageBookings && document.getElementById('bkTable')) renderManageBookings();
+  if (window.renderSmartManageBookings) renderSmartManageBookings(true);
+  if (window.renderCalendar && document.getElementById('calGrid')) renderCalendar();
   if (window.renderCalendar && document.getElementById('calGrid')) renderCalendar();
   if (window.openBookingDrawer && document.getElementById('sbkDrawerContainer')) {
     openBookingDrawer(bkId);
@@ -2524,8 +2540,8 @@ async function renderManageBookings() {
   //   window.applyOpenBookingUpdates(true).catch(e => console.warn('Per-day auto update:', e));
   // }
 
-  let f = all || [];
-  window._allBookings = f; // For duplicate detection
+  let f = (all || []).filter(b => !window.isPendingBookingApproval(b));
+  window._allBookings = all || f; // Keep full list for duplicate detection
   // Filter for caretaker - only their properties
   if (window._myAssignedRooms && window._myAssignedRooms.length) {
     f = f.filter(b => window._myAssignedRooms.includes(b.room_id));
@@ -7545,13 +7561,17 @@ window.renderPendingApprovals = async function() {
   const [bkResult, payResult] = await Promise.all([
     sb.from('guest_register')
       .select('*, rooms(unit_no, nickname, property_name)')
-      .eq('verification_status', 'pending')
+      .in('verification_status', ['pending', 'phone_verified'])
+      .neq('is_cancelled', true)
       .order('booking_id', { ascending: false }),
     sb.from('payment_history')
       .select('*, guest:guest_register(guest_name, room_id, rooms(unit_no, nickname))')
       .eq('verification_status', 'pending')
       .order('id', { ascending: false })
   ]);
+
+  if (bkResult.error) console.warn('Pending bookings fetch error:', bkResult.error);
+  if (payResult.error) console.warn('Pending payments fetch error:', payResult.error);
 
   const bkList = bkResult.data || [];
   const payList = payResult.data || [];
@@ -7560,13 +7580,17 @@ window.renderPendingApprovals = async function() {
   let bkRows = '';
   bkList.forEach(b => {
     const creator = b.booked_by || 'Unknown';
-    bkRows += `<tr class="approval-row" data-type="booking" data-search="${(b.guest_name||'') + ' ' + (b.phone||'') + ' ' + (propLabel(b.rooms)||b.room_id)}">
+    const isWeb = b.booking_mode === 'Direct-Website' || creator.toLowerCase().includes('website');
+    const sourceTag = isWeb
+      ? `<span class="badge blue" style="font-size:10px;">🌐 ${creator}</span>`
+      : `<small style="color:#F59E0B;font-weight:600;">👤 ${creator}</small>`;
+    bkRows += `<tr class="approval-row" data-type="booking" data-search="${(b.guest_name||'') + ' ' + (b.phone||'') + ' ' + (propLabel(b.rooms)||b.room_id) + ' ' + (b.booking_id||'')}">
       <td style="width:40px;text-align:center;"><input type="checkbox" class="bk-approval-cb" value="${b.booking_id}" onchange="updateBulkApprovalToolbar('booking')" style="width:17px;height:17px;cursor:pointer;" /></td>
-      <td><strong style="color:var(--text);">${b.guest_name || '-'}</strong><br><small style="color:var(--muted);">${b.phone || ''}</small></td>
+      <td><strong style="color:var(--text);">${b.guest_name || '-'}</strong><br><small style="color:var(--muted);">${b.phone || ''}${b.booking_id ? ' · ' + b.booking_id : ''}</small></td>
       <td><span class="badge blue">${propLabel(b.rooms) || b.room_id}</span></td>
       <td><small style="color:var(--text);">${b.check_in || ''} → ${b.check_out || ''}</small></td>
       <td><strong style="color:var(--text);font-size:15px;">₹${(b.total_amount || 0).toLocaleString('en-IN')}</strong></td>
-      <td><small style="color:#F59E0B;font-weight:600;">👤 ${creator}</small></td>
+      <td>${sourceTag}</td>
       <td>
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
           <button class="btn-sm green-btn" onclick="approveBooking('${b.booking_id}')">✅ Approve</button>
@@ -7719,9 +7743,11 @@ window.bulkApproveBookings = async function() {
 
   if (error) { fsn.error('Error', error.message); return; }
   fsn.success('Approved', `✅ ${selectedIds.length} booking(s) approved`);
+  if (window.fetchPendingCount) window.fetchPendingCount();
   if (window.renderPendingApprovals) renderPendingApprovals();
-  if (window.renderManageBookings) renderManageBookings();
-  if (window.renderSmartManageBookings) renderSmartManageBookings();
+  if (window.renderManageBookings && document.getElementById('bkTable')) renderManageBookings();
+  if (window.renderSmartManageBookings) renderSmartManageBookings(true);
+  if (window.renderCalendar && document.getElementById('calGrid')) renderCalendar();
 };
 
 window.bulkRejectBookings = async function() {
@@ -7741,9 +7767,11 @@ window.bulkRejectBookings = async function() {
 
   if (error) { fsn.error('Error', error.message); return; }
   fsn.warning('Rejected', `${selectedIds.length} booking(s) marked rejected`);
+  if (window.fetchPendingCount) window.fetchPendingCount();
   if (window.renderPendingApprovals) renderPendingApprovals();
-  if (window.renderManageBookings) renderManageBookings();
-  if (window.renderSmartManageBookings) renderSmartManageBookings();
+  if (window.renderManageBookings && document.getElementById('bkTable')) renderManageBookings();
+  if (window.renderSmartManageBookings) renderSmartManageBookings(true);
+  if (window.renderCalendar && document.getElementById('calGrid')) renderCalendar();
 };
 
 window.bulkApprovePayments = async function() {
@@ -7817,7 +7845,7 @@ window.fetchPendingCount = async function() {
   if (!isTrustedUser()) { window._pendingCount = 0; return 0; }
   try {
     const [bkRes, payRes] = await Promise.all([
-      sb.from('guest_register').select('booking_id', { count: 'exact', head: true }).eq('verification_status', 'pending'),
+      sb.from('guest_register').select('booking_id', { count: 'exact', head: true }).in('verification_status', ['pending', 'phone_verified']).neq('is_cancelled', true),
       sb.from('payment_history').select('id', { count: 'exact', head: true }).eq('verification_status', 'pending')
     ]);
     const total = (bkRes.count || 0) + (payRes.count || 0);
@@ -7830,6 +7858,21 @@ window.fetchPendingCount = async function() {
         el.style.display = 'none';
       }
     });
+    const aprSubTab = document.querySelector('.hub-subnav-tab[onclick*="pendingApprovals"]');
+    if (aprSubTab) {
+      let aBadge = aprSubTab.querySelector('.hub-tab-badge');
+      if (total > 0) {
+        if (!aBadge) {
+          aBadge = document.createElement('span');
+          aBadge.className = 'hub-tab-badge';
+          aBadge.style.cssText = 'background:#F59E0B;color:#ffffff;font-size:11px;padding:1px 6px;border-radius:10px;margin-left:4px;font-weight:700;';
+          aprSubTab.appendChild(aBadge);
+        }
+        aBadge.textContent = total;
+      } else if (aBadge) {
+        aBadge.remove();
+      }
+    }
     return total;
   } catch(e) { console.warn('Pending count fetch failed:', e); return 0; }
 };

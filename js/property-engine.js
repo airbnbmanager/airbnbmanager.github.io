@@ -2470,9 +2470,9 @@
             booking_mode: 'Direct-Website',
             payment_status: 'Paid',
             notes: notes,
-            booked_by: 'Direct Guest',
+            booked_by: 'Website Direct',
             is_cancelled: false,
-            verification_status: paymentMode.includes('Razorpay') ? 'verified' : 'pending'
+            verification_status: 'pending'
           }).select();
 
           if (bErr) {
