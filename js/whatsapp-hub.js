@@ -22,8 +22,9 @@
     ai_auto_reply_enabled: false, // 🤖 AI Guest Greeting & Menu Auto-Reply (OFF by default — only fires if explicitly enabled)
     send_welcome: false, // 🔑 Direct Guest Booking Pass on create (OFF by default — 1 PM Check-in handles daily arrivals)
     send_booking_group: true, // 🛎️ 📒Booking Data Group Alert (ON by default)
-    send_investor_booking: true, // 💼 Property Investor Group Alert (ON — sends property booked + monthly total)
-    send_daily_1pm_checkin: true, // 🕐 1:00 PM Short Guest Check-in Pass (Caretaker + Google Maps) & Today Investor Update
+    send_investor_booking: true, // 💼 Property Investor Group Alert (ON — sends property booked update)
+    require_investor_preview: true, // 👁️ Preview-First Safety Lock (never auto-blasts investors without review)
+    send_daily_1pm_checkin: true, // 🕐 1:00 PM Short Guest Check-in Pass (Caretaker + Google Maps)
     laptop_reminder_1230_enabled: true, // ⏰ 12:30 PM Mobile/WhatsApp Reminder ("Laptop ON Karo")
     reminder_phones: '919454470872',
     send_housekeeping_checkout: false, // OFF
@@ -35,15 +36,21 @@
     booking_group_id: '120363425834560086@g.us', // 📒Booking Data
     housekeeping_group_id: '120363426832875312@g.us', // Chinhat All booking offline
     investor_groups: {
-      // Room IDs
-      'LUL-101': '120363427551867491@g.us', // The Luxe Haven (1BHK) -> UHHS Owners Group
-      'LUL-402': '120363427551867491@g.us', // Celebrity Garden -> UHHS Owners Group
-      'VIL-103': '120363427551867491@g.us', // The Pink House -> UHHS Owners Group
-      'VIL-104': '120363427551867491@g.us', // The Green House -> UHHS Owners Group
-      'VIL-105': '120363427551867491@g.us', // The Yellow House -> UHHS Owners Group
-      'VIL-106': '120363427551867491@g.us', // Green Forest View -> UHHS Owners Group
-      'VIL-107': '120363427551867491@g.us', // The Velvet House -> UHHS Owners Group
-      'VIL-108': '120363427551867491@g.us', // Pink Paradise Villa -> UHHS Owners Group
+      // Owners Group (10 Properties: Visheshkhand 3, Madhavkunj 4, Celebrity Garden, Tehzeeb, Sukoon)
+      'LUL-101': '120363427551867491@g.us', // The Luxe Haven (1BHK) -> TUHH Owners Group
+      'LUL-402': '120363427551867491@g.us', // Celebrity Garden -> TUHH Owners Group
+      'VIL-103': '120363427551867491@g.us', // The Pink House -> TUHH Owners Group
+      'VIL-104': '120363427551867491@g.us', // The Green House -> TUHH Owners Group
+      'VIL-105': '120363427551867491@g.us', // The Yellow House -> TUHH Owners Group
+      'VIL-106': '120363427551867491@g.us', // Green Forest -> TUHH Owners Group
+      'VIL-107': '120363427551867491@g.us', // The Velvet House -> TUHH Owners Group
+      'VIL-108': '120363427551867491@g.us', // Pink Paradise -> TUHH Owners Group
+      'Flat 402': '120363427551867491@g.us', // The Tehzeeb Nest -> TUHH Owners Group
+      'GOM-402': '120363427551867491@g.us', // The Tehzeeb Nest alias -> TUHH Owners Group
+      'GOM-502': '120363427551867491@g.us', // Sukoon Stay -> TUHH Owners Group
+      'The Tehzeeb Nest': '120363427551867491@g.us',
+      'Sukoon Stay': '120363427551867491@g.us',
+      'TUHH Owners Group': '120363427551867491@g.us',
       'VIL-101': '120363412244446528@g.us', // Gomti Grand Villa -> TUHH — Afzal & Hazi Group
       'VIL-102': '120363412244446528@g.us', // Royal White House -> TUHH — Afzal & Hazi Group
       'GOM-102': '120363427249232463@g.us', // Black Beauty -> TUHH — Alam Sahab
@@ -922,7 +929,7 @@
 
     let propDisplay = '';
     if (roomNickname && unitNo) {
-      propDisplay = `${roomNickname} (${unitNo})`;
+      propDisplay = roomNickname.toLowerCase().includes(unitNo.toLowerCase()) ? roomNickname : `${roomNickname} (${unitNo})`;
     } else if (b.room_name) {
       propDisplay = b.room_name;
     } else if (roomNickname) {
@@ -2417,6 +2424,7 @@ _The Unique Haven Homes_`;
     { key: '116-Dark Blue', name: 'The Dark Blue (116)', defaultGroup: '120363430510952329@g.us' },
     { key: '117-RedRose Palace', name: 'RedRose Palace (117)', defaultGroup: '120363411536897935@g.us' },
     { key: 'FLAT402-The Tehzeeb Nest', name: 'The Tehzeeb Nest (FLAT402)', defaultGroup: '120363427551867491@g.us' },
+    { key: 'GOM-502', name: 'Sukoon Stay (FLAT502)', defaultGroup: '120363427551867491@g.us' },
     { key: '101-The Luxe Haven', name: 'The Luxe Haven (101)', defaultGroup: '120363427551867491@g.us' }
   ];
 
@@ -2626,8 +2634,11 @@ _The Unique Haven Homes_`;
               <button type="button" onclick="window.notifications?.requestPushPermission?.()" style="background:#4F46E5;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
                 🔔 Enable Mobile Screen Alerts
               </button>
+              <button type="button" id="btnPreview1Pm" onclick="window.openInvestorPreviewModal()" style="background:#16A34A;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
+                👁️ Preview &amp; Send Investor Report
+              </button>
               <button type="button" id="btnRun1PmNow" onclick="window.triggerManual1PmDispatch()" style="background:#0F172A;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
-                🚀 Send Today's 1 PM Batch Now
+                🚀 Send Guest 1 PM Batch
               </button>
             </div>
           </div>
@@ -2858,6 +2869,104 @@ _The Unique Haven Homes_`;
     const details = '1:00 PM par aaj ke Check-in Guests ko Caretaker + Maps aur Investors ko Property Booking Update WhatsApp Bot se auto-send hona hai. Laptop ON karke WhatsApp Gateway chalu rakhein!';
     const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(details)}&dates=${dates}&ctz=Asia/Kolkata&recur=${encodeURIComponent('RRULE:FREQ=DAILY')}`;
     window.open(url, '_blank');
+  };
+
+  window.openInvestorPreviewModal = async function(targetDate = null) {
+    await loadConfig();
+    const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+    const istToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const selDate = targetDate || istToday;
+
+    document.getElementById('invPreviewModal')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'invPreviewModal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    overlay.innerHTML = `<div style="background:#fff;width:100%;max-width:780px;max-height:90vh;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);">
+      <div style="padding:14px 18px;background:#0F172A;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <strong style="font-size:15px;">👁️ Preview Daily Investor &amp; Owner Messages (Before Send)</strong>
+          <div style="font-size:11.5px;color:#CBD5E1;">Review har property ka message &amp; group — koi bhi message approve kiye bina nahi jayega</div>
+        </div>
+        <button onclick="document.getElementById('invPreviewModal')?.remove()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div id="invPreviewBody" style="padding:16px;overflow-y:auto;flex:1;font-size:13px;">⏳ Loading live preview from WhatsApp Gateway...</div>
+    </div>`;
+    document.body.appendChild(overlay);
+
+    try {
+      const data = await fetch(`${gwUrl}/api/preview-daily-1pm?date=${encodeURIComponent(selDate)}`).then(r => r.json());
+      if (!data.ok) throw new Error(data.error || 'Preview fetch failed');
+      window._invPreviewPlan = data;
+      const body = document.getElementById('invPreviewBody');
+      if (!body) return;
+
+      const itemsHtml = (data.items || []).map((item, idx) => `
+        <div style="border:1.5px solid ${item.isZeroAmount ? '#FCD34D' : '#E2E8F0'};background:${item.isZeroAmount ? '#FFFBEB' : '#fff'};border-radius:10px;padding:12px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <label style="display:flex;align-items:center;gap:8px;font-weight:800;color:#0F172A;cursor:pointer;">
+              <input type="checkbox" class="invPrevCheck" data-idx="${idx}" ${item.alreadySent || item.isZeroAmount ? '' : 'checked'} style="width:16px;height:16px;" />
+              <span>🏠 ${escapeHtml(item.property)}</span>
+              <span style="font-size:11px;background:#EEF2FF;color:#4338CA;padding:2px 8px;border-radius:999px;">💬 ${escapeHtml(item.groupSubject)}</span>
+            </label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              ${item.isZeroAmount ? '<span style="font-size:11px;background:#FEF3C7;color:#B45309;padding:2px 8px;border-radius:999px;font-weight:800;">⚠️ ₹0 Airbnb (Check/Edit)</span>' : ''}
+              ${item.alreadySent ? '<span style="font-size:11px;background:#DCFCE7;color:#15803D;padding:2px 8px;border-radius:999px;font-weight:800;">✓ Already Sent Today</span>' : ''}
+            </div>
+          </div>
+          <textarea id="invPrevText_${idx}" rows="6" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:12px;padding:8px;border:1px solid #CBD5E1;border-radius:8px;background:#F8FAFC;">${escapeHtml(item.message)}</textarea>
+        </div>
+      `).join('');
+
+      body.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
+          <div><b>Date:</b> ${escapeHtml(data.dateLabel)} (${escapeHtml(data.dateStr)}) · <b>Messages Ready:</b> ${data.items?.length || 0}</div>
+          <button type="button" onclick="window._sendApprovedPreviewBatch()" id="btnSendApprovedBatch" style="background:#16A34A;color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;">
+            🚀 Approve &amp; Send Selected Messages
+          </button>
+        </div>
+        ${itemsHtml || '<div style="text-align:center;padding:24px;color:#64748B;">No active investor bookings for this date.</div>'}
+      `;
+    } catch (err) {
+      const body = document.getElementById('invPreviewBody');
+      if (body) body.innerHTML = `<div style="color:#DC2626;padding:14px;background:#FEF2F2;border-radius:8px;">❌ Could not load preview: ${escapeHtml(err.message)}</div>`;
+    }
+  };
+
+  window._sendApprovedPreviewBatch = async function() {
+    const plan = window._invPreviewPlan;
+    if (!plan || !Array.isArray(plan.items)) return;
+    const selected = [];
+    document.querySelectorAll('.invPrevCheck').forEach(cb => {
+      if (cb.checked) {
+        const idx = Number(cb.dataset.idx);
+        const orig = plan.items[idx];
+        const msg = document.getElementById(`invPrevText_${idx}`)?.value?.trim();
+        if (orig && msg) selected.push({ ...orig, message: msg });
+      }
+    });
+    if (!selected.length) {
+      alert('⚠️ Kam se kam ek message select karein!');
+      return;
+    }
+    if (!confirm(`Kya aap ${selected.length} reviewed messages WhatsApp groups me send karna chahte hain?`)) return;
+
+    const btn = document.getElementById('btnSendApprovedBatch');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending...'; }
+    try {
+      const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+      const res = await fetch(gwUrl + '/api/send-approved-investor-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: plan.dateStr, items: selected })
+      }).then(r => r.json());
+      if (!res.ok) throw new Error(res.error || 'Dispatch failed');
+      alert(`✅ Sent ${res.sentCount} of ${selected.length} approved messages!`);
+      document.getElementById('invPreviewModal')?.remove();
+      await loadLogs(100);
+    } catch (err) {
+      alert('❌ Send error: ' + err.message);
+      if (btn) { btn.disabled = false; btn.textContent = '🚀 Approve & Send Selected Messages'; }
+    }
   };
 
   window.triggerManual1PmDispatch = async function() {
