@@ -2118,6 +2118,7 @@ _The Unique Haven Homes_`;
             const active = HUB.activeTab === t.key;
             return `<button class="hub-tab-pill ${active ? 'active' : ''}" data-tab="${t.key}" onclick="setHubTab('${t.key}')">${t.label}</button>`;
           }).join('')}
+          <button class="hub-tab-pill" style="background:#16A34A;color:#fff;border-color:#16A34A;font-weight:800;" onclick="window.openInvestorPreviewModal()">👁️ Investor Preview (Review Before Send)</button>
         </div>
 
         <div id="hubBody"></div>
@@ -2589,8 +2590,8 @@ _The Unique Haven Homes_`;
           ${renderSwitchCard({
             id: 'cfgSendInvestorBooking',
             checked: c.send_investor_booking === true,
-            title: '💼 Investor Group Booking Alert',
-            subtitle: 'Booking confirm hote hi & 1 PM par property booked + monthly total bookings Investor WhatsApp group me bhejta hai.'
+            title: '💼 Investor & Owner Evening Report (7 PM & 11 PM)',
+            subtitle: 'Har roz shaam 7:00 PM aur raat 11:00 PM ke hisab se Investor & Owner messages prepare karta hai (Preview-First Lock active).'
           })}
           ${renderSwitchCard({
             id: 'cfgDaily1PmCheckin',
@@ -2919,7 +2920,13 @@ _The Unique Haven Homes_`;
 
       body.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
-          <div><b>Date:</b> ${escapeHtml(data.dateLabel)} (${escapeHtml(data.dateStr)}) · <b>Messages Ready:</b> ${data.items?.length || 0}</div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <label style="font-weight:800;font-size:12px;">📅 Date:</label>
+            <input type="date" id="invPreviewDateInput" value="${escapeHtml(data.dateStr)}" onchange="window.openInvestorPreviewModal(this.value)" style="padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-weight:700;font-size:12px;" />
+            <button type="button" onclick="window.openInvestorPreviewModal('2026-12-01')" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:5px 9px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;">1 Dec</button>
+            <button type="button" onclick="window.openInvestorPreviewModal('${escapeHtml(istToday)}')" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:5px 9px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;">Today</button>
+            <span style="font-size:12px;color:#475569;">· <b>Messages Ready:</b> ${data.items?.length || 0}</span>
+          </div>
           <button type="button" onclick="window._sendApprovedPreviewBatch()" id="btnSendApprovedBatch" style="background:#16A34A;color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;">
             🚀 Approve &amp; Send Selected Messages
           </button>

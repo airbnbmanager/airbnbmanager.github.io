@@ -1886,7 +1886,7 @@ _The Unique Haven Homes_`;
 
 let _isRunningDaily1Pm = false;
 
-async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm', investorsOnly = false } = {}) {
+async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm', investorsOnly = false, guestsOnly = false } = {}) {
   if (_isRunningDaily1Pm) {
     return { ok: false, reason: 'already_running' };
   }
@@ -1995,30 +1995,35 @@ _The Unique Haven Homes_`;
       }
     }
 
-    // ─── PART B: 1:00 PM PER-DAY INVESTOR / OWNER REPORT (PREVIEW-FIRST PROTECTED) ───
-    const sendInvestorsEnabled = force || cfg.send_investor_booking !== false;
+    // ─── PART B: EVENING (7 PM & 11 PM) PER-DAY INVESTOR / OWNER REPORT (PREVIEW-FIRST PROTECTED) ───
+    const sendInvestorsEnabled = !guestsOnly && (force || cfg.send_investor_booking !== false);
     if (sendInvestorsEnabled) {
       const plan = await buildInvestorDispatchPlan(today, cfg);
       const requirePreview = (cfg.require_investor_preview !== false) && triggerSource !== 'manual_approved';
+      const roundKey = ist.hour >= 23 ? 'previewNotified11pm' : (ist.hour >= 19 ? 'previewNotified7pm' : 'previewNotified');
 
       if (requirePreview) {
         summary.investorsSkipped += plan.items.length;
-        if (plan.items.length > 0 && !ledger[today].previewNotified) {
+        const unsentItems = plan.items.filter(x => !x.alreadySent);
+        if (unsentItems.length > 0 && !ledger[today][roundKey]) {
           const phones = String(cfg.reminder_phones || '919454470872')
             .split(',')
             .map(s => s.replace(/\D/g, ''))
             .filter(s => s.length >= 10);
-          const zeroCount = plan.items.filter(x => x.isZeroAmount).length;
+          const zeroCount = unsentItems.filter(x => x.isZeroAmount).length;
+          const timeTag = ist.hour >= 23 ? '11:00 PM Night' : (ist.hour >= 19 ? '7:00 PM Evening' : 'Preview');
           const prevAlert =
-`👁️ *TUHH Investor Report Preview Ready (${plan.dateLabel})*
-Aaj ke *${plan.items.length}* messages ready hain${zeroCount ? ` (${zeroCount} bookings me ₹0 amount check karein)` : ''}.
-Koi bhi message auto-send nahi kiya gaya — CRM ke *WhatsApp Hub → Preview & Send* me review karke approve karein.`;
+`👁️ *TUHH Investor Report Preview (${timeTag} — ${plan.dateLabel})*
+Aaj ke *${unsentItems.length}* pending Investor/Owner messages review ke liye ready hain${zeroCount ? ` (${zeroCount} bookings me ₹0 amount check karein)` : ''}.
+Preview dekhne ke liye open karein:
+🔗 http://localhost:${PORT}/preview
+*(Bina aapke approve kiye koi message send nahi hoga.)*`;
           for (const ph of phones) {
             try {
               await sock.sendMessage(formatJid(ph), { text: prevAlert });
             } catch (e) {}
           }
-          ledger[today].previewNotified = true;
+          ledger[today][roundKey] = true;
           saveDailyLedger(ledger);
         }
       } else {
@@ -2102,11 +2107,96 @@ async function runDailySchedulerTick() {
     saveDailyLedger(ledger);
   }
 
-  // 2) 1:00 PM Daily Dispatch (fires at 13:00 IST, with catch-up up to 15:59 IST if laptop boots late)
+  // 2) 1:00 PM Daily Guest Check-in Pass (Caretaker + Maps — fires 13:00-15:59 IST)
   if (ist.hour >= 13 && ist.hour < 16) {
-    await runDaily1PmDispatch({ force: false, triggerSource: 'auto_1pm_ist' });
+    await runDaily1PmDispatch({ force: false, triggerSource: 'auto_1pm_ist', guestsOnly: true });
+  }
+
+  // 3) Daily Evening Investor Updates: 7:00 PM (19:00 IST) & 11:00 PM (23:00 IST)
+  if ((ist.hour === 19 || ist.hour === 23) && cfg.send_investor_booking !== false) {
+    await runDaily1PmDispatch({ force: false, triggerSource: `auto_${ist.hour}h_investor`, investorsOnly: true });
   }
 }
+
+app.get('/preview', (req, res) => {
+  const ist = getISTParts();
+  const reqDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.date || '')) ? String(req.query.date) : ist.dateStr;
+  res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TUHH — Investor Message Preview</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#F1F5F9;margin:0;padding:18px;color:#0F172A;}
+  .wrap{max-width:860px;margin:0 auto;}
+  .top{background:#0F172A;color:#fff;padding:16px 20px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  input[type=date]{padding:7px 10px;border-radius:8px;border:none;font-weight:700;}
+  .btn{padding:8px 14px;border:none;border-radius:8px;font-weight:800;cursor:pointer;}
+  .btn-blue{background:#2563EB;color:#fff;}
+  .btn-green{background:#16A34A;color:#fff;}
+  .card{background:#fff;border:1.5px solid #CBD5E1;border-radius:12px;padding:14px;margin-bottom:10px;}
+  .card.warn{background:#FFFBEB;border-color:#F59E0B;}
+  .head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
+  .badge{font-size:11px;padding:3px 9px;border-radius:999px;font-weight:800;}
+  textarea{width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;padding:9px;border:1px solid #CBD5E1;border-radius:8px;background:#F8FAFC;}
+</style></head><body><div class="wrap">
+  <div class="top">
+    <div>
+      <div style="font-size:17px;font-weight:900;">👁️ TUHH Investor &amp; Owner Message Preview</div>
+      <div style="font-size:12px;color:#CBD5E1;margin-top:2px;">Review karne ke baad hi send karein · Schedule: 7:00 PM &amp; 11:00 PM IST</div>
+    </div>
+    <div class="controls">
+      <input type="date" id="dt" value="${reqDate}" onchange="loadPlan()" />
+      <button class="btn btn-blue" onclick="document.getElementById('dt').value='2026-12-01';loadPlan()">1 Dec</button>
+      <button class="btn btn-blue" onclick="document.getElementById('dt').value='${ist.dateStr}';loadPlan()">Today</button>
+      <button class="btn btn-green" id="sendBtn" onclick="sendSelected()">🚀 Approve &amp; Send Selected</button>
+    </div>
+  </div>
+  <div id="summary" style="margin-bottom:10px;font-size:13px;font-weight:700;color:#334155;">Loading preview...</div>
+  <div id="list"></div>
+</div>
+<script>
+let plan = null;
+function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+async function loadPlan(){
+  const d = document.getElementById('dt').value;
+  document.getElementById('summary').textContent = '⏳ Loading ' + d + '...';
+  const r = await fetch('/api/preview-daily-1pm?date=' + encodeURIComponent(d)).then(x=>x.json());
+  plan = r;
+  if(!r.ok){ document.getElementById('summary').textContent = '❌ ' + (r.error||'Error'); return; }
+  document.getElementById('summary').innerHTML = 'Date: <b>' + esc(r.dateLabel) + '</b> · Active Messages Ready: <b>' + (r.items||[]).length + '</b> · Unmapped: <b>' + (r.unmappedBookings||[]).length + '</b>';
+  document.getElementById('list').innerHTML = (r.items||[]).map((it,i)=>\`
+    <div class="card \${it.isZeroAmount?'warn':''}">
+      <div class="head">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:800;">
+          <input type="checkbox" class="chk" data-i="\${i}" \${it.alreadySent||it.isZeroAmount?'':'checked'} style="width:17px;height:17px;" />
+          <span>\${i+1}. 🏠 \${esc(it.property)}</span>
+          <span class="badge" style="background:#EEF2FF;color:#4338CA;">💬 \${esc(it.groupSubject)}</span>
+        </label>
+        <div>
+          \${it.isZeroAmount?'<span class="badge" style="background:#FEF3C7;color:#B45309;">⚠️ ₹0 Airbnb (Check/Edit)</span>':''}
+          \${it.alreadySent?'<span class="badge" style="background:#DCFCE7;color:#15803D;">✓ Already Sent</span>':''}
+        </div>
+      </div>
+      <textarea id="txt_\${i}" rows="7">\${esc(it.message)}</textarea>
+    </div>\`).join('') || '<div class="card">No active bookings for this date.</div>';
+}
+async function sendSelected(){
+  if(!plan) return;
+  const items=[];
+  document.querySelectorAll('.chk').forEach(cb=>{
+    if(cb.checked){ const i=Number(cb.dataset.i); const orig=plan.items[i]; const msg=document.getElementById('txt_'+i).value.trim(); if(orig&&msg) items.push({...orig,message:msg}); }
+  });
+  if(!items.length){ alert('Select at least 1 message!'); return; }
+  if(!confirm('Send ' + items.length + ' approved messages to WhatsApp groups?')) return;
+  const b=document.getElementById('sendBtn'); b.disabled=true; b.textContent='⏳ Sending...';
+  try{
+    const res = await fetch('/api/send-approved-investor-batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:plan.dateStr,items})}).then(r=>r.json());
+    alert(res.ok ? ('✅ Sent ' + res.sentCount + ' of ' + items.length + ' messages!') : ('❌ ' + res.error));
+    await loadPlan();
+  } finally { b.disabled=false; b.textContent='🚀 Approve & Send Selected'; }
+}
+loadPlan();
+</script></body></html>`);
+});
 
 app.get('/api/daily-1pm-status', (req, res) => {
   const ist = getISTParts();
