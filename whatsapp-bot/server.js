@@ -1530,10 +1530,15 @@ app.get('/groups', async (req, res) => {
   try {
     const includeParticipants = req.query?.participants === '1';
     const groupData = await sock.groupFetchAllParticipating();
+    const myLid = String(sock?.user?.lid || '').split(':')[0].split('@')[0];
     const groups = Object.values(groupData).map(g => {
+      const me = (g.participants || []).find(p => String(p.id || '').startsWith(myLid));
       const out = {
         id: g.id,
         subject: g.subject,
+        desc: g.desc || '',
+        restrict: !!g.restrict,
+        botIsAdmin: !!(me && (me.admin === 'admin' || me.admin === 'superadmin')),
         size: g.participants?.length || 0,
         creation: g.creation,
         owner: g.owner
@@ -1584,6 +1589,37 @@ app.post('/api/create-group', async (req, res) => {
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
+});
+
+app.post('/api/update-group-info', async (req, res) => {
+  if (connectionStatus !== 'connected' || !sock) {
+    return res.status(503).json({ ok: false, error: 'WhatsApp is not connected yet.' });
+  }
+  const groupId = String(req.body?.groupId || '').trim();
+  const subject = req.body?.subject ? String(req.body.subject).trim() : null;
+  const description = req.body?.description !== undefined ? String(req.body.description).trim() : null;
+  if (!groupId) {
+    return res.status(400).json({ ok: false, error: 'groupId is required.' });
+  }
+  const out = { ok: true, groupId, subjectUpdated: false, descriptionUpdated: false, errors: [] };
+  if (subject) {
+    try {
+      await sock.groupUpdateSubject(groupId, subject);
+      out.subjectUpdated = true;
+    } catch (err) {
+      out.errors.push(`subject: ${err.message}`);
+    }
+  }
+  if (description !== null) {
+    try {
+      await sock.groupUpdateDescription(groupId, description);
+      out.descriptionUpdated = true;
+    } catch (err) {
+      out.errors.push(`description: ${err.message}`);
+    }
+  }
+  out.ok = out.errors.length === 0;
+  res.json(out);
 });
 
 // ─── 12. MULTIMODAL VISION AI (PAYMENT & ID PARSER) ───
