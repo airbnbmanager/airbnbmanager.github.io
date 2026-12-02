@@ -83,14 +83,11 @@ window.renderClaims = async function () {
           <h1 style="margin:0;font-size:20px;font-weight:900;color:#0F172A;display:flex;align-items:center;gap:8px;">
             <span>⚖️</span> Universal Claims Manager
           </h1>
-          <div class="sub" style="margin-top:2px;">Checkpoint: <strong>16-Sep-2026 11:59 PM (Settled)</strong> · TUHH-OD Engine</div>
+          <div class="sub" style="margin-top:2px;">TUHH-OD &amp; Company Financial Hub</div>
         </div>
         <div class="claims-header-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button onclick="openUhhsDepositModal()" style="background:#0284C7;color:#fff;font-weight:700;">📥 Deposit Entry (TUHH-OD)</button>
-          <button onclick="showUhhsStatementModal()" style="background:#0F766E;color:#fff;font-weight:600;">📜 TUHH Ledger</button>
-          <button onclick="showCompanyLedgerModal()" style="background:#EA580C;color:#fff;font-weight:600;">🏢 Company Ledger</button>
-          <button onclick="generateClaimReport()" style="background:#8B5CF6;color:#fff;font-weight:600;">📊 Claim Report Statement</button>
-          <button onclick="copyClaimWhatsAppText()" style="background:#25D366;color:#fff;font-weight:600;">📱 WhatsApp Summary</button>
+          <button onclick="showUhhsStatementModal()" style="background:#0F766E;color:#fff;font-weight:700;">📜 TUHH-OD Ledger</button>
+          <button onclick="showCompanyLedgerModal()" style="background:#EA580C;color:#fff;font-weight:700;">🏢 Company Ledger</button>
         </div>
       </div>
     </div>
@@ -105,17 +102,17 @@ window.renderClaims = async function () {
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-size:11.5px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:0.5px;">🏦 OD Cycle:</span>
           <button type="button" onclick="window.setOdCycle('dec2026')" style="padding:4px 10px;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;background:${isDec ? '#0284C7' : '#F1F5F9'};color:${isDec ? '#fff' : '#475569'};border:1px solid ${isDec ? '#0284C7' : '#CBD5E1'};box-shadow:${isDec ? '0 1px 3px rgba(2,132,199,0.3)' : 'none'};">
-            ⭐ New Account (1 Dec 2026 Onwards)
+            ⭐ New Account (1 Dec Onwards)
           </button>
           <button type="button" onclick="window.setOdCycle('sep2026')" style="padding:4px 10px;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;background:${!isDec ? '#0F766E' : '#F1F5F9'};color:${!isDec ? '#fff' : '#475569'};border:1px solid ${!isDec ? '#0F766E' : '#CBD5E1'};box-shadow:${!isDec ? '0 1px 3px rgba(15,118,110,0.3)' : 'none'};">
-            🏛️ Cycle 1 (17 Sep – 30 Nov Settled)
+            🏛️ Cycle 1 (17 Sep – 30 Nov)
           </button>
         </div>
-        <div>
-          <button type="button" onclick="window.openOdDecOpeningBalanceModal()" style="padding:5px 12px;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;background:#FEF3C7;color:#92400E;border:1.5px solid #FCD34D;display:inline-flex;align-items:center;gap:5px;">
-            <span>⚙️</span> Set 1-Dec Opening Balance
+        ${isDec ? `
+          <button type="button" onclick="window.openOdDecOpeningBalanceModal()" style="padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;display:inline-flex;align-items:center;gap:4px;">
+            <span>⚙️</span> Opening Bal
           </button>
-        </div>
+        ` : ''}
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
@@ -190,22 +187,28 @@ window.renderClaims = async function () {
       }
     </style>
     <div class="card" id="todayBalanceProofCard" style="background:#FFFFFF;border:1.5px solid #0284C7;box-shadow:0 8px 24px -4px rgba(2,132,199,0.12);padding:18px;margin-bottom:14px;border-radius:12px;">
-      <!-- Header with Live Stamp -->
+      <!-- Header with Account Switcher & Actions -->
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:1px solid #E2E8F0;padding-bottom:12px;margin-bottom:14px;">
-        <div style="display:flex;align-items:center;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <div style="width:42px;height:42px;border-radius:10px;background:#E0F2FE;color:#0284C7;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;">
             📅
           </div>
           <div>
-            <div style="font-size:16px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:8px;">
-              OD Balance &amp; Daily Closing Statement
-              <span style="font-size:11px;font-weight:700;background:#DCFCE7;color:#166534;border:1px solid #86EFAC;padding:2px 8px;border-radius:999px;">
-                ✓ Live Verified
-              </span>
+            <div style="font-size:16px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="today-proof-card-title">TUHH-OD · Daily Statement</span>
             </div>
             <div style="font-size:12px;color:#64748B;" id="today-proof-timestamp">
               Automated Daily Closing Proof · The Unique Haven Homes
             </div>
+          </div>
+          <!-- Account Switcher: TUHH-OD vs Company -->
+          <div data-html2canvas-ignore="true" style="display:inline-flex;gap:4px;background:#F1F5F9;padding:3px;border-radius:8px;border:1px solid #E2E8F0;margin-left:4px;">
+            <button id="proofAccBtnOd" type="button" onclick="window.setProofStatementAccount && window.setProofStatementAccount('od')" style="padding:5px 11px;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;background:#0284C7;color:#FFFFFF;border:1px solid #0284C7;">
+              🏦 TUHH-OD
+            </button>
+            <button id="proofAccBtnCompany" type="button" onclick="window.setProofStatementAccount && window.setProofStatementAccount('company')" style="padding:5px 11px;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">
+              🏢 Company
+            </button>
           </div>
         </div>
 
@@ -239,7 +242,7 @@ window.renderClaims = async function () {
             📅 Today (${todayStr.slice(-2)}-Oct)
           </button>
           <button id="proofBtnLatest" type="button" onclick="if(window.renderClosingStatementForDate) window.renderClosingStatementForDate('latest')" style="padding:5px 12px;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;border-radius:6px;font-size:11.5px;font-weight:600;cursor:pointer;">
-            ⚡ Last Closed Day
+            ⚡ Last Active Day
           </button>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
@@ -248,41 +251,37 @@ window.renderClaims = async function () {
         </div>
       </div>
 
-      <!-- METRIC KPI GRID FOR STATEMENT -->
+      <!-- METRIC KPI GRID FOR STATEMENT (Credit, Debit, Available Balance) -->
       <div class="today-proof-grid">
-        <!-- Deposits / Inflow -->
+        <!-- Credit (Inflow) -->
         <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:12px 14px;">
-          <div style="font-size:11px;font-weight:700;color:#166534;text-transform:uppercase;" id="today-proof-inflow-title">📥 Period Deposits (Inflow)</div>
-          <div style="font-size:20px;font-weight:800;color:#15803D;margin-top:4px;" id="today-proof-inflow">₹0</div>
-          <div style="font-size:11px;color:#15803D;margin-top:2px;" id="today-proof-inflow-count">0 deposits</div>
+          <div style="font-size:11px;font-weight:700;color:#166534;text-transform:uppercase;" id="today-proof-inflow-title">📥 Today's Credit (Inflow)</div>
+          <div style="font-size:22px;font-weight:900;color:#15803D;margin-top:4px;" id="today-proof-inflow">₹0</div>
+          <div style="font-size:11px;color:#15803D;margin-top:2px;" id="today-proof-inflow-count">0 credits</div>
         </div>
 
-        <!-- Claims / Spends Outflow -->
+        <!-- Debit (Outflow) -->
         <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:12px 14px;">
-          <div style="font-size:11px;font-weight:700;color:#991B1B;text-transform:uppercase;" id="today-proof-outflow-title">📤 Period Spends / Claims</div>
-          <div style="font-size:20px;font-weight:800;color:#DC2626;margin-top:4px;" id="today-proof-outflow">₹0</div>
-          <div style="font-size:11px;color:#991B1B;margin-top:2px;" id="today-proof-outflow-count">0 claims settled</div>
+          <div style="font-size:11px;font-weight:700;color:#991B1B;text-transform:uppercase;" id="today-proof-outflow-title">📤 Today's Debit (Outflow)</div>
+          <div style="font-size:22px;font-weight:900;color:#DC2626;margin-top:4px;" id="today-proof-outflow">₹0</div>
+          <div style="font-size:11px;color:#991B1B;margin-top:2px;" id="today-proof-outflow-count">0 debits</div>
         </div>
 
-        <!-- Net Movement -->
-        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;">
-          <div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;" id="today-proof-net-title">📊 Period Net Movement</div>
-          <div style="font-size:20px;font-weight:800;color:#0F172A;margin-top:4px;" id="today-proof-net">₹0</div>
-          <div style="font-size:11px;color:#64748B;margin-top:2px;" id="today-proof-net-sub">Net period delta</div>
-        </div>
-
-        <!-- Closing Running Balance -->
+        <!-- Available Balance -->
         <div class="today-proof-closing-col" style="background:linear-gradient(135deg,#0F172A,#1E293B);color:#ffffff;border-radius:10px;padding:12px 14px;border:1.5px solid #334155;">
-          <div style="font-size:11px;font-weight:700;color:#94A3B8;text-transform:uppercase;" id="today-proof-closing-title">💰 Closing Running Balance</div>
+          <div style="font-size:11px;font-weight:700;color:#94A3B8;text-transform:uppercase;" id="today-proof-closing-title">💰 Available Balance</div>
           <div style="font-size:22px;font-weight:900;color:#4ADE80;margin-top:4px;" id="today-proof-closing-bal">₹0</div>
           <div style="font-size:11px;color:#CBD5E1;margin-top:2px;" id="today-proof-status-label">🛡️ Verified by TUHH Engine</div>
         </div>
       </div>
 
-      <!-- Explanatory note when today has no new movements yet -->
+      <!-- Explanatory note -->
       <div id="today-proof-note" style="display:none;font-size:11.5px;color:#475569;background:#F1F5F9;border:1px solid #E2E8F0;padding:6px 12px;border-radius:6px;margin-bottom:12px;text-align:center;">
-        ℹ️ No new entries recorded yet today. Previous running balance fully intact.
+        ℹ️ No new entries recorded yet today. Available balance intact.
       </div>
+
+      <!-- Same-Day / Period Transactions Preview -->
+      <div id="today-proof-txns-list" style="margin-bottom:12px;"></div>
 
       <!-- FOOTER AUDIT NOTE FOR OWNERS -->
       <div style="background:#F8FAFC;border-radius:8px;padding:8px 12px;font-size:11.5px;color:#64748B;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
@@ -2078,14 +2077,20 @@ window.showCompanyLedgerModal = function () {
           </div>
         </div>
         <div style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:10px;padding:12px;margin-bottom:16px;font-size:12px;color:#9A3412;line-height:1.5;">
-          ℹ️ Generates an executive <strong>PDF statement</strong> of all expenses and staff advances paid via <strong>Company funds</strong> (Guest rent / cash in hand) in the selected period.
+          ℹ️ Generates an executive <strong>PDF statement</strong> of Company-paid expenses &amp; advances, or switch straight to <strong>Company Daily Statement</strong> for Credit, Debit, Available Balance &amp; Mobile Proof.
         </div>
-        <div style="display:flex;gap:10px;">
-          <button id="btnGenCompLedger" onclick="window.exportCompanyLedgerPDF(document.getElementById('compLedgerFrom').value,document.getElementById('compLedgerTo').value)" style="flex:1;padding:12px;background:#EA580C;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;">
-            📄 Generate PDF Statement
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btnGenCompLedger" onclick="window.exportCompanyLedgerPDF(document.getElementById('compLedgerFrom').value,document.getElementById('compLedgerTo').value)" style="flex:1 1 180px;padding:11px;background:#EA580C;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
+            📄 PDF Statement
           </button>
-          <button onclick="document.getElementById('companyLedgerModalOverlay').remove()" style="padding:12px 18px;background:#F1F5F9;color:#475569;border:1.5px solid #E2E8F0;border-radius:10px;font-weight:600;cursor:pointer;">
-            Cancel
+          <button type="button" onclick="document.getElementById('companyLedgerModalOverlay')?.remove(); window.setProofStatementAccount && window.setProofStatementAccount('company').then(() => window.downloadTodayBalanceScreenshot && window.downloadTodayBalanceScreenshot());" style="flex:1 1 180px;padding:11px;background:#0284C7;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
+            📸 Mobile Proof (Company)
+          </button>
+          <button type="button" onclick="document.getElementById('companyLedgerModalOverlay')?.remove(); window.setProofStatementAccount && window.setProofStatementAccount('company').then(() => window.shareTodayBalanceWhatsApp && window.shareTodayBalanceWhatsApp());" style="flex:1 1 180px;padding:11px;background:#25D366;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
+            📱 WhatsApp Summary
+          </button>
+          <button onclick="document.getElementById('companyLedgerModalOverlay').remove()" style="padding:11px 16px;background:#F1F5F9;color:#475569;border:1.5px solid #E2E8F0;border-radius:10px;font-weight:600;cursor:pointer;">
+            Close
           </button>
         </div>
       </div>
@@ -2231,6 +2236,7 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
     }
 
     const state = window._tuhhOdBalanceState || {};
+    const isCompany = !!state.isCompany;
     const isRange = !!state.isRange;
     const nowD = new Date();
     const timeFmt = state.timeFmt || nowD.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -2239,9 +2245,9 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
     const endDateFmt = state.endDateFmt || state.dateFmt || 'Today';
     const rangeFmt = state.rangeFmt || (isRange ? `${startDateFmt} → ${endDateFmt}` : state.dateFmt);
 
-    const closeBalNum = (state.closingBalance !== undefined) ? state.closingBalance : (state.netBalance !== undefined ? state.netBalance : 19739.54);
+    const closeBalNum = (state.closingBalance !== undefined) ? state.closingBalance : (state.netBalance !== undefined ? state.netBalance : 0);
     const isCloseBalNeg = closeBalNum < 0;
-    const closeBalStr = (isCloseBalNeg ? '-₹' : '₹') + Math.abs(closeBalNum).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const closeBalStr = (isCloseBalNeg ? '-₹' : '₹') + Math.abs(closeBalNum).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     const closeBalColor = isCloseBalNeg ? '#f87171' : '#4ade80';
     const heroBg = isCloseBalNeg ? 'linear-gradient(135deg,#1f1315 0%,#2d1518 100%)' : 'linear-gradient(135deg,#0f172a 0%,#1e293b 100%)';
     const heroBorder = isCloseBalNeg ? '1.5px solid #ef4444' : '1.5px solid #334155';
@@ -2249,7 +2255,7 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
 
     const openBalNum = (state.openingBalance !== undefined) ? state.openingBalance : 0;
     const isOpenBalNeg = openBalNum < 0;
-    const openBalStr = (isOpenBalNeg ? '-₹' : '₹') + Math.abs(openBalNum).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const openBalStr = (isOpenBalNeg ? '-₹' : '₹') + Math.abs(openBalNum).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
     const inAmt = state.todayInflowAmt || 0;
     const inCnt = state.todayInflowsCount || 0;
@@ -2257,18 +2263,38 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
 
     const outAmt = state.todayOutflowAmt || 0;
     const outCnt = state.todayOutflowsCount || 0;
-    const outStr = '₹' + Math.abs(outAmt).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const outStr = '₹' + Math.abs(outAmt).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
-    const netAmt = state.todayNetAmt || (inAmt - outAmt);
-    const isNetNeg = netAmt < 0;
-    const netColor = netAmt > 0 ? '#15803d' : (isNetNeg ? '#dc2626' : '#0f172a');
-    const netStr = (netAmt > 0 ? '+₹' : (isNetNeg ? '-₹' : '₹')) + Math.abs(netAmt).toLocaleString('en-IN');
-
-    const totalInflowNum = state.totalInflow || 252200;
+    const totalInflowNum = state.totalInflow || 0;
     const totalInflowStr = '₹' + Math.abs(totalInflowNum).toLocaleString('en-IN');
 
-    const totalOutflowNum = state.totalOutflow || 232460.46;
-    const totalOutflowStr = '₹' + Math.abs(totalOutflowNum).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const totalOutflowNum = state.totalOutflow || 0;
+    const totalOutflowStr = '₹' + Math.abs(totalOutflowNum).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+    const periodTxns = Array.isArray(state.periodTxns) ? state.periodTxns : [];
+    const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const accentColor = isCompany ? '#ea580c' : '#0284c7';
+    const accentGrad = isCompany ? 'linear-gradient(135deg,#ea580c,#c2410c)' : 'linear-gradient(135deg,#0284c7,#0369a1)';
+    const accLabel = isCompany ? 'COMPANY ACCOUNT' : 'TUHH-OD ACCOUNT';
+
+    const txnsRowsHtml = periodTxns.length === 0
+      ? `<div style="text-align:center;padding:12px 10px;color:#64748b;font-size:11px;background:#ffffff;border:1px dashed #cbd5e1;border-radius:8px;">No transactions recorded for this ${isRange ? 'period' : 'day'}.</div>`
+      : periodTxns.map((t, idx) => `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:7px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:5px;">
+            <div style="display:flex;align-items:flex-start;gap:7px;min-width:0;flex:1;">
+              <span style="padding:2px 5px;border-radius:4px;font-size:9px;font-weight:800;flex-shrink:0;margin-top:1px;background:${t.isDep ? '#dcfce7' : '#fee2e2'};color:${t.isDep ? '#15803d' : '#b91c1c'};">
+                ${t.isDep ? 'CR' : 'DR'}
+              </span>
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:11px;font-weight:600;color:#0f172a;line-height:1.35;word-break:break-word;">${idx + 1}. ${esc(t.desc)}</div>
+                ${isRange && t.date ? `<div style="font-size:9.5px;color:#64748b;margin-top:1px;">${esc(t.date)}</div>` : ''}
+              </div>
+            </div>
+            <div style="font-size:11.5px;font-weight:800;white-space:nowrap;color:${t.isDep ? '#15803d' : '#dc2626'};">
+              ${t.isDep ? '+' : '-'}₹${Number(t.amount || 0).toLocaleString('en-IN')}
+            </div>
+          </div>
+        `).join('');
 
     // Build dedicated 460px mobile portrait voucher container
     const voucher = document.createElement('div');
@@ -2281,135 +2307,98 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
       'background: #ffffff',
       'color: #0f172a',
       'border-radius: 20px',
-      'border: 2px solid #0284c7',
+      `border: 2px solid ${accentColor}`,
       'box-shadow: 0 16px 40px rgba(15,23,42,0.15)',
-      'padding: 24px',
+      'padding: 22px',
       'box-sizing: border-box',
       'font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     ].join(';');
 
     voucher.innerHTML = `
-      <!-- Header with Official Brand & Status -->
-      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #e2e8f0;padding-bottom:14px;margin-bottom:16px;">
+      <!-- Header with Official Brand & Account -->
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #e2e8f0;padding-bottom:12px;margin-bottom:14px;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 4px 10px rgba(2,132,199,0.35);">
-            🏛️
+          <div style="width:42px;height:42px;border-radius:12px;background:${accentGrad};color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 4px 10px rgba(2,132,199,0.25);">
+            ${isCompany ? '🏢' : '🏛️'}
           </div>
           <div>
-            <div style="font-size:15px;font-weight:900;color:#0f172a;letter-spacing:0.2px;">THE UNIQUE HAVEN HOMES</div>
-            <div style="font-size:11px;font-weight:700;color:#0284c7;text-transform:uppercase;">
-              ${isRange ? 'TUHH-OD Period Financial Statement' : 'TUHH-OD Official Daily Statement'}
+            <div style="font-size:14.5px;font-weight:900;color:#0f172a;letter-spacing:0.2px;">THE UNIQUE HAVEN HOMES</div>
+            <div style="font-size:11px;font-weight:800;color:${accentColor};text-transform:uppercase;">
+              ${accLabel} · ${isRange ? 'Period Statement' : 'Daily Statement'}
             </div>
           </div>
         </div>
         <div style="text-align:right;">
-          <span style="background:${isCloseBalNeg ? '#fee2e2' : '#dcfce7'};color:${isCloseBalNeg ? '#991b1b' : '#166534'};border:1px solid ${isCloseBalNeg ? '#fecaca' : '#86efac'};padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:3px;">
-            ${isCloseBalNeg ? '⚠️ Live Reconciled' : '✓ Live Verified'}
-          </span>
-          <div style="font-size:10px;color:#64748b;margin-top:3px;font-weight:600;">
-            ${isRange ? rangeFmt : state.dateFmt} · ${timeFmt}
+          <div style="font-size:10px;color:#64748B;font-weight:700;">
+            ${isRange ? rangeFmt : state.dateFmt}
+          </div>
+          <div style="font-size:10px;color:#64748b;margin-top:2px;font-weight:600;">
+            ${timeFmt}
           </div>
         </div>
       </div>
 
-      <!-- Primary Hero Closing Balance Card -->
-      <div style="background:${heroBg};color:#ffffff;border-radius:14px;padding:20px;text-align:center;border:${heroBorder};box-shadow:${heroShadow};margin-bottom:16px;">
-        <div style="font-size:11.5px;font-weight:800;color:${isCloseBalNeg ? '#fca5a5' : '#94a3b8'};text-transform:uppercase;letter-spacing:0.8px;">
-          ${isCloseBalNeg ? '⚠️ ' : '💰 '}${isRange ? `CLOSING BALANCE AS OF ${endDateFmt}` : 'TUHH-OD CLOSING BALANCE'}
+      <!-- Primary Hero Available Balance Card -->
+      <div style="background:${heroBg};color:#ffffff;border-radius:14px;padding:18px;text-align:center;border:${heroBorder};box-shadow:${heroShadow};margin-bottom:14px;">
+        <div style="font-size:11px;font-weight:800;color:${isCloseBalNeg ? '#fca5a5' : '#94a3b8'};text-transform:uppercase;letter-spacing:0.8px;">
+          💰 ${accLabel} AVAILABLE BALANCE
         </div>
-        <div style="font-size:34px;font-weight:900;color:${closeBalColor};margin:6px 0;letter-spacing:-0.5px;">
+        <div style="font-size:32px;font-weight:900;color:${closeBalColor};margin:4px 0;letter-spacing:-0.5px;">
           ${closeBalStr}
         </div>
-        <div style="display:inline-flex;align-items:center;gap:6px;background:${isCloseBalNeg ? 'rgba(239,68,68,0.2)' : 'rgba(255,255,255,0.08)'};border:${isCloseBalNeg ? '1px solid rgba(248,113,113,0.45)' : 'none'};padding:4px 12px;border-radius:999px;font-size:10.5px;color:${isCloseBalNeg ? '#fca5a5' : '#e2e8f0'};font-weight:${isCloseBalNeg ? '700' : '600'};">
-          ${isCloseBalNeg 
-            ? '⚠️ Outstanding Overdraft Deficit · Verified by TUHH Engine' 
-            : (isRange ? `🛡️ Opening Balance: ${openBalStr} · Audit Verified` : '🛡️ Verified by TUHH Engine · Zero Manual Adjustments')}
+        <div style="font-size:10px;color:${isCloseBalNeg ? '#fca5a5' : '#cbd5e1'};font-weight:600;">
+          ${isRange ? `Opening: ${openBalStr} · ` : ''}Total Credit: ${totalInflowStr} · Total Debit: ${totalOutflowStr}
         </div>
       </div>
 
-      <!-- Account Position (Period or All-Time) -->
-      <div style="margin-bottom:16px;">
-        <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
-          <span>${isRange ? '📊 SELECTED PERIOD MOVEMENT' : '📊 ALL-TIME ACCOUNT POSITION'}</span>
-          <span style="font-size:10px;color:#64748b;font-weight:600;">
-            ${isRange ? rangeFmt : 'Post-Checkpoint (17-Sep Onwards)'}
-          </span>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:12px;padding:12px 14px;">
-            <div style="font-size:10.5px;font-weight:800;color:#166534;text-transform:uppercase;">
-              📥 ${isRange ? 'Period Deposited' : 'Total Deposited'}
-            </div>
-            <div style="font-size:20px;font-weight:900;color:#15803d;margin-top:3px;">
-              ${isRange ? inStr : totalInflowStr}
-            </div>
-            <div style="font-size:10px;color:#166534;margin-top:2px;">
-              ${isRange ? `${inCnt} deposits in period` : 'Received from Firoz'}
-            </div>
+      <!-- Day / Period Credit & Debit Summary -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+        <div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:12px;padding:11px 13px;">
+          <div style="font-size:10px;font-weight:800;color:#166534;text-transform:uppercase;">
+            📥 ${isRange ? 'Period Credit (In)' : "Today's Credit (In)"}
           </div>
-          <div style="background:#fef2f2;border:1.5px solid #fecaca;border-radius:12px;padding:12px 14px;">
-            <div style="font-size:10.5px;font-weight:800;color:#991b1b;text-transform:uppercase;">
-              📤 ${isRange ? 'Period Utilized' : 'Total Utilized'}
-            </div>
-            <div style="font-size:20px;font-weight:900;color:#dc2626;margin-top:3px;">
-              ${isRange ? outStr : totalOutflowStr}
-            </div>
-            <div style="font-size:10px;color:#991b1b;margin-top:2px;">
-              ${isRange ? `${outCnt} claims &amp; spends in period` : 'Claims, vendor &amp; staff spends'}
-            </div>
+          <div style="font-size:20px;font-weight:900;color:#15803d;margin-top:2px;">
+            +${inStr}
+          </div>
+          <div style="font-size:10px;color:#166534;margin-top:1px;">
+            ${inCnt} ${inCnt === 1 ? 'credit' : 'credits'}
+          </div>
+        </div>
+        <div style="background:#fef2f2;border:1.5px solid #fecaca;border-radius:12px;padding:11px 13px;">
+          <div style="font-size:10px;font-weight:800;color:#991b1b;text-transform:uppercase;">
+            📤 ${isRange ? 'Period Debit (Out)' : "Today's Debit (Out)"}
+          </div>
+          <div style="font-size:20px;font-weight:900;color:#dc2626;margin-top:2px;">
+            -${outStr}
+          </div>
+          <div style="font-size:10px;color:#991b1b;margin-top:1px;">
+            ${outCnt} ${outCnt === 1 ? 'debit' : 'debits'}
           </div>
         </div>
       </div>
 
-      <!-- Activity Breakdown -->
-      <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:14px;margin-bottom:16px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <div style="font-size:11px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:0.5px;">
-            📅 ${isRange ? `PERIOD ACTIVITY SUMMARY (${rangeFmt})` : `TODAY'S ACTIVITY (${state.dateFmt})`}
+      <!-- Same-Day / Period Transactions List -->
+      <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:12px;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="font-size:10.5px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:0.5px;">
+            📋 ${isRange ? `TRANSACTIONS (${rangeFmt})` : `SAME-DAY TRANSACTIONS (${state.dateFmt})`}
           </div>
-          <span style="font-size:10px;font-weight:800;color:${netAmt !== 0 ? '#15803d' : '#0284c7'};background:${netAmt !== 0 ? '#dcfce7' : '#e0f2fe'};padding:2px 8px;border-radius:6px;">
-            ${(inAmt > 0 || outAmt > 0) ? `${inCnt + outCnt} Movements Recorded` : '0 Entries Recorded'}
+          <span style="font-size:10px;font-weight:800;color:${accentColor};background:#e0f2fe;padding:2px 8px;border-radius:6px;">
+            ${periodTxns.length} ${periodTxns.length === 1 ? 'Entry' : 'Entries'}
           </span>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;">
-          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 4px;">
-            <div style="font-size:9.5px;color:#64748b;font-weight:700;">${isRange ? 'PERIOD INFLOW' : 'TODAY INFLOW'}</div>
-            <div style="font-size:14px;font-weight:800;color:#15803d;margin-top:2px;">${inStr}</div>
-            <div style="font-size:9.5px;color:#94a3b8;">${inCnt} deposits</div>
-          </div>
-          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 4px;">
-            <div style="font-size:9.5px;color:#64748b;font-weight:700;">${isRange ? 'PERIOD SPENDS' : 'TODAY SPENDS'}</div>
-            <div style="font-size:14px;font-weight:800;color:#dc2626;margin-top:2px;">${outStr}</div>
-            <div style="font-size:9.5px;color:#94a3b8;">${outCnt} claims</div>
-          </div>
-          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 4px;">
-            <div style="font-size:9.5px;color:#64748b;font-weight:700;">NET DELTA</div>
-            <div style="font-size:14px;font-weight:800;color:${netColor};margin-top:2px;">${netStr}</div>
-            <div style="font-size:9.5px;color:#94a3b8;">${isRange ? 'Period net' : 'Daily net'}</div>
-          </div>
+        <div>
+          ${txnsRowsHtml}
         </div>
-
-        ${isRange ? `
-          <div style="font-size:10px;color:#475569;margin-top:10px;padding:6px 10px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
-            <span>🏁 <strong>All-Time Position:</strong> In: ${totalInflowStr} | Out: ${totalOutflowStr}</span>
-            <span style="font-weight:700;color:${isCloseBalNeg ? '#dc2626' : '#0284c7'};">Net OD: ${closeBalStr}</span>
-          </div>
-        ` : (inAmt === 0 && outAmt === 0) ? `
-          <div style="font-size:10.5px;color:#64748b;margin-top:8px;text-align:center;background:rgba(2,132,199,0.06);padding:5px 8px;border-radius:6px;line-height:1.4;">
-            ℹ️ No new movements recorded yet today. Running balance of <strong>${closeBalStr}</strong> carried forward safely.
-          </div>
-        ` : ''}
       </div>
 
       <!-- Trust Footer & Authority Seal -->
-      <div style="border-top:1.5px dashed #cbd5e1;padding-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#64748b;">
+      <div style="border-top:1.5px dashed #cbd5e1;padding-top:10px;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#64748b;">
         <div>
-          🛡️ <strong>Owner Assurance:</strong> Auto-compiled from verified bank records.<br>
-          Zero manual adjustments · 100% Audit trail.
+          🛡️ <strong>Auto-Verified</strong> · Zero manual adjustments.
         </div>
         <div style="text-align:right;">
-          <strong style="color:#0284c7;">The Unique Haven Homes Pvt Ltd</strong><br>
-          <span style="color:#94a3b8;font-size:9.5px;">TUHH Financial Engine</span>
+          <strong style="color:${accentColor};">The Unique Haven Homes Pvt Ltd</strong>
         </div>
       </div>
     `;
@@ -2424,16 +2413,17 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
 
     document.body.removeChild(voucher);
 
+    const filePrefix = isCompany ? 'TUHH_Company' : 'TUHH_OD';
     const dlName = isRange
-      ? `TUHH_OD_Statement_${state.startDate || 'Start'}_to_${state.endDate || 'End'}.png`
-      : `TUHH_OD_Daily_Closing_Statement_${state.selectedDate || 'Today'}.png`;
+      ? `${filePrefix}_Statement_${state.startDate || 'Start'}_to_${state.endDate || 'End'}.png`
+      : `${filePrefix}_Daily_Statement_${state.selectedDate || 'Today'}.png`;
     const link = document.createElement('a');
     link.download = dlName;
     link.href = canvas.toDataURL('image/png');
     link.click();
 
     if (btn) btn.innerHTML = isRange ? '✅ Saved Period Proof!' : '✅ Saved Mobile Proof!';
-    if (window.fsn) fsn.success('Saved Proof', `${isRange ? 'Period' : 'Daily'} portrait financial statement saved successfully!`);
+    if (window.fsn) fsn.success('Saved Proof', `${isCompany ? 'Company' : 'TUHH-OD'} mobile proof with transactions saved!`);
   } catch (err) {
     console.error('Screenshot error:', err);
     alert('Could not generate screenshot: ' + err.message);
@@ -2457,6 +2447,7 @@ window.shareTodayBalanceWhatsApp = function () {
   }
 
   const state = window._tuhhOdBalanceState || {};
+  const isCompany = !!state.isCompany;
   const isRange = !!state.isRange;
   const now = new Date();
   const timeStr = state.timeFmt || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -2472,61 +2463,34 @@ window.shareTodayBalanceWhatsApp = function () {
     ? ((state.closingBalance < 0 ? '-₹' : '₹') + Math.abs(state.closingBalance).toLocaleString('en-IN'))
     : (document.getElementById('today-proof-closing-bal')?.innerText || '₹0');
 
-  const openBal = (state.openingBalance !== undefined)
-    ? ((state.openingBalance < 0 ? '-₹' : '₹') + Math.abs(state.openingBalance).toLocaleString('en-IN'))
-    : '₹0';
-
   const inVal = document.getElementById('today-proof-inflow')?.innerText || '₹0';
-  const inCnt = document.getElementById('today-proof-inflow-count')?.innerText || '0 deposits';
+  const inCntNum = state.todayInflowsCount || 0;
   const outVal = document.getElementById('today-proof-outflow')?.innerText || '₹0';
-  const outCnt = document.getElementById('today-proof-outflow-count')?.innerText || '0 claims settled';
-  const netVal = document.getElementById('today-proof-net')?.innerText || '₹0';
+  const outCntNum = state.todayOutflowsCount || 0;
+  const periodTxns = Array.isArray(state.periodTxns) ? state.periodTxns : [];
 
-  const totalIn = document.getElementById('claims-od-inflow')?.innerText || ('₹' + (state.totalInflow || 252200).toLocaleString('en-IN'));
-  const totalOut = document.getElementById('claims-od-outflow')?.innerText || ('₹' + (state.totalOutflow || 232460.46).toLocaleString('en-IN'));
+  const txnLines = periodTxns.length === 0
+    ? ['_(No transactions recorded)_']
+    : periodTxns.map((t, i) => {
+        const icon = t.isDep ? '🟢 +' : '🔴 -';
+        const dTag = isRange && t.date ? ` (${t.date})` : '';
+        return `${i + 1}. ${icon}₹${Number(t.amount || 0).toLocaleString('en-IN')} — ${t.desc}${dTag}`;
+      });
 
-  const text = isRange ? [
-    '🏦 *THE UNIQUE HAVEN HOMES PVT LTD*',
-    '📊 *TUHH-OD PERIOD FINANCIAL STATEMENT*',
-    `📅 *Statement Period:* ${dateRangeFmt}`,
-    `🕒 *Refreshed:* ${timeStr}`,
+  const accHeader = isCompany ? '🏢 *COMPANY ACCOUNT — DAILY UPDATE*' : '🏦 *TUHH-OD — DAILY UPDATE*';
+  const text = [
+    accHeader,
+    `📅 *${isRange ? 'Period' : 'Date'}:* ${dateRangeFmt} (${timeStr})`,
     '────────────────────────────',
-    `💰 *CLOSING BALANCE AS OF ${endDateFmt}:* *${closeBal}*${isCloseBalNeg ? ' ⚠️ *(Overdraft / Deficit)*' : ''}`,
-    `💼 *Opening Balance (${startDateFmt}):* ${openBal}`,
+    `📥 *Credit (Inflow):* ${inVal} (${inCntNum})`,
+    `📤 *Debit (Outflow):* ${outVal} (${outCntNum})`,
+    `💰 *Available Balance:* *${closeBal}*${isCloseBalNeg ? ' ⚠️' : ''}`,
     '────────────────────────────',
-    `📥 *Period Deposited (Inflow):* ${inVal} (${inCnt})`,
-    `📤 *Period Utilized (Outflow):* ${outVal} (${outCnt})`,
-    `⚖️ *Net Period Delta:* *${netVal}*`,
+    `📋 *Transactions (${periodTxns.length}):*`,
+    ...txnLines,
     '────────────────────────────',
-    '📈 *ALL-TIME LEDGER (Post-Checkpoint 17-Sep Onwards):*',
-    `• Total Inflow: ${totalIn} (from Firoz)`,
-    `• Total Outflow: ${totalOut} (claims & spends)`,
-    `• Running OD Balance: ${closeBal}${isCloseBalNeg ? ' (Deficit)' : ''}`,
-    '────────────────────────────',
-    '_🛡️ Owner Assurance: Automatically compiled from verified TUHH-OD bank receipts & claims._',
-    '_Generated by TUHH Financial Engine_'
-  ].filter(Boolean).join('\n') : [
-    '🏦 *THE UNIQUE HAVEN HOMES PVT LTD*',
-    '📊 *DAILY TUHH-OD CLOSING & BALANCE STATEMENT*',
-    `📅 *Statement Day:* ${state.dateFmt} | ${timeStr}`,
-    '────────────────────────────',
-    `💰 *CURRENT TUHH-OD CLOSING BALANCE:* *${closeBal}*${isCloseBalNeg ? ' ⚠️ *(Overdraft / Deficit)*' : ''}`,
-    `🛡️ *Status:* ${isCloseBalNeg ? '⚠️ Overdraft Deficit Position · Reconciled by TUHH Engine' : 'Verified & Reconciled (Zero Discrepancy)'}`,
-    '────────────────────────────',
-    '📈 *ALL-TIME LEDGER (Post-Checkpoint 17-Sep):*',
-    `📥 *Total Deposited (Inflow):* ${totalIn} (from Firoz)`,
-    `📤 *Total Utilized (Outflow):* ${totalOut} (claims & spends)`,
-    `⚖️ *Net Balance:* ${closeBal}${isCloseBalNeg ? ' (Deficit)' : ''}`,
-    '────────────────────────────',
-    `📅 *DAY\'S ACTIVITY (${state.dateFmt}):*`,
-    `• Deposits: ${inVal} (${inCnt})`,
-    `• Spends: ${outVal} (${outCnt})`,
-    `• Net Daily Delta: ${netVal}`,
-    (inVal === '₹0' && outVal === '₹0') ? '_(No new entries recorded yet today. Previous running balance carried forward)_' : '',
-    '────────────────────────────',
-    '_🛡️ Owner Assurance: Automatically compiled from TUHH-OD bank receipts & verified vendor claims._',
-    '_Generated by TUHH Financial Engine_'
-  ].filter(Boolean).join('\n');
+    '_The Unique Haven Homes Pvt Ltd_'
+  ].join('\n');
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text);

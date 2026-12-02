@@ -44,7 +44,7 @@
     })();
   </script>
   <script src="js/hybrid-sync.js?v=490"></script>
-  <script src="js/uhhs-od-manager.js?v=525"></script>
+  <script src="js/uhhs-od-manager.js?v=560"></script>
 </head>
 
 <body class="auth-logged-out">
@@ -90,7 +90,7 @@
   <script src="js/properties.js?v=527"></script>
   <script src="js/employees.js?v=504"></script>
   <script src="js/directory-manager.js?v=535"></script>
-  <script src="js/expenses.js?v=523"></script>
+  <script src="js/expenses.js?v=560"></script>
   <script src="js/store.js?v=492"></script>
   <script src="js/maintenance.js?v=492"></script>
   <script src="js/investors.js?v=503"></script>
@@ -102,12 +102,12 @@
   <script src="js/airbnb-importer.js?v=492"></script>
   <script src="js/ical-sync.js?v=492"></script>
   <script src="js/laundry.js?v=492"></script>
-  <script src="js/claims.js?v=525"></script>
+  <script src="js/claims.js?v=560"></script>
   <script src="js/reimbursements.js?v=492"></script>
   <script src="js/property-setup.js?v=492"></script>
   <script src="js/company-advances.js?v=492"></script>
   <script src="js/my-ledger.js?v=492"></script>
-  <script src="js/employee-ledger.js?v=492"></script>
+  <script src="js/employee-ledger.js?v=560"></script>
   <script src="js/analytics.js?v=492"></script>
   <script src="js/whatsapp-hub.js?v=559"></script>
   <script src="js/showcase-admin.js?v=490"></script>
@@ -123,7 +123,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=559').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=560').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

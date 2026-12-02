@@ -210,6 +210,13 @@ window.EMPLOYEE_LEDGER = {
     }
   },
 
+  // Non-deductible allowances ([PETROL], [RAPIDO], [ITEMS], NON-DEDUCTIBLE) must NOT be deducted from salary.
+  // Explicit [RAPIDO-DEDUCTIBLE] stays salary-deductible.
+  isNonDeductibleAdvance(reason) {
+    const r = String(reason || '').toUpperCase();
+    return r.includes('[PETROL]') || r.includes('[RAPIDO]') || r.includes('[ITEMS]') || r.includes('NON-DEDUCTIBLE');
+  },
+
   // Get pending advances (outstanding balance that employee has taken)
   async getPendingAdvances(empId, monthStr) {
     const [y, m] = monthStr.split('-').map(Number);
@@ -224,17 +231,20 @@ window.EMPLOYEE_LEDGER = {
         .lte('date_given', monthEnd)
         .eq('is_deducted', false);
 
-      const advances = (data || []).map(a => {
-        const advAmt = Number(a.advance_amount || 0);
-        const repAmt = Number(a.repaid_amount || 0);
-        const pendingAmt = Math.max(0, advAmt - repAmt);
-        return {
-          ...a,
-          advance_amount: advAmt,
-          repaid_amount: repAmt,
-          pending_amount: pendingAmt
-        };
-      }).filter(a => a.pending_amount > 0);
+      const advances = (data || [])
+        .filter(a => !this.isNonDeductibleAdvance(a.reason))
+        .map(a => {
+          const advAmt = Number(a.advance_amount || 0);
+          const repAmt = Number(a.repaid_amount || 0);
+          const pendingAmt = Math.max(0, advAmt - repAmt);
+          return {
+            ...a,
+            advance_amount: advAmt,
+            repaid_amount: repAmt,
+            pending_amount: pendingAmt
+          };
+        })
+        .filter(a => a.pending_amount > 0);
 
       return advances;
     } catch(e) {
@@ -937,6 +947,7 @@ window.savePaySalary = async function(empId, empName) {
 
       if (pendingAdvs && pendingAdvs.length > 0) {
         for (const adv of pendingAdvs) {
+          if (window.EMPLOYEE_LEDGER.isNonDeductibleAdvance(adv.reason)) continue;
           await sb.from('advance_tracker').update({
             is_deducted: true,
             repaid_amount: adv.advance_amount,

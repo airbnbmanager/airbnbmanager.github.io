@@ -73,18 +73,52 @@ async function renderExpenses() {
     return 'COMPANY';
   }
 
+  // Helper: parse employee reference out of reimbursement description/notes
+  function resolveReimbStaff(r) {
+    if (r.paid_to) {
+      const m = (emps || []).find(e => (e.name || '').toLowerCase().trim() === String(r.paid_to).toLowerCase().trim());
+      return { staffName: r.paid_to, empId: m?.emp_id || r.created_by || null };
+    }
+    const tagMatch = String(r.notes || '').match(/\[Staff Travel:\s*([^•\]]+)/i);
+    const idMatch = String(r.notes || '').match(/empId:([^\s•\]]+)/i);
+    if (tagMatch) {
+      const tagName = tagMatch[1].trim();
+      const matched = (idMatch && empMap[idMatch[1].trim()]) ||
+        (emps || []).find(e => (e.name || '').toLowerCase().trim() === tagName.toLowerCase());
+      return { staffName: matched?.name || tagName, empId: matched?.emp_id || (idMatch ? idMatch[1].trim() : r.created_by || null) };
+    }
+    const hay = `${r.description || ''} ${r.notes || ''}`.toLowerCase();
+    const sortedEmps = [...(emps || [])].filter(e => e.name).sort((a, b) => b.name.length - a.name.length);
+    for (const emp of sortedEmps) {
+      const full = emp.name.toLowerCase().trim();
+      if (full.length >= 3 && new RegExp(`\\b${full.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(hay)) {
+        return { staffName: emp.name, empId: emp.emp_id };
+      }
+      const first = full.split(/\s+/)[0];
+      if (first.length >= 3 && new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(hay)) {
+        const dupFirst = sortedEmps.filter(x => x.name.toLowerCase().trim().split(/\s+/)[0] === first).length > 1;
+        if (!dupFirst) return { staffName: emp.name, empId: emp.emp_id };
+      }
+    }
+    return { staffName: r.paid_by || '-', empId: r.created_by || null };
+  }
+
   // Build Master Unified Expenses Collection
   const masterList = [];
 
-  // 1. General Expenses & Wi-Fi
+  // 1. General Expenses & Wi-Fi & Legacy Travel
   (exps || []).forEach(e => {
     const isWifi = (e.expense_categories?.category_name || '').toLowerCase().includes('wi-fi') || (e.notes || '').toLowerCase().includes('wifi');
+    const isTravel = (e.notes || '').includes('[Staff Travel:') || (e.expense_categories?.category_name || '').toLowerCase().includes('travel') || (e.notes || '').toLowerCase().includes('rapido');
+    const travelEmpMatch = String(e.notes || '').match(/\[Staff Travel:\s*([^•\]]+)/i);
+    const resolvedStaff = e.paid_to || (travelEmpMatch ? travelEmpMatch[1].trim() : '-');
+    const expSrc = normSource(e.payment_source || e.paid_by);
     masterList.push({
       uniqId: 'exp_' + e.id,
       id: e.id,
-      channel: isWifi ? 'maintenance' : 'general',
-      channelLabel: isWifi ? '📶 Wi-Fi / Broadband' : '🧾 General Expense',
-      channelBadge: isWifi ? 'badge-info' : 'badge-neutral',
+      channel: isTravel ? 'staff_spend' : (isWifi ? 'maintenance' : 'general'),
+      channelLabel: isTravel ? '🛵 Staff Spend / Rapido' : (isWifi ? '📶 Wi-Fi / Broadband' : '🧾 General Expense'),
+      channelBadge: isTravel ? 'badge-neutral' : (isWifi ? 'badge-info' : 'badge-neutral'),
       title: e.notes || e.expense_categories?.category_name || 'Expense',
       category: e.expense_categories?.category_name || 'General',
       amount: Number(e.amount || 0),
@@ -93,11 +127,11 @@ async function renderExpenses() {
       monthYm: (e.entry_date || '').slice(0, 7) || cm,
       roomId: e.room_id || null,
       roomLabel: propLabel(e.rooms) || e.room_id || 'General Business',
-      staffName: e.paid_to || '-',
+      staffName: resolvedStaff,
       empId: null,
-      paidBy: normSource(e.payment_source || e.paid_by),
+      paidBy: expSrc,
       isSalaryDeductible: false,
-      deductionStatus: 'Company Operational',
+      deductionStatus: expSrc === 'UHHS-OD' ? 'TUHH-OD Paid' : 'Company Paid',
       notes: e.notes || '',
       raw: e
     });
@@ -164,33 +198,42 @@ async function renderExpenses() {
     });
   });
 
-  // 4. Staff Advances (Salary Linked)
+  // 4. Staff Advances & Allowances
   (advs || []).forEach(adv => {
     const dStr = adv.date_given || (adv.created_at || '').slice(0, 10);
     const mYm = dStr.slice(0, 7);
     const mLabel = dStr ? `${monthNames[parseInt(dStr.slice(5,7),10)-1]}-${dStr.slice(0,4)}` : ml;
     const staffName = adv.employees?.name || empMap[adv.emp_id]?.name || 'Staff Member';
     const isDeducted = Boolean(adv.is_deducted);
+    const reasonRaw = String(adv.reason || '');
+    const reasonUpper = reasonRaw.toUpperCase();
+    const isNonDeductible = reasonUpper.includes('[PETROL]') || reasonUpper.includes('[RAPIDO]') || reasonUpper.includes('[ITEMS]') || reasonUpper.includes('NON-DEDUCTIBLE');
+    const isDeductibleRapido = reasonUpper.includes('[RAPIDO-DEDUCTIBLE]');
+    const advSrc = normSource(adv.paid_by);
+    const srcStatus = advSrc === 'UHHS-OD' ? 'TUHH-OD Paid' : 'Company Paid';
     masterList.push({
       uniqId: 'adv_' + adv.id,
       id: adv.id,
-      channel: 'advance',
-      channelLabel: '🎁 Staff Advance',
-      channelBadge: 'badge-primary',
-      title: `Advance to ${staffName} (${adv.reason || 'Personal / General'})`,
-      category: 'Staff Advance',
+      channel: isNonDeductible ? 'staff_spend' : 'advance',
+      channelLabel: isNonDeductible
+        ? ((reasonUpper.includes('[RAPIDO]') || reasonUpper.includes('[PETROL]')) ? '🛵 Staff Spend / Rapido' : '🎁 Staff Allowance')
+        : (isDeductibleRapido ? '🛵 Rapido (Deductible)' : '🎁 Staff Advance'),
+      channelBadge: isNonDeductible ? 'badge-neutral' : 'badge-primary',
+      title: isNonDeductible ? `${staffName}: ${reasonRaw}` : `Advance to ${staffName} (${reasonRaw || 'Personal / General'})`,
+      category: isNonDeductible ? 'Travel & Allowances' : (isDeductibleRapido ? 'Rapido (Salary Deductible)' : 'Staff Advance'),
       amount: Number(adv.advance_amount || 0),
       date: dStr,
       month: mLabel,
       monthYm: mYm,
       roomId: null,
-      roomLabel: 'Staff Account',
+      roomLabel: isNonDeductible ? 'General Operations' : 'Staff Account',
       staffName: staffName,
       empId: adv.emp_id,
-      paidBy: normSource(adv.paid_by),
-      isSalaryDeductible: true,
-      deductionStatus: isDeducted ? '✅ Deducted from Salary' : '⏳ Pending Salary Deduction',
-      notes: adv.reason || '',
+      paidBy: advSrc,
+      isSalaryDeductible: !isNonDeductible,
+      deductionStatus: isNonDeductible ? srcStatus : (isDeducted ? '✅ Deducted from Salary' : '⏳ Pending Salary Deduction'),
+      isAdvanceRow: true,
+      notes: reasonRaw,
       raw: adv
     });
   });
@@ -200,7 +243,8 @@ async function renderExpenses() {
     const dStr = r.expense_date || (r.created_at || '').slice(0, 10);
     const mYm = dStr.slice(0, 7);
     const mLabel = dStr ? `${monthNames[parseInt(dStr.slice(5,7),10)-1]}-${dStr.slice(0,4)}` : ml;
-    const staffName = r.paid_to || r.paid_by || '-';
+    const resolved = resolveReimbStaff(r);
+    const reimbSrc = normSource(r.payment_source || r.paid_by);
     masterList.push({
       uniqId: 'reimb_' + r.id,
       id: r.id,
@@ -215,11 +259,11 @@ async function renderExpenses() {
       monthYm: mYm,
       roomId: r.room_id || null,
       roomLabel: r.room_id ? (window.getRoomNickname ? window.getRoomNickname(r.room_id) : r.room_id) : 'General Operations',
-      staffName: staffName,
-      empId: r.created_by || null,
-      paidBy: normSource(r.payment_source || r.paid_by),
+      staffName: resolved.staffName,
+      empId: resolved.empId,
+      paidBy: reimbSrc,
       isSalaryDeductible: false,
-      deductionStatus: 'Company Operational',
+      deductionStatus: reimbSrc === 'UHHS-OD' ? 'TUHH-OD Paid' : 'Company Paid',
       notes: r.notes || r.description || '',
       raw: r
     });
@@ -234,7 +278,7 @@ async function renderExpenses() {
   const totalMonthExp = thisMonthList.reduce((s, x) => s + x.amount, 0);
   const totalOdExp = thisMonthList.filter(x => x.paidBy === 'UHHS-OD').reduce((s, x) => s + x.amount, 0);
   const totalCompanyExp = thisMonthList.filter(x => x.paidBy !== 'UHHS-OD').reduce((s, x) => s + x.amount, 0);
-  const pendingStaffAdvs = masterList.filter(x => x.channel === 'advance' && !x.raw?.is_deducted).reduce((s, x) => s + x.amount, 0);
+  const pendingStaffAdvs = masterList.filter(x => x.channel === 'advance' && x.isSalaryDeductible && !x.raw?.is_deducted).reduce((s, x) => s + x.amount, 0);
   const pendingStaffAdvances = pendingStaffAdvs;
 
   // Income for this month from bookings (safe chunked query for this month only)
@@ -554,12 +598,17 @@ function applyExpenseFilters() {
                   <td data-label="Salary Deductible?">
                     ${item.isSalaryDeductible
                       ? `<span style="background:#FEE2E2;color:#991B1B;font-weight:700;padding:2px 8px;border-radius:999px;font-size:10.5px;white-space:nowrap;">⚠️ YES (${item.deductionStatus})</span>`
-                      : `<span style="color:#059669;font-size:11px;font-weight:600;white-space:nowrap;">🛡️ No (Company Paid)</span>`
+                      : `<span style="color:#059669;font-size:11px;font-weight:600;white-space:nowrap;">🛡️ No (${item.paidBy === 'UHHS-OD' ? 'TUHH-OD Paid' : 'Company Paid'})</span>`
                     }
                   </td>
                   <td data-label="Action" style="text-align:center;white-space:nowrap;">
                     ${item.id ? `
-                      <button type="button" class="btn-sm" onclick="window.delExpense('${item.id}', '${item.channel}')" title="Delete Expense" style="background:#FEE2E2;color:#DC2626;border:1px solid #FECACA;border-radius:6px;padding:4px 8px;cursor:pointer;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:3px;">
+                      ${(item.channel === 'staff_spend' || (item.channel === 'advance' && !item.raw?.is_deducted && (String(item.notes || '').toUpperCase().includes('[RAPIDO') || String(item.notes || '').toUpperCase().includes('[PETROL]') || String(item.notes || '').toUpperCase().includes('[ITEMS]') || String(item.notes || '').toUpperCase().includes('NON-DEDUCTIBLE')))) ? `
+                        <button type="button" class="btn-sm" onclick="window.openSwitchRapidoDeductibleModal('${item.uniqId}')" title="Switch Salary Deductible / Non-Deductible" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:6px;padding:4px 7px;cursor:pointer;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:2px;margin-right:4px;">
+                          <span>⇄</span>
+                        </button>
+                      ` : ''}
+                      <button type="button" class="btn-sm" onclick="window.delExpense('${item.id}', '${item.uniqId?.startsWith('adv_') ? 'advance' : item.channel}')" title="Delete Expense" style="background:#FEE2E2;color:#DC2626;border:1px solid #FECACA;border-radius:6px;padding:4px 8px;cursor:pointer;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:3px;">
                         <span>🗑️</span>
                       </button>
                     ` : '-'}
@@ -758,6 +807,7 @@ window.saveStaffAdvance = async function(e) {
 
     document.getElementById('staffAdvanceModal')?.remove();
     if (window.fsn?.success) fsn.success('Advance Saved', `✅ ₹${amount.toLocaleString('en-IN')} advance recorded. Linked to next salary payout.`);
+    if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
     renderExpenses();
   } catch (err) {
     document.getElementById('advModalErr').innerHTML = `<div class="error">${err.message || 'Error saving advance'}</div>`;
@@ -1847,6 +1897,7 @@ async function delExpense(id, channel) {
 
     if (window.fsn) fsn.success('Success', '✅ Expense record deleted');
     else alert('Deleted');
+    if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
     renderExpenses();
   } catch (err) {
     console.error('Delete expense error:', err);
@@ -3155,6 +3206,7 @@ window.saveWifiRecharge = async function(e) {
 
     document.getElementById('wifiRechargeModal')?.remove();
     fsn.success('Wi-Fi Saved', `✅ Wi-Fi ${actionType} recorded for ₹${amount.toLocaleString('en-IN')}`);
+    if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
     if (typeof renderExpenses === 'function') renderExpenses();
   } catch (err) {
     console.error('saveWifiRecharge error:', err);
@@ -3164,8 +3216,25 @@ window.saveWifiRecharge = async function(e) {
 };
 
 // ═══════════════════════════════════════════════════════════
-// 🛵 EMPLOYEE RAPIDO & TRAVEL TRACKER (NON-DEDUCTIBLE)
+// 🛵 EMPLOYEE RAPIDO & TRAVEL TRACKER (NON-DEDUCTIBLE / DEDUCTIBLE)
 // ═══════════════════════════════════════════════════════════
+window.updateTransportModeBanner = function() {
+  const sel = document.getElementById('transportDeductMode');
+  const banner = document.getElementById('transportModeBanner');
+  if (!sel || !banner) return;
+  if (sel.value === 'salary_deductible') {
+    banner.style.background = '#FEF2F2';
+    banner.style.borderColor = '#FECACA';
+    banner.style.color = '#991B1B';
+    banner.innerHTML = '⚠️ <strong>SALARY DEDUCTIBLE:</strong> Ye travel/Rapido amount employee ke salary advance ledger me save hoga aur next monthly salary se <strong>automatically deduct</strong> hoga.';
+  } else {
+    banner.style.background = '#EFF6FF';
+    banner.style.borderColor = '#BFDBFE';
+    banner.style.color = '#1E40AF';
+    banner.innerHTML = '🛡️ <strong>COMPANY / TUHH-OD OPERATIONAL:</strong> Ye expense Company ya TUHH-OD se pay hota hai (Staff Spend &amp; OD/Company Statement me record hoga). Employee ki monthly salary se <strong>₹0 katenge</strong>.';
+  }
+};
+
 window.openEmployeeTransportModal = async function() {
   const { data: emps } = await sb.from('employees').select('emp_id, name, phone').eq('status', 'Active').order('name');
   const modalId = 'empTransportModal';
@@ -3182,14 +3251,14 @@ window.openEmployeeTransportModal = async function() {
             <span style="font-size:26px;">🛵</span>
             <div>
               <h2 style="margin:0;font-size:17px;font-weight:800;color:#1e293b;">Staff Rapido &amp; Travel Tracker</h2>
-              <div style="font-size:12px;color:#64748b;">Record rides &amp; petrol allowance (Paid by Company / TUHH-OD)</div>
+              <div style="font-size:12px;color:#64748b;">Record rides &amp; petrol allowance (Synced to TUHH-OD / Company / Salary)</div>
             </div>
           </div>
           <button type="button" onclick="document.getElementById('${modalId}').remove()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#94a3b8;">✕</button>
         </div>
 
-        <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#1E40AF;line-height:1.4;">
-          🛡️ <strong>COMPANY OPERATIONAL EXPENSE:</strong> Ye expense company ya TUHH-OD se pay hota hai. Employee ki monthly salary se <strong>₹0 katenge</strong> (Non-deductible).
+        <div id="transportModeBanner" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#1E40AF;line-height:1.4;">
+          🛡️ <strong>COMPANY / TUHH-OD OPERATIONAL:</strong> Ye expense Company ya TUHH-OD se pay hota hai (Staff Spend &amp; OD/Company Statement me record hoga). Employee ki monthly salary se <strong>₹0 katenge</strong>.
         </div>
 
         <form id="empTransportForm" onsubmit="window.saveEmpTransport(event)">
@@ -3220,7 +3289,7 @@ window.openEmployeeTransportModal = async function() {
           <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
             <div class="form-group">
               <label style="font-size:12.5px;font-weight:700;">Total Amount ₹ *</label>
-              <input id="transportAmount" type="number" required placeholder="e.g. 180" style="width:100%;padding:9px;border:1.5px solid #e2e8f0;border-radius:10px;" />
+              <input id="transportAmount" type="number" required min="1" placeholder="e.g. 55" style="width:100%;padding:9px;border:1.5px solid #e2e8f0;border-radius:10px;" />
             </div>
             <div class="form-group">
               <label style="font-size:12.5px;font-weight:700;">Trip Date *</label>
@@ -3229,16 +3298,25 @@ window.openEmployeeTransportModal = async function() {
           </div>
 
           <div class="form-group" style="margin-bottom:12px;">
-            <label style="font-size:12.5px;font-weight:700;">Trip Purpose / Task Details *</label>
-            <input id="transportPurpose" required placeholder="e.g. Guest linen handover at Gomti Nagar, key drop, etc." style="width:100%;padding:9px;border:1.5px solid #e2e8f0;border-radius:10px;" />
+            <label style="font-size:12.5px;font-weight:700;">Trip Purpose / Task Details</label>
+            <input id="transportPurpose" placeholder="e.g. Guest linen handover, key drop, property visit (Optional)" style="width:100%;padding:9px;border:1.5px solid #e2e8f0;border-radius:10px;" />
           </div>
 
-          <div class="form-group" style="margin-bottom:16px;">
-            <label style="font-size:12.5px;font-weight:700;">Paid Via *</label>
-            <select id="transportPaySource" style="width:100%;padding:9px;border:1.5px solid #0d6efd;border-radius:10px;font-weight:700;">
-              <option value="UHHS-OD">🏦 TUHH-OD (Direct App Booking / Overdraft)</option>
-              <option value="COMPANY">🏢 COMPANY (Reimbursement / Cash in Hand)</option>
-            </select>
+          <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+            <div class="form-group">
+              <label style="font-size:12.5px;font-weight:700;">Paid Via *</label>
+              <select id="transportPaySource" style="width:100%;padding:9px;border:1.5px solid #0d6efd;border-radius:10px;font-weight:700;">
+                <option value="UHHS-OD">🏦 TUHH-OD (Overdraft / App)</option>
+                <option value="COMPANY">🏢 COMPANY (Cash / Rent)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label style="font-size:12.5px;font-weight:700;">Salary Deductible? *</label>
+              <select id="transportDeductMode" onchange="window.updateTransportModeBanner()" style="width:100%;padding:9px;border:1.5px solid #CBD5E1;border-radius:10px;font-weight:700;">
+                <option value="non_deductible">🛡️ No (Company / TUHH-OD Paid)</option>
+                <option value="salary_deductible">⚠️ Yes (Deduct from Salary)</option>
+              </select>
+            </div>
           </div>
 
           <div style="display:flex;gap:10px;">
@@ -3268,6 +3346,7 @@ window.saveEmpTransport = async function(e) {
     const dateVal = document.getElementById('transportDate').value;
     const purpose = document.getElementById('transportPurpose').value.trim();
     const paySource = document.getElementById('transportPaySource').value;
+    const deductMode = document.getElementById('transportDeductMode')?.value || 'non_deductible';
 
     if (!empId || amount <= 0) {
       document.getElementById('transportModalErr').innerHTML = '<div class="error">Employee &amp; Amount required</div>';
@@ -3275,46 +3354,179 @@ window.saveEmpTransport = async function(e) {
       return;
     }
 
-    // Ensure category exists
-    let { data: cat } = await sb.from('expense_categories')
-      .select('category_id')
-      .ilike('category_name', '%Travel%')
-      .limit(1)
-      .maybeSingle();
+    if (deductMode === 'salary_deductible') {
+      const reasonText = `[RAPIDO-DEDUCTIBLE] ${travelMode}${rides > 1 ? ` (${rides} rides)` : ''}${purpose ? ` — ${purpose}` : ''}`;
+      const { error } = await sb.from('advance_tracker').insert({
+        emp_id: empId,
+        date_given: dateVal,
+        advance_amount: amount,
+        repaid_amount: 0,
+        reason: reasonText,
+        payment_mode: paySource === 'UHHS-OD' ? 'UPI / Online' : 'Cash',
+        paid_by: paySource,
+        is_deducted: false
+      });
+      if (error) throw error;
+    } else {
+      const currentUser = (typeof SESSION !== 'undefined' && SESSION?.displayName) ? SESSION.displayName : empName;
+      const shortMode = travelMode.toLowerCase().includes('rapido') ? 'Rapido' : travelMode;
+      const descText = `${shortMode} ${empName}${rides > 1 ? ` (${rides} rides)` : ''}${purpose ? ` — ${purpose}` : ''}`;
+      const noteText = `[Staff Travel: ${empName} • empId:${empId} • ${rides} ${travelMode} Rides • Purpose: ${purpose || 'Operational Travel'} • ${paySource === 'UHHS-OD' ? 'TUHH-OD' : 'Company'} Paid - Non-Deductible]`;
 
-    if (!cat) {
-      const { data: newCat } = await sb.from('expense_categories')
-        .insert({ category_id: 'CAT-TRAVEL', category_name: 'Travel & Transport' })
-        .select()
-        .single();
-      cat = newCat;
+      const { error } = await sb.from('reimbursements').insert({
+        payment_source: paySource,
+        expense_date: dateVal,
+        category: '🚚 Delivery/Transport',
+        description: descText,
+        amount: amount,
+        paid_by: currentUser,
+        claim_from: paySource === 'UHHS-OD' ? 'TUHH-OD' : 'Owner',
+        notes: noteText,
+        status: 'Pending',
+        created_by: (typeof SESSION !== 'undefined' && SESSION?.empId) ? SESSION.empId : null
+      });
+      if (error) throw error;
     }
 
-    const m = dateVal.slice(0, 7);
-    const [y, mm] = m.split('-');
-    const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const ml = `${monthNames[parseInt(mm, 10) - 1]}-${y}`;
-
-    const note = `[Staff Travel: ${empName} • ${rides} ${travelMode} Rides • Purpose: ${purpose} • Paid by Company - Non-deductible]`;
-
-    const { error } = await sb.from('expenses').insert({
-      category_id: cat?.category_id || null,
-      amount: amount,
-      entry_date: dateVal,
-      month: ml,
-      paid_by: paySource,
-      notes: note
-    });
-
-    if (error) throw error;
-
     document.getElementById('empTransportModal')?.remove();
-    fsn.success('Travel Logged', `✅ ${travelMode} (₹${amount.toLocaleString('en-IN')}) saved for ${empName} (Non-deductible)`);
+    const labelSuffix = deductMode === 'salary_deductible'
+      ? 'Salary Deductible'
+      : `${paySource === 'UHHS-OD' ? 'TUHH-OD' : 'Company'} Paid · Non-Deductible`;
+    if (window.fsn?.success) fsn.success('Travel Logged', `✅ ${travelMode} (₹${amount.toLocaleString('en-IN')}) saved for ${empName} (${labelSuffix})`);
+    if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
     if (typeof renderExpenses === 'function') renderExpenses();
   } catch (err) {
     console.error('saveEmpTransport error:', err);
     document.getElementById('transportModalErr').innerHTML = `<div class="error">${err.message || 'Error saving'}</div>`;
     if (btn) { btn.disabled = false; btn.textContent = '💾 Save Travel Record'; }
+  }
+};
+
+window.openSwitchRapidoDeductibleModal = function(uniqId) {
+  const item = (window._masterExpensesList || []).find(x => x.uniqId === uniqId);
+  if (!item) return;
+
+  const modalId = 'switchDeductModal';
+  document.getElementById(modalId)?.remove();
+
+  const emps = window._allEmployeesList || [];
+  const targetDefault = item.isSalaryDeductible ? 'non_deductible' : 'salary_deductible';
+  const matchedEmpId = item.empId || (emps.find(e => (e.name || '').toLowerCase().trim() === String(item.staffName || '').toLowerCase().trim())?.emp_id || '');
+
+  const html = `
+    <div id="${modalId}" class="modal-backdrop active" style="display:flex;align-items:center;justify-content:center;z-index:99999;position:fixed;inset:0;background:rgba(15,23,42,0.6);backdrop-filter:blur(4px);padding:16px;">
+      <div class="card" style="max-width:460px;width:100%;border-radius:16px;box-shadow:0 20px 40px rgba(0,0,0,0.25);background:#fff;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #f1f5f9;padding-bottom:8px;">
+          <h3 style="margin:0;font-size:16px;font-weight:800;color:#0F172A;">⇄ Switch Salary Deduction Mode</h3>
+          <button type="button" onclick="document.getElementById('${modalId}').remove()" style="background:none;border:none;font-size:18px;cursor:pointer;color:#94a3b8;">✕</button>
+        </div>
+        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;">
+          <div><strong>Entry:</strong> ${escapeHtml(item.title)}</div>
+          <div style="color:#475569;margin-top:3px;"><strong>Amount:</strong> ₹${Number(item.amount || 0).toLocaleString('en-IN')} · <strong>Source:</strong> ${item.paidBy === 'UHHS-OD' ? '🏦 TUHH-OD' : '🏢 Company'} · <strong>Date:</strong> ${item.date}</div>
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label style="font-size:12px;font-weight:700;">Set Salary Deductible Status *</label>
+          <select id="switchDeductModeSelect" style="width:100%;padding:9px;border:1.5px solid #CBD5E1;border-radius:10px;font-weight:700;">
+            <option value="non_deductible" ${targetDefault === 'non_deductible' ? 'selected' : ''}>🛡️ No (${item.paidBy === 'UHHS-OD' ? 'TUHH-OD' : 'Company'} Paid · Non-Deductible)</option>
+            <option value="salary_deductible" ${targetDefault === 'salary_deductible' ? 'selected' : ''}>⚠️ Yes (Deduct from Employee Salary)</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:14px;">
+          <label style="font-size:12px;font-weight:700;">Employee *</label>
+          <select id="switchDeductEmpId" style="width:100%;padding:9px;border:1.5px solid #CBD5E1;border-radius:10px;font-weight:600;">
+            <option value="">Select Employee</option>
+            ${emps.map(e => `<option value="${e.emp_id}" data-name="${escapeHtml(e.name)}" ${matchedEmpId === e.emp_id ? 'selected' : ''}>${escapeHtml(e.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div id="switchDeductErr" style="margin-bottom:8px;"></div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="secondary" onclick="document.getElementById('${modalId}').remove()" style="flex:1;">Cancel</button>
+          <button type="button" id="switchDeductSaveBtn" onclick="window.applySwitchRapidoDeductible('${uniqId}')" style="flex:2;background:#1D4ED8;color:#fff;font-weight:800;border:none;border-radius:10px;padding:10px;">💾 Save Change</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.insertAdjacentHTML('beforeend', html);
+};
+
+window.applySwitchRapidoDeductible = async function(uniqId) {
+  const item = (window._masterExpensesList || []).find(x => x.uniqId === uniqId);
+  if (!item) return;
+
+  const btn = document.getElementById('switchDeductSaveBtn');
+  const mode = document.getElementById('switchDeductModeSelect')?.value;
+  const empSel = document.getElementById('switchDeductEmpId');
+  const empId = empSel?.value;
+  const empName = empSel?.options[empSel.selectedIndex]?.getAttribute('data-name') || item.staffName || 'Staff';
+  const errEl = document.getElementById('switchDeductErr');
+
+  if (!empId) {
+    if (errEl) errEl.innerHTML = '<div class="error">Please select an Employee</div>';
+    return;
+  }
+
+  const wantsDeductible = mode === 'salary_deductible';
+  if (wantsDeductible === Boolean(item.isSalaryDeductible)) {
+    document.getElementById('switchDeductModal')?.remove();
+    return;
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Updating...'; }
+
+  try {
+    const cleanTitle = String(item.title || 'Rapido / Travel').replace(/^[^:]+:\s*/, '').replace(/^\[(?:RAPIDO|RAPIDO-DEDUCTIBLE|PETROL|ITEMS|NON-DEDUCTIBLE)[^\]]*\]\s*/i, '').trim() || 'Rapido Travel';
+    const src = item.paidBy === 'UHHS-OD' ? 'UHHS-OD' : 'COMPANY';
+
+    if (uniqId.startsWith('adv_')) {
+      if (wantsDeductible) {
+        const nextReason = `[RAPIDO-DEDUCTIBLE] ${cleanTitle}`;
+        const { error } = await sb.from('advance_tracker').update({ emp_id: empId, reason: nextReason }).eq('id', item.id);
+        if (error) throw error;
+      } else {
+        const currentUser = (typeof SESSION !== 'undefined' && SESSION?.displayName) ? SESSION.displayName : empName;
+        const { error: insErr } = await sb.from('reimbursements').insert({
+          payment_source: src,
+          expense_date: item.date,
+          category: '🚚 Delivery/Transport',
+          description: cleanTitle,
+          amount: item.amount,
+          paid_by: currentUser,
+          claim_from: src === 'UHHS-OD' ? 'TUHH-OD' : 'Owner',
+          notes: `[Staff Travel: ${empName} • empId:${empId} • ${src === 'UHHS-OD' ? 'TUHH-OD' : 'Company'} Paid - Non-Deductible]`,
+          status: 'Pending',
+          created_by: (typeof SESSION !== 'undefined' && SESSION?.empId) ? SESSION.empId : null
+        });
+        if (insErr) throw insErr;
+        const { error: delErr } = await sb.from('advance_tracker').delete().eq('id', item.id);
+        if (delErr) throw delErr;
+      }
+    } else {
+      if (wantsDeductible) {
+        const { error: insErr } = await sb.from('advance_tracker').insert({
+          emp_id: empId,
+          date_given: item.date,
+          advance_amount: item.amount,
+          repaid_amount: 0,
+          reason: `[RAPIDO-DEDUCTIBLE] ${cleanTitle}`,
+          payment_mode: src === 'UHHS-OD' ? 'UPI / Online' : 'Cash',
+          paid_by: src,
+          is_deducted: false
+        });
+        if (insErr) throw insErr;
+        const tbl = uniqId.startsWith('exp_') ? 'expenses' : 'reimbursements';
+        const { error: delErr } = await sb.from(tbl).delete().eq('id', item.id);
+        if (delErr) throw delErr;
+      }
+    }
+
+    document.getElementById('switchDeductModal')?.remove();
+    if (window.fsn?.success) fsn.success('Updated', wantsDeductible ? `✅ Marked as Salary Deductible for ${empName}` : `✅ Marked as Non-Deductible (${src === 'UHHS-OD' ? 'TUHH-OD' : 'Company'} Paid)`);
+    if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
+    if (typeof renderExpenses === 'function') renderExpenses();
+  } catch (err) {
+    console.error('applySwitchRapidoDeductible error:', err);
+    if (errEl) errEl.innerHTML = `<div class="error">${err.message || 'Update failed'}</div>`;
+    if (btn) { btn.disabled = false; btn.textContent = '💾 Save Change'; }
   }
 };
 

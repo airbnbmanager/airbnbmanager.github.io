@@ -724,9 +724,27 @@ async function getLedgerData(supabaseClient, customStartDate, customEndDate, cus
     return { txns, totalInflow, totalOutflow, netBalance, openingBalance };
 }
 
-// 3.5. Smart Daily / Period Closing Statement Renderer with Range & Fallback
+// 3.5. Smart Daily / Period Closing Statement Renderer (Supports TUHH-OD & Company)
+window._proofStatementAccount = window._proofStatementAccount || 'od';
+
+window.setProofStatementAccount = async function(account) {
+    window._proofStatementAccount = (account === 'company') ? 'company' : 'od';
+    if (window._proofStatementAccount === 'company' && !window._tuhhCompanyLoaded && window.UHHSODManager?.calculateCompanyBalance) {
+        await window.UHHSODManager.calculateCompanyBalance(window.sb || window.supabaseClient || window.supabase);
+    }
+    if (typeof window.renderClosingStatementForDate === 'function') {
+        const st = window._tuhhOdBalanceState || {};
+        if (st.isRange) window.renderClosingStatementForDate(st.startDate, st.endDate);
+        else if (st.isToday) window.renderClosingStatementForDate('today');
+        else if (st.startDate) window.renderClosingStatementForDate(st.startDate, st.startDate);
+        else window.renderClosingStatementForDate();
+    }
+};
+
 window.renderClosingStatementForDate = function(startDate, endDate) {
-    const txns = window._tuhhAllTxns || [];
+    const account = window._proofStatementAccount === 'company' ? 'company' : 'od';
+    const isCompany = (account === 'company');
+    const txns = isCompany ? (window._tuhhCompanyTxns || []) : (window._tuhhAllTxns || []);
     const nowD = new Date();
     const localToday = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}`;
 
@@ -801,56 +819,66 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
     // Cumulative closing balance up to endD:
     // If viewing today or the latest active day, include all transactions up to current ledger so running balance matches live account
     const effectiveEndD = (isToday || endD >= localToday || (!isRange && endD === latestActiveDate)) ? '9999-12-31' : endD;
+    const baseOpeningBal = txns.filter(t => t.isOpening).reduce((s, t) => s + (t.isDep ? Number(t.amount || 0) : -Number(t.amount || 0)), 0);
     const cumIn = txns.filter(t => t.isDep && !t.isOpening && t.date && String(t.date).slice(0, 10) <= effectiveEndD)
         .reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const cumOut = txns.filter(t => !t.isDep && !t.isOpening && t.date && String(t.date).slice(0, 10) <= effectiveEndD)
         .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const periodClosingBal = cumIn - cumOut;
+    const periodClosingBal = baseOpeningBal + cumIn - cumOut;
 
     // Cumulative opening balance before startD
-    const priorIn = txns.filter(t => t.isDep && t.date && String(t.date).slice(0, 10) < startD)
+    const priorIn = txns.filter(t => t.isDep && !t.isOpening && t.date && String(t.date).slice(0, 10) < startD)
         .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const priorOut = txns.filter(t => !t.isDep && t.date && String(t.date).slice(0, 10) < startD)
+    const priorOut = txns.filter(t => !t.isDep && !t.isOpening && t.date && String(t.date).slice(0, 10) < startD)
         .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const periodOpeningBal = priorIn - priorOut;
+    const periodOpeningBal = baseOpeningBal + priorIn - priorOut;
 
-    // Update DOM - Inflow
+    // Update Account Switcher Pills & Card Header
+    const btnOd = document.getElementById('proofAccBtnOd');
+    const btnComp = document.getElementById('proofAccBtnCompany');
+    if (btnOd && btnComp) {
+        btnOd.style.background = !isCompany ? '#0284C7' : '#F1F5F9';
+        btnOd.style.color = !isCompany ? '#FFFFFF' : '#475569';
+        btnOd.style.borderColor = !isCompany ? '#0284C7' : '#CBD5E1';
+        btnComp.style.background = isCompany ? '#EA580C' : '#F1F5F9';
+        btnComp.style.color = isCompany ? '#FFFFFF' : '#475569';
+        btnComp.style.borderColor = isCompany ? '#EA580C' : '#CBD5E1';
+    }
+    const cardTitleEl = document.getElementById('today-proof-card-title');
+    if (cardTitleEl) {
+        cardTitleEl.innerText = isCompany ? 'Company Account · Daily Statement' : 'TUHH-OD · Daily Statement';
+    }
+    const cardWrap = document.getElementById('todayBalanceProofCard');
+    if (cardWrap) {
+        cardWrap.style.borderColor = isCompany ? '#EA580C' : '#0284C7';
+    }
+
+    // Update DOM - Credit (Inflow)
     const tInEl = document.getElementById('today-proof-inflow');
     if (tInEl) tInEl.innerText = `₹${periodInflowAmt.toLocaleString('en-IN')}`;
     const tInCnt = document.getElementById('today-proof-inflow-count');
     if (tInCnt) {
+        const crNoun = isCompany ? 'credit' : 'deposit';
         tInCnt.innerText = isRange
-            ? `${periodInflows.length} deposit${periodInflows.length === 1 ? '' : 's'} in period`
-            : `${periodInflows.length} deposit${periodInflows.length === 1 ? '' : 's'} on ${fmtShort(startD)}`;
+            ? `${periodInflows.length} ${crNoun}${periodInflows.length === 1 ? '' : 's'} in period`
+            : `${periodInflows.length} ${crNoun}${periodInflows.length === 1 ? '' : 's'} on ${fmtShort(startD)}`;
     }
     const tInTitle = document.getElementById('today-proof-inflow-title');
-    if (tInTitle) tInTitle.innerText = isRange ? '📥 Period Deposits (Inflow)' : "📥 Today's Deposits (Inflow)";
+    if (tInTitle) tInTitle.innerText = isRange ? '📥 Period Credit (Inflow)' : "📥 Today's Credit (Inflow)";
 
-    // Update DOM - Outflow
+    // Update DOM - Debit (Outflow)
     const tOutEl = document.getElementById('today-proof-outflow');
     if (tOutEl) tOutEl.innerText = `₹${periodOutflowAmt.toLocaleString('en-IN')}`;
     const tOutCnt = document.getElementById('today-proof-outflow-count');
     if (tOutCnt) {
         tOutCnt.innerText = isRange
-            ? `${periodOutflows.length} claim${periodOutflows.length === 1 ? '' : 's'}/spend${periodOutflows.length === 1 ? '' : 's'} in period`
-            : `${periodOutflows.length} claim${periodOutflows.length === 1 ? '' : 's'}/spend${periodOutflows.length === 1 ? '' : 's'}`;
+            ? `${periodOutflows.length} debit${periodOutflows.length === 1 ? '' : 's'} in period`
+            : `${periodOutflows.length} debit${periodOutflows.length === 1 ? '' : 's'} on ${fmtShort(startD)}`;
     }
     const tOutTitle = document.getElementById('today-proof-outflow-title');
-    if (tOutTitle) tOutTitle.innerText = isRange ? '📤 Period Spends / Claims' : "📤 Today's Spends / Claims";
+    if (tOutTitle) tOutTitle.innerText = isRange ? '📤 Period Debit (Outflow)' : "📤 Today's Debit (Outflow)";
 
-    // Update DOM - Net Delta
-    const tNetEl = document.getElementById('today-proof-net');
-    if (tNetEl) {
-        const prefix = periodNetAmt > 0 ? '+₹' : (periodNetAmt < 0 ? '-₹' : '₹');
-        tNetEl.innerText = `${prefix}${Math.abs(periodNetAmt).toLocaleString('en-IN')}`;
-        tNetEl.style.color = periodNetAmt >= 0 ? '#15803D' : '#DC2626';
-    }
-    const tNetTitle = document.getElementById('today-proof-net-title');
-    if (tNetTitle) tNetTitle.innerText = isRange ? '📊 Period Net Movement' : "📊 Today's Net Movement";
-    const tNetSub = document.getElementById('today-proof-net-sub');
-    if (tNetSub) tNetSub.innerText = isRange ? 'Period net delta' : 'Daily net delta';
-
-    // Update DOM - Closing Balance
+    // Update DOM - Available / Closing Balance
     const tCloseEl = document.getElementById('today-proof-closing-bal');
     if (tCloseEl) {
         const isCloseNeg = periodClosingBal < 0;
@@ -867,52 +895,86 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
 
         const tStatusEl = document.getElementById('today-proof-status-label');
         if (tStatusEl) {
-            tStatusEl.innerHTML = isCloseNeg ? '⚠️ Overdraft (Due) · Verified' : '🛡️ Verified by TUHH Engine';
+            tStatusEl.innerHTML = isCloseNeg
+                ? (isCompany ? '⚠️ Deficit · Verified' : '⚠️ Overdraft (Due) · Verified')
+                : '🛡️ Verified by TUHH Engine';
             tStatusEl.style.color = isCloseNeg ? '#FCA5A5' : '#CBD5E1';
         }
     }
     const tCloseTitle = document.getElementById('today-proof-closing-title');
-    if (tCloseTitle) tCloseTitle.innerText = isRange ? `💰 Closing Balance (${fmtShort(endD)})` : '💰 TUHH-OD Closing Balance';
+    if (tCloseTitle) {
+        tCloseTitle.innerText = isRange
+            ? `💰 Available Balance (${fmtShort(endD)})`
+            : (isCompany ? '💰 Company Available Balance' : '💰 TUHH-OD Available Balance');
+    }
 
     // Update Timestamp
     const tTimeEl = document.getElementById('today-proof-timestamp');
     if (tTimeEl) {
         tTimeEl.innerText = isRange
-            ? `Period Financial Statement · ${fmtShort(startD)} → ${fmtShort(endD)} · Refreshed ${nowTimeFmt}`
-            : `Daily Closing Statement · ${startFmt} (${isToday ? 'Today In-Progress' : 'Closed Day'}) · Refreshed ${nowTimeFmt}`;
+            ? `${isCompany ? 'Company' : 'TUHH-OD'} Statement · ${fmtShort(startD)} → ${fmtShort(endD)} · Refreshed ${nowTimeFmt}`
+            : `${isCompany ? 'Company' : 'TUHH-OD'} Closing Statement · ${startFmt} (${isToday ? 'Today' : 'Closed Day'}) · Refreshed ${nowTimeFmt}`;
     }
 
-    // Update Note / Narrative
+    // Update Note / Narrative (Credit, Debit & Available Balance)
     const tNoteEl = document.getElementById('today-proof-note');
     if (tNoteEl) {
         tNoteEl.style.display = 'block';
-        if (isRange) {
-            const isRangeCloseNeg = periodClosingBal < 0;
-            tNoteEl.style.background = isRangeCloseNeg ? '#FEF2F2' : '#ECFDF5';
-            tNoteEl.style.color = isRangeCloseNeg ? '#991B1B' : '#065F46';
-            tNoteEl.style.borderColor = isRangeCloseNeg ? '#FECACA' : '#A7F3D0';
-            tNoteEl.innerHTML = `✅ <strong>Period Statement (${fmtShort(startD)} → ${fmtShort(endD)}):</strong> ₹${periodInflowAmt.toLocaleString('en-IN')} Deposited, ₹${periodOutflowAmt.toLocaleString('en-IN')} Utilized. Net Movement: <strong style="color:${periodNetAmt >= 0 ? '#15803D' : '#DC2626'}">${periodNetAmt >= 0 ? '+' : '-'}₹${Math.abs(periodNetAmt).toLocaleString('en-IN')}</strong>. Closing Balance on ${fmtShort(endD)}: <strong style="color:${isRangeCloseNeg ? '#DC2626' : '#15803D'}">${isRangeCloseNeg ? '-₹' : '₹'}${Math.abs(periodClosingBal).toLocaleString('en-IN')}</strong>.`;
-        } else if (periodInflowAmt === 0 && periodOutflowAmt === 0) {
-            const isTodayCloseNeg = periodClosingBal < 0;
-            tNoteEl.style.background = isTodayCloseNeg ? '#FFF1F2' : '#F1F5F9';
-            tNoteEl.style.color = isTodayCloseNeg ? '#9F1239' : '#475569';
-            tNoteEl.style.borderColor = isTodayCloseNeg ? '#FECDD3' : '#E2E8F0';
-            const balFmt = `${isTodayCloseNeg ? '-₹' : '₹'}${Math.abs(periodClosingBal).toLocaleString('en-IN')}`;
-            tNoteEl.innerHTML = isToday
-                ? `ℹ️ Today (${startFmt}) is in-progress. No entries recorded yet today. Running balance of <strong style="color:${isTodayCloseNeg ? '#DC2626' : '#15803D'}">${balFmt}</strong> carried forward safely.`
-                : `ℹ️ No transactions were recorded on ${startFmt}. Running balance was <strong style="color:${isTodayCloseNeg ? '#DC2626' : '#15803D'}">${balFmt}</strong>.`;
+        const isBalNeg = periodClosingBal < 0;
+        const balFmt = `${isBalNeg ? '-₹' : '₹'}${Math.abs(periodClosingBal).toLocaleString('en-IN')}`;
+        if (periodInflowAmt === 0 && periodOutflowAmt === 0) {
+            tNoteEl.style.background = isBalNeg ? '#FFF1F2' : '#F1F5F9';
+            tNoteEl.style.color = isBalNeg ? '#9F1239' : '#475569';
+            tNoteEl.style.borderColor = isBalNeg ? '#FECDD3' : '#E2E8F0';
+            tNoteEl.innerHTML = `ℹ️ No ${isCompany ? 'Company' : 'TUHH-OD'} entries recorded on ${rangeFmt}. Available Balance: <strong style="color:${isBalNeg ? '#DC2626' : '#15803D'}">${balFmt}</strong>.`;
         } else {
-            const isSingleCloseNeg = periodClosingBal < 0;
-            tNoteEl.style.background = isSingleCloseNeg ? '#FEF2F2' : '#ECFDF5';
-            tNoteEl.style.color = isSingleCloseNeg ? '#991B1B' : '#065F46';
-            tNoteEl.style.borderColor = isSingleCloseNeg ? '#FECACA' : '#A7F3D0';
-            const balFmt = `${isSingleCloseNeg ? '-₹' : '₹'}${Math.abs(periodClosingBal).toLocaleString('en-IN')}`;
-            tNoteEl.innerHTML = `✅ Active Statement for ${startFmt}: ₹${periodInflowAmt.toLocaleString('en-IN')} Inflow, ₹${periodOutflowAmt.toLocaleString('en-IN')} Outflow. Net Movement: <strong style="color:${periodNetAmt >= 0 ? '#15803D' : '#DC2626'}">${periodNetAmt >= 0 ? '+' : '-'}₹${Math.abs(periodNetAmt).toLocaleString('en-IN')}</strong>. Closing Balance: <strong style="color:${isSingleCloseNeg ? '#DC2626' : '#15803D'}">${balFmt}</strong>.`;
+            tNoteEl.style.background = isBalNeg ? '#FEF2F2' : '#ECFDF5';
+            tNoteEl.style.color = isBalNeg ? '#991B1B' : '#065F46';
+            tNoteEl.style.borderColor = isBalNeg ? '#FECACA' : '#A7F3D0';
+            tNoteEl.innerHTML = `✅ <strong>${rangeFmt}:</strong> Credit <strong style="color:#15803D">₹${periodInflowAmt.toLocaleString('en-IN')}</strong> · Debit <strong style="color:#DC2626">₹${periodOutflowAmt.toLocaleString('en-IN')}</strong> · Available Balance <strong style="color:${isBalNeg ? '#DC2626' : '#15803D'}">${balFmt}</strong>.`;
+        }
+    }
+
+    // Update Same-Day / Period Transactions preview inside Card 3
+    const txnWrap = document.getElementById('today-proof-txns-list');
+    if (txnWrap) {
+        if (periodTxns.length === 0) {
+            txnWrap.innerHTML = `<div style="text-align:center;padding:12px;color:#64748B;font-size:12px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:8px;">No transactions recorded for ${rangeFmt}.</div>`;
+        } else {
+            const escFn = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            txnWrap.innerHTML = `
+                <div style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;background:#FFFFFF;">
+                    <div style="background:#F8FAFC;padding:7px 12px;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;color:#334155;">
+                        <span>📋 ${isRange ? 'PERIOD TRANSACTIONS' : 'SAME-DAY TRANSACTIONS'} (${periodTxns.length})</span>
+                        <span style="color:#64748B;font-weight:600;">Included in Mobile Proof</span>
+                    </div>
+                    <div style="max-height:220px;overflow-y:auto;">
+                        ${periodTxns.map(t => `
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #F1F5F9;font-size:12px;">
+                                <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                                    <span style="padding:2px 6px;border-radius:4px;font-size:10px;font-weight:800;flex-shrink:0;background:${t.isDep ? '#DCFCE7' : '#FEE2E2'};color:${t.isDep ? '#15803D' : '#B91C1C'};">
+                                        ${t.isDep ? 'CR +' : 'DR -'}
+                                    </span>
+                                    <div style="min-width:0;">
+                                        <div style="color:#0F172A;font-weight:600;word-break:break-word;">${escFn(t.desc)}</div>
+                                        ${isRange ? `<div style="font-size:10px;color:#64748B;">${escFn(t.date)}</div>` : ''}
+                                    </div>
+                                </div>
+                                <div style="font-weight:800;white-space:nowrap;color:${t.isDep ? '#15803D' : '#DC2626'};">
+                                    ${t.isDep ? '+' : '-'}₹${Number(t.amount || 0).toLocaleString('en-IN')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
         }
     }
 
     // Save global state for screenshot & WhatsApp
     window._tuhhOdBalanceState = {
+        account,
+        isCompany,
         isRange,
         startDate: startD,
         endDate: endD,
@@ -923,8 +985,8 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
         selectedDateFmt: isRange ? `${fmtShort(startD)} → ${fmtShort(endD)}` : startFmt,
         openingBalance: periodOpeningBal,
         closingBalance: periodClosingBal,
-        totalInflow: isRange ? (window._tuhhTotalInflow || 383250) : cumIn,
-        totalOutflow: isRange ? (window._tuhhTotalOutflow || 384119.94) : cumOut,
+        totalInflow: isCompany ? (window._tuhhCompanyInflow || cumIn) : (isRange ? (window._tuhhTotalInflow || cumIn) : cumIn),
+        totalOutflow: isCompany ? (window._tuhhCompanyOutflow || cumOut) : (isRange ? (window._tuhhTotalOutflow || cumOut) : cumOut),
         netBalance: periodClosingBal,
         todayInflowAmt: periodInflowAmt,
         todayOutflowAmt: periodOutflowAmt,
@@ -936,6 +998,7 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
         periodNetAmt,
         periodInflowsCount: periodInflows.length,
         periodOutflowsCount: periodOutflows.length,
+        periodTxns: periodTxns.slice(),
         isToday,
         dateFmt: isRange ? `${fmtShort(startD)} → ${fmtShort(endD)}` : startFmt,
         timeFmt: nowTimeFmt,
@@ -949,30 +1012,209 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
     const bToday = document.getElementById('proofBtnToday');
     const cInput = document.getElementById('proofCustomDate');
 
+    const activeAccent = isCompany ? '#EA580C' : '#0284C7';
     if (bRange) {
-        bRange.style.background = isRange ? '#0284C7' : '#F1F5F9';
+        bRange.style.background = isRange ? activeAccent : '#F1F5F9';
         bRange.style.color = isRange ? '#FFFFFF' : '#475569';
-        bRange.style.border = isRange ? '1px solid #0284C7' : '1px solid #CBD5E1';
+        bRange.style.border = isRange ? `1px solid ${activeAccent}` : '1px solid #CBD5E1';
         bRange.innerText = `📅 Range: ${fmtShort(startD)} → ${fmtShort(endD)}`;
     }
     if (bLatest) {
         const isLatest = (!isRange && startD === latestActiveDate);
-        bLatest.style.background = isLatest ? '#0284C7' : '#F1F5F9';
+        bLatest.style.background = isLatest ? activeAccent : '#F1F5F9';
         bLatest.style.color = isLatest ? '#FFFFFF' : '#475569';
-        bLatest.style.border = isLatest ? '1px solid #0284C7' : '1px solid #CBD5E1';
-        bLatest.innerText = `⚡ ${fmtShort(latestActiveDate)} (Last Closed)`;
+        bLatest.style.border = isLatest ? `1px solid ${activeAccent}` : '1px solid #CBD5E1';
+        bLatest.innerText = `⚡ ${fmtShort(latestActiveDate)} (Last Active)`;
     }
     if (bToday) {
         const isCurToday = (!isRange && startD === localToday);
-        bToday.style.background = isCurToday ? '#0284C7' : '#F1F5F9';
+        bToday.style.background = isCurToday ? activeAccent : '#F1F5F9';
         bToday.style.color = isCurToday ? '#FFFFFF' : '#475569';
-        bToday.style.border = isCurToday ? '1px solid #0284C7' : '1px solid #CBD5E1';
+        bToday.style.border = isCurToday ? `1px solid ${activeAccent}` : '1px solid #CBD5E1';
         bToday.innerText = `📅 Today (${fmtShort(localToday)})`;
     }
     if (cInput && !isRange && cInput.value !== startD) {
         cInput.value = startD;
     }
 };
+
+// 3.8. Company Account Ledger Data Engine (Guest Credits + OD Returns - Company Debits - OD Deposits)
+async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDate) {
+    const client = supabaseClient || window.sb || window.supabaseClient || window.supabase;
+    if (!client) return { txns: [], totalInflow: 0, totalOutflow: 0, netBalance: 0, openingBalance: 0 };
+
+    const cycle = window._tuhhOdCycle || (new Date() >= new Date('2026-12-01') ? 'dec2026' : 'sep2026');
+    const isDecCycle = (customStartDate === '2026-12-01') || (cycle === 'dec2026' && !customStartDate);
+    const CHECKPOINT_START = isDecCycle ? "2026-12-01" : "2026-09-17";
+    const startDate = customStartDate || CHECKPOINT_START;
+    const endDate = customEndDate || (isDecCycle ? null : (cycle === 'dec2026' ? '2026-11-30' : null));
+
+    let qPay = client.from('payment_history')
+        .select('id, amount, payment_date, payment_mode, received_by, notes, booking_id, verification_status, guest_register(guest_name, rooms(nickname, unit_no))')
+        .neq('verification_status', 'rejected')
+        .gte('payment_date', startDate);
+    if (endDate) qPay = qPay.lte('payment_date', endDate);
+
+    let qCa = client.from('company_advances').select('*').gte('advance_date', startDate);
+    if (endDate) qCa = qCa.lte('advance_date', endDate);
+
+    let qReimb = client.from('reimbursements').select('*').gte('expense_date', startDate);
+    if (endDate) qReimb = qReimb.lte('expense_date', endDate);
+
+    let qMaint = client.from('maintenance_log').select('*').gt('cost', 0).gte('reported_date', startDate);
+    if (endDate) qMaint = qMaint.lte('reported_date', endDate);
+
+    let qLaund = client.from('laundry_payments').select('*, laundry_records(vendor_name)').gte('payment_date', startDate);
+    if (endDate) qLaund = qLaund.lte('payment_date', endDate);
+
+    let qAdv = client.from('advance_tracker').select('*, employees(name)').gte('date_given', startDate);
+    if (endDate) qAdv = qAdv.lte('date_given', endDate);
+
+    const [
+        { data: pays },
+        { data: caList },
+        { data: exps },
+        { data: maints },
+        { data: launds },
+        { data: advs }
+    ] = await Promise.all([qPay, qCa, qReimb, qMaint, qLaund, qAdv]);
+
+    const txns = [];
+    const isOdSrc = s => {
+        const u = String(s || '').trim().toUpperCase();
+        return u.includes('OD') || u.includes('UHHS') || u.includes('TUHH');
+    };
+    const isCompExpSrc = s => {
+        const u = String(s || '').trim().toUpperCase();
+        return u === 'COMPANY' || u === 'FIROZ';
+    };
+
+    // Credits: Guest payments received into Company / Firoz / Owners / Airbnb (excluding UHHS-OD)
+    (pays || []).forEach(p => {
+        if (isOdSrc(p.received_by)) return;
+        const guest = p.guest_register?.guest_name || 'Guest';
+        const r = p.guest_register?.rooms;
+        const roomStr = r ? (r.nickname ? `${r.nickname}${r.unit_no ? ' (' + r.unit_no + ')' : ''}` : (r.unit_no || '')) : '';
+        const mode = p.payment_mode || 'UPI';
+        const rec = p.received_by ? ` · ${p.received_by}` : '';
+        txns.push({
+            id: 'cpay_' + p.id,
+            db_id: p.id,
+            booking_id: p.booking_id,
+            source: 'payment_history',
+            date: p.payment_date,
+            type: 'CREDIT',
+            desc: `Guest Payment: ${guest}${roomStr ? ' - ' + roomStr : ''} [${mode}${rec}]`,
+            amount: parseFloat(p.amount || 0),
+            isDep: true
+        });
+    });
+
+    // Company Advances: Returns from TUHH-OD are Credits; Deposits to TUHH-OD are Debits
+    (caList || []).forEach(ca => {
+        const isReturn = ca.given_by === 'UHHS-OD' || ca.status === 'Returned' || ca.status === 'Handover';
+        const isDepositToOd = !isReturn && (ca.payment_source === 'UHHS-OD' || ca.given_to === 'UHHS-OD');
+        if (isReturn) {
+            txns.push({
+                id: 'cret_' + ca.id,
+                db_id: ca.id,
+                source: 'company_advances',
+                date: ca.advance_date,
+                type: 'CREDIT',
+                desc: `Return from TUHH-OD: ${ca.purpose || ca.given_to || 'Returned to Company'}`,
+                amount: parseFloat(ca.amount_given || 0),
+                isDep: true
+            });
+        } else if (isDepositToOd) {
+            txns.push({
+                id: 'cdep_' + ca.id,
+                db_id: ca.id,
+                source: 'company_advances',
+                date: ca.advance_date,
+                type: 'DEBIT',
+                desc: `Transfer to TUHH-OD: ${ca.purpose || ('Deposited by ' + (ca.given_by || 'Firoz'))}`,
+                amount: parseFloat(ca.amount_given || 0),
+                isDep: false
+            });
+        }
+    });
+
+    // Debits: Company-paid expenses, maintenance, laundry, staff advances
+    (exps || []).filter(e => isCompExpSrc(e.payment_source || e.paid_by)).forEach(e => {
+        txns.push({
+            id: 'cexp_' + e.id,
+            source: 'reimbursements',
+            date: e.expense_date,
+            type: 'DEBIT',
+            desc: `Expense: ${e.category || ''}${e.description ? ' - ' + e.description : ''}`,
+            amount: parseFloat(e.amount || 0),
+            isDep: false
+        });
+    });
+
+    (maints || []).filter(m => isCompExpSrc(m.payment_source || m.paid_by)).forEach(m => {
+        txns.push({
+            id: 'cmnt_' + m.id,
+            source: 'maintenance_log',
+            date: m.reported_date,
+            type: 'DEBIT',
+            desc: `Maintenance: ${m.issue_type || 'Repair'}${m.description ? ' - ' + m.description : ''}`,
+            amount: parseFloat(m.cost || 0),
+            isDep: false
+        });
+    });
+
+    (launds || []).filter(l => isCompExpSrc(l.payment_source || l.paid_by)).forEach(l => {
+        const vName = l.laundry_records?.vendor_name || 'Vendor';
+        txns.push({
+            id: 'clnd_' + l.id,
+            source: 'laundry_payments',
+            date: l.payment_date,
+            type: 'DEBIT',
+            desc: `Laundry (${vName})${l.notes ? ': ' + l.notes : ''}`,
+            amount: parseFloat(l.amount || 0),
+            isDep: false
+        });
+    });
+
+    (advs || []).filter(a => isCompExpSrc(a.paid_by)).forEach(a => {
+        const staffName = a.employees?.name || 'Staff';
+        txns.push({
+            id: 'cadv_' + a.id,
+            source: 'advance_tracker',
+            date: a.date_given,
+            type: 'DEBIT',
+            desc: `Staff Advance (${staffName}): ${a.reason || 'Advance'}`,
+            amount: parseFloat(a.advance_amount || 0),
+            isDep: false
+        });
+    });
+
+    txns.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    const totalInflow = txns.filter(t => t.isDep && !t.isOpening).reduce((s, t) => s + t.amount, 0);
+    const totalOutflow = txns.filter(t => !t.isDep && !t.isOpening).reduce((s, t) => s + t.amount, 0);
+    const netBalance = totalInflow - totalOutflow;
+
+    return { txns, totalInflow, totalOutflow, netBalance, openingBalance: 0 };
+}
+
+async function calculateLiveCompanyBalance(supabaseClient) {
+    const client = supabaseClient || window.sb || window.supabaseClient || window.supabase;
+    if (!client) return { inflow: 0, outflow: 0, balance: 0, txns: [] };
+    try {
+        const { txns, totalInflow, totalOutflow, netBalance } = await getCompanyLedgerData(client);
+        window._tuhhCompanyTxns = txns;
+        window._tuhhCompanyInflow = totalInflow;
+        window._tuhhCompanyOutflow = totalOutflow;
+        window._tuhhCompanyNetBalance = netBalance;
+        window._tuhhCompanyLoaded = true;
+        return { inflow: totalInflow, outflow: totalOutflow, balance: netBalance, txns };
+    } catch (e) {
+        console.warn('Error calculating Company balance:', e);
+        return { inflow: 0, outflow: 0, balance: 0, txns: [] };
+    }
+}
 
 // 4. Live UHHS-OD Balance Calculator & DOM Synchronizer
 async function calculateLiveODBalance(supabaseClient) {
@@ -1029,6 +1271,13 @@ async function calculateLiveODBalance(supabaseClient) {
         window._tuhhTotalInflow = totalInflow;
         window._tuhhTotalOutflow = totalOutflow;
         window._tuhhNetBalance = netBalance;
+
+        // Also keep Company ledger fresh in background (and await if Company tab is active)
+        if (window._proofStatementAccount === 'company') {
+            await calculateLiveCompanyBalance(client);
+        } else {
+            calculateLiveCompanyBalance(client).catch(() => {});
+        }
 
         // Render closing statement with smart date fallback
         if (typeof window.renderClosingStatementForDate === 'function') {
@@ -1090,8 +1339,10 @@ window.UHHSODManager = {
     getDropdownHTML: getPaymentSourceDropdownHTML,
     getBadge: getPaymentSourceBadge,
     calculateBalance: calculateLiveODBalance,
+    calculateCompanyBalance: calculateLiveCompanyBalance,
     getDeposits: getAllODDeposits,
-    getLedgerData: getLedgerData
+    getLedgerData: getLedgerData,
+    getCompanyLedgerData: getCompanyLedgerData
 };
 
 // =========================================================================
