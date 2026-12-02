@@ -44,7 +44,7 @@
     })();
   </script>
   <script src="js/hybrid-sync.js?v=490"></script>
-  <script src="js/uhhs-od-manager.js?v=560"></script>
+  <script src="js/uhhs-od-manager.js?v=561"></script>
 </head>
 
 <body class="auth-logged-out">
@@ -102,7 +102,7 @@
   <script src="js/airbnb-importer.js?v=492"></script>
   <script src="js/ical-sync.js?v=492"></script>
   <script src="js/laundry.js?v=492"></script>
-  <script src="js/claims.js?v=560"></script>
+  <script src="js/claims.js?v=561"></script>
   <script src="js/reimbursements.js?v=492"></script>
   <script src="js/property-setup.js?v=492"></script>
   <script src="js/company-advances.js?v=492"></script>
@@ -123,7 +123,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=560').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=561').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

@@ -500,22 +500,24 @@ async function getLedgerData(supabaseClient, customStartDate, customEndDate, cus
     if (!client) return { txns: [], totalInflow: 0, totalOutflow: 0, netBalance: 0, openingBalance: 0 };
 
     const cycle = window._tuhhOdCycle || (new Date() >= new Date('2026-12-01') ? 'dec2026' : 'sep2026');
-    const isDecCycle = (customStartDate === '2026-12-01') || (cycle === 'dec2026' && !customStartDate);
+    const isDecCycle = customStartDate ? (customStartDate >= '2026-12-01') : (cycle === 'dec2026');
     const CHECKPOINT_START = isDecCycle ? "2026-12-01" : "2026-09-17";
     const startDate = customStartDate || CHECKPOINT_START;
     const endDate = customEndDate || (isDecCycle ? null : (cycle === 'dec2026' ? '2026-11-30' : null));
 
     // ─── 0. CALCULATE OPENING BALANCE B/F ───
-    let openingBalance = 0;
+    const cycleBaseOpening = isDecCycle
+        ? (customOpeningBalance !== null ? Number(customOpeningBalance) : (Number(window._tuhhDecOpeningBalance) || 0))
+        : 0;
+    let openingBalance = cycleBaseOpening;
     let openingInflow = 0;
     let openingOutflow = 0;
+    let dayBeforeStr = '';
 
-    if (isDecCycle) {
-        openingBalance = customOpeningBalance !== null ? Number(customOpeningBalance) : (Number(window._tuhhDecOpeningBalance) || 0);
-    } else if (startDate > CHECKPOINT_START) {
-        const d = new Date(startDate);
-        d.setDate(d.getDate() - 1);
-        const dayBefore = d.toISOString().slice(0, 10);
+    if (startDate > CHECKPOINT_START) {
+        const [yy, mm, dd] = String(startDate).slice(0, 10).split('-').map(Number);
+        const dayBefore = new Date(Date.UTC(yy, mm - 1, dd - 1)).toISOString().slice(0, 10);
+        dayBeforeStr = dayBefore;
 
         const priorDeposits = await getAllODDeposits(client, CHECKPOINT_START, dayBefore);
         const [
@@ -562,7 +564,7 @@ async function getLedgerData(supabaseClient, customStartDate, customEndDate, cus
             openingOutflow += parseFloat(sr.amount || 0);
         });
 
-        openingBalance = openingInflow - openingOutflow;
+        openingBalance = cycleBaseOpening + openingInflow - openingOutflow;
     }
 
     // 1. Deposits (Inflows in period)
@@ -706,9 +708,9 @@ async function getLedgerData(supabaseClient, customStartDate, customEndDate, cus
             db_id: null,
             date: startDate,
             type: 'OPENING_BAL',
-            desc: isDecCycle
+            desc: (isDecCycle && startDate === CHECKPOINT_START)
                 ? `💼 1-Dec-2026 OD Account Opening: ${window._tuhhDecOpeningNote || 'Opening Balance'}`
-                : `💼 Opening Balance B/F (accumulated from 17-Sep to ${startDate})`,
+                : `💼 Opening Balance B/F (from ${CHECKPOINT_START} to ${dayBeforeStr || startDate})`,
             amount: Math.abs(openingBalance),
             isDep: openingBalance >= 0,
             isOpening: true
@@ -727,9 +729,43 @@ async function getLedgerData(supabaseClient, customStartDate, customEndDate, cus
 // 3.5. Smart Daily / Period Closing Statement Renderer (Supports TUHH-OD & Company)
 window._proofStatementAccount = window._proofStatementAccount || 'od';
 
+window.computeAccountPeriodSummary = function(accountKey, startD, endD) {
+    const isCompany = (accountKey === 'company');
+    const txns = (isCompany ? window._tuhhCompanyTxns : window._tuhhAllTxns) || [];
+    const baseOpeningBal = txns
+        .filter(t => t.isOpening)
+        .reduce((s, t) => s + (t.isDep ? Number(t.amount || 0) : -Number(t.amount || 0)), 0);
+
+    const priorTxns = txns.filter(t => !t.isOpening && t.date && String(t.date).slice(0, 10) < startD);
+    const priorIn = priorTxns.filter(t => t.isDep).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const priorOut = priorTxns.filter(t => !t.isDep).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const openingBalance = baseOpeningBal + priorIn - priorOut;
+
+    const periodTxns = txns.filter(t => !t.isOpening && t.date && String(t.date).slice(0, 10) >= startD && String(t.date).slice(0, 10) <= endD);
+    const periodInflows = periodTxns.filter(t => t.isDep);
+    const periodOutflows = periodTxns.filter(t => !t.isDep);
+
+    const creditAmt = periodInflows.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const debitAmt = periodOutflows.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const closingBalance = openingBalance + creditAmt - debitAmt;
+
+    return {
+        account: isCompany ? 'company' : 'od',
+        isCompany,
+        openingBalance,
+        creditAmt,
+        creditCount: periodInflows.length,
+        debitAmt,
+        debitCount: periodOutflows.length,
+        netDelta: creditAmt - debitAmt,
+        closingBalance,
+        periodTxns
+    };
+};
+
 window.setProofStatementAccount = async function(account) {
     window._proofStatementAccount = (account === 'company') ? 'company' : 'od';
-    if (window._proofStatementAccount === 'company' && !window._tuhhCompanyLoaded && window.UHHSODManager?.calculateCompanyBalance) {
+    if (!window._tuhhCompanyLoaded && window.UHHSODManager?.calculateCompanyBalance) {
         await window.UHHSODManager.calculateCompanyBalance(window.sb || window.supabaseClient || window.supabase);
     }
     if (typeof window.renderClosingStatementForDate === 'function') {
@@ -744,16 +780,21 @@ window.setProofStatementAccount = async function(account) {
 window.renderClosingStatementForDate = function(startDate, endDate) {
     const account = window._proofStatementAccount === 'company' ? 'company' : 'od';
     const isCompany = (account === 'company');
-    const txns = isCompany ? (window._tuhhCompanyTxns || []) : (window._tuhhAllTxns || []);
+    const odTxns = window._tuhhAllTxns || [];
+    const compTxns = window._tuhhCompanyTxns || [];
+    const txns = isCompany ? compTxns : odTxns;
     const nowD = new Date();
     const localToday = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}`;
 
-    // Collect all valid dates in ledger descending
+    // Collect all valid dates across active view (fallback to both accounts for default today selection)
     const activeDates = Array.from(new Set(
         txns.filter(t => !t.isOpening && t.date).map(t => String(t.date).slice(0, 10))
     )).sort().reverse();
+    const allDatesCombined = Array.from(new Set(
+        [...odTxns, ...compTxns].filter(t => !t.isOpening && t.date).map(t => String(t.date).slice(0, 10))
+    )).sort().reverse();
 
-    const latestActiveDate = activeDates[0] || localToday;
+    const latestActiveDate = activeDates[0] || allDatesCombined[0] || localToday;
 
     // Determine target dates
     let startD = startDate || null;
@@ -764,7 +805,7 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
     } else if (startD === 'latest') {
         startD = endD = latestActiveDate;
     } else if (startD === 'range') {
-        startD = document.getElementById('cfFromDate')?.value || window._claimsState?.fromDate || '2026-10-01';
+        startD = document.getElementById('cfFromDate')?.value || window._claimsState?.fromDate || '2026-12-01';
         endD = document.getElementById('cfToDate')?.value || window._claimsState?.toDate || localToday;
     } else if (startD && !endD) {
         endD = startD;
@@ -773,8 +814,8 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
     }
 
     if (!startD && !endD) {
-        // Default initial view: Today (or latest active day if today has no entries)
-        const todayCount = txns.filter(t => !t.isOpening && t.date && String(t.date).slice(0, 10) === localToday).length;
+        // Default initial view: Today if any OD or Company txn exists today, otherwise latest active day
+        const todayCount = [...odTxns, ...compTxns].filter(t => !t.isOpening && t.date && String(t.date).slice(0, 10) === localToday).length;
         startD = endD = (todayCount > 0) ? localToday : latestActiveDate;
     }
 
@@ -784,6 +825,7 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
     }
 
     const isRange = (startD !== endD);
+    const isToday = (!isRange && startD === localToday);
 
     const fmtPretty = isoStr => {
         if (!isoStr) return '';
@@ -806,32 +848,17 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
     const rangeFmt = isRange ? `${fmtShort(startD)} → ${fmtShort(endD)}` : startFmt;
     const nowTimeFmt = nowD.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
-    // Filter transactions strictly within the requested window
-    const periodTxns = txns.filter(t => !t.isOpening && t.date && String(t.date).slice(0, 10) >= startD && String(t.date).slice(0, 10) <= endD);
-    const periodInflows = periodTxns.filter(t => t.isDep);
-    const periodOutflows = periodTxns.filter(t => !t.isDep);
+    // Compute exact period numbers for BOTH TUHH-OD and Company cleanly (Opening + Credit - Debit === Closing)
+    const odSummary = window.computeAccountPeriodSummary('od', startD, endD);
+    const companySummary = window.computeAccountPeriodSummary('company', startD, endD);
+    const activeSum = isCompany ? companySummary : odSummary;
 
-    const periodInflowAmt = periodInflows.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const periodOutflowAmt = periodOutflows.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const periodNetAmt = periodInflowAmt - periodOutflowAmt;
-    const isToday = (!isRange && startD === localToday);
-
-    // Cumulative closing balance up to endD:
-    // If viewing today or the latest active day, include all transactions up to current ledger so running balance matches live account
-    const effectiveEndD = (isToday || endD >= localToday || (!isRange && endD === latestActiveDate)) ? '9999-12-31' : endD;
-    const baseOpeningBal = txns.filter(t => t.isOpening).reduce((s, t) => s + (t.isDep ? Number(t.amount || 0) : -Number(t.amount || 0)), 0);
-    const cumIn = txns.filter(t => t.isDep && !t.isOpening && t.date && String(t.date).slice(0, 10) <= effectiveEndD)
-        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const cumOut = txns.filter(t => !t.isDep && !t.isOpening && t.date && String(t.date).slice(0, 10) <= effectiveEndD)
-        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const periodClosingBal = baseOpeningBal + cumIn - cumOut;
-
-    // Cumulative opening balance before startD
-    const priorIn = txns.filter(t => t.isDep && !t.isOpening && t.date && String(t.date).slice(0, 10) < startD)
-        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const priorOut = txns.filter(t => !t.isDep && !t.isOpening && t.date && String(t.date).slice(0, 10) < startD)
-        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const periodOpeningBal = baseOpeningBal + priorIn - priorOut;
+    const periodOpeningBal = activeSum.openingBalance;
+    const periodInflowAmt = activeSum.creditAmt;
+    const periodOutflowAmt = activeSum.debitAmt;
+    const periodNetAmt = activeSum.netDelta;
+    const periodClosingBal = activeSum.closingBalance;
+    const periodTxns = activeSum.periodTxns;
 
     // Update Account Switcher Pills & Card Header
     const btnOd = document.getElementById('proofAccBtnOd');
@@ -853,6 +880,18 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
         cardWrap.style.borderColor = isCompany ? '#EA580C' : '#0284C7';
     }
 
+    // Update DOM - Opening Balance
+    const tOpenEl = document.getElementById('today-proof-opening-bal');
+    if (tOpenEl) {
+        const isOpenNeg = periodOpeningBal < 0;
+        tOpenEl.innerText = `${isOpenNeg ? '-₹' : '₹'}${Math.abs(periodOpeningBal).toLocaleString('en-IN')}`;
+        tOpenEl.style.color = isOpenNeg ? '#DC2626' : '#1E293B';
+    }
+    const tOpenSub = document.getElementById('today-proof-opening-sub');
+    if (tOpenSub) {
+        tOpenSub.innerText = `Start of ${fmtShort(startD)}`;
+    }
+
     // Update DOM - Credit (Inflow)
     const tInEl = document.getElementById('today-proof-inflow');
     if (tInEl) tInEl.innerText = `₹${periodInflowAmt.toLocaleString('en-IN')}`;
@@ -860,11 +899,11 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
     if (tInCnt) {
         const crNoun = isCompany ? 'credit' : 'deposit';
         tInCnt.innerText = isRange
-            ? `${periodInflows.length} ${crNoun}${periodInflows.length === 1 ? '' : 's'} in period`
-            : `${periodInflows.length} ${crNoun}${periodInflows.length === 1 ? '' : 's'} on ${fmtShort(startD)}`;
+            ? `${activeSum.creditCount} ${crNoun}${activeSum.creditCount === 1 ? '' : 's'} in period`
+            : `${activeSum.creditCount} ${crNoun}${activeSum.creditCount === 1 ? '' : 's'} on ${fmtShort(startD)}`;
     }
     const tInTitle = document.getElementById('today-proof-inflow-title');
-    if (tInTitle) tInTitle.innerText = isRange ? '📥 Period Credit (Inflow)' : "📥 Today's Credit (Inflow)";
+    if (tInTitle) tInTitle.innerText = isRange ? '📥 Period Credit (In)' : "📥 Today's Credit (In)";
 
     // Update DOM - Debit (Outflow)
     const tOutEl = document.getElementById('today-proof-outflow');
@@ -872,11 +911,11 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
     const tOutCnt = document.getElementById('today-proof-outflow-count');
     if (tOutCnt) {
         tOutCnt.innerText = isRange
-            ? `${periodOutflows.length} debit${periodOutflows.length === 1 ? '' : 's'} in period`
-            : `${periodOutflows.length} debit${periodOutflows.length === 1 ? '' : 's'} on ${fmtShort(startD)}`;
+            ? `${activeSum.debitCount} debit${activeSum.debitCount === 1 ? '' : 's'} in period`
+            : `${activeSum.debitCount} debit${activeSum.debitCount === 1 ? '' : 's'} on ${fmtShort(startD)}`;
     }
     const tOutTitle = document.getElementById('today-proof-outflow-title');
-    if (tOutTitle) tOutTitle.innerText = isRange ? '📤 Period Debit (Outflow)' : "📤 Today's Debit (Outflow)";
+    if (tOutTitle) tOutTitle.innerText = isRange ? '📤 Period Debit (Out)' : "📤 Today's Debit (Out)";
 
     // Update DOM - Available / Closing Balance
     const tCloseEl = document.getElementById('today-proof-closing-bal');
@@ -896,16 +935,16 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
         const tStatusEl = document.getElementById('today-proof-status-label');
         if (tStatusEl) {
             tStatusEl.innerHTML = isCloseNeg
-                ? (isCompany ? '⚠️ Deficit · Verified' : '⚠️ Overdraft (Due) · Verified')
-                : '🛡️ Verified by TUHH Engine';
+                ? (isCompany ? '⚠️ Deficit' : '⚠️ Overdraft (Due)')
+                : 'Available Closing Bal';
             tStatusEl.style.color = isCloseNeg ? '#FCA5A5' : '#CBD5E1';
         }
     }
     const tCloseTitle = document.getElementById('today-proof-closing-title');
     if (tCloseTitle) {
         tCloseTitle.innerText = isRange
-            ? `💰 Available Balance (${fmtShort(endD)})`
-            : (isCompany ? '💰 Company Available Balance' : '💰 TUHH-OD Available Balance');
+            ? `💰 Closing Bal (${fmtShort(endD)})`
+            : '💰 Closing Balance';
     }
 
     // Update Timestamp
@@ -916,37 +955,31 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
             : `${isCompany ? 'Company' : 'TUHH-OD'} Closing Statement · ${startFmt} (${isToday ? 'Today' : 'Closed Day'}) · Refreshed ${nowTimeFmt}`;
     }
 
-    // Update Note / Narrative (Credit, Debit & Available Balance)
+    // Update Note / Narrative (Opening + Credit - Debit = Closing)
     const tNoteEl = document.getElementById('today-proof-note');
     if (tNoteEl) {
         tNoteEl.style.display = 'block';
         const isBalNeg = periodClosingBal < 0;
+        const openFmt = `${periodOpeningBal < 0 ? '-₹' : '₹'}${Math.abs(periodOpeningBal).toLocaleString('en-IN')}`;
         const balFmt = `${isBalNeg ? '-₹' : '₹'}${Math.abs(periodClosingBal).toLocaleString('en-IN')}`;
-        if (periodInflowAmt === 0 && periodOutflowAmt === 0) {
-            tNoteEl.style.background = isBalNeg ? '#FFF1F2' : '#F1F5F9';
-            tNoteEl.style.color = isBalNeg ? '#9F1239' : '#475569';
-            tNoteEl.style.borderColor = isBalNeg ? '#FECDD3' : '#E2E8F0';
-            tNoteEl.innerHTML = `ℹ️ No ${isCompany ? 'Company' : 'TUHH-OD'} entries recorded on ${rangeFmt}. Available Balance: <strong style="color:${isBalNeg ? '#DC2626' : '#15803D'}">${balFmt}</strong>.`;
-        } else {
-            tNoteEl.style.background = isBalNeg ? '#FEF2F2' : '#ECFDF5';
-            tNoteEl.style.color = isBalNeg ? '#991B1B' : '#065F46';
-            tNoteEl.style.borderColor = isBalNeg ? '#FECACA' : '#A7F3D0';
-            tNoteEl.innerHTML = `✅ <strong>${rangeFmt}:</strong> Credit <strong style="color:#15803D">₹${periodInflowAmt.toLocaleString('en-IN')}</strong> · Debit <strong style="color:#DC2626">₹${periodOutflowAmt.toLocaleString('en-IN')}</strong> · Available Balance <strong style="color:${isBalNeg ? '#DC2626' : '#15803D'}">${balFmt}</strong>.`;
-        }
+        tNoteEl.style.background = isBalNeg ? '#FEF2F2' : '#ECFDF5';
+        tNoteEl.style.color = isBalNeg ? '#991B1B' : '#065F46';
+        tNoteEl.style.borderColor = isBalNeg ? '#FECACA' : '#A7F3D0';
+        tNoteEl.innerHTML = `✅ <strong>${rangeFmt}:</strong> Opening <strong>${openFmt}</strong> + Credit <strong style="color:#15803D">₹${periodInflowAmt.toLocaleString('en-IN')}</strong> - Debit <strong style="color:#DC2626">₹${periodOutflowAmt.toLocaleString('en-IN')}</strong> = Closing <strong style="color:${isBalNeg ? '#DC2626' : '#15803D'}">${balFmt}</strong>`;
     }
 
     // Update Same-Day / Period Transactions preview inside Card 3
     const txnWrap = document.getElementById('today-proof-txns-list');
     if (txnWrap) {
         if (periodTxns.length === 0) {
-            txnWrap.innerHTML = `<div style="text-align:center;padding:12px;color:#64748B;font-size:12px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:8px;">No transactions recorded for ${rangeFmt}.</div>`;
+            txnWrap.innerHTML = `<div style="text-align:center;padding:12px;color:#64748B;font-size:12px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:8px;">No ${isCompany ? 'Company' : 'TUHH-OD'} transactions recorded for ${rangeFmt}.</div>`;
         } else {
             const escFn = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             txnWrap.innerHTML = `
                 <div style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;background:#FFFFFF;">
                     <div style="background:#F8FAFC;padding:7px 12px;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;color:#334155;">
                         <span>📋 ${isRange ? 'PERIOD TRANSACTIONS' : 'SAME-DAY TRANSACTIONS'} (${periodTxns.length})</span>
-                        <span style="color:#64748B;font-weight:600;">Included in Mobile Proof</span>
+                        <span style="color:#64748B;font-weight:600;">OD + Company in Single Proof</span>
                     </div>
                     <div style="max-height:220px;overflow-y:auto;">
                         ${periodTxns.map(t => `
@@ -971,7 +1004,7 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
         }
     }
 
-    // Save global state for screenshot & WhatsApp
+    // Save global state for unified screenshot & WhatsApp
     window._tuhhOdBalanceState = {
         account,
         isCompany,
@@ -985,20 +1018,22 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
         selectedDateFmt: isRange ? `${fmtShort(startD)} → ${fmtShort(endD)}` : startFmt,
         openingBalance: periodOpeningBal,
         closingBalance: periodClosingBal,
-        totalInflow: isCompany ? (window._tuhhCompanyInflow || cumIn) : (isRange ? (window._tuhhTotalInflow || cumIn) : cumIn),
-        totalOutflow: isCompany ? (window._tuhhCompanyOutflow || cumOut) : (isRange ? (window._tuhhTotalOutflow || cumOut) : cumOut),
+        totalInflow: periodInflowAmt,
+        totalOutflow: periodOutflowAmt,
         netBalance: periodClosingBal,
         todayInflowAmt: periodInflowAmt,
         todayOutflowAmt: periodOutflowAmt,
         todayNetAmt: periodNetAmt,
-        todayInflowsCount: periodInflows.length,
-        todayOutflowsCount: periodOutflows.length,
+        todayInflowsCount: activeSum.creditCount,
+        todayOutflowsCount: activeSum.debitCount,
         periodInflowAmt,
         periodOutflowAmt,
         periodNetAmt,
-        periodInflowsCount: periodInflows.length,
-        periodOutflowsCount: periodOutflows.length,
+        periodInflowsCount: activeSum.creditCount,
+        periodOutflowsCount: activeSum.debitCount,
         periodTxns: periodTxns.slice(),
+        odSummary,
+        companySummary,
         isToday,
         dateFmt: isRange ? `${fmtShort(startD)} → ${fmtShort(endD)}` : startFmt,
         timeFmt: nowTimeFmt,
@@ -1044,31 +1079,31 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
     if (!client) return { txns: [], totalInflow: 0, totalOutflow: 0, netBalance: 0, openingBalance: 0 };
 
     const cycle = window._tuhhOdCycle || (new Date() >= new Date('2026-12-01') ? 'dec2026' : 'sep2026');
-    const isDecCycle = (customStartDate === '2026-12-01') || (cycle === 'dec2026' && !customStartDate);
+    const isDecCycle = customStartDate ? (customStartDate >= '2026-12-01') : (cycle === 'dec2026');
     const CHECKPOINT_START = isDecCycle ? "2026-12-01" : "2026-09-17";
     const startDate = customStartDate || CHECKPOINT_START;
     const endDate = customEndDate || (isDecCycle ? null : (cycle === 'dec2026' ? '2026-11-30' : null));
 
-    let qPay = client.from('payment_history')
+    let compQPay = client.from('payment_history')
         .select('id, amount, payment_date, payment_mode, received_by, notes, booking_id, verification_status, guest_register(guest_name, rooms(nickname, unit_no))')
         .neq('verification_status', 'rejected')
-        .gte('payment_date', startDate);
-    if (endDate) qPay = qPay.lte('payment_date', endDate);
+        .gte('payment_date', CHECKPOINT_START);
+    if (endDate) compQPay = compQPay.lte('payment_date', endDate);
 
-    let qCa = client.from('company_advances').select('*').gte('advance_date', startDate);
-    if (endDate) qCa = qCa.lte('advance_date', endDate);
+    let compQCa = client.from('company_advances').select('*').gte('advance_date', CHECKPOINT_START);
+    if (endDate) compQCa = compQCa.lte('advance_date', endDate);
 
-    let qReimb = client.from('reimbursements').select('*').gte('expense_date', startDate);
-    if (endDate) qReimb = qReimb.lte('expense_date', endDate);
+    let compQReimb = client.from('reimbursements').select('*').gte('expense_date', CHECKPOINT_START);
+    if (endDate) compQReimb = compQReimb.lte('expense_date', endDate);
 
-    let qMaint = client.from('maintenance_log').select('*').gt('cost', 0).gte('reported_date', startDate);
-    if (endDate) qMaint = qMaint.lte('reported_date', endDate);
+    let compQMaint = client.from('maintenance_log').select('*').gt('cost', 0).gte('reported_date', CHECKPOINT_START);
+    if (endDate) compQMaint = compQMaint.lte('reported_date', endDate);
 
-    let qLaund = client.from('laundry_payments').select('*, laundry_records(vendor_name)').gte('payment_date', startDate);
-    if (endDate) qLaund = qLaund.lte('payment_date', endDate);
+    let compQLaund = client.from('laundry_payments').select('*, laundry_records(vendor_name)').gte('payment_date', CHECKPOINT_START);
+    if (endDate) compQLaund = compQLaund.lte('payment_date', endDate);
 
-    let qAdv = client.from('advance_tracker').select('*, employees(name)').gte('date_given', startDate);
-    if (endDate) qAdv = qAdv.lte('date_given', endDate);
+    let compQAdv = client.from('advance_tracker').select('*, employees(name)').gte('date_given', CHECKPOINT_START);
+    if (endDate) compQAdv = compQAdv.lte('date_given', endDate);
 
     const [
         { data: pays },
@@ -1077,9 +1112,9 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
         { data: maints },
         { data: launds },
         { data: advs }
-    ] = await Promise.all([qPay, qCa, qReimb, qMaint, qLaund, qAdv]);
+    ] = await Promise.all([compQPay, compQCa, compQReimb, compQMaint, compQLaund, compQAdv]);
 
-    const txns = [];
+    const allCycleTxns = [];
     const isOdSrc = s => {
         const u = String(s || '').trim().toUpperCase();
         return u.includes('OD') || u.includes('UHHS') || u.includes('TUHH');
@@ -1097,7 +1132,7 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
         const roomStr = r ? (r.nickname ? `${r.nickname}${r.unit_no ? ' (' + r.unit_no + ')' : ''}` : (r.unit_no || '')) : '';
         const mode = p.payment_mode || 'UPI';
         const rec = p.received_by ? ` · ${p.received_by}` : '';
-        txns.push({
+        allCycleTxns.push({
             id: 'cpay_' + p.id,
             db_id: p.id,
             booking_id: p.booking_id,
@@ -1115,7 +1150,7 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
         const isReturn = ca.given_by === 'UHHS-OD' || ca.status === 'Returned' || ca.status === 'Handover';
         const isDepositToOd = !isReturn && (ca.payment_source === 'UHHS-OD' || ca.given_to === 'UHHS-OD');
         if (isReturn) {
-            txns.push({
+            allCycleTxns.push({
                 id: 'cret_' + ca.id,
                 db_id: ca.id,
                 source: 'company_advances',
@@ -1126,7 +1161,7 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
                 isDep: true
             });
         } else if (isDepositToOd) {
-            txns.push({
+            allCycleTxns.push({
                 id: 'cdep_' + ca.id,
                 db_id: ca.id,
                 source: 'company_advances',
@@ -1141,7 +1176,7 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
 
     // Debits: Company-paid expenses, maintenance, laundry, staff advances
     (exps || []).filter(e => isCompExpSrc(e.payment_source || e.paid_by)).forEach(e => {
-        txns.push({
+        allCycleTxns.push({
             id: 'cexp_' + e.id,
             source: 'reimbursements',
             date: e.expense_date,
@@ -1153,7 +1188,7 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
     });
 
     (maints || []).filter(m => isCompExpSrc(m.payment_source || m.paid_by)).forEach(m => {
-        txns.push({
+        allCycleTxns.push({
             id: 'cmnt_' + m.id,
             source: 'maintenance_log',
             date: m.reported_date,
@@ -1166,7 +1201,7 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
 
     (launds || []).filter(l => isCompExpSrc(l.payment_source || l.paid_by)).forEach(l => {
         const vName = l.laundry_records?.vendor_name || 'Vendor';
-        txns.push({
+        allCycleTxns.push({
             id: 'clnd_' + l.id,
             source: 'laundry_payments',
             date: l.payment_date,
@@ -1179,7 +1214,7 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
 
     (advs || []).filter(a => isCompExpSrc(a.paid_by)).forEach(a => {
         const staffName = a.employees?.name || 'Staff';
-        txns.push({
+        allCycleTxns.push({
             id: 'cadv_' + a.id,
             source: 'advance_tracker',
             date: a.date_given,
@@ -1190,13 +1225,17 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
         });
     });
 
+    const priorTxns = allCycleTxns.filter(t => t.date && String(t.date).slice(0, 10) < startDate);
+    const openingBalance = priorTxns.reduce((s, t) => s + (t.isDep ? t.amount : -t.amount), 0);
+    const txns = allCycleTxns.filter(t => !t.date || String(t.date).slice(0, 10) >= startDate);
+
     txns.sort((a, b) => new Date(b.date) - new Date(a.date));
 
     const totalInflow = txns.filter(t => t.isDep && !t.isOpening).reduce((s, t) => s + t.amount, 0);
     const totalOutflow = txns.filter(t => !t.isDep && !t.isOpening).reduce((s, t) => s + t.amount, 0);
-    const netBalance = totalInflow - totalOutflow;
+    const netBalance = openingBalance + totalInflow - totalOutflow;
 
-    return { txns, totalInflow, totalOutflow, netBalance, openingBalance: 0 };
+    return { txns, totalInflow, totalOutflow, netBalance, openingBalance };
 }
 
 async function calculateLiveCompanyBalance(supabaseClient) {

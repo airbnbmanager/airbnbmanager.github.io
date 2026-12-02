@@ -251,27 +251,34 @@ window.renderClaims = async function () {
         </div>
       </div>
 
-      <!-- METRIC KPI GRID FOR STATEMENT (Credit, Debit, Available Balance) -->
+      <!-- METRIC KPI GRID FOR STATEMENT (Opening, Today's Credit, Today's Debit, Closing Balance) -->
       <div class="today-proof-grid">
+        <!-- Opening Balance -->
+        <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:12px 14px;">
+          <div style="font-size:11px;font-weight:700;color:#1E40AF;text-transform:uppercase;">💼 Opening Balance</div>
+          <div style="font-size:22px;font-weight:900;color:#1E293B;margin-top:4px;" id="today-proof-opening-bal">₹0</div>
+          <div style="font-size:11px;color:#3B82F6;margin-top:2px;" id="today-proof-opening-sub">Start of day</div>
+        </div>
+
         <!-- Credit (Inflow) -->
         <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:12px 14px;">
-          <div style="font-size:11px;font-weight:700;color:#166534;text-transform:uppercase;" id="today-proof-inflow-title">📥 Today's Credit (Inflow)</div>
+          <div style="font-size:11px;font-weight:700;color:#166534;text-transform:uppercase;" id="today-proof-inflow-title">📥 Today's Credit (In)</div>
           <div style="font-size:22px;font-weight:900;color:#15803D;margin-top:4px;" id="today-proof-inflow">₹0</div>
           <div style="font-size:11px;color:#15803D;margin-top:2px;" id="today-proof-inflow-count">0 credits</div>
         </div>
 
         <!-- Debit (Outflow) -->
         <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:12px 14px;">
-          <div style="font-size:11px;font-weight:700;color:#991B1B;text-transform:uppercase;" id="today-proof-outflow-title">📤 Today's Debit (Outflow)</div>
+          <div style="font-size:11px;font-weight:700;color:#991B1B;text-transform:uppercase;" id="today-proof-outflow-title">📤 Today's Debit (Out)</div>
           <div style="font-size:22px;font-weight:900;color:#DC2626;margin-top:4px;" id="today-proof-outflow">₹0</div>
           <div style="font-size:11px;color:#991B1B;margin-top:2px;" id="today-proof-outflow-count">0 debits</div>
         </div>
 
-        <!-- Available Balance -->
+        <!-- Closing / Available Balance -->
         <div class="today-proof-closing-col" style="background:linear-gradient(135deg,#0F172A,#1E293B);color:#ffffff;border-radius:10px;padding:12px 14px;border:1.5px solid #334155;">
-          <div style="font-size:11px;font-weight:700;color:#94A3B8;text-transform:uppercase;" id="today-proof-closing-title">💰 Available Balance</div>
+          <div style="font-size:11px;font-weight:700;color:#94A3B8;text-transform:uppercase;" id="today-proof-closing-title">💰 Closing Balance</div>
           <div style="font-size:22px;font-weight:900;color:#4ADE80;margin-top:4px;" id="today-proof-closing-bal">₹0</div>
-          <div style="font-size:11px;color:#CBD5E1;margin-top:2px;" id="today-proof-status-label">🛡️ Verified by TUHH Engine</div>
+          <div style="font-size:11px;color:#CBD5E1;margin-top:2px;" id="today-proof-status-label">Available Closing Bal</div>
         </div>
       </div>
 
@@ -1200,7 +1207,7 @@ window.showUhhsStatementModal = async function () {
           <div style="font-size:12px;color:#64748B;">
             Period Net Balance: <strong style="color:${netBalance >= 0 ? '#059669' : '#DC2626'};font-size:13px;">${netBalance < 0 ? '-₹' : '₹'}${Math.abs(netBalance).toLocaleString('en-IN')}</strong>
           </div>
-          <button type="button" class="modal-close" onclick="window.closeUhhsStatementModal()" style="background:#64748B;color:#fff;border:none;padding:7px 16px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;">
+          <button type="button" onclick="window.closeUhhsStatementModal()" style="background:#64748B;color:#fff;border:none;padding:7px 16px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;">
             ✕ Close Ledger
           </button>
         </div>
@@ -2213,8 +2220,41 @@ window.exportCompanyLedgerPDF = async function (fDate, tDate) {
 };
 
 // =========================================================================
-// 📸 BALANCE STATEMENT SCREENSHOT DOWNLOAD & WHATSAPP PROOF (OWNER TRUST)
+// 📸 UNIFIED MOBILE PROOF DOWNLOAD & WHATSAPP (BOTH TUHH-OD + COMPANY IN SINGLE PROOF)
 // =========================================================================
+function fmtProofRs(val, showPlus = false) {
+  const num = Number(val || 0);
+  const absStr = Math.abs(num).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  if (num < 0) return `-₹${absStr}`;
+  if (showPlus && num > 0) return `+₹${absStr}`;
+  return `₹${absStr}`;
+}
+
+async function getUnifiedDailyProofSummaries() {
+  if (!window._tuhhCompanyLoaded && window.UHHSODManager?.calculateCompanyBalance) {
+    await window.UHHSODManager.calculateCompanyBalance(window.sb || window.supabaseClient || window.supabase);
+  }
+  if (!window._tuhhOdBalanceState?.selectedDate && typeof window.renderClosingStatementForDate === 'function') {
+    const curFrom = document.getElementById('cfFromDate')?.value || window._claimsState?.fromDate;
+    const curTo = document.getElementById('cfToDate')?.value || window._claimsState?.toDate;
+    window.renderClosingStatementForDate(curFrom, curTo);
+  }
+
+  const state = window._tuhhOdBalanceState || {};
+  const startD = state.startDate || state.selectedDate || state.localToday || new Date().toISOString().slice(0, 10);
+  const endD = state.endDate || startD;
+
+  const odSummary = typeof window.computeAccountPeriodSummary === 'function'
+    ? window.computeAccountPeriodSummary('od', startD, endD)
+    : (state.odSummary || { openingBalance: 0, creditAmt: 0, creditCount: 0, debitAmt: 0, debitCount: 0, closingBalance: 0, periodTxns: [] });
+
+  const companySummary = typeof window.computeAccountPeriodSummary === 'function'
+    ? window.computeAccountPeriodSummary('company', startD, endD)
+    : (state.companySummary || { openingBalance: 0, creditAmt: 0, creditCount: 0, debitAmt: 0, debitCount: 0, closingBalance: 0, periodTxns: [] });
+
+  return { state, startD, endD, odSummary, companySummary };
+}
+
 window.downloadTodayBalanceScreenshot = async function (evt) {
   if (typeof html2canvas === 'undefined') {
     alert('Screenshot component is still loading. Please try again in 2 seconds.');
@@ -2228,202 +2268,149 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
   }
 
   try {
-    // Only initialize if statement state is completely missing; do not override user's active choice (e.g. Today vs Range)
-    if (!window._tuhhOdBalanceState?.selectedDate && typeof window.renderClosingStatementForDate === 'function') {
-      const curFrom = document.getElementById('cfFromDate')?.value || window._claimsState?.fromDate;
-      const curTo = document.getElementById('cfToDate')?.value || window._claimsState?.toDate;
-      window.renderClosingStatementForDate(curFrom, curTo);
-    }
-
-    const state = window._tuhhOdBalanceState || {};
-    const isCompany = !!state.isCompany;
+    const { state, odSummary, companySummary } = await getUnifiedDailyProofSummaries();
     const isRange = !!state.isRange;
     const nowD = new Date();
     const timeFmt = state.timeFmt || nowD.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
-
-    const startDateFmt = state.startDateFmt || state.dateFmt || 'Start';
-    const endDateFmt = state.endDateFmt || state.dateFmt || 'Today';
-    const rangeFmt = state.rangeFmt || (isRange ? `${startDateFmt} → ${endDateFmt}` : state.dateFmt);
-
-    const closeBalNum = (state.closingBalance !== undefined) ? state.closingBalance : (state.netBalance !== undefined ? state.netBalance : 0);
-    const isCloseBalNeg = closeBalNum < 0;
-    const closeBalStr = (isCloseBalNeg ? '-₹' : '₹') + Math.abs(closeBalNum).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-    const closeBalColor = isCloseBalNeg ? '#f87171' : '#4ade80';
-    const heroBg = isCloseBalNeg ? 'linear-gradient(135deg,#1f1315 0%,#2d1518 100%)' : 'linear-gradient(135deg,#0f172a 0%,#1e293b 100%)';
-    const heroBorder = isCloseBalNeg ? '1.5px solid #ef4444' : '1.5px solid #334155';
-    const heroShadow = isCloseBalNeg ? '0 6px 22px rgba(239,68,68,0.28)' : '0 6px 18px rgba(15,23,42,0.25)';
-
-    const openBalNum = (state.openingBalance !== undefined) ? state.openingBalance : 0;
-    const isOpenBalNeg = openBalNum < 0;
-    const openBalStr = (isOpenBalNeg ? '-₹' : '₹') + Math.abs(openBalNum).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-
-    const inAmt = state.todayInflowAmt || 0;
-    const inCnt = state.todayInflowsCount || 0;
-    const inStr = '₹' + Math.abs(inAmt).toLocaleString('en-IN');
-
-    const outAmt = state.todayOutflowAmt || 0;
-    const outCnt = state.todayOutflowsCount || 0;
-    const outStr = '₹' + Math.abs(outAmt).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-
-    const totalInflowNum = state.totalInflow || 0;
-    const totalInflowStr = '₹' + Math.abs(totalInflowNum).toLocaleString('en-IN');
-
-    const totalOutflowNum = state.totalOutflow || 0;
-    const totalOutflowStr = '₹' + Math.abs(totalOutflowNum).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-
-    const periodTxns = Array.isArray(state.periodTxns) ? state.periodTxns : [];
+    const rangeFmt = state.rangeFmt || state.dateFmt || 'Today';
     const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const accentColor = isCompany ? '#ea580c' : '#0284c7';
-    const accentGrad = isCompany ? 'linear-gradient(135deg,#ea580c,#c2410c)' : 'linear-gradient(135deg,#0284c7,#0369a1)';
-    const accLabel = isCompany ? 'COMPANY ACCOUNT' : 'TUHH-OD ACCOUNT';
 
-    const txnsRowsHtml = periodTxns.length === 0
-      ? `<div style="text-align:center;padding:12px 10px;color:#64748b;font-size:11px;background:#ffffff;border:1px dashed #cbd5e1;border-radius:8px;">No transactions recorded for this ${isRange ? 'period' : 'day'}.</div>`
-      : periodTxns.map((t, idx) => `
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:7px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:5px;">
-            <div style="display:flex;align-items:flex-start;gap:7px;min-width:0;flex:1;">
-              <span style="padding:2px 5px;border-radius:4px;font-size:9px;font-weight:800;flex-shrink:0;margin-top:1px;background:${t.isDep ? '#dcfce7' : '#fee2e2'};color:${t.isDep ? '#15803d' : '#b91c1c'};">
-                ${t.isDep ? 'CR' : 'DR'}
-              </span>
-              <div style="min-width:0;flex:1;">
-                <div style="font-size:11px;font-weight:600;color:#0f172a;line-height:1.35;word-break:break-word;">${idx + 1}. ${esc(t.desc)}</div>
-                ${isRange && t.date ? `<div style="font-size:9.5px;color:#64748b;margin-top:1px;">${esc(t.date)}</div>` : ''}
+    const renderSection = (cfg) => {
+      const { title, icon, accent, accentBg, summary } = cfg;
+      const openNeg = summary.openingBalance < 0;
+      const closeNeg = summary.closingBalance < 0;
+      const txns = Array.isArray(summary.periodTxns) ? summary.periodTxns : [];
+
+      const txnsHtml = txns.length === 0
+        ? `<div style="text-align:center;padding:9px 10px;color:#64748b;font-size:10.5px;background:#ffffff;border:1px dashed #cbd5e1;border-radius:8px;">No ${isRange ? 'period' : 'same-day'} transactions recorded.</div>`
+        : txns.map((t, idx) => `
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:7px;margin-bottom:4px;">
+              <div style="display:flex;align-items:flex-start;gap:6px;min-width:0;flex:1;">
+                <span style="padding:2px 5px;border-radius:4px;font-size:8.5px;font-weight:800;flex-shrink:0;margin-top:1px;background:${t.isDep ? '#dcfce7' : '#fee2e2'};color:${t.isDep ? '#15803d' : '#b91c1c'};">
+                  ${t.isDep ? 'CR' : 'DR'}
+                </span>
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:10.5px;font-weight:600;color:#0f172a;line-height:1.3;word-break:break-word;">${idx + 1}. ${esc(t.desc)}</div>
+                  ${isRange && t.date ? `<div style="font-size:9px;color:#64748b;margin-top:1px;">${esc(t.date)}</div>` : ''}
+                </div>
+              </div>
+              <div style="font-size:11px;font-weight:800;white-space:nowrap;color:${t.isDep ? '#15803d' : '#dc2626'};">
+                ${t.isDep ? '+' : '-'}₹${Number(t.amount || 0).toLocaleString('en-IN')}
               </div>
             </div>
-            <div style="font-size:11.5px;font-weight:800;white-space:nowrap;color:${t.isDep ? '#15803d' : '#dc2626'};">
-              ${t.isDep ? '+' : '-'}₹${Number(t.amount || 0).toLocaleString('en-IN')}
+          `).join('');
+
+      return `
+        <div style="border:1.5px solid ${accent};border-radius:14px;background:#f8fafc;padding:12px;margin-bottom:12px;">
+          <!-- Section Title Bar -->
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;padding-bottom:7px;border-bottom:1px solid #e2e8f0;">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span style="width:26px;height:26px;border-radius:7px;background:${accentBg};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px;">${icon}</span>
+              <span style="font-size:13px;font-weight:900;color:#0f172a;letter-spacing:0.2px;">${title}</span>
+            </div>
+            <span style="font-size:10px;font-weight:800;color:${accent};background:#ffffff;border:1px solid ${accent};padding:2px 8px;border-radius:999px;">
+              ${txns.length} ${txns.length === 1 ? 'Txn' : 'Txns'}
+            </span>
+          </div>
+
+          <!-- 4-Box Summary: Opening | Today Credit | Today Debit | Closing -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:9px;">
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;padding:8px 10px;">
+              <div style="font-size:9px;font-weight:800;color:#1e40af;text-transform:uppercase;">💼 Opening Balance</div>
+              <div style="font-size:16px;font-weight:900;color:${openNeg ? '#dc2626' : '#0f172a'};margin-top:2px;">${fmtProofRs(summary.openingBalance)}</div>
+            </div>
+            <div style="background:${closeNeg ? '#2d1518' : '#0f172a'};border:1.5px solid ${closeNeg ? '#ef4444' : '#334155'};border-radius:9px;padding:8px 10px;">
+              <div style="font-size:9px;font-weight:800;color:${closeNeg ? '#fca5a5' : '#94a3b8'};text-transform:uppercase;">💰 Closing Balance</div>
+              <div style="font-size:16px;font-weight:900;color:${closeNeg ? '#f87171' : '#4ade80'};margin-top:2px;">${fmtProofRs(summary.closingBalance)}</div>
+            </div>
+            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:8px 10px;">
+              <div style="font-size:9px;font-weight:800;color:#166534;text-transform:uppercase;">📥 ${isRange ? 'Period Credit (+)' : "Today's Credit (+)"}</div>
+              <div style="font-size:16px;font-weight:900;color:#15803d;margin-top:2px;">+${fmtProofRs(summary.creditAmt)}</div>
+              <div style="font-size:9px;color:#166534;">${summary.creditCount} ${summary.creditCount === 1 ? 'credit' : 'credits'}</div>
+            </div>
+            <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:9px;padding:8px 10px;">
+              <div style="font-size:9px;font-weight:800;color:#991b1b;text-transform:uppercase;">📤 ${isRange ? 'Period Debit (-)' : "Today's Debit (-)"}</div>
+              <div style="font-size:16px;font-weight:900;color:#dc2626;margin-top:2px;">-${fmtProofRs(summary.debitAmt)}</div>
+              <div style="font-size:9px;color:#991b1b;">${summary.debitCount} ${summary.debitCount === 1 ? 'debit' : 'debits'}</div>
             </div>
           </div>
-        `).join('');
 
-    // Build dedicated 460px mobile portrait voucher container
+          <!-- Transactions for this Account -->
+          <div style="font-size:9.5px;font-weight:800;color:#475569;text-transform:uppercase;margin-bottom:5px;">
+            📋 ${isRange ? 'Period Transactions' : 'Same-Day Transactions'}
+          </div>
+          <div>${txnsHtml}</div>
+        </div>
+      `;
+    };
+
     const voucher = document.createElement('div');
     voucher.id = 'tuhh-mobile-statement-export';
     voucher.style.cssText = [
       'position: fixed',
       'left: -9999px',
       'top: 0',
-      'width: 460px',
+      'width: 480px',
       'background: #ffffff',
       'color: #0f172a',
       'border-radius: 20px',
-      `border: 2px solid ${accentColor}`,
+      'border: 2px solid #0284c7',
       'box-shadow: 0 16px 40px rgba(15,23,42,0.15)',
-      'padding: 22px',
+      'padding: 18px',
       'box-sizing: border-box',
       'font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     ].join(';');
 
     voucher.innerHTML = `
-      <!-- Header with Official Brand & Account -->
-      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #e2e8f0;padding-bottom:12px;margin-bottom:14px;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <div style="width:42px;height:42px;border-radius:12px;background:${accentGrad};color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 4px 10px rgba(2,132,199,0.25);">
-            ${isCompany ? '🏢' : '🏛️'}
+      <!-- Header -->
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;gap:9px;">
+          <div style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#0284c7,#0f172a);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;">
+            🏛️
           </div>
           <div>
-            <div style="font-size:14.5px;font-weight:900;color:#0f172a;letter-spacing:0.2px;">THE UNIQUE HAVEN HOMES</div>
-            <div style="font-size:11px;font-weight:800;color:${accentColor};text-transform:uppercase;">
-              ${accLabel} · ${isRange ? 'Period Statement' : 'Daily Statement'}
+            <div style="font-size:14px;font-weight:900;color:#0f172a;letter-spacing:0.2px;">THE UNIQUE HAVEN HOMES</div>
+            <div style="font-size:10px;font-weight:800;color:#0284c7;text-transform:uppercase;">
+              DAILY ACCOUNTS STATEMENT · OD &amp; COMPANY
             </div>
           </div>
         </div>
         <div style="text-align:right;">
-          <div style="font-size:10px;color:#64748B;font-weight:700;">
-            ${isRange ? rangeFmt : state.dateFmt}
-          </div>
-          <div style="font-size:10px;color:#64748b;margin-top:2px;font-weight:600;">
-            ${timeFmt}
-          </div>
+          <div style="font-size:10.5px;color:#0f172a;font-weight:700;">${esc(rangeFmt)}</div>
+          <div style="font-size:9.5px;color:#64748b;margin-top:1px;font-weight:600;">${esc(timeFmt)}</div>
         </div>
       </div>
 
-      <!-- Primary Hero Available Balance Card -->
-      <div style="background:${heroBg};color:#ffffff;border-radius:14px;padding:18px;text-align:center;border:${heroBorder};box-shadow:${heroShadow};margin-bottom:14px;">
-        <div style="font-size:11px;font-weight:800;color:${isCloseBalNeg ? '#fca5a5' : '#94a3b8'};text-transform:uppercase;letter-spacing:0.8px;">
-          💰 ${accLabel} AVAILABLE BALANCE
-        </div>
-        <div style="font-size:32px;font-weight:900;color:${closeBalColor};margin:4px 0;letter-spacing:-0.5px;">
-          ${closeBalStr}
-        </div>
-        <div style="font-size:10px;color:${isCloseBalNeg ? '#fca5a5' : '#cbd5e1'};font-weight:600;">
-          ${isRange ? `Opening: ${openBalStr} · ` : ''}Total Credit: ${totalInflowStr} · Total Debit: ${totalOutflowStr}
-        </div>
-      </div>
+      ${renderSection({ title: 'TUHH-OD ACCOUNT', icon: '🏦', accent: '#0284c7', accentBg: '#0284c7', summary: odSummary })}
+      ${renderSection({ title: 'COMPANY ACCOUNT', icon: '🏢', accent: '#ea580c', accentBg: '#ea580c', summary: companySummary })}
 
-      <!-- Day / Period Credit & Debit Summary -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
-        <div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:12px;padding:11px 13px;">
-          <div style="font-size:10px;font-weight:800;color:#166534;text-transform:uppercase;">
-            📥 ${isRange ? 'Period Credit (In)' : "Today's Credit (In)"}
-          </div>
-          <div style="font-size:20px;font-weight:900;color:#15803d;margin-top:2px;">
-            +${inStr}
-          </div>
-          <div style="font-size:10px;color:#166534;margin-top:1px;">
-            ${inCnt} ${inCnt === 1 ? 'credit' : 'credits'}
-          </div>
-        </div>
-        <div style="background:#fef2f2;border:1.5px solid #fecaca;border-radius:12px;padding:11px 13px;">
-          <div style="font-size:10px;font-weight:800;color:#991b1b;text-transform:uppercase;">
-            📤 ${isRange ? 'Period Debit (Out)' : "Today's Debit (Out)"}
-          </div>
-          <div style="font-size:20px;font-weight:900;color:#dc2626;margin-top:2px;">
-            -${outStr}
-          </div>
-          <div style="font-size:10px;color:#991b1b;margin-top:1px;">
-            ${outCnt} ${outCnt === 1 ? 'debit' : 'debits'}
-          </div>
-        </div>
-      </div>
-
-      <!-- Same-Day / Period Transactions List -->
-      <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:12px;margin-bottom:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <div style="font-size:10.5px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:0.5px;">
-            📋 ${isRange ? `TRANSACTIONS (${rangeFmt})` : `SAME-DAY TRANSACTIONS (${state.dateFmt})`}
-          </div>
-          <span style="font-size:10px;font-weight:800;color:${accentColor};background:#e0f2fe;padding:2px 8px;border-radius:6px;">
-            ${periodTxns.length} ${periodTxns.length === 1 ? 'Entry' : 'Entries'}
-          </span>
-        </div>
-        <div>
-          ${txnsRowsHtml}
-        </div>
-      </div>
-
-      <!-- Trust Footer & Authority Seal -->
-      <div style="border-top:1.5px dashed #cbd5e1;padding-top:10px;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#64748b;">
-        <div>
-          🛡️ <strong>Auto-Verified</strong> · Zero manual adjustments.
-        </div>
-        <div style="text-align:right;">
-          <strong style="color:${accentColor};">The Unique Haven Homes Pvt Ltd</strong>
-        </div>
+      <!-- Footer -->
+      <div style="border-top:1.5px dashed #cbd5e1;padding-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:#64748b;">
+        <div>🛡️ <strong>System Reconciled</strong> · Same-day opening, credit, debit &amp; closing</div>
+        <div><strong style="color:#0284c7;">The Unique Haven Homes Pvt Ltd</strong></div>
       </div>
     `;
 
     document.body.appendChild(voucher);
 
     const canvas = await html2canvas(voucher, {
-      scale: 2.5,
+      scale: 2.4,
       useCORS: true,
       backgroundColor: '#ffffff'
     });
 
     document.body.removeChild(voucher);
 
-    const filePrefix = isCompany ? 'TUHH_Company' : 'TUHH_OD';
     const dlName = isRange
-      ? `${filePrefix}_Statement_${state.startDate || 'Start'}_to_${state.endDate || 'End'}.png`
-      : `${filePrefix}_Daily_Statement_${state.selectedDate || 'Today'}.png`;
+      ? `TUHH_OD_and_Company_Statement_${state.startDate || 'Start'}_to_${state.endDate || 'End'}.png`
+      : `TUHH_OD_and_Company_Daily_${state.selectedDate || 'Today'}.png`;
     const link = document.createElement('a');
     link.download = dlName;
     link.href = canvas.toDataURL('image/png');
     link.click();
 
-    if (btn) btn.innerHTML = isRange ? '✅ Saved Period Proof!' : '✅ Saved Mobile Proof!';
-    if (window.fsn) fsn.success('Saved Proof', `${isCompany ? 'Company' : 'TUHH-OD'} mobile proof with transactions saved!`);
+    if (btn) btn.innerHTML = '✅ Saved Combined Proof!';
+    if (window.fsn) fsn.success('Saved Proof', '✅ Combined TUHH-OD & Company Mobile Proof saved!');
   } catch (err) {
     console.error('Screenshot error:', err);
     alert('Could not generate screenshot: ' + err.message);
@@ -2438,56 +2425,40 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
   }
 };
 
-window.shareTodayBalanceWhatsApp = function () {
-  // Only initialize if statement state is completely missing; do not override user's active choice (e.g. Today vs Range)
-  if (!window._tuhhOdBalanceState?.selectedDate && typeof window.renderClosingStatementForDate === 'function') {
-    const curFrom = document.getElementById('cfFromDate')?.value || window._claimsState?.fromDate;
-    const curTo = document.getElementById('cfToDate')?.value || window._claimsState?.toDate;
-    window.renderClosingStatementForDate(curFrom, curTo);
-  }
-
-  const state = window._tuhhOdBalanceState || {};
-  const isCompany = !!state.isCompany;
+window.shareTodayBalanceWhatsApp = async function () {
+  const { state, odSummary, companySummary } = await getUnifiedDailyProofSummaries();
   const isRange = !!state.isRange;
   const now = new Date();
   const timeStr = state.timeFmt || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  const dateRangeFmt = state.rangeFmt || state.dateFmt || 'Today';
 
-  const startDateFmt = state.startDateFmt || state.dateFmt || 'Start';
-  const endDateFmt = state.endDateFmt || state.dateFmt || 'Today';
-  const dateRangeFmt = state.rangeFmt || (isRange ? `${startDateFmt} → ${endDateFmt}` : state.dateFmt);
+  const formatAccBlock = (heading, sum) => {
+    const txns = Array.isArray(sum.periodTxns) ? sum.periodTxns : [];
+    const txnLines = txns.length === 0
+      ? ['• _(No transactions recorded)_']
+      : txns.map((t, i) => {
+          const icon = t.isDep ? '🟢 +' : '🔴 -';
+          const dTag = isRange && t.date ? ` (${t.date})` : '';
+          return `${i + 1}. ${icon}₹${Number(t.amount || 0).toLocaleString('en-IN')} — ${t.desc}${dTag}`;
+        });
+    return [
+      heading,
+      `• Opening Balance: ${fmtProofRs(sum.openingBalance)}`,
+      `• ${isRange ? 'Credit (In)' : "Today's Credit"}: +${fmtProofRs(sum.creditAmt)} (${sum.creditCount})`,
+      `• ${isRange ? 'Debit (Out)' : "Today's Debit"}: -${fmtProofRs(sum.debitAmt)} (${sum.debitCount})`,
+      `• *Closing Balance: ${fmtProofRs(sum.closingBalance)}*${sum.closingBalance < 0 ? ' ⚠️' : ''}`,
+      `📋 *Transactions (${txns.length}):*`,
+      ...txnLines
+    ].join('\n');
+  };
 
-  const closeBalNum = (state.closingBalance !== undefined) ? state.closingBalance : (state.netBalance !== undefined ? state.netBalance : 0);
-  const isCloseBalNeg = closeBalNum < 0;
-
-  const closeBal = (state.closingBalance !== undefined)
-    ? ((state.closingBalance < 0 ? '-₹' : '₹') + Math.abs(state.closingBalance).toLocaleString('en-IN'))
-    : (document.getElementById('today-proof-closing-bal')?.innerText || '₹0');
-
-  const inVal = document.getElementById('today-proof-inflow')?.innerText || '₹0';
-  const inCntNum = state.todayInflowsCount || 0;
-  const outVal = document.getElementById('today-proof-outflow')?.innerText || '₹0';
-  const outCntNum = state.todayOutflowsCount || 0;
-  const periodTxns = Array.isArray(state.periodTxns) ? state.periodTxns : [];
-
-  const txnLines = periodTxns.length === 0
-    ? ['_(No transactions recorded)_']
-    : periodTxns.map((t, i) => {
-        const icon = t.isDep ? '🟢 +' : '🔴 -';
-        const dTag = isRange && t.date ? ` (${t.date})` : '';
-        return `${i + 1}. ${icon}₹${Number(t.amount || 0).toLocaleString('en-IN')} — ${t.desc}${dTag}`;
-      });
-
-  const accHeader = isCompany ? '🏢 *COMPANY ACCOUNT — DAILY UPDATE*' : '🏦 *TUHH-OD — DAILY UPDATE*';
   const text = [
-    accHeader,
+    `📊 *TUHH DAILY ACCOUNTS UPDATE*`,
     `📅 *${isRange ? 'Period' : 'Date'}:* ${dateRangeFmt} (${timeStr})`,
     '────────────────────────────',
-    `📥 *Credit (Inflow):* ${inVal} (${inCntNum})`,
-    `📤 *Debit (Outflow):* ${outVal} (${outCntNum})`,
-    `💰 *Available Balance:* *${closeBal}*${isCloseBalNeg ? ' ⚠️' : ''}`,
+    formatAccBlock('🏦 *TUHH-OD ACCOUNT*', odSummary),
     '────────────────────────────',
-    `📋 *Transactions (${periodTxns.length}):*`,
-    ...txnLines,
+    formatAccBlock('🏢 *COMPANY ACCOUNT*', companySummary),
     '────────────────────────────',
     '_The Unique Haven Homes Pvt Ltd_'
   ].join('\n');
