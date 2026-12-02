@@ -1283,15 +1283,31 @@ html, body {
   .topbar-right {
     display: flex !important;
     align-items: center !important;
-    gap: 8px !important;
+    gap: 5px !important;
     margin-left: auto !important;
     flex-shrink: 0 !important;
     height: 56px !important;
   }
 
-  /* CRITICAL: HIDE OVERFLOWING PROPERTY SELECTOR & WA STATUS FROM TOPBAR ON MOBILE! */
+  /* CRITICAL: HIDE OVERFLOWING PROPERTY SELECTOR, WA STATUS & FETCH PROPERTIES FROM TOPBAR ON MOBILE! */
   .topbar-property-selector,
-  .topbar-wa-status-btn {
+  .topbar-wa-status-btn,
+  .topbar-sync-properties-btn {
+    display: none !important;
+  }
+
+  /* Compact 36x36 Icon-Only Desk Sheet Button on Mobile so + New Booking always fits cleanly */
+  .topbar-desk-sheet-btn {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    border-radius: 10px !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+  }
+  .topbar-desk-sheet-btn .topbar-desk-sheet-text {
     display: none !important;
   }
 
@@ -1318,7 +1334,7 @@ html, body {
     display: none !important;
   }
 
-  /* Vibrant New Booking Plus Button */
+  /* Vibrant New Booking Plus Button — ALWAYS visible & never squished on mobile */
   .topbar-new-booking-btn {
     width: 36px !important;
     height: 36px !important;
@@ -1328,6 +1344,7 @@ html, body {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
+    flex-shrink: 0 !important;
     background: var(--crm-primary, #0284C7) !important;
     box-shadow: 0 2px 6px rgba(2, 132, 199, 0.28) !important;
   }
@@ -1532,6 +1549,39 @@ html, body {
     box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06) !important;
     visibility: visible !important;
     pointer-events: auto !important;
+  }
+}
+
+/* Extra safety for compact 360px phones so + New Booking & Desk Sheet never clip */
+@media (max-width: 420px) {
+  .app-topbar {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  .topbar-brand-titles .topbar-brand-main {
+    font-size: 10px !important;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-brand-titles .topbar-brand-sub {
+    font-size: 7.5px !important;
+  }
+  .topbar-desk-sheet-btn,
+  .topbar-search-menu-btn,
+  #topbarNotifBtn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+  }
+  .topbar-new-booking-btn {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+  }
+  .topbar-avatar-pill .user-avatar-mini {
+    width: 30px !important;
+    height: 30px !important;
   }
 }
 

@@ -2234,10 +2234,6 @@ function renderShell(content, activePage = 'dashboard') {
                 <i class="ti ti-brand-whatsapp" style="font-size:15px;"></i>
                 <span class="topbar-wa-status-text">📋 WA Status</span>
               </button>
-              <button type="button" class="topbar-sync-properties-btn" onclick="window.openPropertyAutoSyncModal ? window.openPropertyAutoSyncModal() : (window.navigate('rooms'), setTimeout(() => window.openPropertyAutoSyncModal?.(), 400))" title="1-Click Fetch & Auto-Fill Properties from Website & Airbnb" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg, #10B981 0%, #059669 100%);color:#ffffff;border:none;border-radius:10px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,0.3);white-space:nowrap;transition:all 0.15s ease;">
-                <span>⚡</span>
-                <span class="topbar-sync-prop-text">Fetch Properties</span>
-              </button>
             ` : ''}
 
             <!-- Primary Action Button: New Booking -->
