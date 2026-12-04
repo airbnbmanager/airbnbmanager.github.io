@@ -22,7 +22,7 @@
     ai_auto_reply_enabled: false, // 🤖 AI Guest Greeting & Menu Auto-Reply (OFF by default — only fires if explicitly enabled)
     send_welcome: false, // 🔑 Direct Guest Booking Pass on create (OFF — no automated guest messages)
     send_booking_group: true, // 🛎️ 📒Booking Data Group Alert (ON by default)
-    send_investor_booking: false, // 💼 Instant per-booking investor alert OFF (Use 7 PM schedule / Send to Investors button)
+    send_investor_booking: false, // 💼 Instant per-booking investor alert OFF (Use 11 PM schedule / Send to Investors button)
     require_investor_preview: true, // 👁️ Preview-First Safety Lock (never auto-blasts investors without review)
     send_daily_1pm_checkin: false, // 🕐 1:00 PM Guest Check-in Pass (OFF until explicitly enabled)
     send_daily_6pm_vehicle: true, // 🚗 6:00 PM Daily Vehicle & Registration Collection (Guests)
@@ -2282,23 +2282,23 @@ _The Unique Haven Homes_`;
             </div>
           </div>
 
-          <!-- 3b. Daily 1:00 PM Check-In (Caretaker + Maps) & 12:30 PM Reminder -->
-          <div style="border:1.5px solid ${c.send_daily_1pm_checkin !== false ? '#86EFAC' : '#E2E8F0'};background:${c.send_daily_1pm_checkin !== false ? '#F0FDF4' : '#F8FAFC'};border-radius:10px;padding:14px;">
+          <!-- 3b. Daily 1:00 PM Guest Check-In (Optional) & 11:00 PM Investor Alarm -->
+          <div style="border:1.5px solid ${c.send_daily_1pm_checkin === true ? '#86EFAC' : '#E2E8F0'};background:${c.send_daily_1pm_checkin === true ? '#F0FDF4' : '#F8FAFC'};border-radius:10px;padding:14px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="color:#0F172A;">🕐 1:00 PM Guest Pass &amp; Investor Auto-Send</strong>
-              <span class="badge ${c.send_daily_1pm_checkin !== false && enabled ? 'green' : 'yellow'}">
-                ${c.send_daily_1pm_checkin !== false && enabled ? 'Active @ 1 PM' : 'Disabled'}
+              <strong style="color:#0F172A;">🕐 1:00 PM Guest Pass &amp; 11:00 PM Investor Alarm</strong>
+              <span class="badge ${c.send_daily_1pm_checkin === true && enabled ? 'green' : 'yellow'}">
+                ${c.send_daily_1pm_checkin === true && enabled ? 'Active @ 1 PM' : '1 PM Disabled'}
               </span>
             </div>
             <p style="font-size:12px;color:#64748B;margin:6px 0 10px 0;">
-              Har roz 1:00 PM par aaj ke Guests ko short Caretaker + Google Maps message aur Investors ko Today Booked + Monthly Total bhejta hai. 12:30 PM par Laptop ON reminder deta hai.
+              Guest 1 PM Pass abhi OFF hai. Investors ke liye daily raat <strong>11:00 PM</strong> par WhatsApp &amp; Phone alarm reminder set kar sakte hain.
             </p>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn-sm" style="background:#0F172A;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;" onclick="window.triggerManual1PmDispatch()">
                 🚀 Send 1 PM Batch Now
               </button>
-              <button type="button" class="btn-sm" style="background:#D97706;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;" onclick="window.open1230GoogleCalendarReminder()">
-                ⏰ Set 12:30 PM Phone Alarm
+              <button type="button" class="btn-sm" style="background:#D97706;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;" onclick="window.open11PmGoogleCalendarReminder()">
+                ⏰ Set 11:00 PM Investor Alarm
               </button>
             </div>
           </div>
@@ -2452,7 +2452,7 @@ _The Unique Haven Homes_`;
       cfgDaily1PmCheckin: '1:00 PM Guest Check-in',
       cfgDaily6PmVehicle: '6:00 PM Vehicle & Parking Request',
       cfgDaily7PmGuestDetails: '7:00 PM Caretaker & Owner Details',
-      cfgLaptopReminder1230: '12:30 PM Laptop Reminder',
+      cfgLaptopReminder1230: '11:00 PM Investor Reminder',
       cfgSendInvestor: 'Investor Monthly Reports',
       cfgSendCheckout: 'Checkout Review Message'
     };
@@ -2646,8 +2646,8 @@ _The Unique Haven Homes_`;
           ${renderSwitchCard({
             id: 'cfgSendInvestorBooking',
             checked: c.send_investor_booking === true,
-            title: '💼 Investor & Owner Evening Report (7 PM & 11 PM)',
-            subtitle: 'Har roz shaam 7:00 PM aur raat 11:00 PM par ya "📤 Send to Investors" button se Booked + Khali updates send karein.'
+            title: '💼 Investor & Owner Night Report (11:00 PM Daily)',
+            subtitle: 'Har roz raat 11:00 PM par (7 PM par nahi) ya "📤 Send to Investors" button se Booked + Khali updates share karein.'
           })}
           ${renderSwitchCard({
             id: 'cfgDaily1PmCheckin',
@@ -2670,8 +2670,8 @@ _The Unique Haven Homes_`;
           ${renderSwitchCard({
             id: 'cfgLaptopReminder1230',
             checked: c.laptop_reminder_1230_enabled !== false,
-            title: '⏰ 12:30 PM Laptop ON Reminder',
-            subtitle: '1:00 PM se 30 min pehle (12:30 PM) Mobile Screen & WhatsApp par Laptop ON karne ka alert deta hai.'
+            title: '⏰ 11:00 PM Daily Investor Share Reminder',
+            subtitle: 'Har roz raat 11:00 PM par Investor/Owner groups me update share karne ka WhatsApp & Mobile Screen reminder bhejta hai.'
           })}
           ${renderSwitchCard({
             id: 'cfgSendInvestor',
@@ -2700,15 +2700,15 @@ _The Unique Haven Homes_`;
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:14px;">
-            <!-- Card 1: Investor Evening Dispatches -->
+            <!-- Card 1: Investor Night Dispatches (11 PM) -->
             <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 2px 6px rgba(15,23,42,0.03);">
               <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
                   <strong style="font-size:13.5px;color:#0F172A;">💼 Investor Groups</strong>
-                  <span style="font-size:10.5px;font-weight:700;color:#166534;background:#DCFCE7;padding:2px 8px;border-radius:999px;">20 Units</span>
+                  <span style="font-size:10.5px;font-weight:700;color:#166534;background:#DCFCE7;padding:2px 8px;border-radius:999px;">Daily 11:00 PM</span>
                 </div>
                 <p style="margin:0;font-size:12px;color:#475569;line-height:1.45;">
-                  Booked + Khali group updates preview karein ya sirf pending groups me 1-click dispatch karein.
+                  Raat 11:00 PM par share karein (7 PM nahi). Booked + Khali group updates preview karein ya sirf pending groups me 1-click dispatch karein.
                 </p>
               </div>
               <div style="display:flex;flex-direction:column;gap:8px;">
@@ -2758,19 +2758,19 @@ _The Unique Haven Homes_`;
               </div>
             </div>
 
-            <!-- Card 3: 12:30 PM Mobile Reminder Setup -->
+            <!-- Card 3: 11:00 PM Daily Investor Reminder Setup -->
             <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 2px 6px rgba(15,23,42,0.03);">
               <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-                  <strong style="font-size:13.5px;color:#0F172A;">⏰ 12:30 PM Mobile Alert</strong>
-                  <span style="font-size:10.5px;font-weight:700;color:#92400E;background:#FEF3C7;padding:2px 8px;border-radius:999px;">Daily Alarm</span>
+                  <strong style="font-size:13.5px;color:#0F172A;">⏰ 11:00 PM Investor Alert</strong>
+                  <span style="font-size:10.5px;font-weight:700;color:#92400E;background:#FEF3C7;padding:2px 8px;border-radius:999px;">Daily 11 PM</span>
                 </div>
                 <p style="margin:0 0 10px 0;font-size:12px;color:#475569;line-height:1.45;">
-                  Laptop band hone par bhi mobile par exact 12:30 PM notification pane ke liye alarm enable karein.
+                  Daily raat 11:00 PM par Investor report share karne ke liye Mobile alarm aur WhatsApp reminder set karein.
                 </p>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                  <button type="button" onclick="window.open1230GoogleCalendarReminder()" style="min-height:38px;background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;padding:7px 8px;border-radius:8px;font-weight:700;font-size:11.5px;cursor:pointer;">
-                    📅 Calendar Alarm
+                  <button type="button" onclick="window.open11PmGoogleCalendarReminder()" style="min-height:38px;background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;padding:7px 8px;border-radius:8px;font-weight:700;font-size:11.5px;cursor:pointer;">
+                    📅 11 PM Alarm
                   </button>
                   <button type="button" onclick="window.notifications?.requestPushPermission?.()" style="min-height:38px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;padding:7px 8px;border-radius:8px;font-weight:700;font-size:11.5px;cursor:pointer;">
                     🔔 Screen Alerts
@@ -2779,7 +2779,7 @@ _The Unique Haven Homes_`;
               </div>
               <div style="padding-top:10px;border-top:1px solid #F1F5F9;">
                 <label for="cfgReminderPhones" style="display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:5px;">
-                  📲 12:30 PM WhatsApp Reminder Number(s)
+                  📲 11:00 PM WhatsApp Reminder Number(s)
                 </label>
                 <div style="display:flex;gap:6px;align-items:center;">
                   <input type="text" id="cfgReminderPhones" value="${c.reminder_phones || '919454470872'}" placeholder="e.g. 919454470872, 918299600709" style="flex:1;min-width:0;height:36px;padding:6px 10px;border-radius:8px;border:1px solid #CBD5E1;font-family:monospace;font-size:12px;color:#0F172A;background:#F8FAFC;box-sizing:border-box;" />
@@ -3004,18 +3004,19 @@ _The Unique Haven Homes_`;
     renderWhatsAppHub();
   };
 
-  window.open1230GoogleCalendarReminder = function() {
+  window.open11PmGoogleCalendarReminder = function() {
     const now = new Date();
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, '0');
     const d = String(now.getDate()).padStart(2, '0');
-    // 12:30 PM to 12:40 PM IST (07:00 UTC to 07:10 UTC)
-    const dates = `${y}${m}${d}T123000/${y}${m}${d}T124000`;
-    const title = '💻 Laptop ON Karo — TUHH 1 PM Guest & Investor WhatsApp';
-    const details = '1:00 PM par aaj ke Check-in Guests ko Caretaker + Maps aur Investors ko Property Booking Update WhatsApp Bot se auto-send hona hai. Laptop ON karke WhatsApp Gateway chalu rakhein!';
+    // Daily 11:00 PM to 11:10 PM IST reminder
+    const dates = `${y}${m}${d}T230000/${y}${m}${d}T231000`;
+    const title = '💼 Share TUHH Investor Reports (11:00 PM)';
+    const details = 'Raat 11:00 PM ho gaye hain — CRM me WhatsApp Panel > Send to Investors se Booked + Khali Investor updates share karein.';
     const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(details)}&dates=${dates}&ctz=Asia/Kolkata&recur=${encodeURIComponent('RRULE:FREQ=DAILY')}`;
     window.open(url, '_blank');
   };
+  window.open1230GoogleCalendarReminder = window.open11PmGoogleCalendarReminder;
 
   window.openWhatsAppControlPanel = async function() {
     document.getElementById('waControlPanelModal')?.remove();
@@ -3041,7 +3042,7 @@ _The Unique Haven Homes_`;
           <!-- Active Rule Strip -->
           <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:11.5px;color:#1E3A8A;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <span>🛎️ <b>New Booking:</b> Sirf 📒Booking Data Group (Guest Welcome OFF)</span>
-            <span>⏰ <b>Auto Schedule:</b> 6 PM Vehicle · 7 PM Contacts</span>
+            <span>⏰ <b>Schedule:</b> 6 PM Vehicle · 7 PM Guest Contacts · 11 PM Investors</span>
           </div>
 
           <!-- 4 Clean Action Cards -->
@@ -3051,7 +3052,7 @@ _The Unique Haven Homes_`;
               <div>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                   <span style="font-size:14px;font-weight:900;color:#1E1B4B;">📤 Send to Investors</span>
-                  <span style="font-size:10px;background:#EEF2FF;color:#4338CA;padding:2px 8px;border-radius:999px;font-weight:800;">7 PM / Manual</span>
+                  <span style="font-size:10px;background:#EEF2FF;color:#4338CA;padding:2px 8px;border-radius:999px;font-weight:800;">11 PM / Manual</span>
                 </div>
                 <div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.45;">
                   Sabhi 20 properties (Booked + Khali) update bhejein. Dobara send karne par sirf <b>Pehle Khali → Ab Booked</b> groups me jayega.
@@ -3743,6 +3744,7 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
         'new_booking_group': '🛎️ Booking Alert (Group)',
         'booking_group_alert': '🛎️ Booking Alert (Group)',
         'new_booking_investor': '💼 Investor Booking Alert',
+        'investor_reminder_11pm': '⏰ 11:00 PM Investor Reminder',
         'laptop_reminder_1230': '⏰ 12:30 PM Laptop Reminder',
         'housekeeping_checkout': '🧹 Housekeeping Checkout',
         'checkout_reminder': '👋 10 AM Checkout Reminder',
@@ -3817,6 +3819,7 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
         'new_booking_group': '🛎️ Booking Alert (Group)',
         'booking_group_alert': '🛎️ Booking Alert (Group)',
         'new_booking_investor': '💼 Investor Booking Alert',
+        'investor_reminder_11pm': '⏰ 11:00 PM Investor Reminder',
         'laptop_reminder_1230': '⏰ 12:30 PM Laptop Reminder',
         'housekeeping_checkout': '🧹 Housekeeping Checkout',
         'checkout_reminder': '👋 10 AM Checkout Reminder',

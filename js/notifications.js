@@ -1007,7 +1007,7 @@
   window.testNotificationSound = testNotificationSound;
   window.requestPushPermission = requestPushPermission;
 
-  // ─── Daily 12:30 PM IST Mobile/Desktop Screen Reminder ("Laptop ON Karo") ───
+  // ─── Daily 11:00 PM IST Investor Report Reminder (+ Optional 12:30 PM if 1 PM pass active) ───
   function checkLaptop1230Reminder() {
     try {
       const now = new Date();
@@ -1022,7 +1022,27 @@
       const hr = parseInt(p.hour, 10);
       const min = parseInt(p.minute, 10);
 
-      if (hr === 12 && min >= 30 && min <= 59) {
+      // 11:00 PM IST Daily Investor Update Reminder
+      if (hr === 23 && min >= 0 && min <= 59) {
+        const invKey = 'uh_investor_11pm_reminded_' + todayIST;
+        if (!localStorage.getItem(invKey)) {
+          localStorage.setItem(invKey, '1');
+          notify({
+            type: 'checkin',
+            icon: '⏰',
+            title: '⏰ 11:00 PM Investor Update Time!',
+            message: 'Raat ke 11:00 PM ho gaye hain — sabhi Investor & Owner groups me aaj ka Booked + Khali update share karein.',
+            sub: 'WhatsApp Hub • Daily 11:00 PM Reminder',
+            page: 'whatsapp-hub',
+            sound: 'booking',
+            entityId: 'investor_11pm_' + todayIST,
+            entityType: 'reminder'
+          });
+        }
+      }
+
+      // Optional 12:30 PM reminder only if 1 PM auto guest pass is enabled
+      if (window.WHATSAPP_HUB?.config?.send_daily_1pm_checkin === true && hr === 12 && min >= 30 && min <= 59) {
         const key = 'uh_laptop_1230_reminded_' + todayIST;
         if (!localStorage.getItem(key)) {
           localStorage.setItem(key, '1');
@@ -1030,7 +1050,7 @@
             type: 'checkin',
             icon: '💻',
             title: '💻 Laptop ON Karo! (1:00 PM in 30 Min)',
-            message: '1:00 PM par aaj ke Guests ko Caretaker/Maps aur Investors ko Booking details auto-send hone hain.',
+            message: '1:00 PM par aaj ke Guests ko Caretaker/Maps auto-send hone hain.',
             sub: 'WhatsApp Hub • Daily 12:30 PM Reminder',
             page: 'whatsapp-hub',
             sound: 'booking',

@@ -2533,35 +2533,46 @@ _The Unique Haven Homes_`;
       }
     }
 
-    // ─── PART B: EVENING (7 PM & 11 PM) PER-DAY INVESTOR / OWNER REPORT (PREVIEW-FIRST PROTECTED) ───
+    // ─── PART B: NIGHT (11:00 PM ONLY) PER-DAY INVESTOR / OWNER REPORT (PREVIEW-FIRST PROTECTED) ───
     const sendInvestorsEnabled = !guestsOnly && (force || cfg.send_investor_booking !== false);
     if (sendInvestorsEnabled) {
       const plan = await buildInvestorDispatchPlan(today, cfg);
       const requirePreview = (cfg.require_investor_preview !== false) && triggerSource !== 'manual_approved';
-      const roundKey = ist.hour >= 23 ? 'previewNotified11pm' : (ist.hour >= 19 ? 'previewNotified7pm' : 'previewNotified');
+      const roundKey = ist.hour >= 23 ? 'previewNotified11pm' : 'previewNotified';
 
       if (requirePreview) {
         summary.investorsSkipped += plan.items.length;
         const unsentItems = plan.items.filter(x => !x.alreadySent);
-        if (unsentItems.length > 0 && !ledger[today][roundKey]) {
+        if (unsentItems.length > 0 && !ledger[today][roundKey] && !ledger[today].reminded11pmInvestor) {
           const phones = String(cfg.reminder_phones || '919454470872')
             .split(',')
             .map(s => s.replace(/\D/g, ''))
             .filter(s => s.length >= 10);
           const zeroCount = unsentItems.filter(x => x.isZeroAmount).length;
-          const timeTag = ist.hour >= 23 ? '11:00 PM Night' : (ist.hour >= 19 ? '7:00 PM Evening' : 'Preview');
+          const timeTag = '11:00 PM Night';
           const prevAlert =
-`👁️ *TUHH Investor Report Preview (${timeTag} — ${plan.dateLabel})*
-Aaj ke *${unsentItems.length}* pending Investor/Owner messages review ke liye ready hain${zeroCount ? ` (${zeroCount} bookings me ₹0 amount check karein)` : ''}.
-Preview dekhne ke liye open karein:
+`⏰ *TUHH Investor Report Reminder (${timeTag} — ${plan.dateLabel})*
+Aaj ke *${unsentItems.length}* pending Investor/Owner updates review & share karne ke liye ready hain${zeroCount ? ` (${zeroCount} bookings me ₹0 amount check karein)` : ''}.
+CRM me *"Send to Investors"* kholein ya preview dekhein:
 🔗 http://localhost:${PORT}/preview
 *(Bina aapke approve kiye koi message send nahi hoga.)*`;
           for (const ph of phones) {
             try {
-              await sock.sendMessage(formatJid(ph), { text: prevAlert });
+              const sent = await sock.sendMessage(formatJid(ph), { text: prevAlert });
+              recordAuditLog({
+                id: sent?.key?.id,
+                to: ph,
+                isGroup: false,
+                text: prevAlert,
+                type: 'investor_reminder_11pm',
+                guestName: 'Admin 11:00 PM Investor Reminder',
+                status: 'sent',
+                gateway: 'Auto 11:00 PM Scheduler (+91 9194109911)'
+              });
             } catch (e) {}
           }
           ledger[today][roundKey] = true;
+          ledger[today].reminded11pmInvestor = true;
           saveDailyLedger(ledger);
         }
       } else {
@@ -2621,14 +2632,14 @@ async function runDailySchedulerTick() {
     ledger[ist.dateStr] = { guests: [], investors: [], reminded1230: false };
   }
 
-  // 1) 12:30 PM Reminder (30 mins before 1:00 PM dispatch)
-  if (cfg.laptop_reminder_1230_enabled !== false && ist.hour === 12 && ist.minute >= 30 && !ledger[ist.dateStr].reminded1230) {
+  // 1) 12:30 PM Reminder ONLY if 1:00 PM auto guest check-in pass is enabled
+  if (cfg.send_daily_1pm_checkin === true && cfg.laptop_reminder_1230_enabled !== false && ist.hour === 12 && ist.minute >= 30 && !ledger[ist.dateStr].reminded1230) {
     const phones = String(cfg.reminder_phones || '919454470872')
       .split(',')
       .map(s => s.replace(/\D/g, ''))
       .filter(s => s.length >= 10);
     if (phones.length) {
-      const remText = `💻 *TUHH Reminder (12:30 PM):* 30 mins me (1:00 PM) aaj ke Guests ko Caretaker & Maps aur Investors ko Booking Updates auto-send honge. Kripya Laptop & WhatsApp Gateway ON rakhein!`;
+      const remText = `💻 *TUHH Reminder (12:30 PM):* 30 mins me (1:00 PM) aaj ke Guests ko Caretaker & Maps auto-send honge. Kripya Laptop & WhatsApp Gateway ON rakhein!`;
       for (const ph of phones) {
         try {
           const sent = await sock.sendMessage(formatJid(ph), { text: remText });
@@ -2664,9 +2675,46 @@ async function runDailySchedulerTick() {
     await runDaily7PmGuestDetailsDispatch({ force: false, triggerSource: 'auto_7pm_ist' });
   }
 
-  // 5) Daily Evening Investor Updates (Only if auto investor is enabled)
-  if ((ist.hour === 19 || ist.hour === 23) && cfg.send_investor_booking === true) {
-    await runDaily1PmDispatch({ force: false, triggerSource: `auto_${ist.hour}h_investor`, investorsOnly: true });
+  // 5) 11:00 PM Daily Investor Report Reminder & Dispatch (STRICTLY 11:00 PM IST — NEVER 7:00 PM)
+  if (ist.hour === 23) {
+    if (cfg.send_investor_booking === true) {
+      await runDaily1PmDispatch({ force: false, triggerSource: 'auto_23h_investor', investorsOnly: true });
+    } else if (cfg.laptop_reminder_1230_enabled !== false && cfg.investor_reminder_11pm_enabled !== false && !ledger[ist.dateStr].reminded11pmInvestor) {
+      try {
+        const plan = await buildInvestorDispatchPlan(ist.dateStr, cfg);
+        const unsentItems = (plan.items || []).filter(x => !x.alreadySent);
+        if (unsentItems.length > 0) {
+          const phones = String(cfg.reminder_phones || '919454470872')
+            .split(',')
+            .map(s => s.replace(/\D/g, ''))
+            .filter(s => s.length >= 10);
+          const remText =
+`⏰ *TUHH 11:00 PM Investor Reminder (${plan.dateLabel})*
+Raat ke 11:00 PM ho gaye hain — aaj ke *${unsentItems.length}* Investor/Owner groups (Booked + Khali) share karna baaki hai.
+CRM me *"Send to Investors"* kholein ya preview dekhein:
+🔗 http://localhost:${PORT}/preview`;
+          for (const ph of phones) {
+            try {
+              const sent = await sock.sendMessage(formatJid(ph), { text: remText });
+              recordAuditLog({
+                id: sent?.key?.id,
+                to: ph,
+                isGroup: false,
+                text: remText,
+                type: 'investor_reminder_11pm',
+                guestName: 'Admin 11:00 PM Investor Reminder',
+                status: 'sent',
+                gateway: 'Auto 11:00 PM Scheduler (+91 9194109911)'
+              });
+            } catch (e) {}
+          }
+        }
+        ledger[ist.dateStr].reminded11pmInvestor = true;
+        saveDailyLedger(ledger);
+      } catch (e) {
+        console.warn('11 PM Investor reminder check error:', e.message);
+      }
+    }
   }
 }
 
