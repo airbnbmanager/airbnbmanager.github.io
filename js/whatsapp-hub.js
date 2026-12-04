@@ -2687,42 +2687,108 @@ _The Unique Haven Homes_`;
           })}
         </div>
 
-        <!-- 🕐 1:00 PM Dispatch & 12:30 PM Phone Screen Reminder Tools -->
-        <div style="margin-bottom:18px;background:#FFFBEB;padding:14px 16px;border-radius:12px;border:1.5px solid #FDE68A;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+        <!-- Dispatch Command Center & 12:30 PM Mobile Reminder -->
+        <div style="margin-bottom:20px;background:#F8FAFC;padding:18px;border-radius:16px;border:1px solid #E2E8F0;box-shadow:0 4px 14px rgba(15,23,42,0.04);">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
             <div>
-              <strong style="font-size:13.5px;color:#92400E;">⏰ 12:30 PM Mobile Reminder &amp; 1:00 PM Auto-Dispatch Controls</strong>
-              <div style="font-size:11.5px;color:#78350F;margin-top:2px;">
-                Laptop band hone par bhi Mobile Screen par exact 12:30 PM alarm pane ke liye Google Calendar daily reminder add karein.
+              <div style="font-size:10.5px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#64748B;margin-bottom:2px;">Dispatch &amp; Reminder Console</div>
+              <h4 style="margin:0;font-size:15px;font-weight:800;color:#0F172A;">⏰ Daily Schedules &amp; Mobile Alerts</h4>
+            </div>
+            <span style="font-size:11px;font-weight:700;color:#0F766E;background:#CCFBF1;border:1px solid #99F6E4;padding:4px 10px;border-radius:999px;">
+              Safe Preview Enabled
+            </span>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:14px;">
+            <!-- Card 1: Investor Evening Dispatches -->
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                  <strong style="font-size:13.5px;color:#0F172A;">💼 Investor Groups</strong>
+                  <span style="font-size:10.5px;font-weight:700;color:#166534;background:#DCFCE7;padding:2px 8px;border-radius:999px;">20 Units</span>
+                </div>
+                <p style="margin:0;font-size:12px;color:#475569;line-height:1.45;">
+                  Booked + Khali group updates preview karein ya sirf pending groups me 1-click dispatch karein.
+                </p>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <button type="button" id="btnPreview1Pm" onclick="window.openInvestorPreviewModal()" style="width:100%;min-height:40px;background:#15803D;color:#FFFFFF;border:none;padding:9px 12px;border-radius:9px;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
+                  📤 Send to Investors (Booked + Khali)
+                </button>
+                <button type="button" id="btnSmartSendInv" onclick="window.sendToInvestorsOneClick()" style="width:100%;min-height:38px;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;padding:8px 12px;border-radius:9px;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
+                  ⚡ 1-Click Send Pending Only
+                </button>
               </div>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" onclick="window.open1230GoogleCalendarReminder()" style="background:#D97706;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
-                📅 Add 12:30 PM Daily Mobile Alarm
-              </button>
-              <button type="button" onclick="window.notifications?.requestPushPermission?.()" style="background:#4F46E5;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
-                🔔 Enable Mobile Screen Alerts
-              </button>
-              <button type="button" id="btnPreview1Pm" onclick="window.openInvestorPreviewModal()" style="background:linear-gradient(135deg,#16A34A,#15803D);color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
-                📤 Send to Investors (Booked + Khali)
-              </button>
-              <button type="button" id="btnSmartSendInv" onclick="window.sendToInvestorsOneClick()" style="background:linear-gradient(135deg,#4F46E5,#4338CA);color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
-                ⚡ 1-Click Send Pending Investors
-              </button>
-              <button type="button" id="btnRun6PmVehicle" onclick="window.triggerManual6PmVehicle()" style="background:#0284C7;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
-                🚗 6 PM Vehicle Msg
-              </button>
-              <button type="button" id="btnRun7PmContacts" onclick="window.triggerManual7PmGuestDetails()" style="background:#7C3AED;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
-                🛡️ 7 PM Caretaker &amp; Owners Msg
-              </button>
-              <button type="button" id="btnRun1PmNow" onclick="window.triggerManual1PmDispatch()" style="background:#0F172A;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
-                🚀 Send Guest 1 PM Batch
-              </button>
+
+            <!-- Card 2: Guest Daily Schedules -->
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <strong style="font-size:13.5px;color:#0F172A;">🛡️ Guest Schedules</strong>
+                <span style="font-size:10.5px;font-weight:700;color:#1D4ED8;background:#DBEAFE;padding:2px 8px;border-radius:999px;">Edit Before Send</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:9px;">
+                  <div style="min-width:0;">
+                    <div style="font-size:12px;font-weight:700;color:#0F172A;">🚗 Vehicle &amp; Parking</div>
+                    <div style="font-size:10.5px;color:#64748B;">Daily 6:00 PM IST</div>
+                  </div>
+                  <button type="button" id="btnRun6PmVehicle" onclick="window.triggerManual6PmVehicle()" style="flex-shrink:0;min-height:34px;background:#0284C7;color:#FFFFFF;border:none;padding:6px 12px;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;">
+                    Preview
+                  </button>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:9px;">
+                  <div style="min-width:0;">
+                    <div style="font-size:12px;font-weight:700;color:#0F172A;">🛡️ Caretaker &amp; Owners</div>
+                    <div style="font-size:10.5px;color:#64748B;">Daily 7:00 PM IST</div>
+                  </div>
+                  <button type="button" id="btnRun7PmContacts" onclick="window.triggerManual7PmGuestDetails()" style="flex-shrink:0;min-height:34px;background:#6D28D9;color:#FFFFFF;border:none;padding:6px 12px;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;">
+                    Preview
+                  </button>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:9px;">
+                  <div style="min-width:0;">
+                    <div style="font-size:12px;font-weight:700;color:#0F172A;">🗝️ Guest 1 PM Batch</div>
+                    <div style="font-size:10.5px;color:#64748B;">Optional Check-in Pass</div>
+                  </div>
+                  <button type="button" id="btnRun1PmNow" onclick="window.triggerManual1PmDispatch()" style="flex-shrink:0;min-height:34px;background:#0F172A;color:#FFFFFF;border:none;padding:6px 12px;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;">
+                    Run
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <label style="font-size:12px;font-weight:700;color:#78350F;">📲 12:30 PM WhatsApp Reminder Number(s):</label>
-            <input type="text" id="cfgReminderPhones" value="${c.reminder_phones || '919454470872'}" placeholder="e.g. 919454470872, 918299600709" style="flex:1;min-width:200px;padding:6px 10px;border-radius:6px;border:1px solid #FCD34D;font-family:monospace;font-size:12px;background:#fff;" />
+
+            <!-- Card 3: 12:30 PM Mobile Reminder Setup -->
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                  <strong style="font-size:13.5px;color:#0F172A;">⏰ 12:30 PM Mobile Alert</strong>
+                  <span style="font-size:10.5px;font-weight:700;color:#92400E;background:#FEF3C7;padding:2px 8px;border-radius:999px;">Daily Alarm</span>
+                </div>
+                <p style="margin:0 0 10px 0;font-size:12px;color:#475569;line-height:1.45;">
+                  Laptop band hone par bhi mobile par exact 12:30 PM notification pane ke liye alarm enable karein.
+                </p>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <button type="button" onclick="window.open1230GoogleCalendarReminder()" style="min-height:38px;background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;padding:7px 8px;border-radius:8px;font-weight:700;font-size:11.5px;cursor:pointer;">
+                    📅 Calendar Alarm
+                  </button>
+                  <button type="button" onclick="window.notifications?.requestPushPermission?.()" style="min-height:38px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;padding:7px 8px;border-radius:8px;font-weight:700;font-size:11.5px;cursor:pointer;">
+                    🔔 Screen Alerts
+                  </button>
+                </div>
+              </div>
+              <div style="padding-top:10px;border-top:1px solid #F1F5F9;">
+                <label for="cfgReminderPhones" style="display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:5px;">
+                  📲 12:30 PM WhatsApp Reminder Number(s)
+                </label>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <input type="text" id="cfgReminderPhones" value="${c.reminder_phones || '919454470872'}" placeholder="e.g. 919454470872, 918299600709" style="flex:1;min-width:0;height:36px;padding:6px 10px;border-radius:8px;border:1px solid #CBD5E1;font-family:monospace;font-size:12px;color:#0F172A;background:#F8FAFC;box-sizing:border-box;" />
+                  <button type="button" onclick="saveHubSettings()" style="flex-shrink:0;height:36px;padding:0 12px;background:#0F172A;color:#FFFFFF;border:none;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;">
+                    Save
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
