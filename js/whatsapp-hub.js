@@ -20,11 +20,11 @@
 
     // Essential Auto-Dispatches for New Bookings & Daily 1 PM Engine
     ai_auto_reply_enabled: false, // 🤖 AI Guest Greeting & Menu Auto-Reply (OFF by default — only fires if explicitly enabled)
-    send_welcome: false, // 🔑 Direct Guest Booking Pass on create (OFF by default — 1 PM Check-in handles daily arrivals)
+    send_welcome: false, // 🔑 Direct Guest Booking Pass on create (OFF — no automated guest messages)
     send_booking_group: true, // 🛎️ 📒Booking Data Group Alert (ON by default)
-    send_investor_booking: true, // 💼 Property Investor Group Alert (ON — sends property booked update)
+    send_investor_booking: false, // 💼 Instant per-booking investor alert OFF (Use 7 PM schedule / Send to Investors button)
     require_investor_preview: true, // 👁️ Preview-First Safety Lock (never auto-blasts investors without review)
-    send_daily_1pm_checkin: true, // 🕐 1:00 PM Short Guest Check-in Pass (Caretaker + Google Maps)
+    send_daily_1pm_checkin: false, // 🕐 1:00 PM Guest Check-in Pass (OFF until explicitly enabled)
     laptop_reminder_1230_enabled: true, // ⏰ 12:30 PM Mobile/WhatsApp Reminder ("Laptop ON Karo")
     reminder_phones: '919454470872',
     send_housekeeping_checkout: false, // OFF
@@ -235,8 +235,8 @@
     if (HUB.config.auto_send_enabled === undefined) HUB.config.auto_send_enabled = true;
     if (HUB.config.send_welcome === undefined) HUB.config.send_welcome = false;
     if (HUB.config.send_booking_group === undefined) HUB.config.send_booking_group = true;
-    if (HUB.config.send_investor_booking === undefined) HUB.config.send_investor_booking = true;
-    if (HUB.config.send_daily_1pm_checkin === undefined) HUB.config.send_daily_1pm_checkin = true;
+    if (HUB.config.send_investor_booking === undefined) HUB.config.send_investor_booking = false;
+    if (HUB.config.send_daily_1pm_checkin === undefined) HUB.config.send_daily_1pm_checkin = false;
     if (HUB.config.laptop_reminder_1230_enabled === undefined) HUB.config.laptop_reminder_1230_enabled = true;
     if (!HUB.config.reminder_phones) HUB.config.reminder_phones = '919454470872';
     HUB.config.investor_groups = { ...DEFAULT_WA_CONFIG.investor_groups, ...(HUB.config.investor_groups || {}) };
@@ -249,6 +249,15 @@
     }
     delete HUB.config.dry_run_mode;
     setLocalConfig(HUB.config);
+    if (window.sb && serverCfg && tsOf(serverCfg) > tsOf(cloudCfg)) {
+      try {
+        sb.from('app_settings').upsert({
+          key: 'whatsapp_hub_config',
+          value: JSON.stringify(HUB.config),
+          updated_at: HUB.config.updated_at || new Date().toISOString()
+        }, { onConflict: 'key' }).then().catch(() => {});
+      } catch(e) {}
+    }
     startGatewayKeepAlive();
     if (!window._invAutoSyncedOnce && typeof window.syncInvestorGroupsFromTable === 'function') {
       window._invAutoSyncedOnce = true;
@@ -530,6 +539,11 @@
       return { ok: false, reason: 'missing_recipient' };
     }
 
+    if (!text || !String(text).trim()) {
+      console.warn('⚠️ [WhatsApp Hub] Refusing to send empty message:', { to, type, bookingId });
+      return { ok: false, reason: 'empty_message_blocked' };
+    }
+
     let targetPhone = String(to).trim();
     if (!isGroup) {
       const digitsOnly = targetPhone.replace(/\D/g, '');
@@ -611,7 +625,10 @@
           body: JSON.stringify({
             to: targetPhone,
             message: text,
-            isGroup: !!isGroup
+            isGroup: !!isGroup,
+            type: type || 'direct_message',
+            bookingId: bookingId || null,
+            guestName: guestName || null
           })
         });
 
@@ -2130,7 +2147,7 @@ _The Unique Haven Homes_`;
             const active = HUB.activeTab === t.key;
             return `<button class="hub-tab-pill ${active ? 'active' : ''}" data-tab="${t.key}" onclick="setHubTab('${t.key}')">${t.label}</button>`;
           }).join('')}
-          <button class="hub-tab-pill" style="background:#16A34A;color:#fff;border-color:#16A34A;font-weight:800;" onclick="window.openInvestorPreviewModal()">👁️ Investor Preview (Review Before Send)</button>
+          <button class="hub-tab-pill" style="background:linear-gradient(135deg,#4F46E5,#4338CA);color:#fff;border-color:#4F46E5;font-weight:800;" onclick="window.openInvestorPreviewModal()">📤 Send to Investors</button>
         </div>
 
         <div id="hubBody"></div>
@@ -2603,13 +2620,13 @@ _The Unique Haven Homes_`;
             id: 'cfgSendInvestorBooking',
             checked: c.send_investor_booking === true,
             title: '💼 Investor & Owner Evening Report (7 PM & 11 PM)',
-            subtitle: 'Har roz shaam 7:00 PM aur raat 11:00 PM ke hisab se Investor & Owner messages prepare karta hai (Preview-First Lock active).'
+            subtitle: 'Har roz shaam 7:00 PM aur raat 11:00 PM par ya "📤 Send to Investors" button se Booked + Khali updates send karein.'
           })}
           ${renderSwitchCard({
             id: 'cfgDaily1PmCheckin',
-            checked: c.send_daily_1pm_checkin !== false,
+            checked: c.send_daily_1pm_checkin === true,
             title: '🕐 1:00 PM Daily Check-in (Caretaker + Maps)',
-            subtitle: 'Har roz 1:00 PM par aaj ke Guests ko short message me Caretaker details & Google Maps auto-send karta hai.'
+            subtitle: 'Har roz 1:00 PM par aaj ke Guests ko short message me Caretaker details & Google Maps auto-send karta hai (abhi OFF).'
           })}
           ${renderSwitchCard({
             id: 'cfgLaptopReminder1230',
@@ -2647,8 +2664,11 @@ _The Unique Haven Homes_`;
               <button type="button" onclick="window.notifications?.requestPushPermission?.()" style="background:#4F46E5;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
                 🔔 Enable Mobile Screen Alerts
               </button>
-              <button type="button" id="btnPreview1Pm" onclick="window.openInvestorPreviewModal()" style="background:#16A34A;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
-                👁️ Preview &amp; Send Investor Report
+              <button type="button" id="btnPreview1Pm" onclick="window.openInvestorPreviewModal()" style="background:linear-gradient(135deg,#16A34A,#15803D);color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
+                📤 Send to Investors (Booked + Khali)
+              </button>
+              <button type="button" id="btnSmartSendInv" onclick="window.sendToInvestorsOneClick()" style="background:linear-gradient(135deg,#4F46E5,#4338CA);color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
+                ⚡ 1-Click Send Pending Investors
               </button>
               <button type="button" id="btnRun1PmNow" onclick="window.triggerManual1PmDispatch()" style="background:#0F172A;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
                 🚀 Send Guest 1 PM Batch
@@ -2843,9 +2863,9 @@ _The Unique Haven Homes_`;
       ai_auto_reply_enabled: document.getElementById('cfgAiAutoReply') ? document.getElementById('cfgAiAutoReply').checked : (HUB.config.ai_auto_reply_enabled === true),
       auto_send_enabled: document.getElementById('cfgAutoSend') ? document.getElementById('cfgAutoSend').checked : (HUB.config.auto_send_enabled !== false),
       send_welcome: document.getElementById('cfgSendWelcome') ? document.getElementById('cfgSendWelcome').checked : (HUB.config.send_welcome === true),
-      send_booking_group: document.getElementById('cfgSendBookingGroup') ? document.getElementById('cfgSendBookingGroup').checked : (HUB.config.send_booking_group === true),
+      send_booking_group: document.getElementById('cfgSendBookingGroup') ? document.getElementById('cfgSendBookingGroup').checked : (HUB.config.send_booking_group !== false),
       send_investor_booking: document.getElementById('cfgSendInvestorBooking') ? document.getElementById('cfgSendInvestorBooking').checked : (HUB.config.send_investor_booking === true),
-      send_daily_1pm_checkin: document.getElementById('cfgDaily1PmCheckin') ? document.getElementById('cfgDaily1PmCheckin').checked : (HUB.config.send_daily_1pm_checkin !== false),
+      send_daily_1pm_checkin: document.getElementById('cfgDaily1PmCheckin') ? document.getElementById('cfgDaily1PmCheckin').checked : (HUB.config.send_daily_1pm_checkin === true),
       laptop_reminder_1230_enabled: document.getElementById('cfgLaptopReminder1230') ? document.getElementById('cfgLaptopReminder1230').checked : (HUB.config.laptop_reminder_1230_enabled !== false),
       reminder_phones: document.getElementById('cfgReminderPhones')?.value?.trim() || HUB.config.reminder_phones || '919454470872',
       send_housekeeping_checkout: false,
@@ -2884,6 +2904,61 @@ _The Unique Haven Homes_`;
     window.open(url, '_blank');
   };
 
+  window.sendToInvestorsOneClick = async function(targetDate = null) {
+    await loadConfig();
+    const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+    const istToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const selDate = targetDate || istToday;
+    try {
+      const plan = await fetch(`${gwUrl}/api/preview-daily-1pm?date=${encodeURIComponent(selDate)}`).then(r => r.json());
+      if (!plan.ok) throw new Error(plan.error || 'Could not load investor plan');
+      const items = plan.items || [];
+      const pending = items.filter(it => !it.alreadySent && !it.isZeroAmount);
+      const skipped = items.filter(it => it.alreadySent).length;
+      const bookedCnt = pending.filter(it => !it.isKhali).length;
+      const khaliCnt = pending.filter(it => it.isKhali).length;
+      const upgradedCnt = pending.filter(it => it.upgradedFromKhali).length;
+
+      if (!pending.length) {
+        const msg = `✅ Aaj (${plan.dateLabel}) ke sabhi ${items.length} Investor updates pehle hi send ho chuke hain! Koi pending ya Khali→Booked change nahi mila.`;
+        if (window.fsn?.info) fsn.info('All Already Sent', msg);
+        else alert(msg);
+        return;
+      }
+
+      const summaryLine =
+        `📅 Date: ${plan.dateLabel}\n` +
+        `📤 Pending to Send: ${pending.length} messages` +
+        ` (${bookedCnt} Booked` +
+        `${upgradedCnt ? `, incl. ${upgradedCnt} Pehle Khali → Ab Booked` : ''}` +
+        `, ${khaliCnt} Khali)\n` +
+        `⏭️ Already Sent (Skipped): ${skipped}\n\n` +
+        `Kya aap abhi WhatsApp groups me send karna chahte hain?`;
+      if (!confirm(summaryLine)) return;
+
+      const btn = document.getElementById('btnSmartSendInv');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending...'; }
+      const res = await fetch(`${gwUrl}/api/send-investors-smart`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: plan.dateStr })
+      }).then(r => r.json());
+      if (btn) { btn.disabled = false; btn.textContent = '⚡ 1-Click Send Pending Investors'; }
+      if (!res.ok) throw new Error(res.error || 'Dispatch failed');
+
+      const doneMsg = `✅ Sent ${res.sentCount} messages (${res.bookedSent} Booked, ${res.khaliSent} Khali${res.upgradedSent ? `, ${res.upgradedSent} Upgraded from Khali` : ''}) · Skipped: ${res.skippedCount} already sent.`;
+      if (window.fsn?.success) fsn.success('Sent to Investors', doneMsg);
+      else alert(doneMsg);
+      await loadLogs(100);
+      if (document.getElementById('invPreviewModal')) window.openInvestorPreviewModal(plan.dateStr);
+    } catch (err) {
+      const btn = document.getElementById('btnSmartSendInv');
+      if (btn) { btn.disabled = false; btn.textContent = '⚡ 1-Click Send Pending Investors'; }
+      if (window.fsn?.error) fsn.error('Error', err.message);
+      else alert('❌ Error: ' + err.message);
+    }
+  };
+
   window.openInvestorPreviewModal = async function(targetDate = null) {
     await loadConfig();
     const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
@@ -2894,15 +2969,15 @@ _The Unique Haven Homes_`;
     const overlay = document.createElement('div');
     overlay.id = 'invPreviewModal';
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
-    overlay.innerHTML = `<div style="background:#fff;width:100%;max-width:780px;max-height:90vh;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);">
+    overlay.innerHTML = `<div style="background:#fff;width:100%;max-width:820px;max-height:90vh;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);">
       <div style="padding:14px 18px;background:#0F172A;color:#fff;display:flex;justify-content:space-between;align-items:center;">
         <div>
-          <strong style="font-size:15px;">👁️ Preview Daily Investor &amp; Owner Messages (Before Send)</strong>
-          <div style="font-size:11.5px;color:#CBD5E1;">Review har property ka message &amp; group — koi bhi message approve kiye bina nahi jayega</div>
+          <strong style="font-size:15px;">📤 Send to Investors (Booked + Khali Properties)</strong>
+          <div style="font-size:11.5px;color:#CBD5E1;">Jo property book nahi hai unhe Khali jayega · Dobara send karne par sirf Pehle-Khali→Ab-Booked ya Pending groups me jayega</div>
         </div>
         <button onclick="document.getElementById('invPreviewModal')?.remove()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer;">✕</button>
       </div>
-      <div id="invPreviewBody" style="padding:16px;overflow-y:auto;flex:1;font-size:13px;">⏳ Loading live preview from WhatsApp Gateway...</div>
+      <div id="invPreviewBody" style="padding:16px;overflow-y:auto;flex:1;font-size:13px;">⏳ Loading live status from WhatsApp Gateway...</div>
     </div>`;
     document.body.appendChild(overlay);
 
@@ -2913,37 +2988,48 @@ _The Unique Haven Homes_`;
       const body = document.getElementById('invPreviewBody');
       if (!body) return;
 
-      const itemsHtml = (data.items || []).map((item, idx) => `
-        <div style="border:1.5px solid ${item.isZeroAmount ? '#FCD34D' : '#E2E8F0'};background:${item.isZeroAmount ? '#FFFBEB' : '#fff'};border-radius:10px;padding:12px;margin-bottom:10px;">
+      const allItems = data.items || [];
+      const pendingCount = allItems.filter(x => !x.alreadySent && !x.isZeroAmount).length;
+      const bookedCount = allItems.filter(x => !x.isKhali).length;
+      const khaliCount = allItems.filter(x => x.isKhali).length;
+      const skippedCount = allItems.filter(x => x.alreadySent).length;
+
+      const itemsHtml = allItems.map((item, idx) => {
+        const bg = item.alreadySent ? '#F8FAFC' : (item.upgradedFromKhali ? '#FEF9C3' : (item.isZeroAmount ? '#FFFBEB' : (item.isKhali ? '#FFF7ED' : '#fff')));
+        const border = item.alreadySent ? '#E2E8F0' : (item.upgradedFromKhali ? '#EAB308' : (item.isZeroAmount ? '#FCD34D' : (item.isKhali ? '#FDBA74' : '#CBD5E1')));
+        return `
+        <div style="border:1.5px solid ${border};background:${bg};opacity:${item.alreadySent ? '0.72' : '1'};border-radius:10px;padding:12px;margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
             <label style="display:flex;align-items:center;gap:8px;font-weight:800;color:#0F172A;cursor:pointer;">
               <input type="checkbox" class="invPrevCheck" data-idx="${idx}" ${item.alreadySent || item.isZeroAmount ? '' : 'checked'} style="width:16px;height:16px;" />
               <span>🏠 ${escapeHtml(item.property)}</span>
               <span style="font-size:11px;background:#EEF2FF;color:#4338CA;padding:2px 8px;border-radius:999px;">💬 ${escapeHtml(item.groupSubject)}</span>
             </label>
-            <div style="display:flex;gap:6px;align-items:center;">
-              ${item.isZeroAmount ? '<span style="font-size:11px;background:#FEF3C7;color:#B45309;padding:2px 8px;border-radius:999px;font-weight:800;">⚠️ ₹0 Airbnb (Check/Edit)</span>' : ''}
-              ${item.alreadySent ? '<span style="font-size:11px;background:#DCFCE7;color:#15803D;padding:2px 8px;border-radius:999px;font-weight:800;">✓ Already Sent Today</span>' : ''}
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              ${item.isKhali ? '<span style="font-size:11px;background:#FFEDD5;color:#C2410C;padding:2px 8px;border-radius:999px;font-weight:800;">⚪ Khali (Vacant)</span>' : '<span style="font-size:11px;background:#DCFCE7;color:#15803D;padding:2px 8px;border-radius:999px;font-weight:800;">🟢 Booked</span>'}
+              ${item.upgradedFromKhali ? '<span style="font-size:11px;background:#FEF08A;color:#854D0E;padding:2px 8px;border-radius:999px;font-weight:900;">🔄 Pehle Khali tha → Ab Booked!</span>' : ''}
+              ${item.isZeroAmount && !item.isKhali ? '<span style="font-size:11px;background:#FEF3C7;color:#B45309;padding:2px 8px;border-radius:999px;font-weight:800;">⚠️ ₹0 Airbnb (Check/Edit)</span>' : ''}
+              ${item.alreadySent ? '<span style="font-size:11px;background:#E2E8F0;color:#475569;padding:2px 8px;border-radius:999px;font-weight:800;">✅ Already Sent (Skipped)</span>' : ''}
             </div>
           </div>
-          <textarea id="invPrevText_${idx}" rows="6" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:12px;padding:8px;border:1px solid #CBD5E1;border-radius:8px;background:#F8FAFC;">${escapeHtml(item.message)}</textarea>
+          <textarea id="invPrevText_${idx}" rows="${item.isKhali ? 5 : 7}" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:12px;padding:8px;border:1px solid #CBD5E1;border-radius:8px;background:#fff;">${escapeHtml(item.message)}</textarea>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       body.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <label style="font-weight:800;font-size:12px;">📅 Date:</label>
             <input type="date" id="invPreviewDateInput" value="${escapeHtml(data.dateStr)}" onchange="window.openInvestorPreviewModal(this.value)" style="padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-weight:700;font-size:12px;" />
-            <button type="button" onclick="window.openInvestorPreviewModal('2026-12-01')" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:5px 9px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;">1 Dec</button>
             <button type="button" onclick="window.openInvestorPreviewModal('${escapeHtml(istToday)}')" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:5px 9px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;">Today</button>
-            <span style="font-size:12px;color:#475569;">· <b>Messages Ready:</b> ${data.items?.length || 0}</span>
+            <span style="font-size:12px;color:#475569;">· <b>Booked:</b> ${bookedCount} · <b>Khali:</b> ${khaliCount} · <b>Pending:</b> <b style="color:#4F46E5;">${pendingCount}</b> · <b>Skipped:</b> ${skippedCount}</span>
           </div>
-          <button type="button" onclick="window._sendApprovedPreviewBatch()" id="btnSendApprovedBatch" style="background:#16A34A;color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;">
-            🚀 Approve &amp; Send Selected Messages
+          <button type="button" onclick="window._sendApprovedPreviewBatch()" id="btnSendApprovedBatch" style="background:linear-gradient(135deg,#16A34A,#15803D);color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:900;font-size:12.5px;cursor:pointer;">
+            🚀 Send to Investors (${pendingCount} Pending)
           </button>
         </div>
-        ${itemsHtml || '<div style="text-align:center;padding:24px;color:#64748B;">No active investor bookings for this date.</div>'}
+        ${itemsHtml || '<div style="text-align:center;padding:24px;color:#64748B;">No investor properties found for this date.</div>'}
       `;
     } catch (err) {
       const body = document.getElementById('invPreviewBody');

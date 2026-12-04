@@ -1381,6 +1381,16 @@ body,
     display: none !important;
   }
 
+  .topbar-investor-send-btn {
+    padding: 6px 9px !important;
+    font-size: 11px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .topbar-investor-send-btn .topbar-investor-send-text {
+    display: none !important;
+  }
+
   .main-content {
     padding: 12px 10px calc(84px + env(safe-area-inset-bottom, 0px));
     padding-left: max(10px, env(safe-area-inset-left));

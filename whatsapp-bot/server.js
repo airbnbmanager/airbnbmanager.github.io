@@ -66,6 +66,19 @@ function savePersistentConfig(cfg) {
 let sock = null;
 let connectionStatus = 'disconnected'; // 'disconnected' | 'connecting' | 'connected'
 let lastQr = null;
+const sentMessageStore = new Map();
+function rememberSentMessage(res) {
+  try {
+    if (res?.key?.id && res?.message) {
+      sentMessageStore.set(res.key.id, res.message);
+      if (sentMessageStore.size > 500) {
+        const firstKey = sentMessageStore.keys().next().value;
+        if (firstKey) sentMessageStore.delete(firstKey);
+      }
+    }
+  } catch (e) {}
+}
+
 let isStarting = false;
 let botBootTimestamp = Math.floor(Date.now() / 1000); // 🛡️ Timestamp barrier: ignores ALL previous/backlog messages!
 
@@ -261,7 +274,11 @@ async function startWhatsApp() {
       retryRequestDelayMs: 250,
       generateHighQualityLinkPreview: false,
       getMessage: async (key) => {
-        return { conversation: '' };
+        // NEVER return { conversation: '' } — returning empty string sends blank tick bubbles on signal retry!
+        if (key?.id && sentMessageStore.has(key.id)) {
+          return sentMessageStore.get(key.id);
+        }
+        return undefined;
       }
     });
 
@@ -1043,6 +1060,7 @@ app.post('/api/chat/send', async (req, res) => {
     } else if (sock && connectionStatus === 'connected') {
       const jid = formatJid(cleanPhone);
       const result = await sock.sendMessage(jid, { text: message });
+      rememberSentMessage(result);
       sentVia = 'baileys';
       messageId = result?.key?.id;
     } else if (META_ACCESS_TOKEN) {
@@ -1186,15 +1204,19 @@ function isDuplicateDispatch(to, text, bookingId) {
 }
 
 function verifyGatewayFirewall(to, text, type, isGroupMsg) {
+  if (!text || !String(text).trim()) {
+    return { allowed: false, reason: 'empty_message_blocked' };
+  }
+
   const cfg = loadPersistentConfig();
   if (!cfg) return { allowed: true };
 
   // 1. MASTER AUTOMATION CHECK
-  if (cfg.auto_send_enabled === false) {
+  if (cfg.auto_send_enabled === false && type !== 'manual_chat') {
     return { allowed: false, reason: 'master_automation_paused' };
   }
 
-  // 2. BOOKING DATA GROUP ALERT CHECK
+  // 2. BOOKING DATA GROUP ALERT CHECK (ON unless explicitly disabled)
   const isBookingGroupTarget = String(to).includes('120363425834560086') ||
                                String(to) === String(cfg.booking_group_id) ||
                                type === 'new_booking_group' ||
@@ -1205,15 +1227,16 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg) {
     if (cfg.send_booking_group === false || cfg.send_booking_group === 'disabled' || cfg.send_booking_group === 'off') {
       return { allowed: false, reason: 'booking_data_group_alerts_disabled' };
     }
+    return { allowed: true };
   }
 
-  // 3. INVESTOR GROUP ALERT CHECK
+  // 3. INVESTOR GROUP ALERT CHECK (Instant per-booking auto-trigger)
   const isInvestorTarget = type === 'new_booking_investor' ||
                            type === 'investor_report' ||
-                           (text && (text.includes('Investor') || text.includes('INVESTOR')));
+                           (isGroupMsg && text && (text.includes('Investor Statement') || text.includes('INVESTOR')));
 
   if (isInvestorTarget) {
-    if (cfg.send_investor_booking === false || cfg.send_investor_booking === 'disabled' || cfg.send_investor_booking === 'off') {
+    if (cfg.send_investor_booking !== true) {
       return { allowed: false, reason: 'investor_group_alerts_disabled' };
     }
   }
@@ -1231,19 +1254,28 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg) {
 
   // 5. DAILY 1 PM CHECK-IN PASS & 12:30 PM LAPTOP REMINDER CHECK
   if (type === 'daily_1pm_guest_checkin') {
-    if (cfg.send_daily_1pm_checkin === false || cfg.send_daily_1pm_checkin === 'disabled' || cfg.send_daily_1pm_checkin === 'off') {
+    if (cfg.send_daily_1pm_checkin !== true) {
       return { allowed: false, reason: 'daily_1pm_checkin_disabled' };
     }
     return { allowed: true };
   }
-  if (type === 'laptop_reminder_1230') {
+  if (type === 'laptop_reminder_1230' || type === 'manual_chat') {
     return { allowed: true };
   }
 
-  // 6. GUEST CONFIRMATION PASS CHECK
-  const isGuestPass = !isGroupMsg && (type === 'guest_welcome' || type === 'guest_confirmation' || (text && (text.includes('BOOKING CONFIRMED') || text.includes('Namaste') || text.includes('Dear'))));
+  // 6. GUEST CONFIRMATION PASS CHECK (Strictly opt-in: blocks guest passes when send_welcome !== true)
+  const isGuestPass = !isGroupMsg && (
+    type === 'guest_welcome' ||
+    type === 'guest_confirmation' ||
+    (text && (
+      text.includes('THE UNIQUE HAVEN HOMES') ||
+      text.includes('BOOKING CONFIRMED') ||
+      text.includes('Thank you for booking') ||
+      text.includes('Welcome to *')
+    ))
+  );
   if (isGuestPass) {
-    if (cfg.send_welcome === false || cfg.send_welcome === 'disabled' || cfg.send_welcome === 'off') {
+    if (cfg.send_welcome !== true) {
       return { allowed: false, reason: 'guest_pass_disabled' };
     }
   }
@@ -1330,6 +1362,7 @@ app.post('/send-message', async (req, res) => {
   try {
     const jid = formatJid(to);
     const result = await sock.sendMessage(jid, { text: message });
+    rememberSentMessage(result);
     const msgId = result?.key?.id;
 
     recordAuditLog({
@@ -1888,39 +1921,53 @@ async function buildInvestorDispatchPlan(targetDate, cfg) {
   const joinedGroupIds = new Set(Object.keys(groupData || {}));
 
   const activeToday = (todayActiveRaw || []).filter(b => isValidDispatchBooking(b) && b.show_to_investor !== false);
+  const bksByRoom = new Map();
+  for (const b of activeToday) {
+    if (!bksByRoom.has(b.room_id)) bksByRoom.set(b.room_id, []);
+    bksByRoom.get(b.room_id).push(b);
+  }
+
   const ledger = loadDailyLedger();
-  const sentToday = new Set(ledger[dateStr]?.investors || []);
+  const dayLedger = ledger[dateStr] || { guests: [], investors: [], investorStatus: {} };
+  const sentToday = new Set(dayLedger.investors || []);
+  const investorStatus = dayLedger.investorStatus || {};
 
   const items = [];
   const unmappedBookings = [];
 
-  for (const b of activeToday) {
-    const room = roomMap[b.room_id] || {};
-    const allTargets = resolveBotInvestorGroups(room, b.room_id, cfg);
+  for (const room of (roomsRaw || [])) {
+    const rid = room.room_id;
+    const roomBks = bksByRoom.get(rid) || [];
+    const allTargets = resolveBotInvestorGroups(room, rid, cfg);
     const joinedTargets = joinedGroupIds.size ? allTargets.filter(gid => joinedGroupIds.has(gid)) : allTargets;
-    const propDisplay = buildDailyPropDisplay(room, b.room_id);
-    const guestName = (b.guest_name || 'Guest').trim();
-    const nights = (b.check_in && b.check_out)
-      ? Math.max(1, Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000))
-      : 1;
-    const amtNum = Number(b.total_amount || 0);
-    const amt = amtNum.toLocaleString('en-IN');
+    const propDisplay = buildDailyPropDisplay(room, rid);
 
     if (!joinedTargets.length) {
-      unmappedBookings.push({
-        booking_id: b.booking_id,
-        room_id: b.room_id,
-        property: propDisplay,
-        guest_name: guestName,
-        check_in: b.check_in,
-        check_out: b.check_out,
-        total_amount: amtNum,
-        reason: allTargets.length ? 'bot_not_in_group' : 'no_group_mapped'
-      });
+      for (const b of roomBks) {
+        unmappedBookings.push({
+          booking_id: b.booking_id,
+          room_id: rid,
+          property: propDisplay,
+          guest_name: (b.guest_name || 'Guest').trim(),
+          check_in: b.check_in,
+          check_out: b.check_out,
+          total_amount: Number(b.total_amount || 0),
+          reason: allTargets.length ? 'bot_not_in_group' : 'no_group_mapped'
+        });
+      }
       continue;
     }
 
-    const message =
+    if (roomBks.length > 0) {
+      for (const b of roomBks) {
+        const guestName = (b.guest_name || 'Guest').trim();
+        const nights = (b.check_in && b.check_out)
+          ? Math.max(1, Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000))
+          : 1;
+        const amtNum = Number(b.total_amount || 0);
+        const amt = amtNum.toLocaleString('en-IN');
+
+        const message =
 `📌 *Booking Update (${dateLabel})*
 🏠 *Property:* ${propDisplay}
 👤 *Guest Name:* ${guestName}
@@ -1930,31 +1977,111 @@ async function buildInvestorDispatchPlan(targetDate, cfg) {
 
 _The Unique Haven Homes_`;
 
-    for (const targetGroup of joinedTargets) {
-      const invKey = `${b.room_id}_${b.booking_id}_${targetGroup}`;
-      const legacyKey = `${b.room_id}_${b.booking_id}`;
-      const alreadySent = sentToday.has(invKey) || (joinedTargets.length === 1 && sentToday.has(legacyKey));
-      items.push({
-        invKey,
-        booking_id: b.booking_id,
-        room_id: b.room_id,
-        property: propDisplay,
-        guest_name: guestName,
-        check_in: b.check_in,
-        check_out: b.check_out,
-        nights,
-        total_amount: amtNum,
-        isZeroAmount: amtNum <= 0,
-        booking_mode: b.booking_mode || 'Offline',
-        targetGroup,
-        groupSubject: groupSubjectById[targetGroup] || targetGroup,
-        alreadySent,
-        message
-      });
+        const statusKey = `booked:${b.booking_id}`;
+        for (const targetGroup of joinedTargets) {
+          const invKey = `${rid}_${b.booking_id}_${targetGroup}`;
+          const legacyKey = `${rid}_${b.booking_id}`;
+          const stateMapKey = `${rid}_${targetGroup}`;
+          const prevState = investorStatus[stateMapKey] || '';
+          const upgradedFromKhali = prevState === 'khali';
+          const alreadySentBooked = (
+            prevState === statusKey ||
+            (typeof prevState === 'string' && prevState.startsWith('booked:') && prevState.slice(7).split(',').includes(String(b.booking_id))) ||
+            sentToday.has(invKey) ||
+            (joinedTargets.length === 1 && sentToday.has(legacyKey))
+          );
+          const alreadySent = !upgradedFromKhali && alreadySentBooked;
+
+          items.push({
+            invKey,
+            statusKey,
+            stateMapKey,
+            isKhali: false,
+            upgradedFromKhali,
+            booking_id: b.booking_id,
+            room_id: rid,
+            property: propDisplay,
+            guest_name: guestName,
+            check_in: b.check_in,
+            check_out: b.check_out,
+            nights,
+            total_amount: amtNum,
+            isZeroAmount: amtNum <= 0,
+            booking_mode: b.booking_mode || 'Offline',
+            targetGroup,
+            groupSubject: groupSubjectById[targetGroup] || targetGroup,
+            alreadySent,
+            message
+          });
+        }
+      }
+    } else {
+      // Property is NOT booked for dateStr -> Khali message
+      let khaliNote = 'Khali (Aaj koi booking nahi hai / Vacant)';
+      if (rid === 'GOM-502' && (bksByRoom.get('Flat 402')?.length > 0)) {
+        khaliNote = 'Khali (No separate booking — Same flat occupied via The Tehzeeb Nest)';
+      } else if (rid === 'Flat 402' && (bksByRoom.get('GOM-502')?.length > 0)) {
+        khaliNote = 'Khali (No separate booking — Same flat occupied via Sukoon Stay)';
+      }
+
+      const message =
+`📌 *Booking Update (${dateLabel})*
+🏠 *Property:* ${propDisplay}
+📌 *Status:* ${khaliNote}
+
+_The Unique Haven Homes_`;
+
+      const statusKey = 'khali';
+      for (const targetGroup of joinedTargets) {
+        const invKey = `${rid}_KHALI_${dateStr}_${targetGroup}`;
+        const stateMapKey = `${rid}_${targetGroup}`;
+        const prevState = investorStatus[stateMapKey] || '';
+        const alreadySent = !!prevState || sentToday.has(invKey);
+
+        items.push({
+          invKey,
+          statusKey,
+          stateMapKey,
+          isKhali: true,
+          upgradedFromKhali: false,
+          booking_id: `KHALI_${rid}_${dateStr}`,
+          room_id: rid,
+          property: propDisplay,
+          guest_name: 'Khali / Vacant',
+          check_in: dateStr,
+          check_out: dateStr,
+          nights: 0,
+          total_amount: 0,
+          isZeroAmount: false,
+          booking_mode: 'Vacant',
+          targetGroup,
+          groupSubject: groupSubjectById[targetGroup] || targetGroup,
+          alreadySent,
+          message
+        });
+      }
     }
   }
 
-  return { dateStr, dateLabel, items, unmappedBookings, totalRooms: (roomsRaw || []).length, totalActive: activeToday.length };
+  // Sort: Pending updates first (upgraded Khali->Booked first, then Booked, then Khali), Already Sent last
+  items.sort((a, b) => {
+    if (a.alreadySent !== b.alreadySent) return a.alreadySent ? 1 : -1;
+    if (a.upgradedFromKhali !== b.upgradedFromKhali) return a.upgradedFromKhali ? -1 : 1;
+    if (a.isKhali !== b.isKhali) return a.isKhali ? 1 : -1;
+    return String(a.property).localeCompare(String(b.property));
+  });
+
+  return {
+    dateStr,
+    dateLabel,
+    items,
+    unmappedBookings,
+    totalRooms: (roomsRaw || []).length,
+    totalActive: activeToday.length,
+    totalBooked: items.filter(x => !x.isKhali).length,
+    totalKhali: items.filter(x => x.isKhali).length,
+    totalPending: items.filter(x => !x.alreadySent && !x.isZeroAmount).length
+  };
 }
 
 let _isRunningDaily1Pm = false;
@@ -2005,8 +2132,8 @@ async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm', 
     const activeToday = (todayActiveRaw || []).filter(isValidDispatchBooking);
     const arrivalsToday = activeToday.filter(b => String(b.check_in || '').slice(0, 10) === today);
 
-    // ─── PART A: 1:00 PM SHORT CHECK-IN MESSAGE (CARETAKER + MAPS) TO TODAY'S ARRIVALS ───
-    const sendGuestsEnabled = !investorsOnly && (force || cfg.send_daily_1pm_checkin !== false);
+    // ─── PART A: 1:00 PM SHORT CHECK-IN MESSAGE (CARETAKER + MAPS) — STRICTLY OPT-IN ───
+    const sendGuestsEnabled = !investorsOnly && (force || cfg.send_daily_1pm_checkin === true);
     if (sendGuestsEnabled) {
       for (const b of arrivalsToday) {
         if (!force && ledger[today].guests.includes(b.booking_id)) {
@@ -2046,6 +2173,7 @@ _The Unique Haven Homes_`;
         try {
           const jid = formatJid(digits);
           const sent = await sock.sendMessage(jid, { text: shortGuestMsg });
+          rememberSentMessage(sent);
           ledger[today].guests.push(b.booking_id);
           saveDailyLedger(ledger);
           recordAuditLog({
@@ -2107,7 +2235,11 @@ Preview dekhne ke liye open karein:
           }
           try {
             const sent = await sock.sendMessage(item.targetGroup, { text: item.message });
-            ledger[today].investors.push(item.invKey);
+            rememberSentMessage(sent);
+            if (!ledger[today].investors.includes(item.invKey)) ledger[today].investors.push(item.invKey);
+            if (!ledger[today].investorStatus) ledger[today].investorStatus = {};
+            const stKey = item.stateMapKey || `${item.room_id}_${item.targetGroup}`;
+            ledger[today].investorStatus[stKey] = item.statusKey || (item.isKhali ? 'khali' : `booked:${item.booking_id || ''}`);
             saveDailyLedger(ledger);
             recordAuditLog({
               id: sent?.key?.id,
@@ -2180,13 +2312,13 @@ async function runDailySchedulerTick() {
     saveDailyLedger(ledger);
   }
 
-  // 2) 1:00 PM Daily Guest Check-in Pass (Caretaker + Maps — fires 13:00-15:59 IST)
-  if (ist.hour >= 13 && ist.hour < 16) {
+  // 2) 1:00 PM Daily Guest Check-in Pass (Strictly opt-in: only if send_daily_1pm_checkin === true)
+  if (cfg.send_daily_1pm_checkin === true && ist.hour >= 13 && ist.hour < 16) {
     await runDaily1PmDispatch({ force: false, triggerSource: 'auto_1pm_ist', guestsOnly: true });
   }
 
   // 3) Daily Evening Investor Updates: 7:00 PM (19:00 IST) & 11:00 PM (23:00 IST)
-  if ((ist.hour === 19 || ist.hour === 23) && cfg.send_investor_booking !== false) {
+  if ((ist.hour === 19 || ist.hour === 23) && cfg.send_investor_booking === true) {
     await runDaily1PmDispatch({ force: false, triggerSource: `auto_${ist.hour}h_investor`, investorsOnly: true });
   }
 }
@@ -2213,14 +2345,13 @@ app.get('/preview', (req, res) => {
 </style></head><body><div class="wrap">
   <div class="top">
     <div>
-      <div style="font-size:17px;font-weight:900;">👁️ TUHH Investor &amp; Owner Message Preview</div>
-      <div style="font-size:12px;color:#CBD5E1;margin-top:2px;">Review karne ke baad hi send karein · Schedule: 7:00 PM &amp; 11:00 PM IST</div>
+      <div style="font-size:17px;font-weight:900;">📤 TUHH Send to Investors (Booked + Khali)</div>
+      <div style="font-size:12px;color:#CBD5E1;margin-top:2px;">Jo property book nahi hai unhe Khali jayega · Dobara send karne par sirf Pehle-Khali → Ab-Booked groups me jayega</div>
     </div>
     <div class="controls">
       <input type="date" id="dt" value="${reqDate}" onchange="loadPlan()" />
-      <button class="btn btn-blue" onclick="document.getElementById('dt').value='2026-12-01';loadPlan()">1 Dec</button>
       <button class="btn btn-blue" onclick="document.getElementById('dt').value='${ist.dateStr}';loadPlan()">Today</button>
-      <button class="btn btn-green" id="sendBtn" onclick="sendSelected()">🚀 Approve &amp; Send Selected</button>
+      <button class="btn btn-green" id="sendBtn" onclick="sendSelected()">🚀 Send Pending Updates</button>
     </div>
   </div>
   <div id="summary" style="margin-bottom:10px;font-size:13px;font-weight:700;color:#334155;">Loading preview...</div>
@@ -2235,18 +2366,20 @@ async function loadPlan(){
   const r = await fetch('/api/preview-daily-1pm?date=' + encodeURIComponent(d)).then(x=>x.json());
   plan = r;
   if(!r.ok){ document.getElementById('summary').textContent = '❌ ' + (r.error||'Error'); return; }
-  document.getElementById('summary').innerHTML = 'Date: <b>' + esc(r.dateLabel) + '</b> · Active Messages Ready: <b>' + (r.items||[]).length + '</b> · Unmapped: <b>' + (r.unmappedBookings||[]).length + '</b>';
+  document.getElementById('summary').innerHTML = 'Date: <b>' + esc(r.dateLabel) + '</b> · Booked: <b>' + (r.totalBooked||0) + '</b> · Khali: <b>' + (r.totalKhali||0) + '</b> · Pending: <b style="color:#4F46E5;">' + (r.totalPending||0) + '</b>';
   document.getElementById('list').innerHTML = (r.items||[]).map((it,i)=>\`
-    <div class="card \${it.isZeroAmount?'warn':''}">
+    <div class="card \${it.isZeroAmount && !it.isKhali?'warn':''}" style="opacity:\${it.alreadySent?0.7:1}">
       <div class="head">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:800;">
-          <input type="checkbox" class="chk" data-i="\${i}" \${it.alreadySent||it.isZeroAmount?'':'checked'} style="width:17px;height:17px;" />
+          <input type="checkbox" class="chk" data-i="\${i}" \${it.alreadySent||(it.isZeroAmount&&!it.isKhali)?'':'checked'} style="width:17px;height:17px;" />
           <span>\${i+1}. 🏠 \${esc(it.property)}</span>
           <span class="badge" style="background:#EEF2FF;color:#4338CA;">💬 \${esc(it.groupSubject)}</span>
         </label>
         <div>
-          \${it.isZeroAmount?'<span class="badge" style="background:#FEF3C7;color:#B45309;">⚠️ ₹0 Airbnb (Check/Edit)</span>':''}
-          \${it.alreadySent?'<span class="badge" style="background:#DCFCE7;color:#15803D;">✓ Already Sent</span>':''}
+          \${it.isKhali?'<span class="badge" style="background:#FFEDD5;color:#C2410C;">⚪ Khali (Vacant)</span>':'<span class="badge" style="background:#DCFCE7;color:#15803D;">🟢 Booked</span>'}
+          \${it.upgradedFromKhali?'<span class="badge" style="background:#FEF08A;color:#854D0E;">🔄 Khali → Booked</span>':''}
+          \${it.isZeroAmount && !it.isKhali?'<span class="badge" style="background:#FEF3C7;color:#B45309;">⚠️ ₹0 Airbnb (Check/Edit)</span>':''}
+          \${it.alreadySent?'<span class="badge" style="background:#E2E8F0;color:#475569;">✓ Already Sent (Skipped)</span>':''}
         </div>
       </div>
       <textarea id="txt_\${i}" rows="7">\${esc(it.message)}</textarea>
@@ -2302,17 +2435,36 @@ app.post('/api/send-approved-investor-batch', async (req, res) => {
   }
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getISTParts().dateStr;
   const ledger = loadDailyLedger();
-  if (!ledger[dateStr]) ledger[dateStr] = { guests: [], investors: [], reminded1230: false };
+  if (!ledger[dateStr]) ledger[dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+  if (!ledger[dateStr].investorStatus) ledger[dateStr].investorStatus = {};
 
   const results = [];
   for (const item of items) {
-    if (!item.targetGroup || !item.message) continue;
+    if (!item.targetGroup || !item.message || !String(item.message).trim()) continue;
+    const stMapKey = item.stateMapKey || `${item.room_id}_${item.targetGroup}`;
+    const newSt = item.statusKey || (item.isKhali ? 'khali' : `booked:${item.booking_id || ''}`);
+    const prevSt = ledger[dateStr].investorStatus[stMapKey] || '';
+
+    // Prevent duplicate re-send unless upgrading from 'khali' -> 'booked:*' or explicitly forced
+    if (!req.body?.forceResend) {
+      if (item.isKhali && prevSt) {
+        results.push({ ok: true, skipped: true, room_id: item.room_id, group: item.groupSubject || item.targetGroup, reason: 'already_sent' });
+        continue;
+      }
+      if (!item.isKhali && prevSt === newSt) {
+        results.push({ ok: true, skipped: true, room_id: item.room_id, group: item.groupSubject || item.targetGroup, reason: 'already_sent' });
+        continue;
+      }
+    }
+
     try {
       const sent = await sock.sendMessage(item.targetGroup, { text: item.message });
+      rememberSentMessage(sent);
       if (item.invKey && !ledger[dateStr].investors.includes(item.invKey)) {
         ledger[dateStr].investors.push(item.invKey);
-        saveDailyLedger(ledger);
       }
+      ledger[dateStr].investorStatus[stMapKey] = newSt;
+      saveDailyLedger(ledger);
       recordAuditLog({
         id: sent?.key?.id,
         to: item.targetGroup,
@@ -2323,15 +2475,77 @@ app.post('/api/send-approved-investor-batch', async (req, res) => {
         guestName: `Investor (${item.property || item.room_id || ''})`,
         propertyName: item.property || item.room_id,
         status: 'sent',
-        gateway: 'Preview Approved Dispatch (+91 9194109911)'
+        gateway: 'Send to Investors (+91 9194109911)'
       });
-      results.push({ ok: true, room_id: item.room_id, group: item.groupSubject || item.targetGroup, messageId: sent?.key?.id });
+      results.push({ ok: true, room_id: item.room_id, isKhali: !!item.isKhali, upgradedFromKhali: prevSt === 'khali' && !item.isKhali, group: item.groupSubject || item.targetGroup, messageId: sent?.key?.id });
       await new Promise(r => setTimeout(r, 1200));
     } catch (err) {
       results.push({ ok: false, room_id: item.room_id, group: item.groupSubject || item.targetGroup, error: err.message });
     }
   }
-  res.json({ ok: true, sentCount: results.filter(r => r.ok).length, results });
+  res.json({ ok: true, sentCount: results.filter(r => r.ok && !r.skipped).length, skippedCount: results.filter(r => r.skipped).length, results });
+});
+
+app.post('/api/send-investors-smart', async (req, res) => {
+  if (connectionStatus !== 'connected' || !sock) {
+    return res.status(503).json({ ok: false, error: 'WhatsApp is not connected yet.' });
+  }
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getISTParts().dateStr;
+    const plan = await buildInvestorDispatchPlan(dateStr, cfg);
+    const ledger = loadDailyLedger();
+    if (!ledger[dateStr]) ledger[dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+    if (!ledger[dateStr].investorStatus) ledger[dateStr].investorStatus = {};
+
+    const toSend = (plan.items || []).filter(it => !it.alreadySent && !it.isZeroAmount);
+    const skippedCount = (plan.items || []).filter(it => it.alreadySent).length;
+    const results = [];
+
+    for (const item of toSend) {
+      if (!item.targetGroup || !item.message || !String(item.message).trim()) continue;
+      try {
+        const sent = await sock.sendMessage(item.targetGroup, { text: item.message });
+        rememberSentMessage(sent);
+        if (item.invKey && !ledger[dateStr].investors.includes(item.invKey)) {
+          ledger[dateStr].investors.push(item.invKey);
+        }
+        ledger[dateStr].investorStatus[item.stateMapKey] = item.statusKey;
+        saveDailyLedger(ledger);
+        recordAuditLog({
+          id: sent?.key?.id,
+          to: item.targetGroup,
+          isGroup: true,
+          text: item.message,
+          type: 'new_booking_investor',
+          bookingId: item.booking_id,
+          guestName: `Investor (${item.property || item.room_id || ''})`,
+          propertyName: item.property || item.room_id,
+          status: 'sent',
+          gateway: '1-Click Send to Investors (+91 9194109911)'
+        });
+        results.push({ ok: true, room_id: item.room_id, isKhali: !!item.isKhali, upgradedFromKhali: !!item.upgradedFromKhali, group: item.groupSubject || item.targetGroup, messageId: sent?.key?.id });
+        await new Promise(r => setTimeout(r, 1200));
+      } catch (err) {
+        results.push({ ok: false, room_id: item.room_id, isKhali: !!item.isKhali, group: item.groupSubject || item.targetGroup, error: err.message });
+      }
+    }
+
+    const okRows = results.filter(r => r.ok);
+    res.json({
+      ok: true,
+      dateStr: plan.dateStr,
+      dateLabel: plan.dateLabel,
+      sentCount: okRows.length,
+      bookedSent: okRows.filter(r => !r.isKhali).length,
+      khaliSent: okRows.filter(r => r.isKhali).length,
+      upgradedSent: okRows.filter(r => r.upgradedFromKhali).length,
+      skippedCount,
+      results
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 app.post('/api/run-daily-1pm', async (req, res) => {
