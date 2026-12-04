@@ -427,7 +427,7 @@
           `   👉 https://uniquehavenhomesstay.com/redrose-palace.html\n\n` +
           `4️⃣ **Starlight Blue PentHouse** (4BHK Penthouse, Gomti Nagar) — ₹6,000/night\n` +
           `   👉 https://uniquehavenhomesstay.com/starlight-blue-penthouse.html\n\n` +
-          `✨ *Amenities:* 3 AC Bedrooms, Modular Kitchen with Gas & RO, 200 Mbps Wi-Fi, Lift & Covered Parking.\n` +
+          `✔ *Amenities:* 3 AC Bedrooms, Modular Kitchen with Gas & RO, 200 Mbps Wi-Fi, Lift & Covered Parking.\n` +
           `🔒 100% Couple-Friendly, Private & Safe!\n\n` +
           `🌐 **Direct Booking Link (15% Commission Discount):**\n` +
           `https://uniquehavenhomesstay.com/properties.html\n\n` +

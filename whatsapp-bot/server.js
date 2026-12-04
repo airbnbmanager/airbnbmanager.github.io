@@ -438,7 +438,7 @@ ${context}
 
   // Fallback to RAG direct fact
   if (context && !context.startsWith('[GENERAL OVERVIEW]')) {
-    return `🏨 *The Unique Haven Homes* ✨\n\n${context}\n\n_Kisi aur query ke liye reply karein ya call karein: +91 9194109911_ 🙏`;
+    return `🏨 *The Unique Haven Homes*\n\n${context}\n\n_Kisi aur query ke liye reply karein ya call karein: +91 9194109911_ 🙏`;
   }
   return null;
 }
@@ -533,7 +533,7 @@ Hamari team aapse turant connect karegi. Aap apna requirement yahan likh sakte h
     const isKal = lower.includes('kal') || lower.includes('tomorrow');
     const dayLabel = isKal ? 'Kal' : (lower.includes('parso') ? 'Parso' : 'Aaj');
     replyText =
-`🏡 *Haanji ${name}! ${dayLabel} ke liye Gomti Nagar me luxury flats available hain!* ✨
+`🏡 *Haanji ${name}! ${dayLabel} ke liye Gomti Nagar me luxury flats available hain!*
 
 Hamare fully furnished 3BHK premium apartments ko aap *2BHK ya 3BHK dono requirements* ke liye direct book kar sakte hain:
 
@@ -549,7 +549,7 @@ Hamare fully furnished 3BHK premium apartments ko aap *2BHK ya 3BHK dono require
 4️⃣ *Starlight Blue PentHouse* (4BHK Penthouse, Gomti Nagar) — ₹6,000/night
 👉 https://uniquehavenhomesstay.com/starlight-blue-penthouse.html
 
-✨ *Included Amenities:*
+✔ *Included Amenities:*
 ✔ 3 AC Bedrooms & Elegant Living Room
 ✔ Modular Kitchen with Gas Stove, Refrigerator & RO Water
 ✔ High-Speed 200 Mbps Wi-Fi & Smart TV
@@ -563,7 +563,7 @@ Agar aap dates lock karna chahte hain toh apna naam reply kar dijiye ya mujhe ba
 
   } else if (lower.includes('availab') || lower.includes('booking') || lower.includes('chahiye') || lower.includes('khali') || lower.includes('book')) {
     replyText =
-`🏡 *Haanji! The Unique Haven Homes me luxury villas aur apartments available hain!* ✨
+`🏡 *Haanji! The Unique Haven Homes me luxury villas aur apartments available hain!*
 
 Hum Lucknow me 100% verified, fully furnished private serviced stays provide karte hain:
 • *3BHK Luxury Flats (Gomti Nagar):* ₹3,499 – ₹3,999/night
@@ -581,7 +581,7 @@ Aap yahan dates batayein ya direct call karein:
 
   } else if (lower === '1' || lower.includes('villa') || lower.includes('flat') || lower.includes('property') || lower.includes('photos') || lower.includes('room') || lower.includes('catalog')) {
     replyText =
-`🏨 *The Unique Haven Homes — Verified Homestays in Lucknow* ✨
+`🏨 *The Unique Haven Homes — Verified Homestays in Lucknow*
 
 🏡 *TOP LUXURY INDEPENDENT VILLAS:*
 1. *The Yellow House* (3BHK Villa, Gomti Nagar) — ₹3,999/night
@@ -619,7 +619,7 @@ _Reply *2* for Pricing, *3* for Check-in Rules, or *5* to speak with Manager._`;
 • *3BHK Independent Villas:* ₹3,999 – ₹4,499 per night
 • *4BHK & 5BHK Grand Villas:* ₹4,999 – ₹6,999 per night
 
-✨ *Included Amenities:*
+✔ *Included Amenities:*
 ✔ High-Speed Wi-Fi
 ✔ Fully Equipped Kitchen & Gas
 ✔ Air-Conditioned Bedrooms
@@ -678,11 +678,11 @@ Website: https://uniquehavenhomesstay.com`;
     // 🔍 Smart RAG Keyword Matcher Fallback for specific property/policy
     const ragAnswer = getRelevantContext(text);
     if (ragAnswer && !ragAnswer.startsWith('[GENERAL OVERVIEW]')) {
-      replyText = `🏨 *The Unique Haven Homes* ✨\n\n${ragAnswer}\n\n_Kisi bhi query ke liye reply karein ya call karein: +91 9194109911_ 🙏`;
+      replyText = `🏨 *The Unique Haven Homes*\n\n${ragAnswer}\n\n_Kisi bhi query ke liye reply karein ya call karein: +91 9194109911_ 🙏`;
     } else {
       // Default Warm Welcome Menu
       replyText =
-`👋 *Hello ${name}! Welcome to The Unique Haven Homes.* 🏨✨
+`👋 *Hello ${name}! Welcome to The Unique Haven Homes.* 🏨
 Luxury Serviced Homestays & Independent Villas in Lucknow.
 
 Aapki kya madad kar sakte hain?
@@ -2093,7 +2093,7 @@ async function build7PmGuestContactsPlan(targetDate, cfg) {
     const ownLines = entry.cluster.owners.map(o => `• ${o.name}: ${o.phone}`).join('\n');
     const message =
 `Namaste *${entry.guest_name}* ji 🙏
-*${propList}* me aapka swagat hai ✨
+*${propList}* me aapka swagat hai
 
 Stay ke dauran kisi bhi help ke liye contact karein:
 

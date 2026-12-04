@@ -1446,7 +1446,7 @@ ${isGST ? `📊 *Taxable Base:* ₹${Number(calc.base).toLocaleString('en-IN')} 
 ` : `📋 *Billing Mode:* Direct Accommodation (Without GST / 0% Tax)
 `}✅ *Payment Status:* FULLY PAID
 
-✨ *The Unique Haven Homes Property Management*`;
+*The Unique Haven Homes Property Management*`;
 
       const waUrl = fullPhone 
         ? `https://wa.me/${fullPhone}?text=${encodeURIComponent(shortMsg)}`

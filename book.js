@@ -1306,7 +1306,7 @@ async function submitBookingRequest() {
     `📅 *Check-in:* ${fmt(ci)} (14:00)`,
     `📅 *Check-out:* ${fmt(co)} (11:00)`,
     `🌙 *Duration:* ${nights} Night(s) · ${guests} Guest(s)`,
-    `✨ *Estimated Direct Total:* ₹${finalTotal.toLocaleString('en-IN')}`,
+    `💰 *Estimated Direct Total:* ₹${finalTotal.toLocaleString('en-IN')}`,
     special ? `📝 *Special Request:* ${special}` : '',
     '',
     '_Status: Awaiting Host Verification & Allotment._',

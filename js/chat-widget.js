@@ -404,7 +404,7 @@
             `💰 **Direct Rate:** **₹${prop.price.toLocaleString('en-IN')} / night** <small style="color:#8696a0">(Airbnb: ₹${prop.originalPrice.toLocaleString('en-IN')} — Save 15%)</small>\n` +
             `📍 **Location:** ${prop.area}\n` +
             `⭐ **Rating:** ${prop.rating}★ (${prop.reviews} verified reviews)\n\n` +
-            `✨ *${prop.tagline}*\n` +
+            `*${prop.tagline}*\n` +
             `• ${prop.specs.join(' • ')}\n\n` +
             `🔒 **100% Couple-Friendly, Private & Safe!** Kitchen me cooking facility, RO, refrigerator, aur premise par free parking available hai.`,
       card: {
@@ -601,7 +601,7 @@
               `5️⃣ **The Light Green:** Mint & sage green fresh botanical theme (₹${pLightGreen.toLocaleString('en-IN')})\n` +
               `6️⃣ **The Nawabi Stay:** Classic royal Lucknowi heritage decor (₹${pNawabi.toLocaleString('en-IN')})\n` +
               `7️⃣ **The Velvet House:** Plush velvet decor near Lulu Mall (₹${pVelvet.toLocaleString('en-IN')})\n\n` +
-              `✨ *Sabhi flats me:* 3 AC Bedrooms, Modular Kitchen (Gas + RO), High-Speed 200 Mbps Wi-Fi, Lift & Covered Parking. 100% Couple Friendly!`,
+              `*Sabhi flats me:* 3 AC Bedrooms, Modular Kitchen (Gas + RO), High-Speed 200 Mbps Wi-Fi, Lift & Covered Parking. 100% Couple Friendly!`,
         actions: [
           { label: '💬 Book 3BHK on WhatsApp', url: `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent('Namaste! I want to book a luxury 3BHK flat in Gomti Nagar. Please share availability.')}`, isPrimary: true },
           { label: '🌐 View All 3BHK Flats', url: 'properties.html' }
@@ -622,7 +622,7 @@
               `2️⃣ **Gomti Grand Villa:** ₹${pGomtiVilla.toLocaleString('en-IN')}/night (100% Private standalone villa with lawn · Up to 10 guests · Near Lulu Mall)\n` +
               `3️⃣ **Celebrity Garden:** ₹${pCelebrity.toLocaleString('en-IN')}/night (Sprawling landscaped green lawn & luxury suites near Lulu Mall)\n` +
               `4️⃣ **The Pink House:** ₹${pPinkHouse.toLocaleString('en-IN')}/night (Instagram-famous aesthetic villa in Vishesh Khand, Gomti Nagar)\n\n` +
-              `✨ 100% Standalone privacy, AC in all suites, modular kitchens for self-cooking/catering & secure multi-car parking.`,
+              `100% Standalone privacy, AC in all suites, modular kitchens for self-cooking/catering & secure multi-car parking.`,
         actions: [
           { label: '💬 Book Villa on WhatsApp', url: `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent('Namaste! I want to inquire about luxury villas for our group stay.')}`, isPrimary: true },
           { label: '🌐 View All Villas', url: 'properties.html' }
@@ -637,7 +637,7 @@
         text: `🕐 **Standard Check-in & Check-out Timings:**\n\n` +
               `• **Check-in Time:** **12:00 PM** (Noon)\n` +
               `• **Check-out Time:** **11:00 AM** (Morning)\n\n` +
-              `✨ **Early Check-in & Luggage Drop:**\n` +
+              `**Early Check-in & Luggage Drop:**\n` +
               `• Agar aap subah jaldi aa rahe hain aur property pehle se free hai, to hum **complimentary early check-in (1-2 hours)** accommodate kar dete hain!\n` +
               `• Agar room occupied hai, to aap check-in se pehle apna luggage safely drop kar sakte hain.\n` +
               `• Late check-out bhi next booking ke schedule ke hisaab se flexible rehta hai.`,
@@ -901,7 +901,7 @@
               `• **The Unique / Green House / Yellow House:** ₹${pTU.toLocaleString('en-IN')} / night\n\n` +
               `🏢 **Luxury 3BHK Serviced Flats (₹${pFlat.toLocaleString('en-IN')} / night):**\n` +
               `• Black Beauty • RedRose Palace • The Dark Blue • The Brown • The Light Green • The Nawabi Stay • The Velvet House\n\n` +
-              `✨ *All prices direct from CRM. Includes full kitchen, AC in all rooms, high-speed WiFi & parking.*`,
+              `*All prices direct from CRM. Includes full kitchen, AC in all rooms, high-speed WiFi & parking.*`,
         quickReplies: [`Gomti Grand Villa ₹${pGGV.toLocaleString('en-IN')}`, `3BHK Flat ₹${pFlat.toLocaleString('en-IN')}`, 'Book karna hai 📅']
       };
     }
@@ -952,7 +952,7 @@
               `  🌸 **The Pink House** — Gorgeous pastel aesthetic interiors & terrace garden\n` +
               `  👑 **Royal White House** — Palatial white royal architecture & sprawling lawn\n` +
               `  🏡 **Gomti Grand Villa** — Luxury standalone villa with landscaped green lawn\n` +
-              `  ✨ **Starlight Blue PentHouse** — Night skyline view open terrace\n\n` +
+              `  🌆 **Starlight Blue PentHouse** — Night skyline view open terrace\n\n` +
               `• Commercial shoot permission, camera crew equipment aur day slots ke special packages ke liye host se WhatsApp par coordinate karein.`,
         actions: [{ label: '📲 Coordinate Shoot on WhatsApp', url: `https://wa.me/${ADMIN_WA}?text=Namaste! I want to inquire about a pre-wedding/photoshoot at Unique Haven Homes.` }],
         quickReplies: ['The Pink House ₹9k', 'Royal White House ₹12k', 'Rates list 💰']
@@ -1088,7 +1088,7 @@
       const waText = encodeURIComponent(`Namaste Shahanshah ji! I want to book ${propLabel} for ${datesLabel} (${guestsLabel}). Please confirm availability & advance token details.`);
 
       return {
-        text: `✨ **Booking Request Note Kar Li Hai!**\n\n` +
+        text: `**Booking Request Note Kar Li Hai!**\n\n` +
               `• 🏡 **Stay:** **${propLabel}**${rateLabel}\n` +
               `• 🗓️ **Dates:** **${datesLabel}**\n` +
               `• 👥 **Guests:** **${guestsLabel}**\n\n` +
@@ -1119,7 +1119,7 @@
           '🏡 Gomti Grand Villa (₹8k)',
           '👑 Royal White House (₹12k)',
           '🏢 3BHK Flat (₹4.5k)',
-          '✨ Starlight Penthouse (₹6k)',
+          '🌆 Starlight Penthouse (₹6k)',
           '💳 Advance kitna lagega?',
           'Couple friendly hai? ❤️'
         ]
@@ -1953,7 +1953,7 @@
     wrap.id = 'uhh-chat-btn-wrap';
     wrap.innerHTML = `
       <button id="uhh-chat-btn" class="uhh-chat-unified-btn" aria-label="The Unique Haven Homes Support">
-        <span class="uhh-chat-btn-sparkle">✨</span>
+        <span class="uhh-chat-btn-sparkle">🛎️</span>
         <span class="uhh-chat-btn-title">TUHH Concierge</span>
         <span class="uhh-chat-btn-pill">💬 Ask</span>
         <span class="uhh-chat-badge">1</span>
@@ -1996,7 +1996,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
         </button>
         <div class="uhh-chat-avatar-wrap">
-          <div class="uhh-chat-avatar">✨</div>
+          <div class="uhh-chat-avatar">🏨</div>
           <div class="uhh-chat-avatar-dot"></div>
         </div>
         <div class="uhh-chat-header-info">

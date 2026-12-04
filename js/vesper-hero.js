@@ -14,7 +14,7 @@
       type: 'Royal Villa · Shaheed Path',
       headline: 'Come find your royal quiet.',
       desc: 'The entire white-marble villa, exclusively yours. 4 luxury suites, private lawn, and 24/7 dedicated host concierge near Lulu Mall & Airport.',
-      specs: ['👥 Sleeps 12', '🛏️ 4 King Suites', '❄️ 100% AC', '🚗 Free Parking', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 12', '🛏️ 4 King Suites', '❄️ 100% AC', '🚗 Free Parking', '🏷️ Save 15% Direct'],
       price: '₹13,800 / night',
       spaces: [
         { num: '01', name: 'Grand Marble Hall', desc: 'High ceiling, plush seating & chandeliers', image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1718315215180636685/original/b018acc7-5ccb-440e-8bc0-afbfbb9fb2a0.jpeg?im_w=1200' },
@@ -30,7 +30,7 @@
       type: '3BHK Luxury Flat · Gomti Nagar',
       headline: 'Step into bold modern sophistication.',
       desc: 'Monochromatic black-and-wood luxury in Vikalp Khand. Plush leather lounge, smart mood lighting, and curated comforts.',
-      specs: ['👥 Sleeps 10', '🛏️ 3 King Beds', '❄️ 100% AC', '📶 100 Mbps Wi-Fi', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '🛏️ 3 King Beds', '❄️ 100% AC', '📶 100 Mbps Wi-Fi', '🏷️ Save 15% Direct'],
       price: '₹5,200 / night',
       spaces: [
         { num: '01', name: 'Obsidian Living Lounge', desc: 'Plush sofa suite & ambient lighting' },
@@ -46,7 +46,7 @@
       type: '4BHK Panoramic Penthouse · Gomti Nagar',
       headline: 'Elevate your stay above the skyline.',
       desc: 'Opulent top-floor penthouse with sprawling terrace, panoramic city views, and designer starry lighting.',
-      specs: ['👥 Sleeps 14', '🛏️ 4 King Suites', '🌆 Panoramic Terrace', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 14', '🛏️ 4 King Suites', '🌆 Panoramic Terrace', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹6,900 / night',
       spaces: [
         { num: '01', name: 'Sky High Grand Living', desc: 'Spacious lounge with city skyline views' },
@@ -62,7 +62,7 @@
       type: '4BHK Royal Villa · Gomti Nagar',
       headline: 'Regal sprawling grandeur in Gomti Nagar.',
       desc: 'Expansive private villa with lush courtyards, lavish traditional seating, and unmatched Nawabi hospitality.',
-      specs: ['👥 Sleeps 14', '🛏️ 4 Luxury Bedrooms', '🌳 Private Courtyard', '🚗 Dedicated Parking', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 14', '🛏️ 4 Luxury Bedrooms', '🌳 Private Courtyard', '🚗 Dedicated Parking', '🏷️ Save 15% Direct'],
       price: '₹9,200 / night',
       spaces: [
         { num: '01', name: 'Grand Diwan Living', desc: 'Lavish high-ceiling family lounge' },
@@ -78,7 +78,7 @@
       type: 'Luxury Farmhouse & Villa · Shaheed Path',
       headline: 'Private garden sanctuary in Lucknow.',
       desc: 'Private estate enveloped in lush greenery, outdoor lawn seating, and complete privacy for families and celebrations.',
-      specs: ['👥 Sleeps 15', '🏡 Private Lawn & Gazebo', '🛏️ 4 Bedrooms', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 15', '🏡 Private Lawn & Gazebo', '🛏️ 4 Bedrooms', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹11,500 / night',
       spaces: [
         { num: '01', name: 'Garden View Living', desc: 'Glass-walled lounge overlooking gardens' },
@@ -94,7 +94,7 @@
       type: '3BHK Luxury Flat · Vikalp Khand',
       headline: 'Deep oceanic calm in the heart of the city.',
       desc: 'Signature navy and velvet styled apartment with fast Wi-Fi, modular kitchen, and quiet leafy balcony.',
-      specs: ['👥 Sleeps 10', '🛏️ 3 King Beds', '🍳 Modular Kitchen', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '🛏️ 3 King Beds', '🍳 Modular Kitchen', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹5,200 / night',
       spaces: [
         { num: '01', name: 'Deep Blue Salon', desc: 'Navy blue velvet couch & smart TV' },
@@ -110,7 +110,7 @@
       type: '3BHK Flat · Ground Floor · Vishesh Khand',
       headline: 'Warm golden sunshine & soulful comfort.',
       desc: 'Ground floor residence in Vishesh Khand 3 with private green lawn access, sun-drenched interiors, and cheerful aesthetics.',
-      specs: ['👥 Sleeps 10', '🛏️ 3 King Beds', '🏡 Ground Floor Lawn', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '🛏️ 3 King Beds', '🏡 Ground Floor Lawn', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹6,300 / night',
       spaces: [
         { num: '01', name: 'Sunlit Yellow Lounge', desc: 'Cheerful yellow sofas & warm vibes' },
@@ -126,7 +126,7 @@
       type: '3BHK Flat · 1st Floor · Vishesh Khand',
       headline: 'Botanical oasis & serene indoor greens.',
       desc: 'First floor residence in Vishesh Khand 3 with earthy tones, natural indoor foliage, peaceful plant balcony, and zen ambiance.',
-      specs: ['👥 Sleeps 10', '🌿 Botanical Decor', '🛏️ 3 King Beds', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '🌿 Botanical Decor', '🛏️ 3 King Beds', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹6,300 / night',
       spaces: [
         { num: '01', name: 'Botanical Living Hall', desc: 'Lush potted greenery & soothing decor' },
@@ -142,7 +142,7 @@
       type: '5BR Duplex Penthouse · Vishesh Khand',
       headline: 'Blush pastels, bohemian charm & romance.',
       desc: 'Exclusive 2-level Duplex Penthouse across 2nd & 3rd floors in Vishesh Khand 3. 5 king suites, boho lounge, and open sky sunset balcony.',
-      specs: ['👥 Sleeps 15', '🏛️ 5 King Suites', '🌸 Duplex Penthouse', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 15', '🏛️ 5 King Suites', '🌸 Duplex Penthouse', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹10,350 / night',
       spaces: [
         { num: '01', name: 'Blush Velvet Salon', desc: 'Rose gold lighting & pastel lounge' },
@@ -158,7 +158,7 @@
       type: '3BHK Luxury Flat · Gomti Nagar',
       headline: 'Fresh sage breeze & minimalist tranquility.',
       desc: 'Clean Scandinavian lines paired with soft sage tones and airy spacious rooms in Chinhat.',
-      specs: ['👥 Sleeps 10', '🛏️ 3 King Beds', '❄️ 100% AC', '📶 100 Mbps Wi-Fi', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '🛏️ 3 King Beds', '❄️ 100% AC', '📶 100 Mbps Wi-Fi', '🏷️ Save 15% Direct'],
       price: '₹5,200 / night',
       spaces: [
         { num: '01', name: 'Sage Minimalist Hall', desc: 'Airy open living with soft tones' },
@@ -174,7 +174,7 @@
       type: '3BHK Flat · 1st Floor · Near Lulu Mall & Medanta',
       headline: 'Plush royal textures & evening elegance.',
       desc: 'Rich velvet furnishings, deep mood lighting, and supreme comfort in Gomti Nagar.',
-      specs: ['👥 Sleeps 10', '🛋️ Velvet Lounge', '🛏️ 3 King Beds', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '🛋️ Velvet Lounge', '🛏️ 3 King Beds', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹5,200 / night',
       spaces: [
         { num: '01', name: 'Velvet Lounge Salon', desc: 'Plush royal velvet upholstery' },
@@ -190,7 +190,7 @@
       type: '3BHK Luxury Flat · Gomti Nagar',
       headline: 'Opulent palace grandeur & timeless romance.',
       desc: 'Rich crimson accents, grand chandeliers, and regal Nawabi comfort for memorable stays.',
-      specs: ['👥 Sleeps 10', '🌹 Palace Interiors', '🛏️ 3 King Beds', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '🌹 Palace Interiors', '🛏️ 3 King Beds', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹5,200 / night',
       spaces: [
         { num: '01', name: 'Crimson Palace Hall', desc: 'Chandelier lit regal lounge' },
@@ -206,7 +206,7 @@
       type: '3BHK Heritage Flat · Gomti Nagar',
       headline: 'Authentic royal Awadhi heritage hospitality.',
       desc: 'Experience traditional Lakhnawi art, heritage architecture, and warm personalized care.',
-      specs: ['👥 Sleeps 10', '👑 Awadhi Heritage', '🛏️ 3 King Beds', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '👑 Awadhi Heritage', '🛏️ 3 King Beds', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹5,200 / night',
       spaces: [
         { num: '01', name: 'Awadhi Heritage Baithak', desc: 'Traditional royal diwan seating' },
@@ -222,7 +222,7 @@
       type: '3BHK Luxury Flat · Blossom Skyline',
       headline: 'Awadhi grace in modern heights.',
       desc: 'Luxe 3BHK serviced residence at Blossom Skyline, Vikalp Khand, Gomti Nagar. Elevator access, royal Tehzeeb decor & 24/7 caretaker.',
-      specs: ['👥 Sleeps 10', '🛏️ 3 King Beds', '❄️ 100% AC', '🛗 Elevator', '🅿️ Free Parking', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '🛏️ 3 King Beds', '❄️ 100% AC', '🛗 Elevator', '🅿️ Free Parking', '🏷️ Save 15% Direct'],
       price: '₹5,200 / night',
       spaces: [
         { num: '01', name: 'Royal Living Lounge', desc: 'Plush velvet sofa & 55" Smart 4K TV' },
@@ -238,7 +238,7 @@
       type: '3BHK Luxury Flat · Gomti Nagar',
       headline: 'Our signature original boutique home.',
       desc: 'The pioneer flat of The Unique Haven Homes, impeccably maintained with 4.9+ rating.',
-      specs: ['👥 Sleeps 10', '⭐ 4.9+ Top Rated', '🛏️ 3 King Beds', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '⭐ 4.9+ Top Rated', '🛏️ 3 King Beds', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹6,300 / night',
       spaces: [
         { num: '01', name: 'Signature Living Room', desc: 'Timeless comfort with smart TV' },
@@ -254,7 +254,7 @@
       type: '3BHK Luxury Flat · Gomti Nagar',
       headline: 'Warm teakwood warmth & timeless luxury.',
       desc: 'Rich walnut and teakwood accents, earthy textures, and an ultra-cozy ambiance.',
-      specs: ['👥 Sleeps 10', '🪵 Teakwood Interiors', '🛏️ 3 King Beds', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '🪵 Teakwood Interiors', '🛏️ 3 King Beds', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹5,200 / night',
       spaces: [
         { num: '01', name: 'Teakwood Living Salon', desc: 'Warm wooden panelling & soft sofa' },
@@ -270,7 +270,7 @@
       type: '3BHK Flat · 2nd Floor · Near Lulu Mall & Medanta',
       headline: 'Deep woodland tranquility & fresh greenery.',
       desc: 'Surrounded by green treetops, offering quiet bird songs and serene family living.',
-      specs: ['👥 Sleeps 10', '🌲 Forest Vibe', '🛏️ 3 King Beds', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '🌲 Forest Vibe', '🛏️ 3 King Beds', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹5,200 / night',
       spaces: [
         { num: '01', name: 'Pine Living Lounge', desc: 'Natural forest hues & calm ambiance' },
@@ -286,7 +286,7 @@
       type: '3BHK Flat · 3rd Floor · Near Lulu Mall & Medanta',
       headline: 'Soft pastel dreams & joyful celebration.',
       desc: 'Candy pastels, photogenic selfie corners, and relaxed lounge seating for group trips.',
-      specs: ['👥 Sleeps 10', '📸 Highly Photogenic', '🛏️ 3 King Beds', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 10', '📸 Highly Photogenic', '🛏️ 3 King Beds', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹5,200 / night',
       spaces: [
         { num: '01', name: 'Paradise Pink Living', desc: 'Vibrant pastel lounge with photo spots' },
@@ -302,7 +302,7 @@
       type: '1BHK Luxury Flat · Near Lulu Mall & Medanta',
       headline: 'Chic modern comfort near Lulu Mall.',
       desc: 'Designer 1BHK apartment in Sushant Golf City, Shaheed Path. 3 mins from Lulu Mall & Medanta Hospital. Perfect for couples, solos & medical visits.',
-      specs: ['👥 Sleeps 3', '🛍️ Near Lulu Mall', '🛏️ 1 Queen Bed', '❄️ 100% AC', '✨ Save 15% Direct'],
+      specs: ['👥 Sleeps 3', '🛍️ Near Lulu Mall', '🛏️ 1 Queen Bed', '❄️ 100% AC', '🏷️ Save 15% Direct'],
       price: '₹2,650 / night',
       spaces: [
         { num: '01', name: 'Luxe Living Lounge', desc: 'Plush sofa, smart TV and ambient lighting', image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1798067011361845302/original/9e54eada-f3d7-4094-bf87-e46248f6b907.jpeg?im_w=1200' },

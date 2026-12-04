@@ -1984,7 +1984,7 @@
         <div id="voiceParsedContainer" style="display:none;width:100%;">
           <div class="voice-parsed-summary" id="voiceParsedSummary"></div>
           <button type="button" class="btn" onclick="applyVoiceBooking()" style="width:100%;margin-top:10px;background:#10B981;color:#fff;font-weight:800;padding:12px;border-radius:10px;border:none;cursor:pointer;">
-            ✨ Populate Booking Form ➔
+            Populate Booking Form ➔
           </button>
         </div>
       </div>

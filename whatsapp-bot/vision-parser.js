@@ -111,7 +111,7 @@ Dhanyawad ji! Aapka payment acknowledgment register ho gaya hai. Hamari reservat
 👤 *Name:* ${result.govt_id.name}
 📄 *Document:* ${result.govt_id.id_type || 'Govt ID'} ${result.govt_id.id_last4 ? `(Ending in ${result.govt_id.id_last4})` : ''}
 
-Aapka government ID proof safely record ho gaya hai. Digital check-in formalities complete ho gayi hain. Caretaker check-in ke waqt assist karenge. Welcome to The Unique Haven Homes! ✨`;
+Aapka government ID proof safely record ho gaya hai. Digital check-in formalities complete ho gayi hain. Caretaker check-in ke waqt assist karenge. Welcome to The Unique Haven Homes!`;
       }
 
       return result;

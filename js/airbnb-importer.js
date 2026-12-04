@@ -393,7 +393,7 @@ window.AIRBNB_IMPORTER = {
         <!-- Detected Amenities -->
         ${data.amenities.length > 0 ? `
           <div style="margin-bottom:14px; padding:10px 14px; background:#F8FAFC; border-radius:10px; border:1px solid #E2E8F0;">
-            <div style="font-size:12px; font-weight:700; color:#475569; margin-bottom:6px;">✨ Detected Amenities:</div>
+            <div style="font-size:12px; font-weight:700; color:#475569; margin-bottom:6px;">Detected Amenities:</div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               ${data.amenities.map(a => `
                 <span style="background:#fff; border:1px solid #CBD5E1; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600; color:#1E293B;">

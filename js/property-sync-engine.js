@@ -443,7 +443,7 @@
                   <span style="font-size:12px;font-weight:700;color:#0F172A;">Assign Unit Code:</span>
                   <input type="text" id="syncAssignCode" value="${nextId}" style="width:100px;padding:4px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px;font-weight:700;font-family:monospace;" />
                   <button onclick="window.PROPERTY_SYNC_ENGINE.saveFetchedToCrm()" style="background:#16A34A;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
-                    <span>✨</span> Auto-Fill into CRM
+                    Auto-Fill into CRM
                   </button>
                 </div>
               </div>
@@ -611,7 +611,7 @@
                 </div>
                 <div>
                   <span style="background:${item.isNew ? '#DCFCE7' : '#F1F5F9'};color:${item.isNew ? '#15803D' : '#64748B'};font-weight:800;font-size:11px;padding:3px 8px;border-radius:12px;">
-                    ${item.isNew ? '✨ NEW' : 'ALREADY IN CRM'}
+                    ${item.isNew ? 'NEW' : 'ALREADY IN CRM'}
                   </span>
                 </div>
               </div>

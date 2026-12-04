@@ -391,7 +391,7 @@ function renderEmployeeCardsView(emps, isO, roomMap) {
                     <div style="font-size:12px;color:var(--muted);font-style:italic;">No properties assigned</div>
                   ` : (isAllAssigned ? `
                     <span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:11.5px;background:#EFF6FF;color:#1D4ED8;font-weight:700;border:1px solid #BFDBFE;">
-                      ✨ All Properties Assigned (${totalPropsCount} Units)
+                      ✓ All Properties Assigned (${totalPropsCount} Units)
                     </span>
                   ` : `
                     <div style="display:flex;flex-wrap:wrap;gap:4px;">

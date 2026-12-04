@@ -1224,7 +1224,7 @@ async function renderAddExpEntry() {
             <div style="font-size: 12px; color: #047857;">Grocery, plumbing, repairs, store ya utility bill ka photo upload karein — AI auto-fill kar dega!</div>
           </div>
         </div>
-        <span class="badge green" style="font-weight: 700; font-size: 11px; padding: 4px 10px;">✨ 1-Tap Auto Extract</span>
+        <span class="badge green" style="font-weight: 700; font-size: 11px; padding: 4px 10px;">1-Tap Auto Extract</span>
       </div>
 
       <div style="display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center;">

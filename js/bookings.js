@@ -7657,7 +7657,7 @@ window.renderPendingApprovals = async function() {
         </div>
       </div>
       ${bkList.length === 0
-        ? '<div style="text-align:center;padding:30px;color:var(--muted);">✨ No pending bookings to approve</div>'
+        ? '<div style="text-align:center;padding:30px;color:var(--muted);">No pending bookings to approve</div>'
         : `<div class="table-wrap"><table>
             <thead><tr>
               <th style="width:40px;text-align:center;"><input type="checkbox" id="selectAllBkApprovals" onchange="toggleSelectAllApprovals('booking', this.checked)" title="Select All" style="width:17px;height:17px;cursor:pointer;" /></th>
@@ -7679,7 +7679,7 @@ window.renderPendingApprovals = async function() {
         </div>
       </div>
       ${payList.length === 0
-        ? '<div style="text-align:center;padding:30px;color:var(--muted);">✨ No pending payments to approve</div>'
+        ? '<div style="text-align:center;padding:30px;color:var(--muted);">No pending payments to approve</div>'
         : `<div class="table-wrap"><table>
             <thead><tr>
               <th style="width:40px;text-align:center;"><input type="checkbox" id="selectAllPayApprovals" onchange="toggleSelectAllApprovals('payment', this.checked)" title="Select All" style="width:17px;height:17px;cursor:pointer;" /></th>
@@ -9067,7 +9067,7 @@ window.checkReturningGuest = async function(rawPhone) {
     if (!previous || previous.length === 0) {
       warnEl.innerHTML = `
         <div style="padding:10px 14px;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;font-size:12px;color:#166534;display:flex;align-items:center;gap:8px;">
-          <span>✨</span>
+          <span>✓</span>
           <div>
             <strong>New Guest</strong> — No previous stays recorded with ${escapeHtml(pNorm.formatted || corePhone)}.
           </div>

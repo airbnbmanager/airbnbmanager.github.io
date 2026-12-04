@@ -772,7 +772,7 @@
           </div>
         </div>
         <div class="agoda-sub-metrics">
-          <div class="agoda-metric-row"><span>✨ Cleanliness &amp; Hygiene</span><span class="agoda-metric-val">9.9 / 10</span></div>
+          <div class="agoda-metric-row"><span>Cleanliness &amp; Hygiene</span><span class="agoda-metric-val">9.9 / 10</span></div>
           <div class="agoda-metric-row"><span>🛎️ 24/7 Host Concierge</span><span class="agoda-metric-val">9.9 / 10</span></div>
           <div class="agoda-metric-row"><span>❄️ 100% AC &amp; Power Backup</span><span class="agoda-metric-val">9.8 / 10</span></div>
           <div class="agoda-metric-row"><span>📍 Prime Location &amp; Parking</span><span class="agoda-metric-val">9.9 / 10</span></div>
@@ -3266,7 +3266,7 @@ _Please confirm room allotment and issue official GST Tax Invoice. Thank you!_`;
 📸 *View High-Resolution Photos (${count} Photos · ${catName}):*
 👉 ${shareUrl}
 
-✨ *Property Highlights:*
+*Property Highlights:*
 • 🛏️ ${p.bedrooms || 3} AC Bedrooms · ${p.beds || '3 King Beds'} · ${p.bathrooms || 3} Baths
 • ⚡ 24/7 Dedicated Host Concierge & Express Check-in
 • 📶 150+ Mbps High-Speed Wi-Fi
@@ -4229,7 +4229,7 @@ Direct Booking & Photo Album: ${shareUrl}`;
             <div class="airbnb-matrix-cell">
               <div class="airbnb-matrix-label">Cleanliness</div>
               <div class="airbnb-matrix-num">5.0</div>
-              <div class="airbnb-matrix-icon">✨</div>
+              <div class="airbnb-matrix-icon">★</div>
             </div>
 
             <div class="airbnb-matrix-cell">
@@ -4371,7 +4371,7 @@ Direct Booking & Photo Album: ${shareUrl}`;
             <div class="upi-form-group">
               <label>What stood out most? *</label>
               <select id="luxe-rev-mention" style="width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;">
-                <option value="Cleanliness">✨ Cleanliness &amp; Hygiene</option>
+                <option value="Cleanliness">Cleanliness &amp; Hygiene</option>
                 <option value="Comfort" selected>🛋️ Comfort &amp; Spaciousness</option>
                 <option value="Hospitality">🎁 Host Concierge &amp; Hospitality</option>
                 <option value="Location">📍 Prime Location &amp; Parking</option>

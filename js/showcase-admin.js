@@ -129,7 +129,7 @@
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:6px;width:100%;max-width:520px;">
             <a id="showcaseLiveLink" href="${prop.slug ? prop.slug + '.html' : 'the-dark-blue.html'}" target="_blank" class="btn" style="background:#b58d3d;color:#ffffff;padding:9px 12px;border-radius:8px;text-decoration:none;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(181,141,61,0.3);">
-              <span>✨</span> Live Page ↗
+              Live Page ↗
             </a>
             <a href="index.html" target="_blank" class="btn secondary" style="padding:9px 12px;border-radius:8px;text-decoration:none;font-weight:600;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;">
               <span>👁️</span> Homepage
@@ -179,7 +179,7 @@
           <span class="tab-short">Map</span>
         </button>
         <button onclick="window.switchShowcaseTab('amenities')" class="showcase-nav-btn ${activeTab==='amenities'?'active':''}">
-          <span style="font-size:14px;">✨</span>
+          <span style="font-size:14px;">★</span>
           <span class="tab-full">Amenities &amp; Rules</span>
           <span class="tab-short">Amenities</span>
         </button>
@@ -429,7 +429,7 @@
     return `
       <div class="card">
         <h2 style="font-size:16px;font-weight:700;margin-bottom:14px;color:#0F172A;border-bottom:1px solid #F1F5F9;padding-bottom:10px;">
-          ✨ Amenities Checklist
+          Amenities Checklist
         </h2>
         <div style="font-size:13px;color:#64748B;margin-bottom:16px;">
           Select all amenities included with this property:
