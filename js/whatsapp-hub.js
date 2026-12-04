@@ -3308,9 +3308,8 @@ _The Unique Haven Homes_`;
         else if (nm.includes('arman')) base.arman = ph;
         else if (nm.includes('aniket')) base.aniket = ph;
         else if (nm.includes('sarvan') || nm.includes('shrwan') || nm.includes('shravan') || nm.includes('sharwan')) base.sarvan = ph;
-        else if (nm.includes('kanchan') || nm.includes('kanchaan')) {
-          if (ph !== '9194109911' && ph !== '7355323771') base.kanchan = ph;
-        }
+        // Note: Do NOT match employees named "Kanchan" because Vikalp Khand cleaning staff shares that name;
+        // White House caretaker Kanchan strictly uses 7398004157 / 7307298408.
         else if (nm.includes('firoz')) base.owner_firoz = ph;
         else if (nm.includes('shahanshah') || nm.includes('shahenshah')) base.owner_shahanshah = ph;
       });
