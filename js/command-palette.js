@@ -664,6 +664,7 @@
 
   // ─── 4. Command Palette Modal ───
   window.openCommandPalette = function(initialQuery = '') {
+    if (window.SESSION?.role === 'caretaker') return;
     let el = document.getElementById('cmdPaletteBackdrop');
     if (!el) {
       el = document.createElement('div');
@@ -1356,6 +1357,7 @@
       }
       return;
     }
+    if (window.SESSION?.role === 'caretaker') return;
 
     // 2. Cmd+K / Ctrl+K (Command Palette Spotlight on iPad/Mac/PC)
     const isK = code === 'KeyK' || keyCode === 75 || key === 'k';

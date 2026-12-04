@@ -234,12 +234,12 @@ window.canView = function() {
 };
 
 window.isReadOnly = function() {
-  return ['subowner', 'viewer'].includes(SESSION.role);
+  return ['subowner', 'viewer', 'caretaker'].includes(SESSION.role);
 };
 
 window.canModerate = function() {
   // Booking, ID upload, attendance, WhatsApp
-  return ['developer', 'admin', 'moderator', 'caretaker'].includes(SESSION.role);
+  return ['developer', 'admin', 'moderator'].includes(SESSION.role);
 };
 
 window.canManageUsers = function() {
@@ -1793,13 +1793,12 @@ function renderShell(content, activePage = 'dashboard') {
     if (expHub) expHub.tabs = expHub.tabs.filter(t => t.id !== 'laundry');
   }
 
-  // 🏠 CARETAKER ROLE: Only show Calendar and Bookings tabs
+  // 🏠 CARETAKER ROLE: Strictly Calendar View Only (No create/edit/delete or Bookings tab)
   if (SESSION.role === 'caretaker') {
     const bkHub = UHHS_HUBS.find(h => h.id === 'bookings');
     if (bkHub) {
       bkHub.tabs = [
-        { id: 'calendar', label: '🗓️ Calendar' },
-        { id: 'bookings', label: '📅 Stays' }
+        { id: 'calendar', label: '🗓️ Calendar' }
       ];
     }
   }
@@ -1838,10 +1837,9 @@ function renderShell(content, activePage = 'dashboard') {
       ['help', 'Help & Guide'],
     ];
   } else if (SESSION.role === 'caretaker') {
-    // 🏠 Caretaker: Only Calendar & Bookings for assigned properties
+    // 🏠 Caretaker: Strictly Calendar View ONLY (No booking create/edit/delete or other pages)
     nav = [
       ['calendar', '🗓️ Calendar'],
-      ['bookings', '📅 Bookings / Stays'],
     ];
   } else if (isCheckinMgr || isCheckin) {
     nav = [
@@ -2183,8 +2181,7 @@ function renderShell(content, activePage = 'dashboard') {
             ${(() => {
               if (SESSION.role === 'caretaker') {
                 return `
-                  <a href="javascript:void(0)" onclick="navigate('calendar')" class="${activePage==='calendar'?'active':''}"><i class="ti ti-calendar"></i> 🗓️ Calendar</a>
-                  <a href="javascript:void(0)" onclick="navigate('bookings')" class="${activePage==='bookings'?'active':''}"><i class="ti ti-calendar-check"></i> 📅 Bookings &amp; Stays</a>
+                  <a href="javascript:void(0)" onclick="navigate('calendar')" class="${activePage==='calendar'?'active':''}"><i class="ti ti-calendar"></i> 🗓️ Calendar (View Only)</a>
                 `;
               }
               const topKey = PAGE_TO_SIDEBAR_MAP[activePage] || (activePage === 'reports' ? 'bookings' : activePage);
@@ -2200,12 +2197,14 @@ function renderShell(content, activePage = 'dashboard') {
           </nav>
 
           <div class="topbar-right">
-            <!-- Global Command / Ctrl+K Search Pill (Single Unified Search) -->
-            <button type="button" class="topbar-search-menu-btn" onclick="window.openCommandPalette ? window.openCommandPalette() : (window.openMobileSearch && window.openMobileSearch())" title="Search Menu, Features & Actions (Press Ctrl+K or /)">
-              <span class="search-btn-icon"><i class="ti ti-search"></i></span>
-              <span class="search-btn-text">Search customers, bookings, units...</span>
-              <kbd class="search-btn-kbd">Ctrl+K</kbd>
-            </button>
+            <!-- Global Command / Ctrl+K Search Pill (Hidden for Caretaker view-only role) -->
+            ${SESSION.role !== 'caretaker' ? `
+              <button type="button" class="topbar-search-menu-btn" onclick="window.openCommandPalette ? window.openCommandPalette() : (window.openMobileSearch && window.openMobileSearch())" title="Search Menu, Features & Actions (Press Ctrl+K or /)">
+                <span class="search-btn-icon"><i class="ti ti-search"></i></span>
+                <span class="search-btn-text">Search customers, bookings, units...</span>
+                <kbd class="search-btn-kbd">Ctrl+K</kbd>
+              </button>
+            ` : ''}
 
             <!-- Global Property Switcher -->
             <div class="topbar-property-selector ${window.getGlobalSelectedProperty ? (window.getGlobalSelectedProperty() ? 'has-filter' : '') : ''}" id="topbarPropSelector" title="Switch property view">
@@ -2224,37 +2223,35 @@ function renderShell(content, activePage = 'dashboard') {
               ` : ''}
             </div>
 
-            <!-- 1-Click Caretaker Desk Sheet -->
-            <button type="button" class="topbar-desk-sheet-btn" onclick="typeof window.openCaretakerDeskSheetModal === 'function' ? window.openCaretakerDeskSheetModal() : (window.navigate('daily-report'), setTimeout(() => window.openCaretakerDeskSheetModal?.(), 500))" title="1-Click Caretaker Desk Sheet (A4 Single-Page Print)" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg, #D97706 0%, #B45309 100%);color:#ffffff;border:none;border-radius:10px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(217,119,6,0.3);white-space:nowrap;transition:all 0.15s ease;">
-              <i class="ti ti-printer" style="font-size:15px;"></i>
-              <span class="topbar-desk-sheet-text">Desk Sheet</span>
-            </button>
             ${SESSION.role !== 'caretaker' ? `
+              <!-- 1-Click Caretaker Desk Sheet -->
+              <button type="button" class="topbar-desk-sheet-btn" onclick="typeof window.openCaretakerDeskSheetModal === 'function' ? window.openCaretakerDeskSheetModal() : (window.navigate('daily-report'), setTimeout(() => window.openCaretakerDeskSheetModal?.(), 500))" title="1-Click Caretaker Desk Sheet (A4 Single-Page Print)" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg, #D97706 0%, #B45309 100%);color:#ffffff;border:none;border-radius:10px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(217,119,6,0.3);white-space:nowrap;transition:all 0.15s ease;">
+                <i class="ti ti-printer" style="font-size:15px;"></i>
+                <span class="topbar-desk-sheet-text">Desk Sheet</span>
+              </button>
               <button type="button" class="topbar-wa-panel-btn" onclick="typeof window.openWhatsAppControlPanel === 'function' ? window.openWhatsAppControlPanel() : (window.navigate('whatsapp-hub'), setTimeout(() => window.openWhatsAppControlPanel?.(), 400))" title="WhatsApp Dispatch Panel (Investors, WA Status, 6 PM Vehicle & 7 PM Contacts)" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg, #25D366 0%, #128C7E 100%);color:#ffffff;border:none;border-radius:10px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(37,211,102,0.3);white-space:nowrap;transition:all 0.15s ease;">
                 <i class="ti ti-brand-whatsapp" style="font-size:16px;"></i>
                 <span class="topbar-wa-panel-text">WhatsApp Panel</span>
               </button>
-            ` : ''}
 
-            <!-- Primary Action Button: New Booking -->
-            <button type="button" class="topbar-new-booking-btn" onclick="if(window.renderAddBooking) renderAddBooking();" title="Create New Reservation">
-              <span class="topbar-new-booking-icon"><i class="ti ti-plus"></i></span> <span class="topbar-new-booking-text">New Booking</span>
-            </button>
+              <!-- Primary Action Button: New Booking -->
+              <button type="button" class="topbar-new-booking-btn" onclick="if(window.renderAddBooking) renderAddBooking();" title="Create New Reservation">
+                <span class="topbar-new-booking-icon"><i class="ti ti-plus"></i></span> <span class="topbar-new-booking-text">New Booking</span>
+              </button>
 
-            <!-- Help Center Button (Non-caretaker only) -->
-            ${SESSION.role !== 'caretaker' ? `
+              <!-- Help Center Button (Non-caretaker only) -->
               <button class="topbar-icon-btn" onclick="navigate('help')" title="Help & User Operating Guide (Press ? or F1)" aria-label="Help & Guide">
                 <span><i class="ti ti-help-circle" style="font-size:1.18rem;color:#0284C7;"></i></span>
               </button>
+
+              <!-- Notifications Bell -->
+              <button class="topbar-icon-btn" id="topbarNotifBtn" onclick="window.notifications&&window.notifications.openPanel();" title="Notifications" aria-label="Notifications">
+                <span><i class="ti ti-bell" style="font-size:1.15rem;"></i></span><span class="notif-bell-badge" style="display:none;"></span>
+              </button>
             ` : ''}
 
-            <!-- Notifications Bell -->
-            <button class="topbar-icon-btn" id="topbarNotifBtn" onclick="window.notifications&&window.notifications.openPanel();" title="Notifications" aria-label="Notifications">
-              <span><i class="ti ti-bell" style="font-size:1.15rem;"></i></span><span class="notif-bell-badge" style="display:none;"></span>
-            </button>
-
             <!-- User Avatar Pill (Unified Account & Profile) -->
-            <div class="topbar-avatar-pill" onclick="navigate('menu')" title="Account, Role &amp; Preferences" style="display:inline-flex;align-items:center;gap:8px;padding:4px 10px 4px 6px;background:#F8FAFC;border:1px solid var(--crm-border);border-radius:999px;cursor:pointer;">
+            <div class="topbar-avatar-pill" ${SESSION.role !== 'caretaker' ? `onclick="navigate('menu')"` : ''} title="${SESSION.role === 'caretaker' ? 'Caretaker View-Only Access' : 'Account, Role &amp; Preferences'}" style="display:inline-flex;align-items:center;gap:8px;padding:4px 10px 4px 6px;background:#F8FAFC;border:1px solid var(--crm-border);border-radius:999px;cursor:${SESSION.role === 'caretaker' ? 'default' : 'pointer'};">
               ${(shortName.toLowerCase().includes('praveen') || (SESSION.email || '').toLowerCase().includes('praveen')) ? `
                 <img src="assets/founders/praveen-singh.jpg" alt="Praveen Singh" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid #0284C7;box-shadow:0 1px 4px rgba(2,132,199,0.25);flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'user-avatar-mini\\\' style=\\\'width:28px;height:28px;border-radius:50%;background:var(--crm-primary);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;\\\'>${shortName.charAt(0).toUpperCase()}</div>'" />
               ` : `
@@ -2339,17 +2336,9 @@ function renderShell(content, activePage = 'dashboard') {
 
     if (SESSION.role === 'caretaker') {
       botNavFull.innerHTML = `
-        <button type="button" class="pwa-nav-item ${activePage === 'calendar' ? 'active' : ''}" data-page="calendar" onclick="navigate('calendar')">
+        <button type="button" class="pwa-nav-item active" data-page="calendar" onclick="navigate('calendar')">
           <span class="pwa-nav-icon"><i class="ti ti-calendar"></i></span>
-          <span class="pwa-nav-label">Calendar</span>
-        </button>
-        <button type="button" class="pwa-nav-item ${activePage === 'bookings' ? 'active' : ''}" data-page="bookings" onclick="navigate('bookings')">
-          <span class="pwa-nav-icon"><i class="ti ti-calendar-check"></i></span>
-          <span class="pwa-nav-label">Stays</span>
-        </button>
-        <button type="button" class="pwa-nav-item" onclick="if(window.renderSmartAddBooking) window.renderSmartAddBooking(); else showAddBookingModal();">
-          <span class="pwa-nav-icon" style="background:#E11D48;color:#fff;border-radius:50%;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;margin-top:-6px;box-shadow:0 3px 8px rgba(225,29,72,0.4);"><i class="ti ti-plus" style="font-size:18px;"></i></span>
-          <span class="pwa-nav-label" style="font-weight:700;color:#E11D48;">New Book</span>
+          <span class="pwa-nav-label">Calendar (View Only)</span>
         </button>
         <button type="button" class="pwa-nav-item" onclick="if(confirm('Logout karein?')) logout();">
           <span class="pwa-nav-icon"><i class="ti ti-logout"></i></span>
@@ -2721,11 +2710,11 @@ function navigate(page) {
     }
   }
 
-  // 🔒 CARETAKER ROLE PAGE GUARD — Caretakers can ONLY access Calendar, Bookings & Menu (for Logout)
+  // 🔒 CARETAKER ROLE PAGE GUARD — Caretakers can STRICTLY view Calendar page ONLY
   if (SESSION.role === 'caretaker') {
-    const CARETAKER_ALLOWED = ['calendar', 'bookings', 'smart-bookings', 'menu'];
+    const CARETAKER_ALLOWED = ['calendar'];
     if (!CARETAKER_ALLOWED.includes(page)) {
-      console.warn('[Caretaker Guard] Redirecting restricted page to calendar:', page);
+      console.warn('[Caretaker Guard] Restricting caretaker strictly to calendar view:', page);
       navigate('calendar');
       return;
     }

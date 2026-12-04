@@ -482,10 +482,16 @@ async function renderReports() {
               ${propOptions}
             </select>
 
-            <!-- New Booking Button in HomeyIndia Sky Blue -->
-            <button type="button" class="hh-btn-offline-booking" onclick="if(window.renderAddBooking) renderAddBooking();">
-              <i class="ti ti-plus"></i> <span>Create Booking</span>
-            </button>
+            ${window.SESSION?.role !== 'caretaker' ? `
+              <!-- New Booking Button in HomeyIndia Sky Blue -->
+              <button type="button" class="hh-btn-offline-booking" onclick="if(window.renderAddBooking) renderAddBooking();">
+                <i class="ti ti-plus"></i> <span>Create Booking</span>
+              </button>
+            ` : `
+              <span style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;font-size:11.5px;font-weight:800;">
+                👁️ Calendar View Only
+              </span>
+            `}
           </div>
         </div>
 
@@ -595,11 +601,12 @@ async function renderReports() {
                           const dayNum = dObj.getDate();
                           const monthShort = dObj.toLocaleString('en-IN', { month: 'short' });
 
+                          const isCaretakerRO = window.SESSION?.role === 'caretaker';
                           return `
                             <div class="hh-day-cell ${isWeekend ? 'is-weekend' : ''} ${isToday ? 'is-today' : ''}"
-                                 style="left:${idx * colWidth}px;width:${colWidth}px;"
-                                 onclick="calCreateBooking('${r.room_id}', '${ds}')"
-                                 title="🏢 ${propLabel} (${r.unit_no})&#10;📅 ${dayShort}, ${dayNum} ${monthShort}&#10;💰 ₹${Number(rent).toLocaleString('en-IN')}/night (Available — Click to book)">
+                                 style="left:${idx * colWidth}px;width:${colWidth}px;${isCaretakerRO ? 'cursor:default;' : ''}"
+                                 ${isCaretakerRO ? '' : `onclick="calCreateBooking('${r.room_id}', '${ds}')"`}
+                                 title="🏢 ${propLabel} (${r.unit_no})&#10;📅 ${dayShort}, ${dayNum} ${monthShort}&#10;💰 ₹${Number(rent).toLocaleString('en-IN')}/night (${isCaretakerRO ? 'Available' : 'Available — Click to book'})">
                               <span class="hh-day-rate-hint">₹${(rent/1000).toFixed(1)}k</span>
                             </div>
                           `;
@@ -976,8 +983,9 @@ async function renderReports() {
         prevGuestName = '';
         prevBookingId = '';
         const rate = r.rent_per_night || 0;
+        const isCaretakerRO = window.SESSION?.role === 'caretaker';
         cellsHtml += `
-          <div class="cal-day empty ${isToday ? 'today' : ''} ${isPast ? 'past' : ''}" onclick="calCreateBooking('${r.room_id}','${ds}')" title="Free — Click to book">
+          <div class="cal-day empty ${isToday ? 'today' : ''} ${isPast ? 'past' : ''}" ${isCaretakerRO ? '' : `onclick="calCreateBooking('${r.room_id}','${ds}')"`} style="${isCaretakerRO ? 'cursor:default;' : ''}" title="${isCaretakerRO ? 'Available' : 'Free — Click to book'}">
             <div class="cal-day-top-bar">
               <span class="cal-date-num">${d}</span>
             </div>
@@ -1518,12 +1526,14 @@ async function showMultiBookingList(bookings, roomId, dateStr) {
 
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn-sm" style="background:#0F172A;color:#fff;flex:1;" onclick="this.closest('.modal-overlay').remove(); openBookingDetails('${b.booking_id}');">📋 Details</button>
-          <button class="btn-sm" onclick="this.closest('.modal-overlay').remove(); if(window.editBooking) editBooking('${b.booking_id}');" style="flex:1;">✏️ Edit</button>
-          <button class="btn-sm secondary" onclick="this.closest('.modal-overlay').remove(); if(window.openAddPaymentModal) openAddPaymentModal('${b.booking_id}'); else if(window.showPaymentModal) showPaymentModal('${b.booking_id}');" style="flex:1;">💰 Pay</button>
-          <button class="btn-sm" style="background:#0284C7;color:#fff;flex:1;" onclick="this.closest('.modal-overlay').remove(); if(window.showSecurityDepositModal) showSecurityDepositModal('${b.booking_id}');" title="Manage Security Deposit">🛡️ Deposit</button>
-          <button class="btn-sm" style="background:#7C3AED;color:#fff;flex:1;" onclick="this.closest('.modal-overlay').remove(); openExtractBookingModal('${b.booking_id}', '${dateStr}');">✂️ Shift</button>
-          <button class="btn-sm" style="background:#25D366;color:#fff;flex:1;" onclick="calOpenWhatsApp('${b.booking_id}', this);">📱 WA</button>
-          ${window.SESSION?.role !== 'caretaker' ? `<button class="btn-sm danger" onclick="calDeleteBooking('${b.booking_id}', '${(b.guest_name || 'Booking').replace(/'/g, "\\'")}', '${b.room_id}');" style="background:#DC2626;color:#fff;flex:1;">🗑️ Del</button>` : ''}
+          ${window.SESSION?.role !== 'caretaker' ? `
+            <button class="btn-sm" onclick="this.closest('.modal-overlay').remove(); if(window.editBooking) editBooking('${b.booking_id}');" style="flex:1;">✏️ Edit</button>
+            <button class="btn-sm secondary" onclick="this.closest('.modal-overlay').remove(); if(window.openAddPaymentModal) openAddPaymentModal('${b.booking_id}'); else if(window.showPaymentModal) showPaymentModal('${b.booking_id}');" style="flex:1;">💰 Pay</button>
+            <button class="btn-sm" style="background:#0284C7;color:#fff;flex:1;" onclick="this.closest('.modal-overlay').remove(); if(window.showSecurityDepositModal) showSecurityDepositModal('${b.booking_id}');" title="Manage Security Deposit">🛡️ Deposit</button>
+            <button class="btn-sm" style="background:#7C3AED;color:#fff;flex:1;" onclick="this.closest('.modal-overlay').remove(); openExtractBookingModal('${b.booking_id}', '${dateStr}');">✂️ Shift</button>
+            <button class="btn-sm" style="background:#25D366;color:#fff;flex:1;" onclick="calOpenWhatsApp('${b.booking_id}', this);">📱 WA</button>
+            <button class="btn-sm danger" onclick="calDeleteBooking('${b.booking_id}', '${(b.guest_name || 'Booking').replace(/'/g, "\\'")}', '${b.room_id}');" style="background:#DC2626;color:#fff;flex:1;">🗑️ Del</button>
+          ` : ''}
         </div>
       </div>
     `;
@@ -1771,7 +1781,7 @@ window.openBookingDetails = async function(bId) {
               ${sec.deductedAmount > 0 ? `<span style="color:#DC2626;margin-left:4px;font-weight:700;">(Deducted: ₹${sec.deductedAmount.toLocaleString('en-IN')})</span>` : ''}
               ${sec.refundAmount > 0 ? `<span style="color:#2563EB;margin-left:4px;">(Refunded: ₹${sec.refundAmount.toLocaleString('en-IN')})</span>` : ''}
             </div>
-            <button onclick="this.closest('.modal-overlay').remove(); if(window.showSecurityDepositModal) showSecurityDepositModal('${b.booking_id}');" style="padding:4px 8px;font-size:11px;font-weight:700;background:#059669;color:#fff;border:none;border-radius:5px;cursor:pointer;">Manage / Refund</button>
+            ${window.SESSION?.role !== 'caretaker' ? `<button onclick="this.closest('.modal-overlay').remove(); if(window.showSecurityDepositModal) showSecurityDepositModal('${b.booking_id}');" style="padding:4px 8px;font-size:11px;font-weight:700;background:#059669;color:#fff;border:none;border-radius:5px;cursor:pointer;">Manage / Refund</button>` : ''}
           </div>
         ` : ''}
         ${b.has_vehicle ? `<div style="margin-top:2px;font-size:12px;color:var(--muted);">🚗 Vehicle: ${(b.vehicle_name || '') + ' ' + (b.vehicle_number || '')}</div>` : ''}
@@ -1788,7 +1798,7 @@ window.openBookingDetails = async function(bId) {
       ` : ''}
 
       <!-- DIRECT WEBSITE PENDING APPROVAL BAR -->
-      ${b.verification_status === 'pending' ? `
+      ${b.verification_status === 'pending' && window.SESSION?.role !== 'caretaker' ? `
         <div style="background:#FFFBEB;border:2px solid #F59E0B;border-radius:10px;padding:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div>
             <div style="font-weight:800;font-size:13px;color:#92400E;">🟡 Pending Host Approval</div>
@@ -1801,6 +1811,11 @@ window.openBookingDetails = async function(bId) {
         </div>
       ` : ''}
 
+      ${window.SESSION?.role === 'caretaker' ? `
+        <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:11px 14px;text-align:center;color:#475569;font-size:12px;font-weight:700;">
+          👁️ Read-Only Calendar View (Caretaker Access) — Create, Edit &amp; Delete disabled
+        </div>
+      ` : `
       <!-- FULL ACTION BUTTONS (SAME AS BOOKINGS PAGE) -->
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         ${isBlocked ? `
@@ -1827,12 +1842,11 @@ window.openBookingDetails = async function(bId) {
             📱 WhatsApp
           </button>
         `}
-        ${window.SESSION?.role !== 'caretaker' ? `
           <button onclick="calDeleteBooking('${b.booking_id}', '${(b.guest_name||'Booking').replace(/'/g, "\\'")}', '${b.room_id}');" style="padding:10px;background:#DC2626;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;grid-column:span 2;margin-top:2px;">
             🗑️ Delete Booking / Block
           </button>
-        ` : ''}
       </div>
+      `}
 
     </div>
   `;
@@ -1845,6 +1859,10 @@ window.openBookingDetails = async function(bId) {
 // room + dates pre-filled so the new booking_id is never BLK_
 // ═══════════════════════════════════════════════════════════
 window.calConvertBlockToBooking = async function(blkId, roomId, checkIn, checkOut, btn) {
+  if (window.SESSION?.role === 'caretaker') {
+    if (window.fsn) fsn.error('View Only', 'Caretakers booking create/convert nahi kar sakte.');
+    return;
+  }
   // Close any modal or drawer immediately
   const overlay = btn?.closest('.modal-overlay');
   if (overlay) overlay.remove();
@@ -1924,6 +1942,10 @@ window.calTriggerManualSync = async function(btn) {
 // ✂️ SHIFT / EXTRACT DATES MODAL (WITH PAYMENT PROTECTION)
 // ═══════════════════════════════════════════════════════════
 window.openExtractBookingModal = async function(bookingId, defaultDate) {
+  if (window.SESSION?.role === 'caretaker') {
+    if (window.fsn) fsn.error('View Only', 'Caretakers booking shift/edit nahi kar sakte.');
+    return;
+  }
   const { data: b, error } = await sb.from('guest_register')
     .select('*, rooms(*)')
     .eq('booking_id', bookingId)
@@ -2377,6 +2399,10 @@ window.openExtractBookingModal = async function(bookingId, defaultDate) {
 // DATE ACTIONS (FREE DATE CLICK)
 // ═══════════════════════════════════════════════════════════
 window.calCreateBooking = function(roomId, dateStr) {
+  if (window.SESSION?.role === 'caretaker') {
+    if (window.fsn) fsn.info('View Only', 'Caretaker access me sirf Calendar view allowed hai.');
+    return;
+  }
   const allR = window._allRoomsCache || [];
   const room = allR.find(r => r.room_id === roomId) || { room_id: roomId };
   const nextDay = typeof dateAdd === 'function' ? dateAdd(dateStr, 1) : dateStr;
@@ -2409,6 +2435,10 @@ window.calCreateBooking = function(roomId, dateStr) {
 };
 
 window.openQuickBlockModal = function(roomId, cin, cout) {
+  if (window.SESSION?.role === 'caretaker') {
+    if (window.fsn) fsn.error('View Only', 'Caretakers dates block nahi kar sakte.');
+    return;
+  }
   const modal = document.createElement('div');
   modal.className = 'modal-overlay';
   modal.onclick = e => { if (e.target === modal) modal.remove(); };
@@ -2442,6 +2472,7 @@ window.openQuickBlockModal = function(roomId, cin, cout) {
 };
 
 window.saveQuickBlock = async function(roomId) {
+  if (window.SESSION?.role === 'caretaker') return;
   const cin = document.getElementById('blockCin').value;
   const cout = document.getElementById('blockCout').value;
   const notes = document.getElementById('blockNotes').value.trim();

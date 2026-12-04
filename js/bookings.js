@@ -3069,6 +3069,10 @@ window.clearRebookData = function() {
 // ═══════════════════════════════════════════════════════════
 
 window.duplicateBooking = async function(bookingId) {
+  if (window.SESSION?.role === 'caretaker') {
+    if (window.fsn) fsn.error('View Only', 'Caretakers booking duplicate/create nahi kar sakte.');
+    return;
+  }
   const { data: b } = await sb.from('guest_register').select('*').eq('booking_id', bookingId).single();
   if (!b) { fsn.error('Error', 'Booking not found'); return; }
   
@@ -3132,6 +3136,11 @@ window.duplicateBooking = async function(bookingId) {
 
 async function renderAddBooking(prefillOpts) {
   window.renderAddBooking = renderAddBooking;
+  if (window.SESSION?.role === 'caretaker') {
+    if (window.fsn) fsn.error('View Only', 'Caretakers booking create nahi kar sakte — sirf Calendar view allowed hai.');
+    else alert('Read-Only Access: Caretakers booking create nahi kar sakte.');
+    return;
+  }
   if (prefillOpts && typeof prefillOpts === 'object') {
     const pIn = prefillOpts.check_in || prefillOpts.checkIn || window._bookingPrefill?.checkIn;
     const pOut = prefillOpts.check_out || prefillOpts.checkOut || (pIn && typeof dateAdd === 'function' ? dateAdd(pIn, 1) : window._bookingPrefill?.checkOut);
@@ -4978,6 +4987,11 @@ window.saveCheckoutWithRating = async function(bkId, roomId, today, nowTime, nig
 
 // ============ EDIT BOOKING ============
 async function editBooking(bkId) {
+  if (window.SESSION?.role === 'caretaker') {
+    if (window.fsn) fsn.error('View Only', 'Caretakers booking edit nahi kar sakte — sirf Calendar view allowed hai.');
+    else alert('Read-Only Access: Caretakers booking edit nahi kar sakte.');
+    return;
+  }
   document.getElementById('guest360ModalOverlay')?.remove();
   if (typeof window.closeBookingDrawer === 'function') {
     window.closeBookingDrawer();
@@ -6403,6 +6417,10 @@ window.initEditSecDropdowns = function(sec) {
 };
 
 function showPaymentModal(bkId) {
+  if (window.SESSION?.role === 'caretaker') {
+    if (window.fsn) fsn.error('View Only', 'Caretakers payment add/edit nahi kar sakte.');
+    return;
+  }
   // Build previous due warning for this guest
   const allBks = window._allBookings || [];
   const pm = window._bkPaidMap || {};
@@ -9415,6 +9433,10 @@ window.onEditSecStatusChange = function() {
 
 // Main Security Deposit Modal (Quick Action)
 window.showSecurityDepositModal = async function(bkId) {
+  if (window.SESSION?.role === 'caretaker') {
+    if (window.fsn) fsn.error('View Only', 'Caretakers security deposit modify nahi kar sakte.');
+    return;
+  }
   let b = (window._allBookings || []).find(x => x.booking_id === bkId);
   if (!b) {
     const { data } = await sb.from('guest_register').select('*, rooms(*)').eq('booking_id', bkId).single();
