@@ -2946,6 +2946,143 @@ _The Unique Haven Homes_`;
     window.open(url, '_blank');
   };
 
+  window.openWhatsAppControlPanel = async function() {
+    document.getElementById('waControlPanelModal')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'waControlPanelModal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99990;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;';
+    overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+
+    overlay.innerHTML = `
+      <div style="background:#fff;width:100%;max-width:740px;max-height:92vh;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.32);" onclick="event.stopPropagation()">
+        <div style="padding:14px 18px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div style="min-width:0;">
+            <div style="font-size:16px;font-weight:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>💬 WhatsApp Control Panel</span>
+              <span id="waPanelGwBadge" style="font-size:10.5px;background:rgba(255,255,255,0.14);color:#E2E8F0;padding:2px 9px;border-radius:999px;font-weight:700;">Checking Gateway...</span>
+            </div>
+            <div style="font-size:11.5px;color:#94A3B8;margin-top:2px;">Sabhi WhatsApp updates ek clean panel me · Desktop &amp; Mobile ready</div>
+          </div>
+          <button type="button" onclick="document.getElementById('waControlPanelModal')?.remove()" style="background:rgba(255,255,255,0.14);color:#fff;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
+        </div>
+
+        <div style="padding:14px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;background:#F8FAFC;">
+          <!-- Active Rule Strip -->
+          <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:11.5px;color:#1E3A8A;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <span>🛎️ <b>New Booking:</b> Sirf 📒Booking Data Group (Guest Welcome OFF)</span>
+            <span>⏰ <b>Auto Schedule:</b> 6 PM Vehicle · 7 PM Contacts</span>
+          </div>
+
+          <!-- 4 Clean Action Cards -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
+            <!-- Card 1: Send to Investors -->
+            <div style="background:#fff;border:1.5px solid #C7D2FE;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(79,70,229,0.06);display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:14px;font-weight:900;color:#1E1B4B;">📤 Send to Investors</span>
+                  <span style="font-size:10px;background:#EEF2FF;color:#4338CA;padding:2px 8px;border-radius:999px;font-weight:800;">7 PM / Manual</span>
+                </div>
+                <div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.45;">
+                  Sabhi 20 properties (Booked + Khali) update bhejein. Dobara send karne par sirf <b>Pehle Khali → Ab Booked</b> groups me jayega.
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" onclick="document.getElementById('waControlPanelModal')?.remove(); window.openInvestorPreviewModal?.();" style="flex:1 1 120px;background:#4F46E5;color:#fff;border:none;border-radius:9px;padding:9px 10px;font-size:12px;font-weight:800;cursor:pointer;">
+                  👁️ Review &amp; Send
+                </button>
+                <button type="button" onclick="window.sendToInvestorsOneClick?.()" style="flex:1 1 120px;background:#16A34A;color:#fff;border:none;border-radius:9px;padding:9px 10px;font-size:12px;font-weight:800;cursor:pointer;">
+                  ⚡ 1-Click Send
+                </button>
+              </div>
+            </div>
+
+            <!-- Card 2: WA Room Status -->
+            <div style="background:#fff;border:1.5px solid #A7F3D0;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(16,185,129,0.06);display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:14px;font-weight:900;color:#064E3B;">📋 WA Booking Data Status</span>
+                  <span style="font-size:10px;background:#ECFDF5;color:#047857;padding:2px 8px;border-radius:999px;font-weight:800;">Room Summary</span>
+                </div>
+                <div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.45;">
+                  Daily room occupancy (Blossom / All Properties) dekhein aur 📒Booking Data WhatsApp group me share karein.
+                </div>
+              </div>
+              <button type="button" onclick="document.getElementById('waControlPanelModal')?.remove(); typeof window.openBlossomSkylineDailyStatusModal === 'function' ? window.openBlossomSkylineDailyStatusModal() : (window.navigate('daily-report'), setTimeout(() => window.openBlossomSkylineDailyStatusModal?.(), 500));" style="width:100%;background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;border:none;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;">
+                📋 Open WA Status Sheet
+              </button>
+            </div>
+
+            <!-- Card 3: 6 PM Guest Vehicle Collection -->
+            <div style="background:#fff;border:1.5px solid #BAE6FD;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(2,132,199,0.06);display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:14px;font-weight:900;color:#0C4A6E;">🚗 6 PM Vehicle Collection</span>
+                  <span style="font-size:10px;background:#E0F2FE;color:#0369A1;padding:2px 8px;border-radius:999px;font-weight:800;">Auto 6:00 PM</span>
+                </div>
+                <div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.45;">
+                  Active guests se unki sabhi cars/vehicles ka Model aur Registration Number mangwayein proper parking arrangement ke liye.
+                </div>
+              </div>
+              <button type="button" onclick="window.triggerManual6PmVehicle?.()" style="width:100%;background:#0284C7;color:#fff;border:none;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;">
+                🚗 Preview &amp; Send Vehicle Msg
+              </button>
+            </div>
+
+            <!-- Card 4: 7 PM Caretaker & Owners -->
+            <div style="background:#fff;border:1.5px solid #DDD6FE;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(124,58,237,0.06);display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:14px;font-weight:900;color:#4C1D95;">🛡️ 7 PM Caretaker &amp; Owners</span>
+                  <span style="font-size:10px;background:#F5F3FF;color:#6D28D9;padding:2px 8px;border-radius:999px;font-weight:800;">Auto 7:00 PM</span>
+                </div>
+                <div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.45;">
+                  Har guest ko unke cluster (Vikalp/Vishesh/Madhavkunj/Whitehouse) ke Caretaker + Firoz &amp; Shahanshah ke numbers bhejein.
+                </div>
+              </div>
+              <button type="button" onclick="window.triggerManual7PmGuestDetails?.()" style="width:100%;background:#7C3AED;color:#fff;border:none;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;">
+                🛡️ Preview &amp; Send Contacts
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div style="padding:10px 16px;background:#fff;border-top:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <button type="button" onclick="window.syncCaretakerPhonesFromTable?.(true)" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:8px;padding:7px 12px;font-size:11.5px;font-weight:700;cursor:pointer;">
+            🔄 Sync CRM Phones
+          </button>
+          <button type="button" onclick="document.getElementById('waControlPanelModal')?.remove(); window.navigate?.('whatsapp-hub');" style="background:#0F172A;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:11.5px;font-weight:800;cursor:pointer;">
+            ⚙️ Full WhatsApp Hub &amp; Logs →
+          </button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    try {
+      const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+      const st = await fetch(gwUrl + '/status').then(r => r.json());
+      const badge = document.getElementById('waPanelGwBadge');
+      if (badge) {
+        if (st.connected) {
+          badge.style.background = '#16A34A';
+          badge.style.color = '#fff';
+          badge.textContent = '🟢 Gateway Connected';
+        } else {
+          badge.style.background = '#DC2626';
+          badge.style.color = '#fff';
+          badge.textContent = '🔴 WhatsApp Disconnected';
+        }
+      }
+    } catch (e) {
+      const badge = document.getElementById('waPanelGwBadge');
+      if (badge) {
+        badge.style.background = '#B45309';
+        badge.style.color = '#fff';
+        badge.textContent = '⚠️ Local Gateway Offline';
+      }
+    }
+  };
+
   window.sendToInvestorsOneClick = async function(targetDate = null) {
     await loadConfig();
     const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');

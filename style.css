@@ -1381,13 +1381,19 @@ body,
     display: none !important;
   }
 
-  .topbar-investor-send-btn {
-    padding: 6px 9px !important;
-    font-size: 11px !important;
+  .topbar-desk-sheet-btn,
+  .topbar-wa-panel-btn {
+    padding: 0 !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    border-radius: 50% !important;
+    justify-content: center !important;
     flex-shrink: 0 !important;
   }
 
-  .topbar-investor-send-btn .topbar-investor-send-text {
+  .topbar-desk-sheet-btn .topbar-desk-sheet-text,
+  .topbar-wa-panel-btn .topbar-wa-panel-text {
     display: none !important;
   }
 

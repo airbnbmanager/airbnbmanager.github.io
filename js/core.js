@@ -2224,19 +2224,15 @@ function renderShell(content, activePage = 'dashboard') {
               ` : ''}
             </div>
 
-            <!-- 1-Click WhatsApp Status & Caretaker Desk Sheet -->
+            <!-- 1-Click Caretaker Desk Sheet -->
             <button type="button" class="topbar-desk-sheet-btn" onclick="typeof window.openCaretakerDeskSheetModal === 'function' ? window.openCaretakerDeskSheetModal() : (window.navigate('daily-report'), setTimeout(() => window.openCaretakerDeskSheetModal?.(), 500))" title="1-Click Caretaker Desk Sheet (A4 Single-Page Print)" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg, #D97706 0%, #B45309 100%);color:#ffffff;border:none;border-radius:10px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(217,119,6,0.3);white-space:nowrap;transition:all 0.15s ease;">
               <i class="ti ti-printer" style="font-size:15px;"></i>
-              <span class="topbar-desk-sheet-text">🖨️ Desk Sheet</span>
+              <span class="topbar-desk-sheet-text">Desk Sheet</span>
             </button>
             ${SESSION.role !== 'caretaker' ? `
-              <button type="button" class="topbar-investor-send-btn" onclick="typeof window.openInvestorPreviewModal === 'function' ? window.openInvestorPreviewModal() : (window.navigate('whatsapp-hub'), setTimeout(() => window.openInvestorPreviewModal?.(), 600))" title="Send Daily Updates to Investors (Booked + Khali, Skips Already Sent)" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg, #4F46E5 0%, #4338CA 100%);color:#ffffff;border:none;border-radius:10px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(79,70,229,0.3);white-space:nowrap;transition:all 0.15s ease;">
-                <i class="ti ti-send" style="font-size:14px;"></i>
-                <span class="topbar-investor-send-text">📤 Send to Investors</span>
-              </button>
-              <button type="button" class="topbar-wa-status-btn" onclick="typeof window.openBlossomSkylineDailyStatusModal === 'function' ? window.openBlossomSkylineDailyStatusModal() : (window.navigate('daily-report'), setTimeout(() => window.openBlossomSkylineDailyStatusModal?.(), 500))" title="1-Click WhatsApp Booking Data Status (Flats 101–501)" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg, #25D366 0%, #128C7E 100%);color:#ffffff;border:none;border-radius:10px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(37,211,102,0.3);white-space:nowrap;transition:all 0.15s ease;">
-                <i class="ti ti-brand-whatsapp" style="font-size:15px;"></i>
-                <span class="topbar-wa-status-text">📋 WA Status</span>
+              <button type="button" class="topbar-wa-panel-btn" onclick="typeof window.openWhatsAppControlPanel === 'function' ? window.openWhatsAppControlPanel() : (window.navigate('whatsapp-hub'), setTimeout(() => window.openWhatsAppControlPanel?.(), 400))" title="WhatsApp Dispatch Panel (Investors, WA Status, 6 PM Vehicle & 7 PM Contacts)" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg, #25D366 0%, #128C7E 100%);color:#ffffff;border:none;border-radius:10px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(37,211,102,0.3);white-space:nowrap;transition:all 0.15s ease;">
+                <i class="ti ti-brand-whatsapp" style="font-size:16px;"></i>
+                <span class="topbar-wa-panel-text">WhatsApp Panel</span>
               </button>
             ` : ''}
 
