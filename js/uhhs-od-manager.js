@@ -12,9 +12,27 @@ const UHHS_PAYMENT_SOURCES = {
 // =========================================================================
 // 🏦 MULTI-CYCLE OD ACCOUNTS: 1-DEC-2026 NEW ACCOUNT & OPENING BALANCE ENGINE
 // =========================================================================
+const DEFAULT_DEC_OD_OPENING_BALANCE = 11217;
+const DEFAULT_DEC_COMPANY_OPENING_BALANCE = 0;
+const OD_DEC_LOCAL_KEY = 'tuhh_od_dec_config_v2';
+
 window._tuhhOdCycle = window._tuhhOdCycle || (new Date() >= new Date('2026-12-01') ? 'dec2026' : 'sep2026');
-window._tuhhDecOpeningBalance = window._tuhhDecOpeningBalance || 0;
-window._tuhhDecOpeningNote = window._tuhhDecOpeningNote || 'Opening balance as of 1 Dec 2026';
+(function initLocalDecOpeningDefaults() {
+    let saved = null;
+    try {
+        const raw = localStorage.getItem(OD_DEC_LOCAL_KEY);
+        if (raw) saved = JSON.parse(raw);
+    } catch (e) {}
+    window._tuhhDecOpeningBalance = (saved && typeof saved.openingBalance === 'number')
+        ? saved.openingBalance
+        : DEFAULT_DEC_OD_OPENING_BALANCE;
+    window._tuhhCompanyDecOpeningBalance = (saved && typeof saved.companyOpeningBalance === 'number')
+        ? saved.companyOpeningBalance
+        : DEFAULT_DEC_COMPANY_OPENING_BALANCE;
+    window._tuhhDecOpeningNote = (saved && saved.openingNote)
+        ? saved.openingNote
+        : 'Opening balance as of 1 Dec 2026';
+})();
 
 async function loadOdDecConfig(client) {
     try {
@@ -29,9 +47,38 @@ async function loadOdDecConfig(client) {
             const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
             if (parsed && typeof parsed.openingBalance === 'number') {
                 window._tuhhDecOpeningBalance = parsed.openingBalance;
+                window._tuhhCompanyDecOpeningBalance = (typeof parsed.companyOpeningBalance === 'number')
+                    ? parsed.companyOpeningBalance
+                    : DEFAULT_DEC_COMPANY_OPENING_BALANCE;
                 window._tuhhDecOpeningNote = parsed.openingNote || 'Opening balance as of 1 Dec 2026';
+                try {
+                    localStorage.setItem(OD_DEC_LOCAL_KEY, JSON.stringify({
+                        openingDate: '2026-12-01',
+                        openingBalance: window._tuhhDecOpeningBalance,
+                        companyOpeningBalance: window._tuhhCompanyDecOpeningBalance,
+                        openingNote: window._tuhhDecOpeningNote
+                    }));
+                } catch (e) {}
             }
+        } else if (!error && !data) {
+            // Seed default Cycle 2 (1-Dec-2026) Opening Balances: TUHH-OD ₹11,217 & Company ₹0
+            window._tuhhDecOpeningBalance = DEFAULT_DEC_OD_OPENING_BALANCE;
+            window._tuhhCompanyDecOpeningBalance = DEFAULT_DEC_COMPANY_OPENING_BALANCE;
+            window._tuhhDecOpeningNote = 'Opening balance as of 1 Dec 2026';
+            const seedPayload = {
+                openingDate: '2026-12-01',
+                openingBalance: DEFAULT_DEC_OD_OPENING_BALANCE,
+                companyOpeningBalance: DEFAULT_DEC_COMPANY_OPENING_BALANCE,
+                openingNote: window._tuhhDecOpeningNote,
+                updated_at: new Date().toISOString()
+            };
+            try { localStorage.setItem(OD_DEC_LOCAL_KEY, JSON.stringify(seedPayload)); } catch (e) {}
+            sbClient.from('app_settings').upsert({
+                key: 'tuhh_od_dec_config',
+                value: JSON.stringify(seedPayload)
+            }, { onConflict: 'key' }).then().catch(() => {});
         }
+        window._tuhhOdDecConfigLoaded = true;
     } catch (e) {
         console.warn('loadOdDecConfig error:', e);
     }
@@ -41,7 +88,8 @@ window.openOdDecOpeningBalanceModal = function() {
     const old = document.getElementById('odDecOpeningModalOverlay');
     if (old) old.remove();
 
-    const curBal = Number(window._tuhhDecOpeningBalance || 0);
+    const curBal = Number(window._tuhhDecOpeningBalance ?? DEFAULT_DEC_OD_OPENING_BALANCE);
+    const curCompBal = Number(window._tuhhCompanyDecOpeningBalance ?? DEFAULT_DEC_COMPANY_OPENING_BALANCE);
     const curNote = window._tuhhDecOpeningNote || 'Opening balance as of 1 Dec 2026';
 
     const modal = document.createElement('div');
@@ -54,13 +102,13 @@ window.openOdDecOpeningBalanceModal = function() {
         <div class="modal-box" style="background:#fff;border-radius:16px;padding:24px;max-width:500px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,0.3);box-sizing:border-box;border:1px solid #e2e8f0;" onclick="event.stopPropagation()">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid #e2e8f0;padding-bottom:12px;">
                 <h3 style="margin:0;font-size:18px;color:#0F172A;font-weight:800;display:flex;align-items:center;gap:8px;">
-                    <span>🏦</span> 1-Dec-2026 OD Account Opening
+                    <span>🏦</span> 1-Dec-2026 Opening Balances
                 </h3>
                 <button type="button" onclick="this.closest('.modal-overlay').remove()" style="background:#f1f5f9;border:none;border-radius:50%;width:32px;height:32px;font-size:18px;cursor:pointer;color:#64748b;display:flex;align-items:center;justify-content:center;font-weight:700;">✕</button>
             </div>
 
             <div style="background:#EFF6FF;border:1px solid #BFDBFE;padding:12px;border-radius:10px;font-size:12.5px;color:#1E40AF;margin-bottom:16px;line-height:1.45;">
-                <strong>New OD Account Cycle:</strong> Effective from <strong>1 December 2026</strong>. You can enter or update the opening balance below (0, positive credit in-hand, or negative overdraft debt) at any time.
+                <strong>Cycle 2 Accounts:</strong> Effective from <strong>1 December 2026</strong>. Standard settings: TUHH-OD <strong>₹11,217</strong> and Company <strong>₹0</strong>.
             </div>
 
             <div style="margin-bottom:14px;">
@@ -69,16 +117,18 @@ window.openOdDecOpeningBalanceModal = function() {
             </div>
 
             <div style="margin-bottom:14px;">
-                <label style="font-weight:700;font-size:13px;display:block;margin-bottom:5px;color:#334155;">Opening Balance Amount (₹) *</label>
-                <input id="odDecBalInput" type="number" step="any" value="${curBal}" placeholder="0 (e.g. 0, 50000, -1869)" style="width:100%;padding:10px 12px;border:1.5px solid #0284C7;border-radius:8px;font-size:16px;box-sizing:border-box;font-weight:800;" />
-                <div style="font-size:11.5px;color:#64748B;margin-top:4px;">
-                    Enter <code>0</code> for fresh zero balance, positive (e.g. <code>50000</code>) for funds in hand, or negative (e.g. <code>-5000</code>) if starting in OD deficit.
-                </div>
+                <label style="font-weight:700;font-size:13px;display:block;margin-bottom:5px;color:#0284C7;">🏦 TUHH-OD Opening Balance (₹) *</label>
+                <input id="odDecBalInput" type="number" step="any" value="${curBal}" placeholder="11217" style="width:100%;padding:10px 12px;border:1.5px solid #0284C7;border-radius:8px;font-size:16px;box-sizing:border-box;font-weight:800;" />
+            </div>
+
+            <div style="margin-bottom:14px;">
+                <label style="font-weight:700;font-size:13px;display:block;margin-bottom:5px;color:#EA580C;">🏢 Company Opening Balance (₹) *</label>
+                <input id="companyDecBalInput" type="number" step="any" value="${curCompBal}" placeholder="0" style="width:100%;padding:10px 12px;border:1.5px solid #EA580C;border-radius:8px;font-size:16px;box-sizing:border-box;font-weight:800;" />
             </div>
 
             <div style="margin-bottom:18px;">
                 <label style="font-weight:700;font-size:13px;display:block;margin-bottom:5px;color:#334155;">Opening Note / Settlement Details</label>
-                <input id="odDecNoteInput" type="text" value="${curNote}" placeholder="e.g. Starting balance from Nov settlement / Firoz deposit" style="width:100%;padding:10px 12px;border:1.5px solid #CBD5E1;border-radius:8px;font-size:13px;box-sizing:border-box;" />
+                <input id="odDecNoteInput" type="text" value="${curNote}" placeholder="e.g. Opening balance as of 1 Dec 2026" style="width:100%;padding:10px 12px;border:1.5px solid #CBD5E1;border-radius:8px;font-size:13px;box-sizing:border-box;" />
             </div>
 
             <div style="display:flex;justify-content:flex-end;gap:10px;">
@@ -93,20 +143,25 @@ window.openOdDecOpeningBalanceModal = function() {
 
 window.saveOdDecOpeningBalance = async function() {
     const balVal = parseFloat(document.getElementById('odDecBalInput')?.value || 0);
+    const compBalVal = parseFloat(document.getElementById('companyDecBalInput')?.value || 0);
     const noteVal = (document.getElementById('odDecNoteInput')?.value || '').trim() || 'Opening balance as of 1 Dec 2026';
     const client = window.sb || window.supabase;
 
-    window._tuhhDecOpeningBalance = isNaN(balVal) ? 0 : balVal;
+    window._tuhhDecOpeningBalance = isNaN(balVal) ? DEFAULT_DEC_OD_OPENING_BALANCE : balVal;
+    window._tuhhCompanyDecOpeningBalance = isNaN(compBalVal) ? 0 : compBalVal;
     window._tuhhDecOpeningNote = noteVal;
+
+    const configPayload = {
+        openingDate: '2026-12-01',
+        openingBalance: window._tuhhDecOpeningBalance,
+        companyOpeningBalance: window._tuhhCompanyDecOpeningBalance,
+        openingNote: window._tuhhDecOpeningNote,
+        updated_at: new Date().toISOString()
+    };
+    try { localStorage.setItem(OD_DEC_LOCAL_KEY, JSON.stringify(configPayload)); } catch (e) {}
 
     if (client) {
         try {
-            const configPayload = {
-                openingDate: '2026-12-01',
-                openingBalance: window._tuhhDecOpeningBalance,
-                openingNote: window._tuhhDecOpeningNote,
-                updated_at: new Date().toISOString()
-            };
             await client.from('app_settings').upsert({
                 key: 'tuhh_od_dec_config',
                 value: JSON.stringify(configPayload)
@@ -118,14 +173,17 @@ window.saveOdDecOpeningBalance = async function() {
 
     document.getElementById('odDecOpeningModalOverlay')?.remove();
     if (window.fsn?.success) {
-        fsn.success('Saved', '✅ 1-Dec Opening Balance saved successfully!');
+        fsn.success('Saved', `✅ Saved 1-Dec Opening: TUHH-OD ₹${window._tuhhDecOpeningBalance.toLocaleString('en-IN')} · Company ₹${window._tuhhCompanyDecOpeningBalance.toLocaleString('en-IN')}`);
     } else {
         alert('✅ 1-Dec Opening Balance saved successfully!');
     }
 
     // Refresh live calculations
     if (window.UHHSODManager && window.UHHSODManager.calculateBalance) {
-        window.UHHSODManager.calculateBalance(client);
+        await window.UHHSODManager.calculateBalance(client);
+    }
+    if (window.UHHSODManager && window.UHHSODManager.calculateCompanyBalance) {
+        await window.UHHSODManager.calculateCompanyBalance(client);
     }
     if (typeof window.renderClaims === 'function') {
         window.renderClaims();
@@ -507,7 +565,7 @@ async function getLedgerData(supabaseClient, customStartDate, customEndDate, cus
 
     // ─── 0. CALCULATE OPENING BALANCE B/F ───
     const cycleBaseOpening = isDecCycle
-        ? (customOpeningBalance !== null ? Number(customOpeningBalance) : (Number(window._tuhhDecOpeningBalance) || 0))
+        ? (customOpeningBalance !== null ? Number(customOpeningBalance) : Number(window._tuhhDecOpeningBalance ?? DEFAULT_DEC_OD_OPENING_BALANCE))
         : 0;
     let openingBalance = cycleBaseOpening;
     let openingInflow = 0;
@@ -1225,9 +1283,22 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
         });
     });
 
+    const baseCompanyOpening = isDecCycle ? Number(window._tuhhCompanyDecOpeningBalance ?? DEFAULT_DEC_COMPANY_OPENING_BALANCE) : 0;
     const priorTxns = allCycleTxns.filter(t => t.date && String(t.date).slice(0, 10) < startDate);
-    const openingBalance = priorTxns.reduce((s, t) => s + (t.isDep ? t.amount : -t.amount), 0);
+    const openingBalance = baseCompanyOpening + priorTxns.reduce((s, t) => s + (t.isDep ? t.amount : -t.amount), 0);
     const txns = allCycleTxns.filter(t => !t.date || String(t.date).slice(0, 10) >= startDate);
+
+    if (baseCompanyOpening !== 0 && startDate <= CHECKPOINT_START) {
+        txns.push({
+            id: 'comp_op_bal_' + CHECKPOINT_START,
+            date: CHECKPOINT_START,
+            type: 'OPENING_BAL',
+            desc: `🏢 1-Dec-2026 Company Opening Balance`,
+            amount: Math.abs(baseCompanyOpening),
+            isDep: baseCompanyOpening >= 0,
+            isOpening: true
+        });
+    }
 
     txns.sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -1242,6 +1313,9 @@ async function calculateLiveCompanyBalance(supabaseClient) {
     const client = supabaseClient || window.sb || window.supabaseClient || window.supabase;
     if (!client) return { inflow: 0, outflow: 0, balance: 0, txns: [] };
     try {
+        if (!window._tuhhOdDecConfigLoaded) {
+            await loadOdDecConfig(client);
+        }
         const { txns, totalInflow, totalOutflow, netBalance } = await getCompanyLedgerData(client);
         window._tuhhCompanyTxns = txns;
         window._tuhhCompanyInflow = totalInflow;
@@ -1273,7 +1347,7 @@ async function calculateLiveODBalance(supabaseClient) {
             client, 
             startDate, 
             endDate, 
-            isDecCycle ? (window._tuhhDecOpeningBalance || 0) : null
+            isDecCycle ? Number(window._tuhhDecOpeningBalance ?? DEFAULT_DEC_OD_OPENING_BALANCE) : null
         );
 
         // Update Claims Manager Inflow / Outflow Sub-elements if present
@@ -1290,7 +1364,7 @@ async function calculateLiveODBalance(supabaseClient) {
         const subEl = document.getElementById('claims-od-banner-subtitle');
         if (subEl) {
             subEl.innerText = isDecCycle
-                ? `Active New Account · Fresh ledger starting 1-Dec-2026 · Opening Balance: ₹${(Number(window._tuhhDecOpeningBalance) || 0).toLocaleString('en-IN')}`
+                ? `Active New Account · Fresh ledger starting 1-Dec-2026 · OD Opening: ₹${Number(window._tuhhDecOpeningBalance ?? DEFAULT_DEC_OD_OPENING_BALANCE).toLocaleString('en-IN')} · Company Opening: ₹${Number(window._tuhhCompanyDecOpeningBalance ?? 0).toLocaleString('en-IN')}`
                 : 'Settled historical cycle: 17-Sep to 30-Nov 2026 (Opening Balance: ₹0)';
         }
 

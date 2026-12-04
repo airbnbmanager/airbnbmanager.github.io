@@ -125,7 +125,7 @@ window.renderClaims = async function () {
           </div>
           <div style="font-size:12px;color:#64748B;margin-top:2px;" id="claims-od-banner-subtitle">
             ${isDec
-              ? `Active New Account · Fresh ledger starting 1-Dec-2026 · Opening Balance: ₹${(Number(window._tuhhDecOpeningBalance) || 0).toLocaleString('en-IN')}`
+              ? `Active New Account · Fresh ledger starting 1-Dec-2026 · OD Opening: ₹${Number(window._tuhhDecOpeningBalance ?? 11217).toLocaleString('en-IN')} · Company Opening: ₹${Number(window._tuhhCompanyDecOpeningBalance ?? 0).toLocaleString('en-IN')}`
               : 'Settled historical cycle: 17-Sep to 30-Nov 2026 (Opening Balance: ₹0)'
             }
           </div>
