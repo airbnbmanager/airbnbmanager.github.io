@@ -2054,9 +2054,10 @@ window.showCompanyLedgerModal = function () {
   if (old) old.remove();
 
   const state = window._claimsState || {};
-  // Checkpoint: Defaults to 17-Sep-2026 onwards
-  const fDate = state.companyLedgerFrom || '2026-09-17';
-  const tDate = state.companyLedgerTo || new Date().toISOString().slice(0, 10);
+  const isDecCycle = (window._tuhhOdCycle === 'dec2026') || (!window._tuhhOdCycle && new Date() >= new Date('2026-12-01'));
+  const cycleStart = isDecCycle ? '2026-12-01' : '2026-09-17';
+  const fDate = cycleStart;
+  const tDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   const overlay = document.createElement('div');
   overlay.id = 'companyLedgerModalOverlay';
@@ -2072,16 +2073,21 @@ window.showCompanyLedgerModal = function () {
         <button onclick="document.getElementById('companyLedgerModalOverlay').remove()" style="background:rgba(255,255,255,0.15);border:none;color:#fff;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:16px;">✕</button>
       </div>
       <div style="padding:20px;">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px;">
           <div>
             <label style="font-size:11px;font-weight:700;color:#64748B;display:block;margin-bottom:4px;">📅 FROM DATE</label>
             <input type="date" id="compLedgerFrom" value="${fDate}" style="width:100%;padding:8px;border:1.5px solid #E2E8F0;border-radius:8px;font-size:13px;box-sizing:border-box;">
-            <div style="font-size:10px;color:#10B981;font-weight:600;margin-top:3px;">⚡ Checkpoint: 17-Sep-2026</div>
+            <div style="font-size:10px;color:#10B981;font-weight:600;margin-top:3px;">⚡ ${isDecCycle ? 'Cycle 2 Start: 01-Dec-2026' : 'Checkpoint: 17-Sep-2026'}</div>
           </div>
           <div>
             <label style="font-size:11px;font-weight:700;color:#64748B;display:block;margin-bottom:4px;">📅 TO DATE</label>
             <input type="date" id="compLedgerTo" value="${tDate}" style="width:100%;padding:8px;border:1.5px solid #E2E8F0;border-radius:8px;font-size:13px;box-sizing:border-box;">
           </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+          <button type="button" onclick="document.getElementById('compLedgerFrom').value='2026-12-01';document.getElementById('compLedgerTo').value='${tDate}';" style="background:#FFF7ED;color:#C2410C;border:1px solid #FDBA74;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">📅 1st Dec (Cycle 2)</button>
+          <button type="button" onclick="document.getElementById('compLedgerFrom').value='2026-09-17';document.getElementById('compLedgerTo').value='${tDate}';" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">🏁 17-Sep Checkpoint</button>
+          <button type="button" onclick="document.getElementById('compLedgerFrom').value='${tDate}';document.getElementById('compLedgerTo').value='${tDate}';" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">📆 Today</button>
         </div>
         <div style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:10px;padding:12px;margin-bottom:16px;font-size:12px;color:#9A3412;line-height:1.5;">
           ℹ️ Generates an executive <strong>PDF statement</strong> of Company-paid expenses &amp; advances, or switch straight to <strong>Company Daily Statement</strong> for Credit, Debit, Available Balance &amp; Mobile Proof.
@@ -2112,8 +2118,9 @@ window.exportCompanyLedgerPDF = async function (fDate, tDate) {
   const btn = document.getElementById('btnGenCompLedger');
   if (btn) { btn.disabled = true; btn.innerText = '⏳ Fetching Data...'; }
 
-  const fromD = fDate || '2026-09-17';
-  const toD = tDate || new Date().toISOString().slice(0, 10);
+  const isDecCycle = (window._tuhhOdCycle === 'dec2026') || (!window._tuhhOdCycle && new Date() >= new Date('2026-12-01'));
+  const fromD = fDate || (isDecCycle ? '2026-12-01' : '2026-09-17');
+  const toD = tDate || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   // Save selected dates in state
   if (window._claimsState) {
@@ -2184,7 +2191,7 @@ window.exportCompanyLedgerPDF = async function (fDate, tDate) {
     '<div style="display:flex;gap:8px;"><button onclick="window.print()">🖨️ Print / Save as PDF</button>' +
     '<button class="tbtn-close" onclick="window.close()">✕ Close</button></div></div>' +
     '<div class="header"><h1>🏢 Company Payments Ledger</h1>' +
-    '<div class="sub">Period: <strong>' + fromD + '</strong> → <strong>' + toD + '</strong> · Post-Checkpoint (17-Sep-2026 onwards) · Paid via: COMPANY Funds · Generated: ' + new Date().toLocaleString('en-IN') + '</div></div>' +
+    '<div class="sub">Period: <strong>' + fromD + '</strong> → <strong>' + toD + '</strong> · ' + (fromD >= '2026-12-01' ? 'Cycle 2 (01-Dec-2026 onwards)' : 'Post-Checkpoint (17-Sep-2026 onwards)') + ' · Paid via: COMPANY Funds · Generated: ' + new Date().toLocaleString('en-IN') + '</div></div>' +
     '<div class="cards">' +
     '<div class="card c-total"><div class="lbl" style="color:#9A3412;">TOTAL COMPANY PAID</div><div class="val" style="color:#EA580C;">₹' + totalCompanyExpenses.toLocaleString('en-IN') + '</div><div style="font-size:10px;color:#64748b;margin-top:2px;">' + compItems.length + ' transactions</div></div>' +
     '<div class="card c-settled"><div class="lbl" style="color:#166534;">SETTLED / RECEIVED</div><div class="val" style="color:#059669;">₹' + settledExpenses.toLocaleString('en-IN') + '</div></div>' +
