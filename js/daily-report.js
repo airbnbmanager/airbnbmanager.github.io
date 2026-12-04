@@ -1939,10 +1939,15 @@ async function downloadCaretakerDeskHDImage(orientation = 'portrait', explicitDp
       ? await window.injectPngDpiMetadata(canvas.blob, actualDpi)
       : canvas.blob;
 
+    const { bookedCount } = computeCaretakerDeskItems();
+    const dObj = new Date(repDate + 'T00:00:00');
+    const shortDateStr = isNaN(dObj)
+      ? repDate
+      : dObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/\s+/g, '-');
     const url = URL.createObjectURL(finalBlob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `TUHH_Desk_Sheet_${orientation}_${repDate}_${actualDpi}DPI.png`;
+    a.download = `${bookedCount} Bookings - ${shortDateStr}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1963,8 +1968,13 @@ window.downloadCaretakerDeskHDImage = downloadCaretakerDeskHDImage;
 function printCaretakerDeskSheet(orientation = 'portrait') {
   const cache = window._caretakerDeskCache;
   const repDate = cache?.repDate || new Date().toISOString().slice(0, 10);
+  const { bookedCount } = computeCaretakerDeskItems();
+  const dObj = new Date(repDate + 'T00:00:00');
+  const shortDateStr = isNaN(dObj)
+    ? repDate
+    : dObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/\s+/g, '-');
   const html = generateCaretakerDeskSheetHTML(repDate, orientation);
-  const title = `TUHH_Room_Status_${orientation === 'landscape' ? 'Horizontal' : 'Vertical'}_${repDate}`;
+  const title = `${bookedCount} Bookings - ${shortDateStr}`;
   window.printDocumentHTML(html, title, { orientation, compactPage: true });
 }
 window.printCaretakerDeskSheet = printCaretakerDeskSheet;
