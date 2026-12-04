@@ -2916,6 +2916,53 @@ app.post('/api/run-6pm-vehicle', async (req, res) => {
   res.json(result);
 });
 
+app.post('/api/send-approved-6pm-vehicle', async (req, res) => {
+  if (connectionStatus !== 'connected' || !sock) {
+    return res.status(503).json({ ok: false, error: 'WhatsApp is not connected yet.' });
+  }
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  if (!items.length) return res.status(400).json({ ok: false, error: 'No guests selected.' });
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getISTParts().dateStr;
+  const ledger = loadDailyLedger();
+  if (!ledger[dateStr]) ledger[dateStr] = { guests: [], investors: [], investorStatus: {}, vehicles: [], guestContacts7pm: [] };
+  if (!Array.isArray(ledger[dateStr].vehicles)) ledger[dateStr].vehicles = [];
+  if (!Array.isArray(ledger._askedVehicleIds)) ledger._askedVehicleIds = [];
+
+  let sentCount = 0;
+  const results = [];
+  for (const item of items) {
+    if (!item.phone || !item.message || !String(item.message).trim()) continue;
+    try {
+      const sent = await sock.sendMessage(formatJid(item.phone), { text: item.message });
+      rememberSentMessage(sent);
+      if (!ledger[dateStr].vehicles.includes(item.phone)) ledger[dateStr].vehicles.push(item.phone);
+      (item.booking_ids || []).forEach(bid => {
+        if (!ledger._askedVehicleIds.includes(bid)) ledger._askedVehicleIds.push(bid);
+      });
+      if (ledger._askedVehicleIds.length > 500) ledger._askedVehicleIds = ledger._askedVehicleIds.slice(-500);
+      saveDailyLedger(ledger);
+      recordAuditLog({
+        id: sent?.key?.id,
+        to: item.phone,
+        isGroup: false,
+        text: item.message,
+        type: 'daily_6pm_vehicle',
+        bookingId: (item.booking_ids || [])[0] || null,
+        guestName: item.guest_name,
+        propertyName: item.property,
+        status: 'sent',
+        gateway: 'Approved 6 PM Vehicle Msg (+91 9194109911)'
+      });
+      sentCount++;
+      results.push({ ok: true, guest: item.guest_name, phone: item.phone });
+      await new Promise(r => setTimeout(r, 1200));
+    } catch (err) {
+      results.push({ ok: false, guest: item.guest_name, phone: item.phone, error: err.message });
+    }
+  }
+  res.json({ ok: true, sentCount, results });
+});
+
 app.get('/api/preview-7pm-guest-details', async (req, res) => {
   try {
     const cfg = loadPersistentConfig() || {};
@@ -2930,6 +2977,51 @@ app.post('/api/run-7pm-guest-details', async (req, res) => {
   const force = !!req.body?.force;
   const result = await runDaily7PmGuestDetailsDispatch({ force, triggerSource: 'manual_trigger' });
   res.json(result);
+});
+
+app.post('/api/send-approved-7pm-guest-details', async (req, res) => {
+  if (connectionStatus !== 'connected' || !sock) {
+    return res.status(503).json({ ok: false, error: 'WhatsApp is not connected yet.' });
+  }
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  if (!items.length) return res.status(400).json({ ok: false, error: 'No guests selected.' });
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getISTParts().dateStr;
+  const ledger = loadDailyLedger();
+  if (!ledger[dateStr]) ledger[dateStr] = { guests: [], investors: [], investorStatus: {}, vehicles: [], guestContacts7pm: [] };
+  if (!Array.isArray(ledger[dateStr].guestContacts7pm)) ledger[dateStr].guestContacts7pm = [];
+
+  let sentCount = 0;
+  const results = [];
+  for (const item of items) {
+    if (!item.phone || !item.message || !String(item.message).trim()) continue;
+    try {
+      const sent = await sock.sendMessage(formatJid(item.phone), { text: item.message });
+      rememberSentMessage(sent);
+      if (item.key && !ledger[dateStr].guestContacts7pm.includes(item.key)) ledger[dateStr].guestContacts7pm.push(item.key);
+      (item.booking_ids || []).forEach(bid => {
+        if (!ledger[dateStr].guestContacts7pm.includes(bid)) ledger[dateStr].guestContacts7pm.push(bid);
+      });
+      saveDailyLedger(ledger);
+      recordAuditLog({
+        id: sent?.key?.id,
+        to: item.phone,
+        isGroup: false,
+        text: item.message,
+        type: 'daily_7pm_guest_details',
+        bookingId: (item.booking_ids || [])[0] || null,
+        guestName: item.guest_name,
+        propertyName: item.property,
+        status: 'sent',
+        gateway: 'Approved 7 PM Contacts Msg (+91 9194109911)'
+      });
+      sentCount++;
+      results.push({ ok: true, guest: item.guest_name, phone: item.phone });
+      await new Promise(r => setTimeout(r, 1200));
+    } catch (err) {
+      results.push({ ok: false, guest: item.guest_name, phone: item.phone, error: err.message });
+    }
+  }
+  res.json({ ok: true, sentCount, results });
 });
 
 setInterval(() => {

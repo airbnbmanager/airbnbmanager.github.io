@@ -3332,52 +3332,126 @@ _The Unique Haven Homes_`;
     }
   };
 
-  window.triggerManual6PmVehicle = async function() {
+  window.openGuestSchedulePreviewModal = async function(mode = 'vehicle') {
     await loadConfig();
     const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+    const isVeh = mode === 'vehicle';
+    const previewEp = isVeh ? '/api/preview-6pm-vehicle' : '/api/preview-7pm-guest-details';
+    const sendEp = isVeh ? '/api/send-approved-6pm-vehicle' : '/api/send-approved-7pm-guest-details';
+    const title = isVeh ? '🚗 6:00 PM Guest Vehicle Collection — Preview' : '🛡️ 7:00 PM Guest Caretaker & Owner Contacts — Preview';
+    const sub = isVeh
+      ? 'Review & edit message per guest before sending (Car Model + Registration collection)'
+      : 'Har guest ko unke cluster ke Caretaker aur Owners (Firoz & Shahanshah) details message preview';
+
+    document.getElementById('guestSchedulePreviewModal')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'guestSchedulePreviewModal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;';
+    overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+    overlay.innerHTML = `<div style="background:#fff;width:100%;max-width:780px;max-height:90vh;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);" onclick="event.stopPropagation()">
+      <div style="padding:14px 18px;background:${isVeh ? '#0284C7' : '#6D28D9'};color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <strong style="font-size:15px;">${title}</strong>
+          <div style="font-size:11.5px;opacity:0.9;">${sub}</div>
+        </div>
+        <button type="button" onclick="document.getElementById('guestSchedulePreviewModal')?.remove()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:50%;width:30px;height:30px;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div id="guestSchedPreviewBody" style="padding:16px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;font-size:13px;">⏳ Loading live guest messages preview...</div>
+    </div>`;
+    document.body.appendChild(overlay);
+
     try {
-      const plan = await fetch(gwUrl + '/api/preview-6pm-vehicle').then(r => r.json());
-      if (!plan.ok) throw new Error(plan.error || 'Could not load 6 PM vehicle plan');
-      const pending = (plan.items || []).filter(x => !x.alreadySent);
-      if (!pending.length) {
-        alert(`✅ Sabhi ${(plan.items || []).length} active guests ko pehle hi Vehicle message ja chuka hai (ya vehicle number saved hai)!`);
-        return;
-      }
-      const previewLines = pending.map((p, i) => `${i + 1}. ${p.guest_name} (${p.property}) — ${p.phone}`).join('\n');
-      if (!confirm(`🚗 6 PM Vehicle & Parking Request (${plan.dateLabel})\nPending Guests (${pending.length}):\n${previewLines}\n\nSend karein?`)) return;
-      const res = await fetch(gwUrl + '/api/run-6pm-vehicle', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: false })
-      }).then(r => r.json());
-      if (!res.ok) throw new Error(res.error || res.reason || 'Dispatch failed');
-      alert(`✅ Sent 6 PM Vehicle Request to ${res.sentCount} guest(s)! (Skipped: ${res.skippedCount})`);
-      await loadLogs(100);
+      const plan = await fetch(gwUrl + previewEp).then(r => r.json());
+      if (!plan.ok) throw new Error(plan.error || 'Preview fetch failed');
+      window._guestSchedPlan = { plan, sendEp, mode };
+      const body = document.getElementById('guestSchedPreviewBody');
+      if (!body) return;
+
+      const items = plan.items || [];
+      const pendingCount = items.filter(x => !x.alreadySent).length;
+      const sentCount = items.filter(x => x.alreadySent).length;
+
+      const cardsHtml = items.map((it, idx) => `
+        <div style="border:1.5px solid ${it.alreadySent ? '#E2E8F0' : '#CBD5E1'};background:${it.alreadySent ? '#F8FAFC' : '#fff'};opacity:${it.alreadySent ? '0.72' : '1'};border-radius:10px;padding:12px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <label style="display:flex;align-items:center;gap:8px;font-weight:800;color:#0F172A;cursor:pointer;">
+              <input type="checkbox" class="gSchedChk" data-idx="${idx}" ${it.alreadySent ? '' : 'checked'} style="width:16px;height:16px;" />
+              <span>${idx + 1}. 👤 ${escapeHtml(it.guest_name)}</span>
+              <span style="font-size:11px;background:#EEF2FF;color:#4338CA;padding:2px 8px;border-radius:999px;">📞 ${escapeHtml(it.phone)}</span>
+              <span style="font-size:11px;background:#F1F5F9;color:#334155;padding:2px 8px;border-radius:999px;">🏠 ${escapeHtml(it.property)}</span>
+            </label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              ${it.clusterLabel ? `<span style="font-size:10.5px;background:#F5F3FF;color:#6D28D9;padding:2px 8px;border-radius:999px;font-weight:700;">${escapeHtml(it.clusterLabel)}</span>` : ''}
+              ${it.alreadySent ? '<span style="font-size:11px;background:#DCFCE7;color:#15803D;padding:2px 8px;border-radius:999px;font-weight:800;">✓ Already Sent</span>' : '<span style="font-size:11px;background:#FEF3C7;color:#92400E;padding:2px 8px;border-radius:999px;font-weight:800;">⏳ Pending</span>'}
+            </div>
+          </div>
+          <textarea id="gSchedText_${idx}" rows="${isVeh ? 6 : 11}" style="width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:8px;border:1px solid #CBD5E1;border-radius:8px;background:#F8FAFC;line-height:1.45;">${escapeHtml(it.message)}</textarea>
+        </div>
+      `).join('');
+
+      body.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
+          <div style="font-size:12.5px;color:#334155;">
+            📅 <b>${escapeHtml(plan.dateLabel)}</b> · Total Guests: <b>${items.length}</b> · Pending: <b style="color:#4F46E5;">${pendingCount}</b> · Sent: <b>${sentCount}</b>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" onclick="document.querySelectorAll('.gSchedChk').forEach(c=>c.checked=true)" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;padding:6px 10px;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;">☑️ Select All</button>
+            <button type="button" onclick="window._sendApprovedGuestSchedBatch()" id="btnSendGuestSched" style="background:linear-gradient(135deg,#16A34A,#15803D);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:900;font-size:12.5px;cursor:pointer;">
+              🚀 Send Selected (${pendingCount})
+            </button>
+          </div>
+        </div>
+        ${cardsHtml || '<div style="text-align:center;padding:24px;color:#64748B;">Aaj ke liye koi active booking nahi mili.</div>'}
+      `;
     } catch (err) {
-      alert('❌ 6 PM Vehicle error: ' + err.message);
+      const body = document.getElementById('guestSchedPreviewBody');
+      if (body) body.innerHTML = `<div style="color:#DC2626;padding:14px;background:#FEF2F2;border-radius:8px;">❌ Could not load preview: ${escapeHtml(err.message)}</div>`;
     }
   };
 
-  window.triggerManual7PmGuestDetails = async function() {
-    await loadConfig();
-    const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
-    try {
-      const plan = await fetch(gwUrl + '/api/preview-7pm-guest-details').then(r => r.json());
-      if (!plan.ok) throw new Error(plan.error || 'Could not load 7 PM guest contacts plan');
-      const pending = (plan.items || []).filter(x => !x.alreadySent);
-      if (!pending.length) {
-        alert(`✅ Aaj (${plan.dateLabel}) ke sabhi ${(plan.items || []).length} active guests ko Caretaker & Owners details ja chuki hain!`);
-        return;
+  window._sendApprovedGuestSchedBatch = async function() {
+    const ctx = window._guestSchedPlan;
+    if (!ctx || !ctx.plan) return;
+    const selected = [];
+    document.querySelectorAll('.gSchedChk').forEach(cb => {
+      if (cb.checked) {
+        const idx = Number(cb.dataset.idx);
+        const orig = ctx.plan.items[idx];
+        const msg = document.getElementById(`gSchedText_${idx}`)?.value?.trim();
+        if (orig && msg) selected.push({ ...orig, message: msg });
       }
-      const previewLines = pending.map((p, i) => `${i + 1}. ${p.guest_name} — ${p.property} (${p.clusterLabel})`).join('\n');
-      if (!confirm(`🛡️ 7 PM Caretaker & Owners Contacts (${plan.dateLabel})\nPending Guests (${pending.length}):\n${previewLines}\n\nSend karein?`)) return;
-      const res = await fetch(gwUrl + '/api/run-7pm-guest-details', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: false })
+    });
+    if (!selected.length) {
+      alert('⚠️ Kam se kam 1 guest select karein!');
+      return;
+    }
+    if (!confirm(`Kya aap ${selected.length} guest(s) ko ye message send karna chahte hain?`)) return;
+
+    const btn = document.getElementById('btnSendGuestSched');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending...'; }
+    try {
+      const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+      const res = await fetch(gwUrl + ctx.sendEp, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: ctx.plan.dateStr, items: selected })
       }).then(r => r.json());
-      if (!res.ok) throw new Error(res.error || res.reason || 'Dispatch failed');
-      alert(`✅ Sent 7 PM Caretaker & Owner Contacts to ${res.sentCount} guest(s)! (Skipped: ${res.skippedCount})`);
+      if (!res.ok) throw new Error(res.error || 'Dispatch failed');
+      alert(`✅ Sent ${res.sentCount} of ${selected.length} messages!`);
+      document.getElementById('guestSchedulePreviewModal')?.remove();
       await loadLogs(100);
     } catch (err) {
-      alert('❌ 7 PM Contacts error: ' + err.message);
+      alert('❌ Send error: ' + err.message);
+      if (btn) { btn.disabled = false; btn.textContent = '🚀 Send Selected'; }
     }
+  };
+
+  window.triggerManual6PmVehicle = async function() {
+    return window.openGuestSchedulePreviewModal('vehicle');
+  };
+
+  window.triggerManual7PmGuestDetails = async function() {
+    return window.openGuestSchedulePreviewModal('contacts');
   };
 
   window.testMetaWhatsApp = async function() {
