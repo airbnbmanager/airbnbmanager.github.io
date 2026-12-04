@@ -1252,10 +1252,22 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg) {
     }
   }
 
-  // 5. DAILY 1 PM CHECK-IN PASS & 12:30 PM LAPTOP REMINDER CHECK
+  // 5. DAILY 1 PM CHECK-IN PASS, 6 PM VEHICLE, 7 PM GUEST CONTACTS & 12:30 PM REMINDER CHECK
   if (type === 'daily_1pm_guest_checkin') {
     if (cfg.send_daily_1pm_checkin !== true) {
       return { allowed: false, reason: 'daily_1pm_checkin_disabled' };
+    }
+    return { allowed: true };
+  }
+  if (type === 'daily_6pm_vehicle') {
+    if (cfg.send_daily_6pm_vehicle === false) {
+      return { allowed: false, reason: 'daily_6pm_vehicle_disabled' };
+    }
+    return { allowed: true };
+  }
+  if (type === 'daily_7pm_guest_details') {
+    if (cfg.send_daily_7pm_guest_details === false) {
+      return { allowed: false, reason: 'daily_7pm_guest_details_disabled' };
     }
     return { allowed: true };
   }
@@ -1894,6 +1906,328 @@ function resolveBotInvestorGroup(room, roomId, cfg) {
   return resolveBotInvestorGroups(room, roomId, cfg)[0] || null;
 }
 
+function resolveClusterContacts(roomId, room, cfg) {
+  const rid = String(roomId || '').trim().toUpperCase();
+  const nick = String(room?.nickname || room?.property_name || '').toLowerCase();
+  const saved = cfg?.cluster_caretakers || {};
+  const liveRoomPhone = String(room?.caretaker_phone || '').trim();
+  const owners = [
+    { name: 'Firoz', phone: saved.owner_firoz || '8299600709' },
+    { name: 'Shahanshah', phone: saved.owner_shahanshah || '9450055554' }
+  ];
+
+  // 1. Vikalp Khand (10 Properties: Flat 402, GOM-101..502)
+  if (rid.startsWith('GOM-') || rid === 'FLAT 402' || rid === 'FLAT402' || nick.includes('tehzeeb') || nick.includes('sukoon')) {
+    return {
+      clusterKey: 'vikalpkhand',
+      clusterLabel: 'Vikalp Khand',
+      caretakers: [
+        { name: 'Shuaib', phone: saved.shuaib || '8957725081' },
+        { name: 'Arman', phone: saved.arman || '8467080284' }
+      ],
+      owners
+    };
+  }
+
+  // 2. White House (VIL-102 Royal White House)
+  if (rid === 'VIL-102' || nick.includes('white house') || nick.includes('royal white')) {
+    const kanchanPh = saved.kanchan || (liveRoomPhone && liveRoomPhone.length >= 10 ? liveRoomPhone : '9194109911');
+    return {
+      clusterKey: 'whitehouse',
+      clusterLabel: 'Royal White House',
+      caretakers: [
+        { name: 'Kanchan', phone: kanchanPh }
+      ],
+      owners
+    };
+  }
+
+  // 3. Vishesh Khand (3 Villas: VIL-103,104,105) & Khargapur (VIL-101 Gomti Grand Villa)
+  if (rid === 'VIL-101' || rid === 'VIL-103' || rid === 'VIL-104' || rid === 'VIL-105' ||
+      nick.includes('pink house') || nick.includes('green house') || nick.includes('yellow house') || nick.includes('grand villa')) {
+    return {
+      clusterKey: 'vishesh_khargapur',
+      clusterLabel: 'Vishesh Khand & Khargapur',
+      caretakers: [
+        { name: 'Aniket', phone: saved.aniket || '9214246820' }
+      ],
+      owners
+    };
+  }
+
+  // 4. Madhavkunj (4 Flats: LUL-101, VIL-106,107,108) & Celebrity Garden (LUL-402)
+  if (rid === 'LUL-101' || rid === 'LUL-402' || rid === 'VIL-106' || rid === 'VIL-107' || rid === 'VIL-108' ||
+      nick.includes('madhav') || nick.includes('celebrity') || nick.includes('luxe haven') ||
+      nick.includes('velvet') || nick.includes('green forest') || nick.includes('pink paradise')) {
+    return {
+      clusterKey: 'madhavkunj_celebrity',
+      clusterLabel: 'Madhavkunj & Celebrity Garden',
+      caretakers: [
+        { name: 'Sarvan', phone: saved.sarvan || '8858034382' }
+      ],
+      owners
+    };
+  }
+
+  return {
+    clusterKey: 'general_' + rid,
+    clusterLabel: 'Property Support',
+    caretakers: [
+      { name: room?.caretaker_name || 'Caretaker', phone: liveRoomPhone || '8467080284' }
+    ],
+    owners
+  };
+}
+
+function normalizePhoneDigits10(rawPhone) {
+  const s = String(rawPhone || '').trim();
+  if (!s || /x/i.test(s)) return null;
+  const d = s.replace(/\D/g, '');
+  if (d.length < 10) return null;
+  return d.length === 10 ? '91' + d : d;
+}
+
+async function build6PmVehiclePlan(targetDate, cfg) {
+  const ist = getISTParts();
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
+  const [activeRaw, roomsRaw] = await Promise.all([
+    fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}`),
+    fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`)
+  ]);
+  const roomMap = {};
+  (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+
+  const ledger = loadDailyLedger();
+  const askedBookings = new Set(ledger._askedVehicleIds || []);
+  const sentTodayPhones = new Set(ledger[dateStr]?.vehicles || []);
+
+  const byPhone = new Map();
+  for (const b of (activeRaw || [])) {
+    if (!isValidDispatchBooking(b)) continue;
+    const digits = normalizePhoneDigits10(b.phone);
+    if (!digits) continue;
+    const room = roomMap[b.room_id] || {};
+    const propName = buildDailyPropDisplay(room, b.room_id);
+    const hasVehAlready = !!(b.vehicle_number && String(b.vehicle_number).trim());
+    const alreadyAsked = askedBookings.has(b.booking_id) || sentTodayPhones.has(digits) || hasVehAlready;
+
+    if (!byPhone.has(digits)) {
+      byPhone.set(digits, {
+        phone: digits,
+        guest_name: (b.guest_name || 'Guest').trim(),
+        booking_ids: [b.booking_id],
+        properties: [propName],
+        alreadySent: alreadyAsked,
+        hasVehicleAlready: hasVehAlready
+      });
+    } else {
+      const cur = byPhone.get(digits);
+      cur.booking_ids.push(b.booking_id);
+      if (!cur.properties.includes(propName)) cur.properties.push(propName);
+      if (!alreadyAsked) cur.alreadySent = false;
+    }
+  }
+
+  const items = Array.from(byPhone.values()).map(entry => {
+    const propList = entry.properties.join(' & ');
+    const message =
+`🚗 *Parking Arrangement — The Unique Haven Homes*
+
+Namaste *${entry.guest_name}* ji 🙏
+Aapke *${propList}* stay ke liye proper parking arrange karne hetu, kripya apne *sabhi vehicles ka Car Model aur Registration Number* isi message par reply karein (jaise: _Swift Dzire - UP32 XX 1234_).
+
+Agar koi vehicle nahi hai to *"No Vehicle"* reply kar dein. Dhanyavaad! 😊
+_The Unique Haven Homes_`;
+    return { ...entry, property: propList, message };
+  });
+
+  return { dateStr, dateLabel: fmtShortDate(dateStr), items };
+}
+
+async function build7PmGuestContactsPlan(targetDate, cfg) {
+  const ist = getISTParts();
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
+  const [activeRaw, roomsRaw] = await Promise.all([
+    fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}`),
+    fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`)
+  ]);
+  const roomMap = {};
+  (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+
+  const ledger = loadDailyLedger();
+  const sentTodayKeys = new Set(ledger[dateStr]?.guestContacts7pm || []);
+
+  // Group by phone + clusterKey so guests with multiple flats in same cluster receive 1 clean combined message
+  const grouped = new Map();
+  for (const b of (activeRaw || [])) {
+    if (!isValidDispatchBooking(b)) continue;
+    const digits = normalizePhoneDigits10(b.phone);
+    if (!digits) continue;
+    const room = roomMap[b.room_id] || {};
+    const cluster = resolveClusterContacts(b.room_id, room, cfg);
+    const propName = buildDailyPropDisplay(room, b.room_id);
+    const key = `${digits}::${cluster.clusterKey}`;
+
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        key,
+        phone: digits,
+        guest_name: (b.guest_name || 'Guest').trim(),
+        cluster,
+        booking_ids: [b.booking_id],
+        properties: [propName],
+        alreadySent: sentTodayKeys.has(key) || sentTodayKeys.has(b.booking_id)
+      });
+    } else {
+      const cur = grouped.get(key);
+      cur.booking_ids.push(b.booking_id);
+      if (!cur.properties.includes(propName)) cur.properties.push(propName);
+      if (!sentTodayKeys.has(key) && !sentTodayKeys.has(b.booking_id)) cur.alreadySent = false;
+    }
+  }
+
+  const items = Array.from(grouped.values()).map(entry => {
+    const propList = entry.properties.join(' & ');
+    const ctLabel = entry.cluster.caretakers.length > 1 ? 'Caretakers' : 'Caretaker';
+    const ctLines = entry.cluster.caretakers.map(c => `• ${c.name}: ${c.phone}`).join('\n');
+    const ownLines = entry.cluster.owners.map(o => `• ${o.name}: ${o.phone}`).join('\n');
+    const message =
+`Namaste *${entry.guest_name}* ji 🙏
+*${propList}* me aapka swagat hai ✨
+
+Stay ke dauran kisi bhi help ke liye contact karein:
+
+🛡️ *${ctLabel}:*
+${ctLines}
+
+👑 *Owners:*
+${ownLines}
+
+Have a pleasant stay! 😊
+_The Unique Haven Homes_`;
+    return {
+      key: entry.key,
+      phone: entry.phone,
+      guest_name: entry.guest_name,
+      booking_ids: entry.booking_ids,
+      property: propList,
+      clusterLabel: entry.cluster.clusterLabel,
+      alreadySent: entry.alreadySent,
+      message
+    };
+  });
+
+  return { dateStr, dateLabel: fmtShortDate(dateStr), items };
+}
+
+let _isRunning6PmVehicle = false;
+async function runDaily6PmVehicleDispatch({ force = false, triggerSource = 'auto_6pm_ist' } = {}) {
+  if (_isRunning6PmVehicle) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  const cfg = loadPersistentConfig() || {};
+  if (!force && cfg.auto_send_enabled === false) return { ok: false, reason: 'master_automation_paused' };
+  if (!force && cfg.send_daily_6pm_vehicle === false) return { ok: false, reason: 'daily_6pm_vehicle_disabled' };
+
+  _isRunning6PmVehicle = true;
+  let sentCount = 0, skippedCount = 0;
+  const errors = [];
+  try {
+    const plan = await build6PmVehiclePlan(null, cfg);
+    const ledger = loadDailyLedger();
+    if (!ledger[plan.dateStr]) ledger[plan.dateStr] = { guests: [], investors: [], investorStatus: {}, vehicles: [], guestContacts7pm: [] };
+    if (!Array.isArray(ledger[plan.dateStr].vehicles)) ledger[plan.dateStr].vehicles = [];
+    if (!Array.isArray(ledger._askedVehicleIds)) ledger._askedVehicleIds = [];
+
+    for (const item of plan.items) {
+      if (!force && item.alreadySent) { skippedCount++; continue; }
+      try {
+        const sent = await sock.sendMessage(formatJid(item.phone), { text: item.message });
+        rememberSentMessage(sent);
+        if (!ledger[plan.dateStr].vehicles.includes(item.phone)) ledger[plan.dateStr].vehicles.push(item.phone);
+        item.booking_ids.forEach(bid => {
+          if (!ledger._askedVehicleIds.includes(bid)) ledger._askedVehicleIds.push(bid);
+        });
+        if (ledger._askedVehicleIds.length > 500) ledger._askedVehicleIds = ledger._askedVehicleIds.slice(-500);
+        saveDailyLedger(ledger);
+        recordAuditLog({
+          id: sent?.key?.id,
+          to: item.phone,
+          isGroup: false,
+          text: item.message,
+          type: 'daily_6pm_vehicle',
+          bookingId: item.booking_ids[0],
+          guestName: item.guest_name,
+          propertyName: item.property,
+          status: 'sent',
+          gateway: '6:00 PM Vehicle Collection (+91 9194109911)'
+        });
+        sentCount++;
+        await new Promise(r => setTimeout(r, 1200));
+      } catch (err) {
+        errors.push(`${item.guest_name}: ${err.message}`);
+      }
+    }
+    return { ok: true, dateStr: plan.dateStr, triggerSource, sentCount, skippedCount, errors };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    _isRunning6PmVehicle = false;
+  }
+}
+
+let _isRunning7PmGuestContacts = false;
+async function runDaily7PmGuestDetailsDispatch({ force = false, triggerSource = 'auto_7pm_ist' } = {}) {
+  if (_isRunning7PmGuestContacts) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  const cfg = loadPersistentConfig() || {};
+  if (!force && cfg.auto_send_enabled === false) return { ok: false, reason: 'master_automation_paused' };
+  if (!force && cfg.send_daily_7pm_guest_details === false) return { ok: false, reason: 'daily_7pm_guest_details_disabled' };
+
+  _isRunning7PmGuestContacts = true;
+  let sentCount = 0, skippedCount = 0;
+  const errors = [];
+  try {
+    const plan = await build7PmGuestContactsPlan(null, cfg);
+    const ledger = loadDailyLedger();
+    if (!ledger[plan.dateStr]) ledger[plan.dateStr] = { guests: [], investors: [], investorStatus: {}, vehicles: [], guestContacts7pm: [] };
+    if (!Array.isArray(ledger[plan.dateStr].guestContacts7pm)) ledger[plan.dateStr].guestContacts7pm = [];
+
+    for (const item of plan.items) {
+      if (!force && item.alreadySent) { skippedCount++; continue; }
+      try {
+        const sent = await sock.sendMessage(formatJid(item.phone), { text: item.message });
+        rememberSentMessage(sent);
+        if (!ledger[plan.dateStr].guestContacts7pm.includes(item.key)) ledger[plan.dateStr].guestContacts7pm.push(item.key);
+        item.booking_ids.forEach(bid => {
+          if (!ledger[plan.dateStr].guestContacts7pm.includes(bid)) ledger[plan.dateStr].guestContacts7pm.push(bid);
+        });
+        saveDailyLedger(ledger);
+        recordAuditLog({
+          id: sent?.key?.id,
+          to: item.phone,
+          isGroup: false,
+          text: item.message,
+          type: 'daily_7pm_guest_details',
+          bookingId: item.booking_ids[0],
+          guestName: item.guest_name,
+          propertyName: item.property,
+          status: 'sent',
+          gateway: '7:00 PM Guest Contacts (+91 9194109911)'
+        });
+        sentCount++;
+        await new Promise(r => setTimeout(r, 1200));
+      } catch (err) {
+        errors.push(`${item.guest_name}: ${err.message}`);
+      }
+    }
+    return { ok: true, dateStr: plan.dateStr, triggerSource, sentCount, skippedCount, errors };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    _isRunning7PmGuestContacts = false;
+  }
+}
+
 function buildDailyPropDisplay(room, roomId) {
   const propName = (room?.nickname || room?.property_name || roomId || 'Property').trim();
   const unitNo = (room?.unit_no || '').trim();
@@ -2317,7 +2651,17 @@ async function runDailySchedulerTick() {
     await runDaily1PmDispatch({ force: false, triggerSource: 'auto_1pm_ist', guestsOnly: true });
   }
 
-  // 3) Daily Evening Investor Updates: 7:00 PM (19:00 IST) & 11:00 PM (23:00 IST)
+  // 3) 6:00 PM Vehicle Collection (Car Model + Reg No) to Active Guests (18:00-18:59 IST)
+  if (cfg.send_daily_6pm_vehicle !== false && ist.hour === 18) {
+    await runDaily6PmVehicleDispatch({ force: false, triggerSource: 'auto_6pm_ist' });
+  }
+
+  // 4) 7:00 PM Daily Caretaker + Owners Contacts to All Active Guests (19:00-19:59 IST)
+  if (cfg.send_daily_7pm_guest_details !== false && ist.hour === 19) {
+    await runDaily7PmGuestDetailsDispatch({ force: false, triggerSource: 'auto_7pm_ist' });
+  }
+
+  // 5) Daily Evening Investor Updates (Only if auto investor is enabled)
   if ((ist.hour === 19 || ist.hour === 23) && cfg.send_investor_booking === true) {
     await runDaily1PmDispatch({ force: false, triggerSource: `auto_${ist.hour}h_investor`, investorsOnly: true });
   }
@@ -2553,6 +2897,38 @@ app.post('/api/run-daily-1pm', async (req, res) => {
   const investorsOnly = !!req.body?.investorsOnly;
   const triggerSource = req.body?.approved ? 'manual_approved' : 'manual_trigger';
   const result = await runDaily1PmDispatch({ force, triggerSource, investorsOnly });
+  res.json(result);
+});
+
+app.get('/api/preview-6pm-vehicle', async (req, res) => {
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const plan = await build6PmVehiclePlan(req.query?.date, cfg);
+    res.json({ ok: true, ...plan });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/run-6pm-vehicle', async (req, res) => {
+  const force = !!req.body?.force;
+  const result = await runDaily6PmVehicleDispatch({ force, triggerSource: 'manual_trigger' });
+  res.json(result);
+});
+
+app.get('/api/preview-7pm-guest-details', async (req, res) => {
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const plan = await build7PmGuestContactsPlan(req.query?.date, cfg);
+    res.json({ ok: true, ...plan });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/run-7pm-guest-details', async (req, res) => {
+  const force = !!req.body?.force;
+  const result = await runDaily7PmGuestDetailsDispatch({ force, triggerSource: 'manual_trigger' });
   res.json(result);
 });
 

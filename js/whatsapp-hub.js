@@ -25,6 +25,17 @@
     send_investor_booking: false, // 💼 Instant per-booking investor alert OFF (Use 7 PM schedule / Send to Investors button)
     require_investor_preview: true, // 👁️ Preview-First Safety Lock (never auto-blasts investors without review)
     send_daily_1pm_checkin: false, // 🕐 1:00 PM Guest Check-in Pass (OFF until explicitly enabled)
+    send_daily_6pm_vehicle: true, // 🚗 6:00 PM Daily Vehicle & Registration Collection (Guests)
+    send_daily_7pm_guest_details: true, // 🛡️ 7:00 PM Daily Caretaker & Owners Contacts (All Active Guests)
+    cluster_caretakers: {
+      shuaib: '8957725081',
+      arman: '8467080284',
+      aniket: '9214246820',
+      sarvan: '8858034382',
+      kanchan: '9194109911',
+      owner_firoz: '8299600709',
+      owner_shahanshah: '9450055554'
+    },
     laptop_reminder_1230_enabled: true, // ⏰ 12:30 PM Mobile/WhatsApp Reminder ("Laptop ON Karo")
     reminder_phones: '919454470872',
     send_housekeeping_checkout: false, // OFF
@@ -237,6 +248,9 @@
     if (HUB.config.send_booking_group === undefined) HUB.config.send_booking_group = true;
     if (HUB.config.send_investor_booking === undefined) HUB.config.send_investor_booking = false;
     if (HUB.config.send_daily_1pm_checkin === undefined) HUB.config.send_daily_1pm_checkin = false;
+    if (HUB.config.send_daily_6pm_vehicle === undefined) HUB.config.send_daily_6pm_vehicle = true;
+    if (HUB.config.send_daily_7pm_guest_details === undefined) HUB.config.send_daily_7pm_guest_details = true;
+    HUB.config.cluster_caretakers = { ...DEFAULT_WA_CONFIG.cluster_caretakers, ...(HUB.config.cluster_caretakers || {}) };
     if (HUB.config.laptop_reminder_1230_enabled === undefined) HUB.config.laptop_reminder_1230_enabled = true;
     if (!HUB.config.reminder_phones) HUB.config.reminder_phones = '919454470872';
     HUB.config.investor_groups = { ...DEFAULT_WA_CONFIG.investor_groups, ...(HUB.config.investor_groups || {}) };
@@ -262,6 +276,10 @@
     if (!window._invAutoSyncedOnce && typeof window.syncInvestorGroupsFromTable === 'function') {
       window._invAutoSyncedOnce = true;
       setTimeout(() => { window.syncInvestorGroupsFromTable(false).catch(() => {}); }, 1800);
+    }
+    if (!window._ctPhonesSyncedOnce && typeof window.syncCaretakerPhonesFromTable === 'function') {
+      window._ctPhonesSyncedOnce = true;
+      setTimeout(() => { window.syncCaretakerPhonesFromTable(false).catch(() => {}); }, 2200);
     }
     return HUB.config;
   }
@@ -2411,6 +2429,8 @@ _The Unique Haven Homes_`;
     else if (id === 'cfgSendBookingGroup') HUB.config.send_booking_group = isChecked;
     else if (id === 'cfgSendInvestorBooking') HUB.config.send_investor_booking = isChecked;
     else if (id === 'cfgDaily1PmCheckin') HUB.config.send_daily_1pm_checkin = isChecked;
+    else if (id === 'cfgDaily6PmVehicle') HUB.config.send_daily_6pm_vehicle = isChecked;
+    else if (id === 'cfgDaily7PmGuestDetails') HUB.config.send_daily_7pm_guest_details = isChecked;
     else if (id === 'cfgLaptopReminder1230') HUB.config.laptop_reminder_1230_enabled = isChecked;
     else if (id === 'cfgSendInvestor') HUB.config.send_investor_reports = isChecked;
     else if (id === 'cfgSendCheckout') HUB.config.send_checkout = isChecked;
@@ -2424,7 +2444,9 @@ _The Unique Haven Homes_`;
       cfgSendWelcome: 'Guest Booking Pass',
       cfgSendBookingGroup: 'Booking Data Group Alert',
       cfgSendInvestorBooking: 'Investor Booking Alert',
-      cfgDaily1PmCheckin: '1:00 PM Guest Check-in & Investor Auto-Send',
+      cfgDaily1PmCheckin: '1:00 PM Guest Check-in',
+      cfgDaily6PmVehicle: '6:00 PM Vehicle & Parking Request',
+      cfgDaily7PmGuestDetails: '7:00 PM Caretaker & Owner Details',
       cfgLaptopReminder1230: '12:30 PM Laptop Reminder',
       cfgSendInvestor: 'Investor Monthly Reports',
       cfgSendCheckout: 'Checkout Review Message'
@@ -2629,6 +2651,18 @@ _The Unique Haven Homes_`;
             subtitle: 'Har roz 1:00 PM par aaj ke Guests ko short message me Caretaker details & Google Maps auto-send karta hai (abhi OFF).'
           })}
           ${renderSwitchCard({
+            id: 'cfgDaily6PmVehicle',
+            checked: c.send_daily_6pm_vehicle !== false,
+            title: '🚗 6:00 PM Vehicle & Parking Request (Daily)',
+            subtitle: 'Har roz shaam 6:00 PM par guests se Car Model & Registration Number mangta hai proper parking arrangement ke liye.'
+          })}
+          ${renderSwitchCard({
+            id: 'cfgDaily7PmGuestDetails',
+            checked: c.send_daily_7pm_guest_details !== false,
+            title: '🛡️ 7:00 PM Caretaker & Owner Contacts (Daily)',
+            subtitle: 'Har roz 7:00 PM par sabhi active guests ko unke cluster (Vikalp/Vishesh/Madhavkunj/Whitehouse) ke Caretaker & Owners numbers bhejta hai.'
+          })}
+          ${renderSwitchCard({
             id: 'cfgLaptopReminder1230',
             checked: c.laptop_reminder_1230_enabled !== false,
             title: '⏰ 12:30 PM Laptop ON Reminder',
@@ -2669,6 +2703,12 @@ _The Unique Haven Homes_`;
               </button>
               <button type="button" id="btnSmartSendInv" onclick="window.sendToInvestorsOneClick()" style="background:linear-gradient(135deg,#4F46E5,#4338CA);color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
                 ⚡ 1-Click Send Pending Investors
+              </button>
+              <button type="button" id="btnRun6PmVehicle" onclick="window.triggerManual6PmVehicle()" style="background:#0284C7;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
+                🚗 6 PM Vehicle Msg
+              </button>
+              <button type="button" id="btnRun7PmContacts" onclick="window.triggerManual7PmGuestDetails()" style="background:#7C3AED;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
+                🛡️ 7 PM Caretaker &amp; Owners Msg
               </button>
               <button type="button" id="btnRun1PmNow" onclick="window.triggerManual1PmDispatch()" style="background:#0F172A;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:11.5px;cursor:pointer;">
                 🚀 Send Guest 1 PM Batch
@@ -2866,6 +2906,8 @@ _The Unique Haven Homes_`;
       send_booking_group: document.getElementById('cfgSendBookingGroup') ? document.getElementById('cfgSendBookingGroup').checked : (HUB.config.send_booking_group !== false),
       send_investor_booking: document.getElementById('cfgSendInvestorBooking') ? document.getElementById('cfgSendInvestorBooking').checked : (HUB.config.send_investor_booking === true),
       send_daily_1pm_checkin: document.getElementById('cfgDaily1PmCheckin') ? document.getElementById('cfgDaily1PmCheckin').checked : (HUB.config.send_daily_1pm_checkin === true),
+      send_daily_6pm_vehicle: document.getElementById('cfgDaily6PmVehicle') ? document.getElementById('cfgDaily6PmVehicle').checked : (HUB.config.send_daily_6pm_vehicle !== false),
+      send_daily_7pm_guest_details: document.getElementById('cfgDaily7PmGuestDetails') ? document.getElementById('cfgDaily7PmGuestDetails').checked : (HUB.config.send_daily_7pm_guest_details !== false),
       laptop_reminder_1230_enabled: document.getElementById('cfgLaptopReminder1230') ? document.getElementById('cfgLaptopReminder1230').checked : (HUB.config.laptop_reminder_1230_enabled !== false),
       reminder_phones: document.getElementById('cfgReminderPhones')?.value?.trim() || HUB.config.reminder_phones || '919454470872',
       send_housekeeping_checkout: false,
@@ -3100,6 +3142,100 @@ _The Unique Haven Homes_`;
       else alert('❌ Could not reach WhatsApp Bot: ' + err.message);
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = "🚀 Send Today's 1 PM Batch Now"; }
+    }
+  };
+
+  window.syncCaretakerPhonesFromTable = async function(showToast = false) {
+    if (!window.sb) return;
+    try {
+      const [{ data: emps }, { data: rms }] = await Promise.all([
+        sb.from('employees').select('name,phone,role,property_role,assigned_rooms,status').eq('status', 'Active'),
+        sb.from('rooms').select('room_id,caretaker_name,caretaker_phone')
+      ]);
+      const base = { ...DEFAULT_WA_CONFIG.cluster_caretakers, ...(HUB.config?.cluster_caretakers || {}) };
+      const clean10 = p => {
+        const d = String(p || '').replace(/\D/g, '');
+        return d.length >= 10 ? d.slice(-10) : '';
+      };
+
+      (emps || []).forEach(e => {
+        const nm = String(e.name || '').toLowerCase();
+        const ph = clean10(e.phone);
+        if (!ph) return;
+        if (nm.includes('shuaib') || nm.includes('shoaib')) base.shuaib = ph;
+        else if (nm.includes('arman')) base.arman = ph;
+        else if (nm.includes('aniket')) base.aniket = ph;
+        else if (nm.includes('sarvan') || nm.includes('shrwan') || nm.includes('shravan') || nm.includes('sharwan')) base.sarvan = ph;
+        else if (nm.includes('kanchan') || nm.includes('kanchaan')) base.kanchan = ph;
+        else if (nm.includes('firoz')) base.owner_firoz = ph;
+        else if (nm.includes('shahanshah') || nm.includes('shahenshah')) base.owner_shahanshah = ph;
+      });
+
+      const whiteRoom = (rms || []).find(r => r.room_id === 'VIL-102');
+      if (whiteRoom && clean10(whiteRoom.caretaker_phone)) {
+        const wp = clean10(whiteRoom.caretaker_phone);
+        if (wp !== '9194109911' || !base.kanchan) base.kanchan = wp;
+      }
+
+      const prevStr = JSON.stringify(HUB.config?.cluster_caretakers || {});
+      const nextStr = JSON.stringify(base);
+      HUB.config.cluster_caretakers = base;
+      if (prevStr !== nextStr) {
+        await saveCloudAndLocalConfig(HUB.config);
+      }
+      if (showToast && window.fsn?.success) {
+        fsn.success('Synced', 'Caretaker & Owner phones synced from CRM!');
+      }
+    } catch (e) {
+      console.warn('syncCaretakerPhonesFromTable error:', e);
+    }
+  };
+
+  window.triggerManual6PmVehicle = async function() {
+    await loadConfig();
+    const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+    try {
+      const plan = await fetch(gwUrl + '/api/preview-6pm-vehicle').then(r => r.json());
+      if (!plan.ok) throw new Error(plan.error || 'Could not load 6 PM vehicle plan');
+      const pending = (plan.items || []).filter(x => !x.alreadySent);
+      if (!pending.length) {
+        alert(`✅ Sabhi ${(plan.items || []).length} active guests ko pehle hi Vehicle message ja chuka hai (ya vehicle number saved hai)!`);
+        return;
+      }
+      const previewLines = pending.map((p, i) => `${i + 1}. ${p.guest_name} (${p.property}) — ${p.phone}`).join('\n');
+      if (!confirm(`🚗 6 PM Vehicle & Parking Request (${plan.dateLabel})\nPending Guests (${pending.length}):\n${previewLines}\n\nSend karein?`)) return;
+      const res = await fetch(gwUrl + '/api/run-6pm-vehicle', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: false })
+      }).then(r => r.json());
+      if (!res.ok) throw new Error(res.error || res.reason || 'Dispatch failed');
+      alert(`✅ Sent 6 PM Vehicle Request to ${res.sentCount} guest(s)! (Skipped: ${res.skippedCount})`);
+      await loadLogs(100);
+    } catch (err) {
+      alert('❌ 6 PM Vehicle error: ' + err.message);
+    }
+  };
+
+  window.triggerManual7PmGuestDetails = async function() {
+    await loadConfig();
+    const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+    try {
+      const plan = await fetch(gwUrl + '/api/preview-7pm-guest-details').then(r => r.json());
+      if (!plan.ok) throw new Error(plan.error || 'Could not load 7 PM guest contacts plan');
+      const pending = (plan.items || []).filter(x => !x.alreadySent);
+      if (!pending.length) {
+        alert(`✅ Aaj (${plan.dateLabel}) ke sabhi ${(plan.items || []).length} active guests ko Caretaker & Owners details ja chuki hain!`);
+        return;
+      }
+      const previewLines = pending.map((p, i) => `${i + 1}. ${p.guest_name} — ${p.property} (${p.clusterLabel})`).join('\n');
+      if (!confirm(`🛡️ 7 PM Caretaker & Owners Contacts (${plan.dateLabel})\nPending Guests (${pending.length}):\n${previewLines}\n\nSend karein?`)) return;
+      const res = await fetch(gwUrl + '/api/run-7pm-guest-details', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: false })
+      }).then(r => r.json());
+      if (!res.ok) throw new Error(res.error || res.reason || 'Dispatch failed');
+      alert(`✅ Sent 7 PM Caretaker & Owner Contacts to ${res.sentCount} guest(s)! (Skipped: ${res.skippedCount})`);
+      await loadLogs(100);
+    } catch (err) {
+      alert('❌ 7 PM Contacts error: ' + err.message);
     }
   };
 
