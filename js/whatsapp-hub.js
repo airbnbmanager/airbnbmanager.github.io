@@ -32,7 +32,8 @@
       arman: '8467080284',
       aniket: '9214246820',
       sarvan: '8858034382',
-      kanchan: '9194109911',
+      kanchan: '7398004157',
+      kanchan_alt: '7307298408',
       owner_firoz: '8299600709',
       owner_shahanshah: '9450055554'
     },
@@ -3307,7 +3308,9 @@ _The Unique Haven Homes_`;
         else if (nm.includes('arman')) base.arman = ph;
         else if (nm.includes('aniket')) base.aniket = ph;
         else if (nm.includes('sarvan') || nm.includes('shrwan') || nm.includes('shravan') || nm.includes('sharwan')) base.sarvan = ph;
-        else if (nm.includes('kanchan') || nm.includes('kanchaan')) base.kanchan = ph;
+        else if (nm.includes('kanchan') || nm.includes('kanchaan')) {
+          if (ph !== '9194109911' && ph !== '7355323771') base.kanchan = ph;
+        }
         else if (nm.includes('firoz')) base.owner_firoz = ph;
         else if (nm.includes('shahanshah') || nm.includes('shahenshah')) base.owner_shahanshah = ph;
       });
@@ -3315,8 +3318,10 @@ _The Unique Haven Homes_`;
       const whiteRoom = (rms || []).find(r => r.room_id === 'VIL-102');
       if (whiteRoom && clean10(whiteRoom.caretaker_phone)) {
         const wp = clean10(whiteRoom.caretaker_phone);
-        if (wp !== '9194109911' || !base.kanchan) base.kanchan = wp;
+        if (wp !== '9194109911' && wp !== '7355323771') base.kanchan = wp;
       }
+      if (!base.kanchan || base.kanchan === '9194109911' || base.kanchan === '7355323771') base.kanchan = '7398004157';
+      if (!base.kanchan_alt || base.kanchan_alt === '9194109911' || base.kanchan_alt === '7355323771') base.kanchan_alt = '7307298408';
 
       const prevStr = JSON.stringify(HUB.config?.cluster_caretakers || {});
       const nextStr = JSON.stringify(base);

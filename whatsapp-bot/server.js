@@ -1931,12 +1931,15 @@ function resolveClusterContacts(roomId, room, cfg) {
 
   // 2. White House (VIL-102 Royal White House)
   if (rid === 'VIL-102' || nick.includes('white house') || nick.includes('royal white')) {
-    const kanchanPh = saved.kanchan || (liveRoomPhone && liveRoomPhone.length >= 10 ? liveRoomPhone : '9194109911');
+    const staleKanchan = new Set(['9194109911', '7355323771']);
+    const k1 = (saved.kanchan && !staleKanchan.has(saved.kanchan)) ? saved.kanchan : '7398004157';
+    const k2 = (saved.kanchan_alt && !staleKanchan.has(saved.kanchan_alt)) ? saved.kanchan_alt : '7307298408';
+    const kanchanDisplay = k1.includes('/') ? k1 : (k2 && !k1.includes(k2) ? `${k1} / ${k2}` : k1);
     return {
       clusterKey: 'whitehouse',
       clusterLabel: 'Royal White House',
       caretakers: [
-        { name: 'Kanchan', phone: kanchanPh }
+        { name: 'Kanchan', phone: kanchanDisplay }
       ],
       owners
     };

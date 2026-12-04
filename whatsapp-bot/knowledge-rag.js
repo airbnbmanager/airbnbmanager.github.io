@@ -175,7 +175,7 @@ const STATIC_PROPERTIES = [
     rent: 13800,
     maxGuests: 18,
     wifi: { ssid: 'UniqueHaven_RoyalWhite', pass: 'Airbnb.in1' },
-    caretaker: { name: 'Kanchan', phone: '9194109911' },
+    caretaker: { name: 'Kanchan', phone: '7398004157 / 7307298408' },
     map: 'https://maps.app.goo.gl/uniquehavenhomes',
     features: 'Flagship palatial villa, grand classical facade, accommodates 18 guests'
   },
