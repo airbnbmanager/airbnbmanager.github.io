@@ -3,9 +3,89 @@
  * THE UNIQUE HAVEN HOMES PRIVATE LIMITED
  */
 
+// ============ AUTO-SYNC REQUIRED INVESTOR LINKS (Luxe Haven, Pink Paradise 3rd, Sukoon Stay) ============
+window.ensureTargetInvestorLinks = async function() {
+  if (!window.sb || window._ensuredTargetInvLinksDone) return false;
+  if (window.SESSION?.role === 'caretaker' || window.SESSION?.investorId) return false;
+  try {
+    if (localStorage.getItem('tuhh_inv_links_v1_synced') === '1') {
+      window._ensuredTargetInvLinksDone = true;
+      return false;
+    }
+    const [{ data: invs, error: invErr }, { data: links, error: linkErr }] = await Promise.all([
+      sb.from('investors').select('investor_id, name, phone'),
+      sb.from('investor_properties').select('investor_id, room_id, share_percent, is_active')
+    ]);
+    if (invErr || linkErr || !invs) return false;
+
+    let changed = false;
+    const firozShah = invs.find(i => i.investor_id === 'INV1785864922211')
+      || invs.find(i => /firoz/i.test(i.name || '') && /(shahenshah|shahanshah)/i.test(i.name || ''));
+
+    if (firozShah) {
+      for (const rid of ['LUL-101', 'VIL-108']) {
+        const exists = (links || []).some(l => l.room_id === rid && l.investor_id === firozShah.investor_id);
+        if (!exists) {
+          const { error: insErr } = await sb.from('investor_properties').insert({
+            investor_id: firozShah.investor_id,
+            room_id: rid,
+            share_percent: 50,
+            is_active: true
+          });
+          if (!insErr) changed = true;
+        }
+      }
+    }
+
+    // Sukoon Stay (GOM-502) -> ONLY Firoz
+    let firozSolo = invs.find(i => /firoz/i.test(i.name || '') && !/(shahenshah|shahanshah)/i.test(i.name || ''));
+    if (!firozSolo) {
+      const { error: addFirozErr } = await sb.from('investors').insert({
+        investor_id: 'INV_FIROZ_SOLO',
+        name: 'Firoz Khan',
+        phone: '8299600709',
+        revenue_share_pct: 100,
+        notes: 'Sukoon Stay (GOM-502) Sole Investor'
+      });
+      if (!addFirozErr) {
+        firozSolo = { investor_id: 'INV_FIROZ_SOLO', name: 'Firoz Khan', phone: '8299600709' };
+        changed = true;
+      }
+    }
+
+    if (firozSolo) {
+      const otherGom502 = (links || []).filter(l => l.room_id === 'GOM-502' && l.investor_id !== firozSolo.investor_id);
+      for (const oldLink of otherGom502) {
+        await sb.from('investor_properties').delete().eq('room_id', 'GOM-502').eq('investor_id', oldLink.investor_id);
+        changed = true;
+      }
+      const hasFiroz502 = (links || []).some(l => l.room_id === 'GOM-502' && l.investor_id === firozSolo.investor_id);
+      if (!hasFiroz502) {
+        const { error: link502Err } = await sb.from('investor_properties').insert({
+          investor_id: firozSolo.investor_id,
+          room_id: 'GOM-502',
+          share_percent: 100,
+          is_active: true
+        });
+        if (!link502Err) changed = true;
+      }
+    }
+
+    window._ensuredTargetInvLinksDone = true;
+    try { localStorage.setItem('tuhh_inv_links_v1_synced', '1'); } catch (e) {}
+    return changed;
+  } catch (e) {
+    console.warn('ensureTargetInvestorLinks skipped:', e);
+    return false;
+  }
+};
+
 // ============ MANAGE INVESTORS (EXECUTIVE CRAFT UI) ============
 async function renderManageInvestors() {
   renderShell(`<div class="loading">Loading investor portfolios...</div>`, 'investors');
+  if (typeof window.ensureTargetInvestorLinks === 'function') {
+    await window.ensureTargetInvestorLinks();
+  }
 
   const [{data:invs}, {data:links}, {data:rooms}] = await Promise.all([
     sb.from('investors').select('*').order('name'),

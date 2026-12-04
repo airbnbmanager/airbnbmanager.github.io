@@ -839,6 +839,10 @@
       const { data: sessData } = await client.auth.getSession();
       if (!sessData || !sessData.session) return { ok: false, reason: 'not_authenticated' };
 
+      if (typeof window.ensureTargetInvestorLinks === 'function') {
+        await window.ensureTargetInvestorLinks();
+      }
+
       const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
       const [invRes, linkRes, roomRes, grpRes] = await Promise.all([
         client.from('investors').select('investor_id, name, phone'),
