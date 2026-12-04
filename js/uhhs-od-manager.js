@@ -9,6 +9,28 @@ const UHHS_PAYMENT_SOURCES = {
     COMPANY: 'COMPANY'
 };
 
+/**
+ * Format laundry payment ledger description including vendor, original bill/record date, and notes.
+ */
+function formatLaundryLedgerDesc(l) {
+    const rec = l?.laundry_records || {};
+    const vName = rec.vendor_name || '';
+    const rawBillDate = rec.record_date || '';
+    let billDateLabel = '';
+    if (rawBillDate) {
+        const dt = new Date(rawBillDate + 'T00:00:00');
+        billDateLabel = isNaN(dt.getTime())
+            ? rawBillDate
+            : dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+    const unitHint = (rec.room_id && rec.room_id !== 'All' && rec.room_id !== 'all') ? rec.room_id : '';
+    const noteStr = String(l?.notes || rec.notes || '').trim();
+    const meta = [billDateLabel ? `Bill Date: ${billDateLabel}` : '', unitHint].filter(Boolean).join(' · ');
+    const base = vName ? `Laundry (${vName})` : 'Laundry';
+    const withMeta = meta ? `${base} [${meta}]` : base;
+    return noteStr ? `${withMeta}: ${noteStr}` : withMeta;
+}
+
 // =========================================================================
 // 🏦 MULTI-CYCLE OD ACCOUNTS: 1-DEC-2026 NEW ACCOUNT & OPENING BALANCE ENGINE
 // =========================================================================
@@ -635,7 +657,7 @@ async function getLedgerData(supabaseClient, customStartDate, customEndDate, cus
     let qMaint = client.from('maintenance_log').select('*').gte('reported_date', startDate);
     if (endDate) qMaint = qMaint.lte('reported_date', endDate);
 
-    let qLaund = client.from('laundry_payments').select('*').gte('payment_date', startDate);
+    let qLaund = client.from('laundry_payments').select('*, laundry_records(record_date, vendor_name, room_id, notes)').gte('payment_date', startDate);
     if (endDate) qLaund = qLaund.lte('payment_date', endDate);
 
     let qAdv = client.from('advance_tracker').select('*, employees(name)');
@@ -703,7 +725,7 @@ async function getLedgerData(supabaseClient, customStartDate, customEndDate, cus
             source: 'laundry_payments',
             date: l.payment_date,
             type: 'EXPENSE',
-            desc: `Laundry: ${l.notes || ''}`,
+            desc: formatLaundryLedgerDesc(l),
             amount: parseFloat(l.amount || 0),
             isDep: false
         });
@@ -1157,7 +1179,7 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
     let compQMaint = client.from('maintenance_log').select('*').gt('cost', 0).gte('reported_date', CHECKPOINT_START);
     if (endDate) compQMaint = compQMaint.lte('reported_date', endDate);
 
-    let compQLaund = client.from('laundry_payments').select('*, laundry_records(vendor_name)').gte('payment_date', CHECKPOINT_START);
+    let compQLaund = client.from('laundry_payments').select('*, laundry_records(record_date, vendor_name, room_id, notes)').gte('payment_date', CHECKPOINT_START);
     if (endDate) compQLaund = compQLaund.lte('payment_date', endDate);
 
     let compQAdv = client.from('advance_tracker').select('*, employees(name)').gte('date_given', CHECKPOINT_START);
@@ -1258,13 +1280,12 @@ async function getCompanyLedgerData(supabaseClient, customStartDate, customEndDa
     });
 
     (launds || []).filter(l => isCompExpSrc(l.payment_source || l.paid_by)).forEach(l => {
-        const vName = l.laundry_records?.vendor_name || 'Vendor';
         allCycleTxns.push({
             id: 'clnd_' + l.id,
             source: 'laundry_payments',
             date: l.payment_date,
             type: 'DEBIT',
-            desc: `Laundry (${vName})${l.notes ? ': ' + l.notes : ''}`,
+            desc: formatLaundryLedgerDesc(l),
             amount: parseFloat(l.amount || 0),
             isDep: false
         });

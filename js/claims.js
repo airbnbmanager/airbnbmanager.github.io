@@ -527,7 +527,7 @@ async function loadClaimsData() {
     const [{ data: eData }, { data: mData }, { data: lData }, { data: aData }, { data: empData }] = await Promise.all([
       sb.from('reimbursements').select('*').order('expense_date', { ascending: false }),
       sb.from('maintenance_log').select('*').gt('cost', 0).order('reported_date', { ascending: false }),
-      sb.from('laundry_payments').select('*, laundry_records(vendor_name)').order('payment_date', { ascending: false }),
+      sb.from('laundry_payments').select('*, laundry_records(record_date, vendor_name, room_id, notes)').order('payment_date', { ascending: false }),
       sb.from('advance_tracker').select('*, employees(name)').order('date_given', { ascending: false }),
       sb.from('employees').select('emp_id, name').order('name')
     ]);
@@ -591,14 +591,22 @@ async function loadClaimsData() {
 
     // C. Laundry
     (lData || []).forEach(lp => {
-      const vName = lp.laundry_records?.vendor_name || 'Laundry Vendor';
+      const rec = lp.laundry_records || {};
+      const vName = rec.vendor_name || 'Laundry Vendor';
+      let billDateTag = '';
+      if (rec.record_date) {
+        const dt = new Date(rec.record_date + 'T00:00:00');
+        const fmt = isNaN(dt.getTime()) ? rec.record_date : dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        billDateTag = ` [Bill Date: ${fmt}]`;
+      }
+      const noteText = String(lp.notes || rec.notes || '').trim();
       combined.push({
         uniqKey: `laundry_${lp.id}`,
         module: 'laundry',
         moduleLabel: '🧺 Laundry',
         id: lp.id,
         dateStr: lp.payment_date || (lp.created_at || '').slice(0, 10),
-        description: `Laundry Payment (${vName})`,
+        description: `Laundry Payment (${vName})${billDateTag}${noteText ? ' - ' + noteText : ''}`,
         vendorOrStaff: vName,
         staffName: vName,
         empId: null,
