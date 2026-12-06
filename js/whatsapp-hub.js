@@ -163,7 +163,9 @@
       if (saved) list.push(saved);
       list.push(LOCAL_GATEWAY_URL, PI_GATEWAY_URL);
     } else {
-      if (saved && !saved.includes('onrender.com')) list.push(saved);
+      if (saved && !saved.includes('onrender.com') && (mode === 'custom' || (!saved.includes('localhost') && !saved.includes('127.0.0.1')))) {
+        list.push(saved);
+      }
       list.push(PI_GATEWAY_URL, LOCAL_GATEWAY_URL);
     }
     return [...new Set(list.filter(Boolean))];
@@ -346,7 +348,7 @@
     if (!HUB.config.booking_group_id) {
       HUB.config.booking_group_id = DEFAULT_WA_CONFIG.booking_group_id;
     }
-    if (!HUB.config.gateway_url || HUB.config.gateway_url.includes('onrender.com') || (!HUB.config.gateway_mode && (HUB.config.gateway_url.includes('localhost:3000') || HUB.config.gateway_url.includes('127.0.0.1:3000')))) {
+    if (!HUB.config.gateway_url || HUB.config.gateway_url.includes('onrender.com') || (HUB.config.gateway_mode !== 'local' && HUB.config.gateway_mode !== 'custom' && (HUB.config.gateway_url.includes('localhost:3000') || HUB.config.gateway_url.includes('127.0.0.1:3000')))) {
       HUB.config.gateway_url = DEFAULT_GATEWAY_URL;
       HUB.config.gateway_mode = 'raspberry';
     }
