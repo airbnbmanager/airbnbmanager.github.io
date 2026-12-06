@@ -22,9 +22,9 @@
     meta_access_token: '',
     meta_verify_token: 'uhhs_meta_secure_2026',
 
-    // Essential Auto-Dispatches for New Bookings & Daily 1 PM Engine
+    // Essential Auto-Dispatches for New Bookings & Daily Schedules
     ai_auto_reply_enabled: false, // 🤖 AI Guest Greeting & Menu Auto-Reply (OFF by default — only fires if explicitly enabled)
-    send_welcome: false, // 🔑 Direct Guest Booking Pass on create (OFF — no automated guest messages)
+    send_welcome: true, // 🔑 Direct Guest Welcome & Check-in Details on new booking
     send_booking_group: true, // 🛎️ 📒Booking Data Group Alert (ON by default)
     send_investor_booking: false, // 💼 Instant per-booking investor alert OFF (Use 11 PM schedule / Send to Investors button)
     require_investor_preview: true, // 👁️ Preview-First Safety Lock (never auto-blasts investors without review)
@@ -333,7 +333,7 @@
     // Strict preservation of explicit booleans
     if (HUB.config.ai_auto_reply_enabled === undefined) HUB.config.ai_auto_reply_enabled = false;
     if (HUB.config.auto_send_enabled === undefined) HUB.config.auto_send_enabled = true;
-    if (HUB.config.send_welcome === undefined) HUB.config.send_welcome = false;
+    if (HUB.config.send_welcome === undefined) HUB.config.send_welcome = true;
     if (HUB.config.send_booking_group === undefined) HUB.config.send_booking_group = true;
     if (HUB.config.send_investor_booking === undefined) HUB.config.send_investor_booking = false;
     if (HUB.config.send_daily_1pm_checkin === undefined) HUB.config.send_daily_1pm_checkin = false;
@@ -763,6 +763,11 @@
   // A. Trigger New Booking Alert to Booking Group (📒Booking Data)
   window.triggerBookingGroupAlert = async function(b) {
     if (!b) return;
+    const gChk = String(b.guest_name || '');
+    const idChk = String(b.booking_id || '');
+    if (b.is_blocked || idChk.startsWith('BLK_') || /blocked/i.test(b.booking_mode || '') || /blocked/i.test(gChk) || gChk.includes('🔒')) {
+      return;
+    }
     if (b.booking_id && window._dispatchedGroupAlerts.has(b.booking_id)) {
       console.log('ℹ️ Booking group alert already dispatched for:', b.booking_id);
       return;
@@ -786,7 +791,26 @@
 
     if (b.booking_id) window._dispatchedGroupAlerts.add(b.booking_id);
 
-    const roomName = b.rooms?.nickname || b.rooms?.unit_no || b.room_name || b.room_id || 'Apartment';
+    let rm = b.rooms || null;
+    if (!rm && b.room_id) {
+      const cacheList = [].concat(window._allRoomsCache || [], window._globalRoomsList || [], window._roomsCache || []);
+      rm = cacheList.find(r => r && r.room_id === b.room_id) || null;
+      if (!rm && window.sb) {
+        try {
+          const { data: dbRm } = await window.sb.from('rooms')
+            .select('room_id,unit_no,nickname,property_name,rent_per_night')
+            .eq('room_id', b.room_id).maybeSingle();
+          if (dbRm) rm = dbRm;
+        } catch (e) {}
+      }
+    }
+    const rawNick = (rm?.nickname || b.room_name || b.room_id || 'Apartment').replace(/\s*\(₹\s*[\d,]+\/night\)/gi, '').trim();
+    const unit = (rm?.unit_no || '').trim();
+    const needsUnit = unit && !rawNick.toLowerCase().includes(unit.toLowerCase());
+    const rentNum = Number(rm?.rent_per_night || 0);
+    const rateTag = rentNum > 0 ? ` (₹${rentNum}/night)` : '';
+    const roomName = `${rawNick}${needsUnit ? ' (' + unit + ')' : ''}${rateTag}`;
+
     const guest = b.guest_name || 'Guest';
     const phone = b.phone || '-';
     const nights = (b.check_in && b.check_out && window.calcNights) ? calcNights(b.check_in, b.check_out) : 1;
@@ -796,7 +820,10 @@
 
     const fmtD = (dt) => {
       if (!dt) return '';
-      try { return new Date(dt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); }
+      try {
+        const s = /^\d{4}-\d{2}-\d{2}$/.test(String(dt).trim()) ? String(dt).trim() + 'T00:00:00' : dt;
+        return new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
       catch(e) { return dt; }
     };
 
@@ -810,7 +837,7 @@
       `📅 *Check-out:* ${fmtD(b.check_out)} (${b.check_out_time || '11:00'})\n` +
       `🌙 *Duration:* ${nights} Night${nights > 1 ? 's' : ''}\n` +
       `💰 *Total:* ₹${tot.toLocaleString('en-IN')} | Paid: ₹${adv.toLocaleString('en-IN')} | Due: ₹${due.toLocaleString('en-IN')}\n` +
-      `🌐 *Source:* ${b.booking_mode || 'Direct'}\n` +
+      `🌐 *Source:* ${b.booking_mode || 'Offline'}\n` +
       `━━━━━━━━━━━━━━━━━━\n` +
       `Caretaker: Please prepare property.`;
 
@@ -1142,6 +1169,11 @@ _The Unique Haven Homes_`;
       console.warn('⚠️ [triggerGuestBookingPass] Missing booking object or phone:', b);
       return;
     }
+    const gChk = String(b.guest_name || '');
+    const idChk = String(b.booking_id || '');
+    if (b.is_blocked || idChk.startsWith('BLK_') || /blocked/i.test(b.booking_mode || '') || /blocked/i.test(gChk) || gChk.includes('🔒')) {
+      return;
+    }
     if (b.booking_id && window._dispatchedBkPasses.has(b.booking_id)) {
       console.log('ℹ️ Guest booking pass already dispatched for:', b.booking_id);
       return;
@@ -1166,16 +1198,19 @@ _The Unique Haven Homes_`;
     }
 
     if (!text) {
-      // Resolve Google Maps link from room data or fallback
-      let mapLink = b.rooms?.map_link || b.map_link || '';
-      if (!mapLink && b.room_id && window.sb) {
+      let rm = b.rooms || null;
+      if (!rm && b.room_id && window.sb) {
         try {
-          const { data: rm } = await window.sb.from('rooms').select('map_link').eq('room_id', b.room_id).maybeSingle();
-          if (rm?.map_link) mapLink = rm.map_link;
+          const { data: dbRm } = await window.sb.from('rooms')
+            .select('room_id,unit_no,floor,nickname,property_name,address,map_link,caretaker_name,caretaker_phone,lock_type,key_number,wifi_password')
+            .eq('room_id', b.room_id).maybeSingle();
+          if (dbRm) rm = dbRm;
         } catch(e) {}
       }
+
+      let mapLink = rm?.map_link || b.map_link || '';
       if (!mapLink) {
-        const rid = ((b.room_id || '') + ' ' + (b.room_name || '') + ' ' + (b.rooms?.nickname || '')).toUpperCase();
+        const rid = ((b.room_id || '') + ' ' + (b.room_name || '') + ' ' + (rm?.nickname || '')).toUpperCase();
         if (rid.includes('VIL-102') || rid.includes('WHITE HOUSE') || rid.includes('ROYAL WHITE')) {
           mapLink = 'https://maps.app.goo.gl/oHSaUjbBXr5Qaxc47';
         } else if (rid.includes('VIL-101') || rid.includes('GRAND VILLA') || rid.includes('KHARGAPUR')) {
@@ -1191,35 +1226,54 @@ _The Unique Haven Homes_`;
         }
       }
 
-      const mapSection = mapLink ? `📍 *Google Maps Location:*\n${mapLink}\n\n` : '';
-      const roomName = b.rooms?.nickname || b.rooms?.unit_no || b.room_name || b.room_id || 'Apartment';
+      const propName = rm?.nickname || b.room_name || b.room_id || 'Apartment';
+      const flatNo = rm?.unit_no || b.room_id || '-';
+      const floorStr = (rm?.floor && !String(flatNo).toLowerCase().includes('floor')) ? ` (${rm.floor} floor)` : '';
+      const addr = rm?.address || 'Vikalp Khand, Gomti Nagar, Lucknow';
+      const mapStr = mapLink ? `\n📍 *Map:* ${mapLink}` : '';
+      const isWhiteHouse = String(b.room_id || '').toUpperCase() === 'VIL-102' || propName.toLowerCase().includes('white house');
+      const ctName = isWhiteHouse ? 'Kanchan' : (rm?.caretaker_name || 'Arman & Shuaib');
+      const ctPhone = isWhiteHouse ? '7398004157 / 7307298408' : (rm?.caretaker_phone || '8467080284 / 8957725081');
+      const ctLabel = (ctName.includes('&') || ctPhone.includes('/')) ? 'Caretakers' : 'Caretaker';
+      const keyNo = rm?.key_number || 'With Caretaker';
+      const lockType = rm?.lock_type ? ` (${String(rm.lock_type).includes('Lock') ? rm.lock_type : rm.lock_type + ' Lock'})` : ' (Physical Lock)';
+      const wifiPass = rm?.wifi_password || 'Airbnb.in1';
       const guest = b.guest_name || 'Guest';
       const fmtD = (dt) => {
         if (!dt) return '';
-        try { return new Date(dt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); }
+        try {
+          const s = /^\d{4}-\d{2}-\d{2}$/.test(String(dt).trim()) ? String(dt).trim() + 'T00:00:00' : dt;
+          return new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
         catch(e) { return dt; }
       };
-      const advStr = b.advance ? `💳 *Advance Paid:* ₹${Number(b.advance).toLocaleString('en-IN')}\n` : '';
+
       text =
-        `🎉 *BOOKING CONFIRMED — THE UNIQUE HAVEN HOMES*\n` +
-        `━━━━━━━━━━━━━━━━━━\n` +
-        `Dear *${guest}*,\n` +
-        `Thank you for choosing The Unique Haven Homes! Your stay is confirmed.\n\n` +
-        `🏠 *Property:* ${roomName}\n` +
-        `📅 *Check-in:* ${fmtD(b.check_in)} (From 02:00 PM)\n` +
-        `📅 *Check-out:* ${fmtD(b.check_out)} (By 11:00 AM)\n` +
-        `💰 *Total Amount:* ₹${(b.total_amount || 0).toLocaleString('en-IN')}\n` +
-        advStr +
-        `\n` +
-        mapSection +
-        `👤 *Manager:* Praveen Singh (9194109911)\n\n` +
+        `🏨 *THE UNIQUE HAVEN HOMES*\n` +
+        `Namaste *${guest}* ji 🙏\n` +
+        `Thank you for booking with us!\n\n` +
+        `🏠 *Property:* ${propName}\n` +
+        `🚪 *Flat:* ${flatNo}${floorStr}\n` +
+        `📍 *Address:* ${addr}${mapStr}\n\n` +
+        `⏰ *Check-in:* ${fmtD(b.check_in)} at ${b.check_in_time || '14:00'}\n` +
+        `⏰ *Check-out:* ${fmtD(b.check_out)} at ${b.check_out_time || '11:00'}\n\n` +
+        `👤 *Manager:* Praveen Singh (9194109911) — 10 AM to 09 PM\n` +
+        `🛡️ *${ctLabel}:* ${ctName} (${ctPhone})\n\n` +
+        `🔑 *Key / Lock:* ${keyNo}${lockType}\n` +
+        `🔑 *WiFi Password:* ${wifiPass}\n\n` +
+        `*Quick Rules:*\n` +
+        `• Govt ID required at check-in\n\n` +
+        `House Rules⚠️\n` +
+        `• No loud music after 11 PM\n` +
+        `• Early check in/late check out subject to Availability\n` +
+        `• No wild parties or disruptive gatherings\n` +
+        `We want to keep the neighbourhood peaceful for everyone.\n\n` +
         `*Contact*\n` +
         `If you need anything, message me anytime or call directly\n` +
         `📞Mr Shahansha 9450055554\n` +
         `📞Mr Firoz khan 8299600709\n` +
         `Happy to help whenever you need.\n` +
-        `━━━━━━━━━━━━━━━━━━\n` +
-        `_The Unique Haven Homes Luxury Stays_`;
+        `🌐 https://uniquehavenhomesstay.com`;
     }
 
     console.log('📤 [triggerGuestBookingPass] Dispatching pass to:', b.phone);

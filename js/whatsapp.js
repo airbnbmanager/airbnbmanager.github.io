@@ -112,9 +112,14 @@ async function buildMessageData(bkId) {
   if (hasDirectRoomCaretaker) {
     let careName = room.caretaker_name;
     let rawPhone = String(room.caretaker_phone || '');
+    const isWhiteHouse = String(roomId || room.room_id || '').toUpperCase() === 'VIL-102' || String(room.nickname || room.property_name || '').toLowerCase().includes('white house');
     let carePhone = (rawPhone.includes('/') || rawPhone.includes('&') || rawPhone.includes(','))
       ? rawPhone.split(/[/&,]/).map(p => cleanPhone(p)).filter(p => p.length >= 10).join(' / ')
       : cleanPhone(rawPhone);
+    if (isWhiteHouse && (carePhone === '9194109911' || carePhone === '7355323771')) {
+      careName = 'Kanchan';
+      carePhone = '7398004157 / 7307298408';
+    }
     const isMulti = careName.includes('&') || carePhone.includes('/');
     caretakerBlock = `🛡️ *${isMulti ? 'Caretakers' : 'Caretaker'}:* ${careName} (${carePhone})`;
     primaryCaretaker = { name: careName, phone: carePhone };
@@ -247,7 +252,8 @@ async function buildMessageData(bkId) {
 function fmtDate(d) {
   if (!d) return '';
   try {
-    return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    const s = /^\d{4}-\d{2}-\d{2}$/.test(String(d).trim()) ? String(d).trim() + 'T00:00:00' : d;
+    return new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   } catch(e) { return d; }
 }
 
@@ -258,8 +264,10 @@ function fmtDate(d) {
 // ═══ 0. ALL-IN-ONE BOOKING CONFIRMATION & WELCOME PASS ═══
 function tplConfirmation(d) {
   const mapStr = d.mapLink ? `\n📍 *Map:* ${d.mapLink}` : '';
-  const floorStr = d.floor ? ` (${d.floor} floor)` : '';
-  const lockStr = d.lockType ? ` (${d.lockType} Lock)` : '';
+  const flatLower = String(d.flat || '').toLowerCase();
+  const floorLower = String(d.floor || '').toLowerCase();
+  const floorStr = (d.floor && !flatLower.includes('floor') && !(floorLower && flatLower.includes(floorLower))) ? ` (${d.floor} floor)` : '';
+  const lockStr = d.lockType ? ` (${String(d.lockType).includes('Lock') ? d.lockType : d.lockType + ' Lock'})` : '';
 
   return `🏨 *THE UNIQUE HAVEN HOMES*
 Namaste *${d.guestName}* ji 🙏

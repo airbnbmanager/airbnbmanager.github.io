@@ -694,6 +694,7 @@ function isDeskActiveBooking(b) {
   if (!b) return false;
   if (isDeskCancelledBooking(b)) return false;
   if (b.is_review_booking === true) return false;
+  if (isBlockedSlotBooking(b)) return false;
   return true;
 }
 
@@ -1240,10 +1241,18 @@ function matchRoomForDesk(r, b) {
 
 function isBlockedSlotBooking(b) {
   if (!b) return false;
+  if (b.is_blocked === true || b.is_blocked === 'true') return true;
   const bid = String(b.booking_id || '');
   const mode = String(b.booking_mode || '');
+  const src = String(b.source || '');
   const gname = String(b.guest_name || '');
-  return bid.startsWith('BLK_') || mode === 'Offline-Blocked' || /blocked/i.test(gname) || gname.includes('🔒');
+  return (
+    bid.startsWith('BLK_') ||
+    /blocked/i.test(mode) ||
+    /blocked/i.test(src) ||
+    /blocked|not\s*available/i.test(gname) ||
+    gname.includes('🔒')
+  );
 }
 
 function calcBookingPaidAndPending(bk, paidMap) {
@@ -1300,7 +1309,7 @@ function computeCaretakerDeskItems() {
     const cancelledBk = !activeBk ? (cancelledBks[0] || null) : null;
 
     const flatSt = statusMap[r.room_id];
-    const isMaintenance = flatSt && (flatSt.status === 'Maintenance' || flatSt.status === 'Blocked' || flatSt.status === 'Blocked-Maintenance');
+    const isMaintenance = flatSt && (flatSt.status === 'Maintenance' || flatSt.status === 'Blocked-Maintenance');
     const flatTitle = (r.nickname || r.property_name || r.room_id || 'Flat').trim();
     const unitNo = (r.unit_no || '').trim();
     const rentPerNight = r.rent_per_night || 3499;

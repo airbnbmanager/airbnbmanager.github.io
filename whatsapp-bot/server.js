@@ -18,6 +18,7 @@ const {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   Browsers
 } = require('@whiskeysockets/baileys');
 
@@ -255,7 +256,15 @@ async function startWhatsApp() {
     }
 
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_FOLDER);
-    const { version, isLatest } = await fetchLatestBaileysVersion();
+    let verInfo = null;
+    if (typeof fetchLatestWaWebVersion === 'function') {
+      verInfo = await fetchLatestWaWebVersion({}).catch(() => null);
+    }
+    if (!verInfo || !verInfo.isLatest) {
+      verInfo = await fetchLatestBaileysVersion().catch(() => null);
+    }
+    const version = verInfo?.version || [2, 3000, 1057625226];
+    const isLatest = !!verInfo?.isLatest;
     console.log(`📡 Starting WhatsApp Client (Baileys v${version.join('.')}, isLatest: ${isLatest})...`);
 
     sock = makeWASocket({
@@ -300,9 +309,13 @@ async function startWhatsApp() {
         lastQr = null;
 
         if (isLoggedOut) {
-          console.log('🚪 Session logged out. Clearing auth_session to prepare fresh QR...');
+          console.log('🚪 Session logged out. Clearing Baileys session keys to prepare fresh QR (preserving config & logs)...');
           try {
-            fs.rmSync(AUTH_FOLDER, { recursive: true, force: true });
+            const files = fs.readdirSync(AUTH_FOLDER);
+            for (const f of files) {
+              if (['config.json', 'audit_logs.json', 'chats_store.json', 'daily_1pm_sent.json'].includes(f)) continue;
+              fs.rmSync(path.join(AUTH_FOLDER, f), { recursive: true, force: true });
+            }
           } catch(e) {}
           setTimeout(() => startWhatsApp(), 1500);
         } else {
@@ -1287,7 +1300,7 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg) {
     ))
   );
   if (isGuestPass) {
-    if (cfg.send_welcome !== true) {
+    if (cfg.send_welcome === false) {
       return { allowed: false, reason: 'guest_pass_disabled' };
     }
   }
@@ -1842,9 +1855,19 @@ function isValidDispatchBooking(b) {
   if (b.verification_status === 'rejected') return false;
   if (/^cancel(l)?ed$/i.test((b.payment_status || '').trim())) return false;
   if (b.is_review_booking === true) return false;
+  if (b.is_blocked === true || b.is_blocked === 'true') return false;
   const bid = String(b.booking_id || '');
   const gname = String(b.guest_name || '');
-  if (bid.startsWith('BLK_') || b.booking_mode === 'Offline-Blocked' || /blocked/i.test(gname) || gname.includes('🔒')) {
+  const mode = String(b.booking_mode || '');
+  const src = String(b.source || '');
+  // Note: Only-blocked slots must always be treated as Khali/vacant for Desk Sheet & Investor updates
+  if (
+    bid.startsWith('BLK_') ||
+    /blocked/i.test(mode) ||
+    /blocked/i.test(src) ||
+    /blocked|not\s*available/i.test(gname) ||
+    gname.includes('🔒')
+  ) {
     return false;
   }
   return true;
