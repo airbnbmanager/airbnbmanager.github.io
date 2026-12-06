@@ -266,6 +266,7 @@
   async function saveCloudAndLocalConfig(c) {
     if (c && typeof c === 'object') {
       c.updated_at = new Date().toISOString();
+      c.config_client_version = 583;
     }
     setLocalConfig(c, true);
     // Realtime Cloud Persistence across all devices via Supabase app_settings
@@ -322,11 +323,17 @@
       const t = obj && obj.updated_at ? Date.parse(obj.updated_at) : 0;
       return Number.isFinite(t) ? t : 0;
     };
+    const verOf = (obj) => Number(obj && obj.config_client_version || 0);
     const candidates = [
-      { src: serverCfg, ts: tsOf(serverCfg) },
-      { src: localSaved, ts: tsOf(localSaved) },
-      { src: cloudCfg, ts: tsOf(cloudCfg) }
-    ].filter(x => x.src).sort((a, b) => a.ts - b.ts);
+      { src: serverCfg, ts: tsOf(serverCfg), ver: verOf(serverCfg) },
+      { src: localSaved, ts: tsOf(localSaved), ver: verOf(localSaved) },
+      { src: cloudCfg, ts: tsOf(cloudCfg), ver: verOf(cloudCfg) }
+    ].filter(x => x.src).sort((a, b) => {
+      const aModern = a.ver >= 583;
+      const bModern = b.ver >= 583;
+      if (aModern !== bModern) return aModern ? 1 : -1;
+      return a.ts - b.ts;
+    });
     const merged = Object.assign({}, DEFAULT_WA_CONFIG, ...candidates.map(x => x.src));
 
     HUB.config = merged;
@@ -357,7 +364,7 @@
     }
     delete HUB.config.dry_run_mode;
     setLocalConfig(HUB.config);
-    if (window.sb && serverCfg && tsOf(serverCfg) > tsOf(cloudCfg)) {
+    if (window.sb && serverCfg && ((verOf(serverCfg) >= 583 && verOf(cloudCfg) < 583) || tsOf(serverCfg) > tsOf(cloudCfg))) {
       try {
         sb.from('app_settings').upsert({
           key: 'whatsapp_hub_config',
@@ -1045,8 +1052,12 @@
         });
       }
 
+      const prevInvStr = JSON.stringify({ g: HUB.config.investor_groups || {}, s: HUB.config.investor_table_sync || [] });
       HUB.config.investor_table_sync = syncPreview;
-      await saveCloudAndLocalConfig(HUB.config);
+      const nextInvStr = JSON.stringify({ g: HUB.config.investor_groups || {}, s: HUB.config.investor_table_sync || [] });
+      if (prevInvStr !== nextInvStr) {
+        await saveCloudAndLocalConfig(HUB.config);
+      }
 
       const el = document.getElementById('hubBody');
       if (el && HUB.activeTab === 'settings') el.innerHTML = renderSettingsTab();

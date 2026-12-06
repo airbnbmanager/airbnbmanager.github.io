@@ -1549,6 +1549,19 @@ app.post('/api/config', (req, res) => {
   if (exTs && (!inTs || inTs < exTs)) {
     return res.json({ ok: true, ignored_stale: true, config: existing });
   }
+  const clientVer = Number(incoming.config_client_version || 0);
+  if (clientVer < 583 && existing && Object.keys(existing).length > 0) {
+    // Prevent older cached CRM tabs/phones from reverting protected toggles or gateway URL
+    const protectedKeys = [
+      'auto_send_enabled', 'send_welcome', 'send_booking_group',
+      'send_daily_1pm_checkin', 'send_daily_6pm_vehicle', 'send_daily_7pm_guest_details',
+      'gateway_mode', 'gateway_url'
+    ];
+    for (const k of protectedKeys) {
+      if (existing[k] !== undefined) incoming[k] = existing[k];
+    }
+    console.log(`🛡️ [CONFIG GUARD] Ignored legacy flag overwrite (clientVer=${clientVer}), preserved send_booking_group=${existing.send_booking_group}`);
+  }
   savePersistentConfig(incoming);
   res.json({ ok: true, config: incoming });
 });
