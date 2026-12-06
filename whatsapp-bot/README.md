@@ -5,7 +5,18 @@ Enables The Unique Haven Homes CRM to automate WhatsApp group alerts and guest m
 
 ---
 
-## 🚀 Quick Setup (Only Once)
+## 📚 Platform & Recovery Guides
+
+- **🍓 Raspberry Pi 400 (24×7 Primary + 1-Command Auto-Recovery):** See [RASPBERRY_PI_SETUP.md](./RASPBERRY_PI_SETUP.md)
+  - Windows auto-redeploy: `powershell -ExecutionPolicy Bypass -File .\whatsapp-bot\redeploy-pi-from-windows.ps1`
+  - Mac auto-redeploy: `bash whatsapp-bot/redeploy-pi-from-mac.sh`
+  - Direct Pi install: `bash whatsapp-bot/install-pi-auto.sh`
+- **🍎 macOS Backup:** See [MAC_SETUP.md](./MAC_SETUP.md) (`start-mac.command` / `setup-service.sh`)
+- **🪟 Windows Backup:** See [WINDOWS_SETUP.md](./WINDOWS_SETUP.md) (`start-windows.bat`)
+
+---
+
+## 🚀 Quick Local Setup (Only Once)
 
 ### Step 1: Install Dependencies
 Open your terminal in this folder:
