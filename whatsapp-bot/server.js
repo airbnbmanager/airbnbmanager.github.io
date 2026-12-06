@@ -1555,7 +1555,7 @@ app.post('/api/config', (req, res) => {
     const protectedKeys = [
       'auto_send_enabled', 'send_welcome', 'send_booking_group',
       'send_daily_1pm_checkin', 'send_daily_6pm_vehicle', 'send_daily_7pm_guest_details',
-      'gateway_mode', 'gateway_url'
+      'gateway_mode', 'gateway_url', 'config_client_version'
     ];
     for (const k of protectedKeys) {
       if (existing[k] !== undefined) incoming[k] = existing[k];
