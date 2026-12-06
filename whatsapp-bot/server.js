@@ -10,6 +10,7 @@ const qrcode = require('qrcode-terminal');
 const QRCodeNode = require('qrcode');
 const pino = require('pino');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { getRelevantContext, STATIC_PROPERTIES, GLOBAL_FAQS } = require('./knowledge-rag');
 const { parseImageWithGemini } = require('./vision-parser');
@@ -37,6 +38,12 @@ app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
+const GATEWAY_HOST_LABEL =
+  os.platform() === 'darwin'
+    ? 'Mac Local (+91 9194109911)'
+    : os.platform() === 'win32'
+      ? 'Windows Local (+91 9194109911)'
+      : 'Raspberry Pi (+91 9194109911)';
 const AUTH_FOLDER = path.join(__dirname, 'auth_session');
 const CHATS_FILE = path.join(AUTH_FOLDER, 'chats_store.json');
 const AUDIT_FILE = path.join(AUTH_FOLDER, 'audit_logs.json');
@@ -150,7 +157,7 @@ function recordAuditLog({ id, to, isGroup, text, type, bookingId, guestName, pro
     triggered_by: 'automation',
     status: status || 'sent',
     error_message: error || null,
-    gateway_used: gateway || 'Mac Mini (+91 9194109911)',
+    gateway_used: gateway || GATEWAY_HOST_LABEL,
     sent_at: new Date().toISOString()
   };
 
@@ -1379,7 +1386,7 @@ app.post('/send-message', async (req, res) => {
       guestName: req.body.guestName,
       status: 'failed',
       error: 'WhatsApp sender is not connected',
-      gateway: 'Mac Mini (+91 9194109911)'
+      gateway: GATEWAY_HOST_LABEL
     });
     return res.status(503).json({ ok: false, error: 'WhatsApp sender is not connected. Please scan QR in WhatsApp Hub.' });
   }
@@ -1399,7 +1406,7 @@ app.post('/send-message', async (req, res) => {
       bookingId: req.body.bookingId,
       guestName: req.body.guestName,
       status: 'sent',
-      gateway: 'Mac Mini (+91 9194109911)'
+      gateway: GATEWAY_HOST_LABEL
     });
 
     const cleanPhone = String(to).replace(/\D/g, '');
@@ -1432,7 +1439,7 @@ app.post('/send-message', async (req, res) => {
       guestName: req.body.guestName,
       status: 'failed',
       error: err.message,
-      gateway: 'Mac Mini (+91 9194109911)'
+      gateway: GATEWAY_HOST_LABEL
     });
 
     // Secondary fallback for individual phone if Baileys threw socket error
@@ -1502,7 +1509,7 @@ app.post('/send-group', async (req, res) => {
       bookingId: req.body.bookingId,
       guestName: req.body.groupName || 'Staff Group',
       status: 'sent',
-      gateway: 'Mac Mini (+91 9194109911)'
+      gateway: GATEWAY_HOST_LABEL
     });
 
     res.json({
@@ -1522,7 +1529,7 @@ app.post('/send-group', async (req, res) => {
       guestName: req.body.groupName || 'Staff Group',
       status: 'failed',
       error: err.message,
-      gateway: 'Mac Mini (+91 9194109911)'
+      gateway: GATEWAY_HOST_LABEL
     });
     res.status(500).json({ ok: false, error: err.message });
   }

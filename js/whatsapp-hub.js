@@ -9,13 +9,13 @@
   const WA_LOCAL_CONFIG_KEY = 'uhhs_wa_clean_v8';
   const WA_LOCAL_LOGS_KEY = 'uhhs_wa_logs_v2';
   const PI_GATEWAY_URL = 'https://wa.uniquehavenhomesstay.com';
-  const WINDOWS_LOCAL_GATEWAY_URL = 'http://localhost:3000';
+  const LOCAL_GATEWAY_URL = 'http://localhost:3000';
   const DEFAULT_GATEWAY_URL = PI_GATEWAY_URL;
 
   const DEFAULT_WA_CONFIG = {
     auto_send_enabled: true, // 🟢 1-BUTTON MASTER AUTOMATION (ON/OFF)
     gateway_url: DEFAULT_GATEWAY_URL,
-    gateway_mode: 'raspberry', // 'raspberry' (default) | 'local' (Windows localhost:3000 fallback) | 'custom'
+    gateway_mode: 'raspberry', // 'raspberry' (default) | 'local' (Mac / Windows localhost:3000 fallback) | 'custom'
     gateway_type: 'baileys',
     meta_phone_number_id: '',
     meta_waba_id: '',
@@ -151,8 +151,8 @@
     renderHubBody();
   };
 
-  // ─── Dual-Layer Config: LocalStorage + Mac Mini Gateway API ───
-  // ─── Dual-Gateway Resolution: Raspberry Pi (Default) + Windows Local (Fallback) ───
+  // ─── Dual-Layer Config: LocalStorage + Local Gateway API ───
+  // ─── Dual-Gateway Resolution: Raspberry Pi (Default) + Mac / Windows Local (Fallback) ───
   function getGatewayCandidates(preferUrl = null) {
     const mode = HUB.config?.gateway_mode;
     const saved = String(HUB.config?.gateway_url || '').trim().replace(/\/+$/, '');
@@ -161,10 +161,10 @@
 
     if (mode === 'local') {
       if (saved) list.push(saved);
-      list.push(WINDOWS_LOCAL_GATEWAY_URL, PI_GATEWAY_URL);
+      list.push(LOCAL_GATEWAY_URL, PI_GATEWAY_URL);
     } else {
       if (saved && !saved.includes('onrender.com')) list.push(saved);
-      list.push(PI_GATEWAY_URL, WINDOWS_LOCAL_GATEWAY_URL);
+      list.push(PI_GATEWAY_URL, LOCAL_GATEWAY_URL);
     }
     return [...new Set(list.filter(Boolean))];
   }
@@ -172,7 +172,7 @@
   function formatGatewayBadgeText(url) {
     if (!url) return 'Gateway';
     if (url.includes('wa.uniquehavenhomesstay.com')) return '🍓 Raspberry Pi';
-    if (url.includes('localhost') || url.includes('127.0.0.1')) return '💻 Windows Local';
+    if (url.includes('localhost') || url.includes('127.0.0.1')) return '💻 Mac / Windows Local';
     return '🌐 Custom Gateway';
   }
 
@@ -209,12 +209,12 @@
         lastError = err;
       }
     }
-    throw (lastError || new Error('All WhatsApp gateways unreachable (Pi & Windows Local)'));
+    throw (lastError || new Error('All WhatsApp gateways unreachable (Pi & Mac/Windows Local)'));
   }
 
   window.switchGatewayPreset = async function(mode = 'raspberry', opts = {}) {
     const isLocal = mode === 'local';
-    const nextUrl = isLocal ? WINDOWS_LOCAL_GATEWAY_URL : PI_GATEWAY_URL;
+    const nextUrl = isLocal ? LOCAL_GATEWAY_URL : PI_GATEWAY_URL;
     HUB.config = {
       ...(HUB.config || DEFAULT_WA_CONFIG),
       gateway_mode: isLocal ? 'local' : 'raspberry',
@@ -225,10 +225,10 @@
     await saveCloudAndLocalConfig(HUB.config);
     if (!opts.silent && window.fsn?.success) {
       fsn.success(
-        isLocal ? 'Switched to Windows Local' : 'Switched to Raspberry Pi',
+        isLocal ? 'Switched to Mac / Windows Local' : 'Switched to Raspberry Pi',
         isLocal
-          ? 'Using Windows local server (http://localhost:3000) with Pi fallback.'
-          : 'Default Raspberry Pi (https://wa.uniquehavenhomesstay.com) active with Windows fallback.'
+          ? 'Using Mac / Windows local server (http://localhost:3000) with Pi fallback.'
+          : 'Default Raspberry Pi (https://wa.uniquehavenhomesstay.com) active with Mac/Windows local fallback.'
       );
     }
     if (document.getElementById('waControlPanelModal')) {
@@ -306,7 +306,7 @@
       }
     } catch (e) { console.warn('Supabase config load fallback:', e); }
 
-    // 2. Check active Gateway (Raspberry Pi default -> Windows Local fallback)
+    // 2. Check active Gateway (Raspberry Pi default -> Mac/Windows Local fallback)
     let serverCfg = null;
     try {
       const { data: d } = await gatewayFetch('/api/config', {}, { timeoutMs: 3500 });
@@ -406,7 +406,7 @@
     const local = getLocalLogs();
     let dbLogs = [];
 
-    // 1. Fetch live persistent logs from active Gateway (Raspberry Pi default -> Windows Local fallback)
+    // 1. Fetch live persistent logs from active Gateway (Raspberry Pi default -> Mac/Windows Local fallback)
     for (const gwUrl of getGatewayCandidates()) {
       try {
         const res = await fetch(gwUrl + '/api/audit-logs');
@@ -704,7 +704,7 @@
       }
     }
 
-    // Dual-gateway resolution: Raspberry Pi (Default) -> Windows Local (Automatic Fallback)
+    // Dual-gateway resolution: Raspberry Pi (Default) -> Mac/Windows Local (Automatic Fallback)
     let lastError = null;
     for (const gwUrl of getGatewayCandidates()) {
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -1444,7 +1444,7 @@ _The Unique Haven Homes_`;
       }
     } catch (err) {
       const altMode = url.includes('localhost') ? 'raspberry' : 'local';
-      const altUrl = altMode === 'local' ? WINDOWS_LOCAL_GATEWAY_URL : PI_GATEWAY_URL;
+      const altUrl = altMode === 'local' ? LOCAL_GATEWAY_URL : PI_GATEWAY_URL;
       let altLiveHtml = '';
       try {
         const altRes = await fetch(altUrl + '/status');
@@ -1455,7 +1455,7 @@ _The Unique Haven Homes_`;
               <div style="margin-top:8px;padding:8px;background:#ECFDF5;border:1px solid #86EFAC;border-radius:6px;color:#166534;">
                 🟢 Backup <b>${formatGatewayBadgeText(altUrl)}</b> abhi ONLINE hai (${altData.connected ? 'WhatsApp Connected' : 'Not Linked'})!
                 <button type="button" onclick="window.switchGatewayPreset('${altMode}')" style="margin-left:8px;background:#0F172A;color:#fff;border:none;padding:4px 10px;border-radius:5px;font-weight:700;cursor:pointer;font-size:11px;">
-                  Switch to ${altMode === 'local' ? 'Windows Local' : 'Raspberry Pi'}
+                  Switch to ${altMode === 'local' ? 'Mac / Windows Local' : 'Raspberry Pi'}
                 </button>
               </div>
             `;
@@ -1466,7 +1466,7 @@ _The Unique Haven Homes_`;
         resultDiv.innerHTML = `
           <div style="background:#FEE2E2;border:1.5px solid #EF4444;padding:10px;border-radius:8px;color:#991B1B;font-size:12px;">
             ❌ Could not reach Gateway at <code>${url}</code>.<br>
-            ${url.includes('localhost') ? 'Windows local backup start karne ke liye: <code>whatsapp-bot/start-windows.bat</code> chalayein.' : 'Check karein ki Raspberry Pi ON aur internet se connected hai.'}
+            ${url.includes('localhost') ? 'Local backup start karne ke liye Mac par <code>whatsapp-bot/start-mac.command</code> ya Windows par <code>whatsapp-bot/start-windows.bat</code> chalayein.' : 'Check karein ki Raspberry Pi ON aur internet se connected hai.'}
             ${altLiveHtml}
           </div>
         `;
@@ -1550,14 +1550,14 @@ _The Unique Haven Homes_`;
       const configuredGw = (HUB.config?.gateway_url || DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
       body.innerHTML = `
         <div style="background:#FEF2F2;border:1.5px solid #F87171;padding:16px;border-radius:10px;color:#991B1B;font-size:12.5px;text-align:left;">
-          <b>❌ Could not reach Raspberry Pi or Windows Local Gateway:</b><br>
+          <b>❌ Could not reach Raspberry Pi or Mac / Windows Local Gateway:</b><br>
           <code style="background:#FEE2E2;padding:2px 6px;border-radius:4px;display:inline-block;margin:4px 0;">${configuredGw}</code><br><br>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button onclick="window.switchGatewayPreset('raspberry');checkAndRenderModalContent();" style="flex:1;background:#0F766E;color:#fff;border:none;padding:8px 10px;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;">
               🍓 Use Raspberry Pi (Default)
             </button>
             <button onclick="window.switchGatewayPreset('local');checkAndRenderModalContent();" style="flex:1;background:#0F172A;color:#fff;border:none;padding:8px 10px;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;">
-              💻 Use Windows Local
+              💻 Use Mac / Windows Local
             </button>
           </div>
         </div>
@@ -1750,16 +1750,16 @@ _The Unique Haven Homes_`;
 
           <div style="margin-top:12px;background:#FFF;border:1px solid #FECDD3;padding:14px;border-radius:10px;text-align:left;color:#7F1D1D;font-size:12.5px;line-height:1.5;">
             <div style="font-weight:800;color:#991B1B;font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:6px;">
-              🔄 Switch Gateway (Raspberry Pi Default / Windows Backup)
+              🔄 Switch Gateway (Raspberry Pi Default / Mac &amp; Windows Backup)
             </div>
-            By default Raspberry Pi 400 (<code>wa.uniquehavenhomesstay.com</code>) use hota hai; emergency me Windows Local Bot chala kar neeche switch kar sakte hain:
+            By default Raspberry Pi 400 (<code>wa.uniquehavenhomesstay.com</code>) use hota hai; emergency me Mac ya Windows par Local Bot chala kar neeche switch kar sakte hain:
             
             <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
               <button onclick="window.switchGatewayPreset('raspberry')" style="flex:1;background:#0F766E;color:#fff;border:none;padding:10px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">
                 🍓 Raspberry Pi 400 (Default)
               </button>
               <button onclick="window.switchGatewayPreset('local')" style="flex:1;background:#0F172A;color:#fff;border:none;padding:10px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">
-                💻 Windows Local (localhost:3000)
+                💻 Mac / Windows Local (localhost:3000)
               </button>
             </div>
 
@@ -1775,7 +1775,7 @@ _The Unique Haven Homes_`;
           </div>
 
           <div style="font-size:11.5px;color:#7F1D1D;margin-top:12px;">
-            Windows Local fallback start command: <code>whatsapp-bot/start-windows.bat</code>
+            Local fallback: Mac par <code>whatsapp-bot/start-mac.command</code> | Windows par <code>whatsapp-bot/start-windows.bat</code>
           </div>
           <button onclick="updateDeviceView()" style="margin-top:10px;padding:8px 18px;background:#991B1B;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;">
             🔄 Retry Connection
@@ -3080,20 +3080,20 @@ _The Unique Haven Homes_`;
           </button>
         </div>
 
-        <h4 style="margin:0 0 10px 0;color:#0F172A;">📡 WhatsApp Gateway Server (Raspberry Pi Default + Windows Backup)</h4>
+        <h4 style="margin:0 0 10px 0;color:#0F172A;">📡 WhatsApp Gateway Server (Raspberry Pi Default + Mac / Windows Backup)</h4>
         <div class="form-group" style="margin-bottom:12px;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
             <button type="button" onclick="window.switchGatewayPreset('raspberry')" style="flex:1 1 200px;padding:9px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;border:1.5px solid ${(c.gateway_mode || 'raspberry') !== 'local' ? '#0F766E' : '#CBD5E1'};background:${(c.gateway_mode || 'raspberry') !== 'local' ? '#CCFBF1' : '#F8FAFC'};color:${(c.gateway_mode || 'raspberry') !== 'local' ? '#115E59' : '#334155'};">
               🍓 Raspberry Pi 400 (Default · 24×7)
             </button>
             <button type="button" onclick="window.switchGatewayPreset('local')" style="flex:1 1 200px;padding:9px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;border:1.5px solid ${c.gateway_mode === 'local' ? '#1D4ED8' : '#CBD5E1'};background:${c.gateway_mode === 'local' ? '#DBEAFE' : '#F8FAFC'};color:${c.gateway_mode === 'local' ? '#1E3A8A' : '#334155'};">
-              💻 Windows Local Server (Backup)
+              💻 Mac / Windows Local Server (Backup)
             </button>
           </div>
           <label style="font-weight:700;font-size:12.5px;display:block;margin-bottom:4px;">Gateway Server URL (Active Primary + Auto-Failover Enabled)</label>
           <input type="text" id="cfgGatewayUrl" value="${c.gateway_url || DEFAULT_GATEWAY_URL}" style="width:100%;box-sizing:border-box;font-family:monospace;margin-bottom:6px;" />
           <div style="font-size:11px;color:#64748B;margin-bottom:8px;">
-            By default <b>Raspberry Pi</b> (<code>wa.uniquehavenhomesstay.com</code>) primary rehta hai; agar Pi offline ho to automatic fallback <b>Windows Local</b> (<code>localhost:3000</code>) par switch ho jata hai.
+            By default <b>Raspberry Pi</b> (<code>wa.uniquehavenhomesstay.com</code>) primary rehta hai; agar Pi offline ho to automatic fallback <b>Mac / Windows Local</b> (<code>localhost:3000</code>) par switch ho jata hai.
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button id="testGatewayBtn" onclick="testWhatsAppGateway()" style="padding:9px 14px;background:#0F172A;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;white-space:nowrap;flex:1 1 auto;">
@@ -3301,8 +3301,8 @@ _The Unique Haven Homes_`;
             <button type="button" onclick="window.switchGatewayPreset('raspberry')" style="background:${(HUB.config?.gateway_mode || 'raspberry') !== 'local' ? '#CCFBF1' : '#F8FAFC'};color:#115E59;border:1px solid ${(HUB.config?.gateway_mode || 'raspberry') !== 'local' ? '#14B8A6' : '#CBD5E1'};border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;" title="Default 24x7 Raspberry Pi Server">
               🍓 Pi Default
             </button>
-            <button type="button" onclick="window.switchGatewayPreset('local')" style="background:${HUB.config?.gateway_mode === 'local' ? '#DBEAFE' : '#F8FAFC'};color:#1E3A8A;border:1px solid ${HUB.config?.gateway_mode === 'local' ? '#3B82F6' : '#CBD5E1'};border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;" title="Backup Windows Local Server">
-              💻 Win Backup
+            <button type="button" onclick="window.switchGatewayPreset('local')" style="background:${HUB.config?.gateway_mode === 'local' ? '#DBEAFE' : '#F8FAFC'};color:#1E3A8A;border:1px solid ${HUB.config?.gateway_mode === 'local' ? '#3B82F6' : '#CBD5E1'};border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;" title="Backup Mac / Windows Local Server">
+              💻 Mac/Win Backup
             </button>
           </div>
           <button type="button" onclick="document.getElementById('waControlPanelModal')?.remove(); window.navigate?.('whatsapp-hub');" style="background:#0F172A;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:11.5px;font-weight:800;cursor:pointer;">
