@@ -85,6 +85,7 @@ $pubKey = (Get-Content "$keyPath.pub" -Raw).Trim()
 
 ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "$PiUser@$PiHost" "echo KEY_OK" 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) {
+  ssh-keygen -R "$PiHost" 2>$null | Out-Null
   Write-Host "[AUTH] Installing SSH public key on Pi (enter Pi user password once when prompted)..." -ForegroundColor Yellow
   ssh -o StrictHostKeyChecking=accept-new "$PiUser@$PiHost" "mkdir -p ~/.ssh && chmod 700 ~/.ssh && grep -qxF '$pubKey' ~/.ssh/authorized_keys 2>/dev/null || echo '$pubKey' >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys"
   if ($LASTEXITCODE -ne 0) { throw "SSH key installation failed." }
