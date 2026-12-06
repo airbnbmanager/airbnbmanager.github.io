@@ -4579,6 +4579,9 @@ async function saveBooking() {
       insertObj.security_deposit_notes = secData.notes;
     }
 
+    window._localBookingSavingIds = window._localBookingSavingIds || new Set();
+    window._localBookingSavingIds.add(bkId);
+
     let { error } = await sb.from('guest_register').insert(insertObj);
     if (isMissingColumnError(error)) {
       console.warn('Native security deposit columns not yet migrated in Supabase, falling back to notes tag:', error.message);
@@ -4726,21 +4729,29 @@ async function saveBooking() {
         advance: adv,
         payment_status: payStatus
       };
+      const pList = [];
       if (typeof window.triggerGuestBookingPass === 'function') {
-        window.triggerGuestBookingPass(bkPayload).catch(err => console.warn('Guest booking pass error:', err));
+        pList.push(window.triggerGuestBookingPass(bkPayload).catch(err => console.warn('Guest booking pass error:', err)));
       }
       if (typeof window.triggerBookingGroupAlert === 'function') {
-        window.triggerBookingGroupAlert(bkPayload).catch(err => console.warn('Booking group alert error:', err));
+        pList.push(window.triggerBookingGroupAlert(bkPayload).catch(err => console.warn('Booking group alert error:', err)));
       }
       if (typeof window.triggerInvestorBookingAlert === 'function') {
-        window.triggerInvestorBookingAlert(bkPayload).catch(err => console.warn('Investor booking alert error:', err));
+        pList.push(window.triggerInvestorBookingAlert(bkPayload).catch(err => console.warn('Investor booking alert error:', err)));
       }
-    } catch(e) { console.warn('Trigger error:', e); }
+      if (pList.length > 0) {
+        await Promise.race([Promise.allSettled(pList), new Promise(r => setTimeout(r, 6000))]);
+      }
+    } catch(e) { console.warn('Trigger error:', e); } finally {
+      window._localBookingSavingIds?.delete(bkId);
+    }
 
     // WhatsApp share option
-    if (confirm('📱 WhatsApp message share karna hai?')) {
-      shareBookingWhatsApp(bkId);
-    }
+    setTimeout(() => {
+      if (confirm('📱 WhatsApp message share karna hai?')) {
+        shareBookingWhatsApp(bkId);
+      }
+    }, 50);
 
     window._rebookedGuestData = null;
     renderManageBookings();

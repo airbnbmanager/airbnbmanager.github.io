@@ -864,15 +864,18 @@
             window.fetchPendingCount();
           }
 
-          // Fail-safe WhatsApp confirmation pass & group triggers (only for confirmed non-pending bookings)
-          if (!isWeb && b && b.phone && typeof window.triggerGuestBookingPass === 'function') {
-            window.triggerGuestBookingPass(b).catch(err => console.warn('Realtime booking pass error:', err));
-          }
-          if (b && typeof window.triggerBookingGroupAlert === 'function') {
-            window.triggerBookingGroupAlert(b).catch(err => console.warn('Realtime booking group alert error:', err));
-          }
-          if (b && typeof window.triggerInvestorBookingAlert === 'function') {
-            window.triggerInvestorBookingAlert(b).catch(err => console.warn('Realtime investor alert error:', err));
+          // Fail-safe WhatsApp confirmation pass & group triggers (skip if current tab is already dispatching save triggers)
+          const isSavingLocally = !!(b && b.booking_id && window._localBookingSavingIds && window._localBookingSavingIds.has(b.booking_id));
+          if (!isSavingLocally) {
+            if (!isWeb && b && b.phone && typeof window.triggerGuestBookingPass === 'function') {
+              window.triggerGuestBookingPass(b).catch(err => console.warn('Realtime booking pass error:', err));
+            }
+            if (b && typeof window.triggerBookingGroupAlert === 'function') {
+              window.triggerBookingGroupAlert(b).catch(err => console.warn('Realtime booking group alert error:', err));
+            }
+            if (b && typeof window.triggerInvestorBookingAlert === 'function') {
+              window.triggerInvestorBookingAlert(b).catch(err => console.warn('Realtime investor alert error:', err));
+            }
           }
 
           // Realtime auto-refresh active bookings list if user is currently looking at Bookings

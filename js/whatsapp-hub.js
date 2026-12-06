@@ -248,25 +248,24 @@
     } catch (e) { return null; }
   }
 
-  function setLocalConfig(c) {
+  function setLocalConfig(c, pushToGateway = false) {
     try {
       localStorage.setItem(WA_LOCAL_CONFIG_KEY, JSON.stringify(c));
     } catch (e) {}
-    try {
-      const gwUrl = (c?.gateway_url || DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
-      fetch(gwUrl + '/api/config', {
+    if (pushToGateway) {
+      gatewayFetch('/api/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(c)
-      }).catch(() => {});
-    } catch (e) {}
+      }, { timeoutMs: 4000 }).catch(() => {});
+    }
   }
 
   async function saveCloudAndLocalConfig(c) {
     if (c && typeof c === 'object') {
       c.updated_at = new Date().toISOString();
     }
-    setLocalConfig(c);
+    setLocalConfig(c, true);
     // Realtime Cloud Persistence across all devices via Supabase app_settings
     try {
       if (window.sb) {
@@ -708,11 +707,14 @@
     // Dual-gateway resolution: Raspberry Pi (Default) -> Windows Local (Automatic Fallback)
     let lastError = null;
     for (const gwUrl of getGatewayCandidates()) {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
       try {
         const endpoint = gwUrl + '/send-message';
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: ctrl ? ctrl.signal : undefined,
           body: JSON.stringify({
             to: targetPhone,
             message: text,
@@ -722,6 +724,7 @@
             guestName: guestName || null
           })
         });
+        if (timer) clearTimeout(timer);
         if (!res.ok) {
           lastError = new Error('Gateway HTTP ' + res.status + ' (' + gwUrl + ')');
           continue;
@@ -743,6 +746,8 @@
         }
       } catch (err) {
         lastError = err;
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
 
@@ -814,8 +819,20 @@
     const guest = b.guest_name || 'Guest';
     const phone = b.phone || '-';
     const nights = (b.check_in && b.check_out && window.calcNights) ? calcNights(b.check_in, b.check_out) : 1;
-    const tot = b.total_amount || 0;
-    const adv = b.advance || 0;
+    const tot = Number(b.total_amount || 0);
+    let adv = Number(b.advance);
+    if (!Number.isFinite(adv)) {
+      adv = 0;
+      if (b.booking_id && window.sb) {
+        try {
+          const { data: pays } = await window.sb.from('payment_history')
+            .select('amount, verification_status')
+            .eq('booking_id', b.booking_id)
+            .neq('verification_status', 'rejected');
+          adv = (pays || []).reduce((sum, p) => sum + Number(p.amount || 0), 0);
+        } catch (e) {}
+      }
+    }
     const due = Math.max(0, tot - adv);
 
     const fmtD = (dt) => {
@@ -1178,13 +1195,16 @@ _The Unique Haven Homes_`;
       console.log('ℹ️ Guest booking pass already dispatched for:', b.booking_id);
       return;
     }
+    if (b.booking_id) window._dispatchedBkPasses.add(b.booking_id);
 
     await loadConfig();
     if (HUB.config.auto_send_enabled !== true) {
+      if (b.booking_id) window._dispatchedBkPasses.delete(b.booking_id);
       console.log('ℹ️ Master automation is PAUSED in WhatsApp Hub. Skipping guest pass.');
       return;
     }
     if (HUB.config.send_welcome !== true) {
+      if (b.booking_id) window._dispatchedBkPasses.delete(b.booking_id);
       console.log('ℹ️ Guest booking pass toggle is OFF in WhatsApp Hub (must be explicitly true). Skipping.');
       return;
     }
@@ -1288,6 +1308,8 @@ _The Unique Haven Homes_`;
     console.log('📬 [triggerGuestBookingPass] Result:', res);
     if (res && res.ok && b.booking_id) {
       window._dispatchedBkPasses.add(b.booking_id);
+    } else if (b.booking_id) {
+      window._dispatchedBkPasses.delete(b.booking_id);
     }
     return res;
   };
@@ -3194,7 +3216,7 @@ _The Unique Haven Homes_`;
         <div style="padding:14px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;background:#F8FAFC;">
           <!-- Active Rule Strip -->
           <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:11.5px;color:#1E3A8A;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span>🛎️ <b>New Booking:</b> Sirf 📒Booking Data Group (Guest Welcome OFF)</span>
+            <span>🛎️ <b>New Booking:</b> ${HUB.config?.send_booking_group === false ? 'Booking Group OFF' : '📒Booking Data Group ON'} · ${HUB.config?.send_welcome === false ? 'Guest Welcome OFF' : 'Guest Welcome ON'}</span>
             <span>⏰ <b>Schedule:</b> 6 PM Vehicle · 7 PM Guest Contacts · 11 PM Investors</span>
           </div>
 

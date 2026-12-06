@@ -4018,6 +4018,9 @@ window.saveSmartBooking = async function() {
       booked_by: window.getCurrentUserAuditName ? window.getCurrentUserAuditName() : (SESSION.displayName || SESSION.role || 'Staff')
     };
 
+    window._localBookingSavingIds = window._localBookingSavingIds || new Set();
+    window._localBookingSavingIds.add(bkId);
+
     const { error: insErr } = window.safeDbInsert ? await window.safeDbInsert('guest_register', insertObj) : await sb.from('guest_register').insert(insertObj);
     if (insErr) throw insErr;
 
@@ -4087,16 +4090,25 @@ window.saveSmartBooking = async function() {
         advance: adv,
         payment_status: insertObj.payment_status
       };
+      const pList = [];
       if (typeof window.triggerGuestBookingPass === 'function') {
-        window.triggerGuestBookingPass(bkPayload).catch(err => console.warn('Guest booking pass error:', err));
+        pList.push(window.triggerGuestBookingPass(bkPayload).catch(err => console.warn('Guest booking pass error:', err)));
       }
       if (typeof window.triggerBookingGroupAlert === 'function') {
-        window.triggerBookingGroupAlert(bkPayload).catch(err => console.warn('Booking group alert error:', err));
+        pList.push(window.triggerBookingGroupAlert(bkPayload).catch(err => console.warn('Booking group alert error:', err)));
       }
       if (typeof window.triggerInvestorBookingAlert === 'function') {
-        window.triggerInvestorBookingAlert(bkPayload).catch(err => console.warn('Investor booking alert error:', err));
+        pList.push(window.triggerInvestorBookingAlert(bkPayload).catch(err => console.warn('Investor booking alert error:', err)));
       }
-    } catch(e) { console.warn('WhatsApp trigger error in smart bookings:', e); }
+      if (pList.length > 0) {
+        Promise.allSettled(pList).finally(() => window._localBookingSavingIds?.delete(bkId));
+      } else {
+        window._localBookingSavingIds?.delete(bkId);
+      }
+    } catch(e) {
+      window._localBookingSavingIds?.delete(bkId);
+      console.warn('WhatsApp trigger error in smart bookings:', e);
+    }
 
     if (window.fsn?.toast) {
       fsn.toast('🎉 Booking Saved Successfully!');
