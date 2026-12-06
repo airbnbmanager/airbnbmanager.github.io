@@ -2550,11 +2550,12 @@ _The Unique Haven Homes_`;
             .filter(s => s.length >= 10);
           const zeroCount = unsentItems.filter(x => x.isZeroAmount).length;
           const timeTag = '11:00 PM Night';
+          const gwPublic = (cfg.gateway_url && !cfg.gateway_url.includes('localhost') && !cfg.gateway_url.includes('onrender.com') ? cfg.gateway_url : 'https://wa.uniquehavenhomesstay.com').replace(/\/+$/, '');
           const prevAlert =
 `⏰ *TUHH Investor Report Reminder (${timeTag} — ${plan.dateLabel})*
 Aaj ke *${unsentItems.length}* pending Investor/Owner updates review & share karne ke liye ready hain${zeroCount ? ` (${zeroCount} bookings me ₹0 amount check karein)` : ''}.
 CRM me *"Send to Investors"* kholein ya preview dekhein:
-🔗 http://localhost:${PORT}/preview
+🔗 ${gwPublic}/preview
 *(Bina aapke approve kiye koi message send nahi hoga.)*`;
           for (const ph of phones) {
             try {
@@ -2688,11 +2689,12 @@ async function runDailySchedulerTick() {
             .split(',')
             .map(s => s.replace(/\D/g, ''))
             .filter(s => s.length >= 10);
+          const gwPublic = (cfg.gateway_url && !cfg.gateway_url.includes('localhost') && !cfg.gateway_url.includes('onrender.com') ? cfg.gateway_url : 'https://wa.uniquehavenhomesstay.com').replace(/\/+$/, '');
           const remText =
 `⏰ *TUHH 11:00 PM Investor Reminder (${plan.dateLabel})*
 Raat ke 11:00 PM ho gaye hain — aaj ke *${unsentItems.length}* Investor/Owner groups (Booked + Khali) share karna baaki hai.
 CRM me *"Send to Investors"* kholein ya preview dekhein:
-🔗 http://localhost:${PORT}/preview`;
+🔗 ${gwPublic}/preview`;
           for (const ph of phones) {
             try {
               const sent = await sock.sendMessage(formatJid(ph), { text: remText });

@@ -8,10 +8,14 @@
 (function() {
   const WA_LOCAL_CONFIG_KEY = 'uhhs_wa_clean_v8';
   const WA_LOCAL_LOGS_KEY = 'uhhs_wa_logs_v2';
+  const PI_GATEWAY_URL = 'https://wa.uniquehavenhomesstay.com';
+  const WINDOWS_LOCAL_GATEWAY_URL = 'http://localhost:3000';
+  const DEFAULT_GATEWAY_URL = PI_GATEWAY_URL;
 
   const DEFAULT_WA_CONFIG = {
     auto_send_enabled: true, // 🟢 1-BUTTON MASTER AUTOMATION (ON/OFF)
-    gateway_url: 'http://localhost:3000',
+    gateway_url: DEFAULT_GATEWAY_URL,
+    gateway_mode: 'raspberry', // 'raspberry' (default) | 'local' (Windows localhost:3000 fallback) | 'custom'
     gateway_type: 'baileys',
     meta_phone_number_id: '',
     meta_waba_id: '',
@@ -148,6 +152,95 @@
   };
 
   // ─── Dual-Layer Config: LocalStorage + Mac Mini Gateway API ───
+  // ─── Dual-Gateway Resolution: Raspberry Pi (Default) + Windows Local (Fallback) ───
+  function getGatewayCandidates(preferUrl = null) {
+    const mode = HUB.config?.gateway_mode;
+    const saved = String(HUB.config?.gateway_url || '').trim().replace(/\/+$/, '');
+    const list = [];
+    if (preferUrl) list.push(String(preferUrl).trim().replace(/\/+$/, ''));
+
+    if (mode === 'local') {
+      if (saved) list.push(saved);
+      list.push(WINDOWS_LOCAL_GATEWAY_URL, PI_GATEWAY_URL);
+    } else {
+      if (saved && !saved.includes('onrender.com')) list.push(saved);
+      list.push(PI_GATEWAY_URL, WINDOWS_LOCAL_GATEWAY_URL);
+    }
+    return [...new Set(list.filter(Boolean))];
+  }
+
+  function formatGatewayBadgeText(url) {
+    if (!url) return 'Gateway';
+    if (url.includes('wa.uniquehavenhomesstay.com')) return '🍓 Raspberry Pi';
+    if (url.includes('localhost') || url.includes('127.0.0.1')) return '💻 Windows Local';
+    return '🌐 Custom Gateway';
+  }
+
+  async function gatewayFetch(path, options = {}, { timeoutMs = 8000, requireConnected = false, preferUrl = null } = {}) {
+    const candidates = getGatewayCandidates(preferUrl);
+    let lastError = null;
+    for (const gwUrl of candidates) {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+      try {
+        const res = await fetch(gwUrl + path, {
+          ...options,
+          signal: ctrl ? ctrl.signal : options.signal
+        });
+        if (timer) clearTimeout(timer);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} from ${gwUrl}`);
+        }
+        const rawText = await res.text();
+        let data;
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch (parseErr) {
+          throw new Error(`Invalid response from ${gwUrl}`);
+        }
+        if (requireConnected && data && data.connected === false) {
+          lastError = new Error(`WhatsApp disconnected on ${gwUrl}`);
+          continue;
+        }
+        HUB.activeGatewayUrl = gwUrl;
+        return { res, data, url: gwUrl };
+      } catch (err) {
+        if (timer) clearTimeout(timer);
+        lastError = err;
+      }
+    }
+    throw (lastError || new Error('All WhatsApp gateways unreachable (Pi & Windows Local)'));
+  }
+
+  window.switchGatewayPreset = async function(mode = 'raspberry', opts = {}) {
+    const isLocal = mode === 'local';
+    const nextUrl = isLocal ? WINDOWS_LOCAL_GATEWAY_URL : PI_GATEWAY_URL;
+    HUB.config = {
+      ...(HUB.config || DEFAULT_WA_CONFIG),
+      gateway_mode: isLocal ? 'local' : 'raspberry',
+      gateway_url: nextUrl
+    };
+    const inp = document.getElementById('cfgGatewayUrl');
+    if (inp) inp.value = nextUrl;
+    await saveCloudAndLocalConfig(HUB.config);
+    if (!opts.silent && window.fsn?.success) {
+      fsn.success(
+        isLocal ? 'Switched to Windows Local' : 'Switched to Raspberry Pi',
+        isLocal
+          ? 'Using Windows local server (http://localhost:3000) with Pi fallback.'
+          : 'Default Raspberry Pi (https://wa.uniquehavenhomesstay.com) active with Windows fallback.'
+      );
+    }
+    if (document.getElementById('waControlPanelModal')) {
+      window.openWhatsAppControlPanel?.();
+    } else if (HUB.activeTab === 'settings') {
+      renderWhatsAppHub();
+      setTimeout(() => window.testWhatsAppGateway?.(), 150);
+    } else {
+      updateHeaderSenderBadge();
+    }
+  };
+
   function getLocalConfig() {
     try {
       const raw = localStorage.getItem(WA_LOCAL_CONFIG_KEY);
@@ -160,7 +253,7 @@
       localStorage.setItem(WA_LOCAL_CONFIG_KEY, JSON.stringify(c));
     } catch (e) {}
     try {
-      const gwUrl = (c?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+      const gwUrl = (c?.gateway_url || DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
       fetch(gwUrl + '/api/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -188,12 +281,11 @@
     }
     // Also sync AI toggle & persistent config to active Gateway (Baileys Node Server)
     try {
-      const gwUrl = (c?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
-      await fetch(gwUrl + '/api/ai-toggle', {
+      await gatewayFetch('/api/ai-toggle', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: c.ai_auto_reply_enabled === true })
-      });
+      }, { timeoutMs: 3500 });
     } catch (e) {}
   }
 
@@ -215,16 +307,12 @@
       }
     } catch (e) { console.warn('Supabase config load fallback:', e); }
 
-    // 2. Check local server (Mac Mini / Baileys Gateway)
+    // 2. Check active Gateway (Raspberry Pi default -> Windows Local fallback)
     let serverCfg = null;
     try {
-      const gwUrl = (DEFAULT_WA_CONFIG.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
-      const res = await fetch(gwUrl + '/api/config');
-      if (res.ok) {
-        const d = await res.json();
-        if (d.ok && d.config && typeof d.config === 'object') {
-          serverCfg = d.config;
-        }
+      const { data: d } = await gatewayFetch('/api/config', {}, { timeoutMs: 3500 });
+      if (d.ok && d.config && typeof d.config === 'object') {
+        serverCfg = d.config;
       }
     } catch (e) {}
 
@@ -259,8 +347,12 @@
     if (!HUB.config.booking_group_id) {
       HUB.config.booking_group_id = DEFAULT_WA_CONFIG.booking_group_id;
     }
-    if (!HUB.config.gateway_url || HUB.config.gateway_url.includes('onrender.com')) {
-      HUB.config.gateway_url = 'http://localhost:3000';
+    if (!HUB.config.gateway_url || HUB.config.gateway_url.includes('onrender.com') || (!HUB.config.gateway_mode && (HUB.config.gateway_url.includes('localhost:3000') || HUB.config.gateway_url.includes('127.0.0.1:3000')))) {
+      HUB.config.gateway_url = DEFAULT_GATEWAY_URL;
+      HUB.config.gateway_mode = 'raspberry';
+    }
+    if (!HUB.config.gateway_mode) {
+      HUB.config.gateway_mode = String(HUB.config.gateway_url || '').includes('localhost:3000') ? 'local' : 'raspberry';
     }
     delete HUB.config.dry_run_mode;
     setLocalConfig(HUB.config);
@@ -285,13 +377,12 @@
     return HUB.config;
   }
 
-  // ─── 24/7 Gateway Heartbeat Keeper (Prevents Render Free Tier from Sleeping) ───
+  // ─── 24/7 Gateway Heartbeat Keeper ───
   function startGatewayKeepAlive() {
     if (window._waGatewayPingInterval) return;
     window._waGatewayPingInterval = setInterval(async () => {
       try {
-        const gwUrl = (HUB.config?.gateway_url || 'https://uhhs-whatsapp-bot.onrender.com').replace(/\/+$/, '');
-        await fetch(gwUrl + '/health');
+        await gatewayFetch('/health', {}, { timeoutMs: 4000 });
       } catch (e) {}
     }, 4 * 60 * 1000);
   }
@@ -316,12 +407,8 @@
     const local = getLocalLogs();
     let dbLogs = [];
 
-    // 1. Fetch live persistent logs from Mac Mini / active Gateway API
-    const gwCandidates = [
-      (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, ''),
-      'http://localhost:3000'
-    ];
-    for (const gwUrl of [...new Set(gwCandidates)]) {
+    // 1. Fetch live persistent logs from active Gateway (Raspberry Pi default -> Windows Local fallback)
+    for (const gwUrl of getGatewayCandidates()) {
       try {
         const res = await fetch(gwUrl + '/api/audit-logs');
         if (res.ok) {
@@ -370,11 +457,7 @@
     localStorage.setItem('uhhs_wa_logs_cleared_at', String(now));
     HUB.logs = [];
 
-    const gwCandidates = [
-      (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, ''),
-      'http://localhost:3000'
-    ];
-    for (const gwUrl of [...new Set(gwCandidates)]) {
+    for (const gwUrl of getGatewayCandidates()) {
       try {
         await fetch(gwUrl + '/api/audit-logs/clear', { method: 'POST' });
       } catch (e) {}
@@ -622,20 +705,9 @@
       }
     }
 
-    // Smart candidate gateway resolution with automatic failover
-    const candidates = [];
-    if (HUB.config.gateway_url && !HUB.config.gateway_url.includes('onrender.com')) {
-      candidates.push(HUB.config.gateway_url.replace(/\/+$/, ''));
-    }
-    // Always prioritize local Mac Mini gateway (100% active 24x7 on port 3000)
-    candidates.push('http://localhost:3000');
-    if (HUB.config.gateway_url && HUB.config.gateway_url.includes('onrender.com')) {
-      candidates.push(HUB.config.gateway_url.replace(/\/+$/, ''));
-    }
-    const uniqueCandidates = [...new Set(candidates)];
-
+    // Dual-gateway resolution: Raspberry Pi (Default) -> Windows Local (Automatic Fallback)
     let lastError = null;
-    for (const gwUrl of uniqueCandidates) {
+    for (const gwUrl of getGatewayCandidates()) {
       try {
         const endpoint = gwUrl + '/send-message';
         const res = await fetch(endpoint, {
@@ -650,9 +722,13 @@
             guestName: guestName || null
           })
         });
-
+        if (!res.ok) {
+          lastError = new Error('Gateway HTTP ' + res.status + ' (' + gwUrl + ')');
+          continue;
+        }
         const data = await res.json();
-        if (res.ok && data.ok) {
+        if (data.ok) {
+          HUB.activeGatewayUrl = gwUrl;
           logEntry.status = 'sent';
           logEntry.gateway_used = gwUrl;
           logEntry.api_response = data;
@@ -660,7 +736,7 @@
           try { if (window.sb) await sb.from('whatsapp_log').insert(logEntry); } catch (e) {}
 
           console.log(`✅ [WhatsApp Hub via ${gwUrl}] Dispatched successfully to:`, targetPhone);
-          if (window.fsn) fsn.success('WhatsApp Sent', `Delivered to ${targetPhone}`);
+          if (window.fsn) fsn.success('WhatsApp Sent', `Delivered to ${targetPhone} (${formatGatewayBadgeText(gwUrl)})`);
           return { ok: true, data };
         } else {
           lastError = new Error(data.error || 'Gateway returned status ' + res.status);
@@ -844,12 +920,11 @@
         await window.ensureTargetInvestorLinks();
       }
 
-      const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
       const [invRes, linkRes, roomRes, grpRes] = await Promise.all([
         client.from('investors').select('investor_id, name, phone'),
         client.from('investor_properties').select('investor_id, room_id, share_percent, is_active'),
         client.from('rooms').select('room_id, unit_no, nickname, property_name, whatsapp_group_name').order('room_id'),
-        fetch(gwUrl + '/groups?participants=1').then(r => r.json()).catch(() => ({ ok: false, groups: [] }))
+        gatewayFetch('/groups?participants=1', {}, { timeoutMs: 4500 }).then(r => r.data).catch(() => ({ ok: false, groups: [] }))
       ]);
 
       if (invRes.error || linkRes.error) {
@@ -1241,11 +1316,12 @@ _The Unique Haven Homes_`;
     const btn = document.getElementById('testGatewayBtn');
     if (btn) { btn.disabled = true; btn.innerText = '⏳ Testing Connection...'; }
 
-    const url = (document.getElementById('cfgGatewayUrl')?.value || HUB.config.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+    const url = (document.getElementById('cfgGatewayUrl')?.value || HUB.config.gateway_url || DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
     const resultDiv = document.getElementById('gatewayTestResult');
 
     try {
       const res = await fetch(url + '/status');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
 
       HUB.gatewayConnected = data.connected;
@@ -1274,7 +1350,7 @@ _The Unique Haven Homes_`;
         if (resultDiv) {
           resultDiv.innerHTML = `
             <div style="background:#DCFCE7;border:1.5px solid #16A34A;padding:10px;border-radius:8px;color:#15803D;font-weight:700;font-size:12.5px;">
-              ✅ WhatsApp Connected! Logged in as: ${data.user?.id || 'Connected User'}
+              ✅ ${formatGatewayBadgeText(url)} Connected! Logged in as: ${data.user?.id || 'Connected User'}
               ${groupsHtml}
             </div>
           `;
@@ -1291,11 +1367,31 @@ _The Unique Haven Homes_`;
         }
       }
     } catch (err) {
+      const altMode = url.includes('localhost') ? 'raspberry' : 'local';
+      const altUrl = altMode === 'local' ? WINDOWS_LOCAL_GATEWAY_URL : PI_GATEWAY_URL;
+      let altLiveHtml = '';
+      try {
+        const altRes = await fetch(altUrl + '/status');
+        if (altRes.ok) {
+          const altData = await altRes.json();
+          if (altData && (altData.connected || altData.status)) {
+            altLiveHtml = `
+              <div style="margin-top:8px;padding:8px;background:#ECFDF5;border:1px solid #86EFAC;border-radius:6px;color:#166534;">
+                🟢 Backup <b>${formatGatewayBadgeText(altUrl)}</b> abhi ONLINE hai (${altData.connected ? 'WhatsApp Connected' : 'Not Linked'})!
+                <button type="button" onclick="window.switchGatewayPreset('${altMode}')" style="margin-left:8px;background:#0F172A;color:#fff;border:none;padding:4px 10px;border-radius:5px;font-weight:700;cursor:pointer;font-size:11px;">
+                  Switch to ${altMode === 'local' ? 'Windows Local' : 'Raspberry Pi'}
+                </button>
+              </div>
+            `;
+          }
+        }
+      } catch (e2) {}
       if (resultDiv) {
         resultDiv.innerHTML = `
           <div style="background:#FEE2E2;border:1.5px solid #EF4444;padding:10px;border-radius:8px;color:#991B1B;font-size:12px;">
             ❌ Could not reach Gateway at <code>${url}</code>.<br>
-            Please start the gateway: <code>cd whatsapp-bot && npm start</code>
+            ${url.includes('localhost') ? 'Windows local backup start karne ke liye: <code>whatsapp-bot/start-windows.bat</code> chalayein.' : 'Check karein ki Raspberry Pi ON aur internet se connected hai.'}
+            ${altLiveHtml}
           </div>
         `;
       }
@@ -1348,10 +1444,8 @@ _The Unique Haven Homes_`;
     const body = document.getElementById('waQrModalBody');
     if (!body) return;
 
-    const gatewayUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
     try {
-      const res = await fetch(gatewayUrl + '/qr-data');
-      const data = await res.json();
+      const { data, url: activeGw } = await gatewayFetch('/qr-data', {}, { timeoutMs: 4500 });
 
       if (data.connected) {
         if (_qrPollInterval) { clearInterval(_qrPollInterval); _qrPollInterval = null; }
@@ -1361,7 +1455,7 @@ _The Unique Haven Homes_`;
         body.innerHTML = `
           <div style="background:#F0FDF4;border:1.5px solid #86EFAC;padding:20px;border-radius:12px;margin-bottom:14px;">
             <div style="font-size:40px;margin-bottom:6px;">🟢</div>
-            <h3 style="margin:0 0 6px 0;color:#15803D;font-size:18px;">WhatsApp Connected!</h3>
+            <h3 style="margin:0 0 6px 0;color:#15803D;font-size:18px;">WhatsApp Connected (${formatGatewayBadgeText(activeGw)})</h3>
             <div style="font-size:20px;color:#1E293B;font-weight:800;">+${phone}</div>
             <div style="font-size:13px;color:#475569;margin-top:2px;">Account: <b>${userName}</b></div>
             <div style="font-size:12px;color:#15803D;margin-top:8px;">✅ Ready to send automated group alerts, passes & reminders.</div>
@@ -1377,14 +1471,19 @@ _The Unique Haven Homes_`;
         renderScanQrView(data, body);
       }
     } catch (err) {
+      const configuredGw = (HUB.config?.gateway_url || DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
       body.innerHTML = `
         <div style="background:#FEF2F2;border:1.5px solid #F87171;padding:16px;border-radius:10px;color:#991B1B;font-size:12.5px;text-align:left;">
-          <b>❌ Could not reach WhatsApp Bot gateway at:</b><br>
-          <code style="background:#FEE2E2;padding:2px 6px;border-radius:4px;display:inline-block;margin:4px 0;">${gatewayUrl}</code><br><br>
-          <b>📱 iPhone / iPad user?</b><br>
-          <button onclick="window.setQuickGatewayUrl('http://192.168.29.155:3000');checkAndRenderModalContent();" style="margin-top:6px;background:#0F766E;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;width:100%;text-align:center;">
-            ⚡ Same Wi-Fi: Connect to Mac Mini (192.168.29.155:3000)
-          </button>
+          <b>❌ Could not reach Raspberry Pi or Windows Local Gateway:</b><br>
+          <code style="background:#FEE2E2;padding:2px 6px;border-radius:4px;display:inline-block;margin:4px 0;">${configuredGw}</code><br><br>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button onclick="window.switchGatewayPreset('raspberry');checkAndRenderModalContent();" style="flex:1;background:#0F766E;color:#fff;border:none;padding:8px 10px;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;">
+              🍓 Use Raspberry Pi (Default)
+            </button>
+            <button onclick="window.switchGatewayPreset('local');checkAndRenderModalContent();" style="flex:1;background:#0F172A;color:#fff;border:none;padding:8px 10px;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;">
+              💻 Use Windows Local
+            </button>
+          </div>
         </div>
       `;
     }
@@ -1423,11 +1522,9 @@ _The Unique Haven Homes_`;
 
   function startGlobalQrPolling() {
     if (_qrPollInterval) return;
-    const gatewayUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
     _qrPollInterval = setInterval(async () => {
       try {
-        const res = await fetch(gatewayUrl + '/qr-data');
-        const d = await res.json();
+        const { data: d } = await gatewayFetch('/qr-data', {}, { timeoutMs: 3500 });
         if (d.connected) {
           clearInterval(_qrPollInterval);
           _qrPollInterval = null;
@@ -1469,9 +1566,8 @@ _The Unique Haven Homes_`;
     if (body) body.innerHTML = loadingHtml;
     if (container) container.innerHTML = loadingHtml;
 
-    const gatewayUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
     try {
-      await fetch(gatewayUrl + '/logout', { method: 'POST' });
+      await gatewayFetch('/logout', { method: 'POST' }, { timeoutMs: 4000 });
     } catch(e) {}
 
     setTimeout(async () => {
@@ -1532,10 +1628,9 @@ _The Unique Haven Homes_`;
     const container = document.getElementById('hubDeviceViewContent');
     if (!container) return;
 
-    const gatewayUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
+    const gatewayUrl = (HUB.config?.gateway_url || DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
     try {
-      const res = await fetch(gatewayUrl + '/qr-data');
-      const data = await res.json();
+      const { data } = await gatewayFetch('/qr-data', {}, { timeoutMs: 4500 });
 
       if (data.connected) {
         if (_qrPollInterval) { clearInterval(_qrPollInterval); _qrPollInterval = null; }
@@ -1579,21 +1674,23 @@ _The Unique Haven Homes_`;
 
           <div style="margin-top:12px;background:#FFF;border:1px solid #FECDD3;padding:14px;border-radius:10px;text-align:left;color:#7F1D1D;font-size:12.5px;line-height:1.5;">
             <div style="font-weight:800;color:#991B1B;font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:6px;">
-              📱 iPhone ya iPad par hain?
+              🔄 Switch Gateway (Raspberry Pi Default / Windows Backup)
             </div>
-            <code>localhost:3000</code> sirf Mac Mini ke andar chalta hai. iPhone/iPad se connect karne ke options:
+            By default Raspberry Pi 400 (<code>wa.uniquehavenhomesstay.com</code>) use hota hai; emergency me Windows Local Bot chala kar neeche switch kar sakte hain:
             
-            <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
-              <button onclick="window.setQuickGatewayUrl('http://192.168.29.155:3000')" style="background:#0F766E;color:#fff;border:none;padding:10px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 5px rgba(15,118,110,0.25);">
-                <span>⚡ Same Wi-Fi: Connect to Mac Mini</span>
-                <span style="font-size:10.5px;background:rgba(255,255,255,0.2);padding:2px 6px;border-radius:4px;">192.168.29.155:3000</span>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+              <button onclick="window.switchGatewayPreset('raspberry')" style="flex:1;background:#0F766E;color:#fff;border:none;padding:10px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">
+                🍓 Raspberry Pi 400 (Default)
+              </button>
+              <button onclick="window.switchGatewayPreset('local')" style="flex:1;background:#0F172A;color:#fff;border:none;padding:10px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">
+                💻 Windows Local (localhost:3000)
               </button>
             </div>
 
             <div style="margin-top:12px;border-top:1px dashed #FECDD3;padding-top:10px;">
-              <label style="font-size:11px;font-weight:700;display:block;margin-bottom:4px;color:#64748B;">🌐 Or Custom Cloud / Tunnel URL (24/7):</label>
+              <label style="font-size:11px;font-weight:700;display:block;margin-bottom:4px;color:#64748B;">🌐 Or Custom Tunnel URL:</label>
               <div style="display:flex;gap:6px;">
-                <input id="quickCustomGwUrl" type="text" placeholder="https://your-bot.onrender.com" value="${gatewayUrl}" style="flex:1;padding:7px 10px;font-size:12px;border:1px solid #CBD5E1;border-radius:6px;">
+                <input id="quickCustomGwUrl" type="text" placeholder="https://wa.uniquehavenhomesstay.com" value="${gatewayUrl}" style="flex:1;padding:7px 10px;font-size:12px;border:1px solid #CBD5E1;border-radius:6px;">
                 <button onclick="window.setQuickGatewayUrl(document.getElementById('quickCustomGwUrl').value)" style="background:#2563EB;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;">
                   Connect
                 </button>
@@ -1602,7 +1699,7 @@ _The Unique Haven Homes_`;
           </div>
 
           <div style="font-size:11.5px;color:#7F1D1D;margin-top:12px;">
-            Mac Mini terminal me command: <code>cd whatsapp-bot && npm start</code>
+            Windows Local fallback start command: <code>whatsapp-bot/start-windows.bat</code>
           </div>
           <button onclick="updateDeviceView()" style="margin-top:10px;padding:8px 18px;background:#991B1B;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;">
             🔄 Retry Connection
@@ -1658,14 +1755,12 @@ _The Unique Haven Homes_`;
     const badge = document.getElementById('hubSenderHeaderBadge');
     if (!badge) return;
 
-    const gatewayUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
     try {
-      const res = await fetch(gatewayUrl + '/status');
-      const data = await res.json();
+      const { data, url } = await gatewayFetch('/status', {}, { timeoutMs: 4000, requireConnected: true });
       if (data.connected) {
         const userJid = data.user?.id || '';
         const phone = userJid.split(':')[0] || userJid.split('@')[0] || 'Linked';
-        badge.innerHTML = `<span style="color:#15803D;cursor:pointer;font-weight:800;" onclick="setHubTab('device')" title="Click to view device or switch number">🟢 +${phone}</span>`;
+        badge.innerHTML = `<span style="color:#15803D;cursor:pointer;font-weight:800;" onclick="setHubTab('device')" title="Active: ${url} (Click to manage)">🟢 +${phone} · ${formatGatewayBadgeText(url)}</span>`;
       } else {
         badge.innerHTML = `<button onclick="setHubTab('device')" style="background:#DC2626;color:#fff;border:none;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;">🔴 Not Linked [Scan QR]</button>`;
       }
@@ -1800,10 +1895,8 @@ _The Unique Haven Homes_`;
     const badgeEl = document.getElementById('aiChatTotalBadge');
     if (!listEl) return;
 
-    const gatewayUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
     try {
-      const res = await fetch(gatewayUrl + '/api/chats');
-      const data = await res.json();
+      const { data } = await gatewayFetch('/api/chats', {}, { timeoutMs: 5000 });
       if (!data.ok) throw new Error(data.error || 'Failed');
 
       _cachedChats = data.chats || [];
@@ -1815,7 +1908,7 @@ _The Unique Haven Homes_`;
         listEl.innerHTML = `
           <div style="text-align:center;padding:24px 12px;color:#DC2626;font-size:12px;">
             ⚠️ Gateway Offline or Disconnected.<br>
-            <span style="color:#64748B;font-size:11px;">Make sure WhatsApp Bot is running on http://localhost:3000.</span>
+            <span style="color:#64748B;font-size:11px;">Make sure Raspberry Pi WhatsApp Bot is running (wa.uniquehavenhomesstay.com).</span>
             <div style="margin-top:10px;">
               <button onclick="setHubTab('device')" class="btn-sm" style="background:#0F172A;color:#fff;">📱 Link Device / Scan QR</button>
             </div>
@@ -1897,10 +1990,8 @@ _The Unique Haven Homes_`;
     const pane = document.getElementById('aiChatMainPane');
     if (!pane || !_selectedChatPhone) return;
 
-    const gatewayUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
     try {
-      const res = await fetch(`${gatewayUrl}/api/chat/${_selectedChatPhone}`);
-      const data = await res.json();
+      const { data } = await gatewayFetch(`/api/chat/${_selectedChatPhone}`, {}, { timeoutMs: 5000 });
       if (!data.ok) return;
 
       const chat = data.chat;
@@ -1983,14 +2074,12 @@ _The Unique Haven Homes_`;
 
   window.toggleChatMode = async function(phone, currentMode) {
     const newMode = currentMode === 'human' ? 'ai' : 'human';
-    const gatewayUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
     try {
-      const res = await fetch(`${gatewayUrl}/api/chat/mode`, {
+      const { data } = await gatewayFetch('/api/chat/mode', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone, mode: newMode })
-      });
-      const data = await res.json();
+      }, { timeoutMs: 5000 });
       if (data.ok) {
         if (window.fsn?.success) fsn.success('Mode Updated', `Switched to ${newMode.toUpperCase()} Mode!`);
         await refreshAiChatsList(true);
@@ -2007,16 +2096,14 @@ _The Unique Haven Homes_`;
     if (!input || !input.value.trim()) return;
 
     const message = input.value.trim();
-    const gatewayUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
 
     try {
       if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
-      const res = await fetch(`${gatewayUrl}/api/chat/send`, {
+      const { data } = await gatewayFetch('/api/chat/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ to: phone, message })
-      });
-      const data = await res.json();
+      }, { timeoutMs: 10000 });
       if (data.ok) {
         input.value = '';
         await refreshSelectedChatMessages();
@@ -2917,10 +3004,21 @@ _The Unique Haven Homes_`;
           </button>
         </div>
 
-        <h4 style="margin:0 0 10px 0;color:#0F172A;">📡 Baileys QR Local Gateway (Alternative)</h4>
+        <h4 style="margin:0 0 10px 0;color:#0F172A;">📡 WhatsApp Gateway Server (Raspberry Pi Default + Windows Backup)</h4>
         <div class="form-group" style="margin-bottom:12px;">
-          <label style="font-weight:700;font-size:12.5px;display:block;margin-bottom:4px;">Gateway Server URL (Local Mac Mini)</label>
-          <input type="text" id="cfgGatewayUrl" value="${c.gateway_url || 'http://localhost:3000'}" style="width:100%;box-sizing:border-box;font-family:monospace;margin-bottom:8px;" />
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <button type="button" onclick="window.switchGatewayPreset('raspberry')" style="flex:1 1 200px;padding:9px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;border:1.5px solid ${(c.gateway_mode || 'raspberry') !== 'local' ? '#0F766E' : '#CBD5E1'};background:${(c.gateway_mode || 'raspberry') !== 'local' ? '#CCFBF1' : '#F8FAFC'};color:${(c.gateway_mode || 'raspberry') !== 'local' ? '#115E59' : '#334155'};">
+              🍓 Raspberry Pi 400 (Default · 24×7)
+            </button>
+            <button type="button" onclick="window.switchGatewayPreset('local')" style="flex:1 1 200px;padding:9px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;border:1.5px solid ${c.gateway_mode === 'local' ? '#1D4ED8' : '#CBD5E1'};background:${c.gateway_mode === 'local' ? '#DBEAFE' : '#F8FAFC'};color:${c.gateway_mode === 'local' ? '#1E3A8A' : '#334155'};">
+              💻 Windows Local Server (Backup)
+            </button>
+          </div>
+          <label style="font-weight:700;font-size:12.5px;display:block;margin-bottom:4px;">Gateway Server URL (Active Primary + Auto-Failover Enabled)</label>
+          <input type="text" id="cfgGatewayUrl" value="${c.gateway_url || DEFAULT_GATEWAY_URL}" style="width:100%;box-sizing:border-box;font-family:monospace;margin-bottom:6px;" />
+          <div style="font-size:11px;color:#64748B;margin-bottom:8px;">
+            By default <b>Raspberry Pi</b> (<code>wa.uniquehavenhomesstay.com</code>) primary rehta hai; agar Pi offline ho to automatic fallback <b>Windows Local</b> (<code>localhost:3000</code>) par switch ho jata hai.
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button id="testGatewayBtn" onclick="testWhatsAppGateway()" style="padding:9px 14px;background:#0F172A;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;white-space:nowrap;flex:1 1 auto;">
               ⚡ Test Gateway Connection
@@ -2992,7 +3090,8 @@ _The Unique Haven Homes_`;
       meta_waba_id: document.getElementById('cfgMetaWabaId')?.value?.trim() || '',
       meta_access_token: document.getElementById('cfgMetaToken')?.value?.trim() || '',
       meta_verify_token: 'uhhs_meta_secure_2026',
-      gateway_url: document.getElementById('cfgGatewayUrl')?.value?.trim() || 'http://localhost:3000',
+      gateway_url: document.getElementById('cfgGatewayUrl')?.value?.trim() || DEFAULT_GATEWAY_URL,
+      gateway_mode: (document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('localhost:3000') ? 'local' : ((document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('wa.uniquehavenhomesstay.com') ? 'raspberry' : 'custom'),
       updated_at: new Date().toISOString()
     };
 
@@ -3119,9 +3218,17 @@ _The Unique Haven Homes_`;
         </div>
 
         <div style="padding:10px 16px;background:#fff;border-top:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <button type="button" onclick="window.syncCaretakerPhonesFromTable?.(true)" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:8px;padding:7px 12px;font-size:11.5px;font-weight:700;cursor:pointer;">
-            🔄 Sync CRM Phones
-          </button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" onclick="window.syncCaretakerPhonesFromTable?.(true)" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:8px;padding:7px 11px;font-size:11.5px;font-weight:700;cursor:pointer;">
+              🔄 Sync CRM Phones
+            </button>
+            <button type="button" onclick="window.switchGatewayPreset('raspberry')" style="background:${(HUB.config?.gateway_mode || 'raspberry') !== 'local' ? '#CCFBF1' : '#F8FAFC'};color:#115E59;border:1px solid ${(HUB.config?.gateway_mode || 'raspberry') !== 'local' ? '#14B8A6' : '#CBD5E1'};border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;" title="Default 24x7 Raspberry Pi Server">
+              🍓 Pi Default
+            </button>
+            <button type="button" onclick="window.switchGatewayPreset('local')" style="background:${HUB.config?.gateway_mode === 'local' ? '#DBEAFE' : '#F8FAFC'};color:#1E3A8A;border:1px solid ${HUB.config?.gateway_mode === 'local' ? '#3B82F6' : '#CBD5E1'};border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;" title="Backup Windows Local Server">
+              💻 Win Backup
+            </button>
+          </div>
           <button type="button" onclick="document.getElementById('waControlPanelModal')?.remove(); window.navigate?.('whatsapp-hub');" style="background:#0F172A;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:11.5px;font-weight:800;cursor:pointer;">
             ⚙️ Full WhatsApp Hub &amp; Logs →
           </button>
@@ -3131,18 +3238,17 @@ _The Unique Haven Homes_`;
     document.body.appendChild(overlay);
 
     try {
-      const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
-      const st = await fetch(gwUrl + '/status').then(r => r.json());
+      const { data: st, url: activeGw } = await gatewayFetch('/status', {}, { timeoutMs: 4500, requireConnected: true });
       const badge = document.getElementById('waPanelGwBadge');
       if (badge) {
         if (st.connected) {
           badge.style.background = '#16A34A';
           badge.style.color = '#fff';
-          badge.textContent = '🟢 Gateway Connected';
+          badge.textContent = `🟢 ${formatGatewayBadgeText(activeGw)} Connected`;
         } else {
           badge.style.background = '#DC2626';
           badge.style.color = '#fff';
-          badge.textContent = '🔴 WhatsApp Disconnected';
+          badge.textContent = `🔴 ${formatGatewayBadgeText(activeGw)} Disconnected`;
         }
       }
     } catch (e) {
@@ -3150,18 +3256,17 @@ _The Unique Haven Homes_`;
       if (badge) {
         badge.style.background = '#B45309';
         badge.style.color = '#fff';
-        badge.textContent = '⚠️ Local Gateway Offline';
+        badge.textContent = '⚠️ Both Gateways Offline';
       }
     }
   };
 
   window.sendToInvestorsOneClick = async function(targetDate = null) {
     await loadConfig();
-    const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
     const istToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const selDate = targetDate || istToday;
     try {
-      const plan = await fetch(`${gwUrl}/api/preview-daily-1pm?date=${encodeURIComponent(selDate)}`).then(r => r.json());
+      const { data: plan, url: activeGw } = await gatewayFetch(`/api/preview-daily-1pm?date=${encodeURIComponent(selDate)}`, {}, { timeoutMs: 12000 });
       if (!plan.ok) throw new Error(plan.error || 'Could not load investor plan');
       const items = plan.items || [];
       const pending = items.filter(it => !it.alreadySent && !it.isZeroAmount);
@@ -3178,7 +3283,7 @@ _The Unique Haven Homes_`;
       }
 
       const summaryLine =
-        `📅 Date: ${plan.dateLabel}\n` +
+        `📅 Date: ${plan.dateLabel} (${formatGatewayBadgeText(activeGw)})\n` +
         `📤 Pending to Send: ${pending.length} messages` +
         ` (${bookedCnt} Booked` +
         `${upgradedCnt ? `, incl. ${upgradedCnt} Pehle Khali → Ab Booked` : ''}` +
@@ -3189,11 +3294,11 @@ _The Unique Haven Homes_`;
 
       const btn = document.getElementById('btnSmartSendInv');
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending...'; }
-      const res = await fetch(`${gwUrl}/api/send-investors-smart`, {
+      const { data: res } = await gatewayFetch('/api/send-investors-smart', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date: plan.dateStr })
-      }).then(r => r.json());
+      }, { timeoutMs: 60000, preferUrl: activeGw });
       if (btn) { btn.disabled = false; btn.textContent = '⚡ 1-Click Send Pending Investors'; }
       if (!res.ok) throw new Error(res.error || 'Dispatch failed');
 
@@ -3212,7 +3317,6 @@ _The Unique Haven Homes_`;
 
   window.openInvestorPreviewModal = async function(targetDate = null) {
     await loadConfig();
-    const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
     const istToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const selDate = targetDate || istToday;
 
@@ -3233,9 +3337,10 @@ _The Unique Haven Homes_`;
     document.body.appendChild(overlay);
 
     try {
-      const data = await fetch(`${gwUrl}/api/preview-daily-1pm?date=${encodeURIComponent(selDate)}`).then(r => r.json());
+      const { data, url: activeGw } = await gatewayFetch(`/api/preview-daily-1pm?date=${encodeURIComponent(selDate)}`, {}, { timeoutMs: 12000 });
       if (!data.ok) throw new Error(data.error || 'Preview fetch failed');
       window._invPreviewPlan = data;
+      window._invPreviewGwUrl = activeGw;
       const body = document.getElementById('invPreviewBody');
       if (!body) return;
 
@@ -3309,12 +3414,11 @@ _The Unique Haven Homes_`;
     const btn = document.getElementById('btnSendApprovedBatch');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending...'; }
     try {
-      const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
-      const res = await fetch(gwUrl + '/api/send-approved-investor-batch', {
+      const { data: res } = await gatewayFetch('/api/send-approved-investor-batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date: plan.dateStr, items: selected })
-      }).then(r => r.json());
+      }, { timeoutMs: 60000, preferUrl: window._invPreviewGwUrl });
       if (!res.ok) throw new Error(res.error || 'Dispatch failed');
       alert(`✅ Sent ${res.sentCount} of ${selected.length} approved messages!`);
       document.getElementById('invPreviewModal')?.remove();
@@ -3330,13 +3434,11 @@ _The Unique Haven Homes_`;
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Dispatching...'; }
     try {
       await loadConfig();
-      const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
-      const res = await fetch(gwUrl + '/api/run-daily-1pm', {
+      const { data } = await gatewayFetch('/api/run-daily-1pm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ force: false })
-      });
-      const data = await res.json();
+      }, { timeoutMs: 60000 });
       if (data.ok) {
         const msg = `✅ 1 PM Batch Done!\nGuests Sent: ${data.guestsSent} (Skipped: ${data.guestsSkipped})\nInvestors Sent: ${data.investorsSent} (Skipped: ${data.investorsSkipped})`;
         if (window.fsn?.success) window.fsn.success('1 PM Batch Complete', msg);
@@ -3405,7 +3507,6 @@ _The Unique Haven Homes_`;
 
   window.openGuestSchedulePreviewModal = async function(mode = 'vehicle') {
     await loadConfig();
-    const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
     const isVeh = mode === 'vehicle';
     const previewEp = isVeh ? '/api/preview-6pm-vehicle' : '/api/preview-7pm-guest-details';
     const sendEp = isVeh ? '/api/send-approved-6pm-vehicle' : '/api/send-approved-7pm-guest-details';
@@ -3432,9 +3533,9 @@ _The Unique Haven Homes_`;
     document.body.appendChild(overlay);
 
     try {
-      const plan = await fetch(gwUrl + previewEp).then(r => r.json());
+      const { data: plan, url: activeGw } = await gatewayFetch(previewEp, {}, { timeoutMs: 12000 });
       if (!plan.ok) throw new Error(plan.error || 'Preview fetch failed');
-      window._guestSchedPlan = { plan, sendEp, mode };
+      window._guestSchedPlan = { plan, sendEp, mode, gwUrl: activeGw };
       const body = document.getElementById('guestSchedPreviewBody');
       if (!body) return;
 
@@ -3501,12 +3602,11 @@ _The Unique Haven Homes_`;
     const btn = document.getElementById('btnSendGuestSched');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending...'; }
     try {
-      const gwUrl = (HUB.config?.gateway_url || 'http://localhost:3000').replace(/\/+$/, '');
-      const res = await fetch(gwUrl + ctx.sendEp, {
+      const { data: res } = await gatewayFetch(ctx.sendEp, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date: ctx.plan.dateStr, items: selected })
-      }).then(r => r.json());
+      }, { timeoutMs: 60000, preferUrl: ctx.gwUrl });
       if (!res.ok) throw new Error(res.error || 'Dispatch failed');
       alert(`✅ Sent ${res.sentCount} of ${selected.length} messages!`);
       document.getElementById('guestSchedulePreviewModal')?.remove();
