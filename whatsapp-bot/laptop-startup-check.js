@@ -9,7 +9,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 
 const BOT_DIR = __dirname;
 const AUTH_DIR = path.join(BOT_DIR, 'auth_session');
@@ -87,17 +87,30 @@ function shouldSkipCooldown() {
 
 function launchLocalBotVisible() {
   if (os.platform() === 'win32') {
-    const batPath = path.join(BOT_DIR, 'start-windows.bat').replace(/'/g, "''");
-    const workDir = BOT_DIR.replace(/'/g, "''");
-    const psCmd = `Start-Process -FilePath '${batPath}' -WorkingDirectory '${workDir}' -WindowStyle Normal`;
-    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psCmd], {
-      cwd: BOT_DIR,
-      detached: true,
-      windowsHide: true,
-      stdio: 'ignore'
-    });
-    child.unref();
-    appendLog('Launched start-windows.bat visible terminal via Start-Process');
+    try {
+      const out = execFileSync('schtasks.exe', ['/Run', '/TN', 'TUHH_WhatsApp_Local_Backup'], {
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 8000
+      });
+      appendLog('Launched TUHH_WhatsApp_Local_Backup task: ' + String(out || '').trim());
+      return;
+    } catch (e) {
+      appendLog('schtasks fallback note: ' + (e.message || e));
+    }
+    try {
+      const batPath = path.join(BOT_DIR, 'start-windows.bat').replace(/'/g, "''");
+      const workDir = BOT_DIR.replace(/'/g, "''");
+      const psCmd = `Start-Process -FilePath '${batPath}' -WorkingDirectory '${workDir}' -WindowStyle Normal`;
+      execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psCmd], {
+        cwd: BOT_DIR,
+        windowsHide: true,
+        timeout: 8000
+      });
+      appendLog('Launched start-windows.bat visible terminal via Start-Process');
+    } catch (e2) {
+      appendLog('ERROR launching start-windows.bat: ' + (e2.message || e2));
+    }
   } else if (os.platform() === 'darwin') {
     const cmdPath = path.join(BOT_DIR, 'start-mac.command');
     const child = spawn('open', [cmdPath], { cwd: BOT_DIR, detached: true, stdio: 'ignore' });

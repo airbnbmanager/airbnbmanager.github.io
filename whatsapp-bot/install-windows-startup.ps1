@@ -42,5 +42,22 @@ Register-ScheduledTask `
   -Description 'Checks TUHH Raspberry Pi or Windows WhatsApp gateway on laptop open and sends health report via WhatsApp.' `
   -Force | Out-Null
 
-Write-Host "[OK] Scheduled Task '$TaskName' registered (Triggers: AtLogOn + OnSessionUnlock)." -ForegroundColor Green
-Get-ScheduledTask -TaskName $TaskName | Select-Object TaskName,State | Format-Table -AutoSize
+# Also register interactive on-demand backup task so start-windows.bat opens cleanly as a visible terminal
+$LocalTaskName = 'TUHH_WhatsApp_Local_Backup'
+$batPath = Join-Path $BotDir 'start-windows.bat'
+$localAction = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c `"$batPath`"" -WorkingDirectory $BotDir
+$localSettings = New-ScheduledTaskSettingsSet `
+  -AllowStartIfOnBatteries `
+  -DontStopIfGoingOnBatteries `
+  -ExecutionTimeLimit ([TimeSpan]::Zero) `
+  -MultipleInstances IgnoreNew
+
+Register-ScheduledTask `
+  -TaskName $LocalTaskName `
+  -Action $localAction `
+  -Settings $localSettings `
+  -Description 'Launches visible Windows Local WhatsApp Gateway terminal when Raspberry Pi is offline.' `
+  -Force | Out-Null
+
+Write-Host "[OK] Scheduled Tasks '$TaskName' and '$LocalTaskName' registered." -ForegroundColor Green
+Get-ScheduledTask -TaskName $TaskName,$LocalTaskName | Select-Object TaskName,State | Format-Table -AutoSize
