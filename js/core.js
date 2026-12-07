@@ -28,6 +28,32 @@ function propLabel(r) {
 }
 window.propLabel = propLabel;
 
+// ============ HOTEL BUSINESS DATE (11:00 AM IST ROLLOVER) ============
+// Standard hotel operational day: rolls over at 11:00 AM IST check-out time.
+// Between 00:00 AM and 10:59 AM IST, default reporting/booking date remains the previous night's date.
+window.HOTEL_ROLLOVER_HOUR = 11;
+
+window.getHotelToday = function(cutoffHour) {
+  const hr = (typeof cutoffHour === 'number' && !isNaN(cutoffHour)) ? cutoffHour : window.HOTEL_ROLLOVER_HOUR;
+  const shifted = new Date(Date.now() - (hr * 3600 * 1000));
+  return shifted.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+};
+
+window.getISTToday = function() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+};
+
+window.getHotelTodayLabel = function(cutoffHour) {
+  const dStr = window.getHotelToday(cutoffHour);
+  const [y, m, d] = dStr.split('-').map(Number);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${d} ${months[m - 1]} ${y}`;
+};
+
+window.isHotelRolloverWindow = function(cutoffHour) {
+  return window.getHotelToday(cutoffHour) !== window.getISTToday();
+};
+
 // ═══════════════════════════════════════════════════════════
 // 🎨 EXECUTIVE THEME SYSTEM (LIGHT FIRST / DEFAULT)
 // ═══════════════════════════════════════════════════════════

@@ -455,7 +455,9 @@ Save our number — we'd love to host you again.
 
 // ═══ INVESTOR CHECK-IN ALERT — short, no payment breakdown ═══
 function tplInvestorAlert(d) {
-  const todayLabel = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  const todayLabel = window.getHotelTodayLabel
+    ? window.getHotelTodayLabel()
+    : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
   return `📌 *Booking Update (${todayLabel})*
 🏠 *Property:* ${d.propertyName} (${d.flat})
 👤 *Guest Name:* ${d.guestName || 'Guest'}

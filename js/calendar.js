@@ -124,7 +124,7 @@ async function renderReports() {
   const mName = new Date(yr, mo, 1).toLocaleString('default', { month: 'long' });
   const dim = new Date(yr, mo + 1, 0).getDate();
   const mp = `${yr}-${String(mo + 1).padStart(2, '0')}`;
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   // ─── Monthly stats (Scoped to selected room if filtered) ───
   const isBkBlocked = b => (b.booking_id && String(b.booking_id).startsWith('BLK_')) ||
@@ -301,7 +301,8 @@ async function renderReports() {
   };
 
   window.calTimelineToday = function() {
-    window._calTimelineStart = typeof dateAdd === 'function' ? dateAdd(new Date().toISOString().slice(0, 10), -2) : new Date().toISOString().slice(0, 10);
+    const tStr = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    window._calTimelineStart = typeof dateAdd === 'function' ? dateAdd(tStr, -2) : tStr;
     renderReports();
   };
 

@@ -4,7 +4,7 @@
  */
 
 async function renderDailyReport(selectedDate) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const repDate = selectedDate || today;
   window._dailyReportDate = repDate;
   const endDate = repDate;
@@ -595,7 +595,7 @@ window._blossomStatusSettings = {
 };
 
 async function openBlossomSkylineDailyStatusModal(targetDate) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const repDate = targetDate || window._dailyReportDate || today;
 
   let modal = document.getElementById('blossomStatusModalOverlay');
@@ -1133,7 +1133,7 @@ window._caretakerDeskCache = null;
 window._caretakerDeskFilter = 'all';
 
 async function openCaretakerDeskSheetModal(targetDate) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const repDate = targetDate || window._dailyReportDate || today;
 
   let modal = document.getElementById('caretakerDeskSheetModalOverlay');
@@ -1435,7 +1435,8 @@ function computeCaretakerDeskItems() {
 }
 
 async function refreshCaretakerDeskSheet(targetDate) {
-  const repDate = targetDate || window._caretakerDeskCache?.repDate || new Date().toISOString().slice(0, 10);
+  const fallbackToday = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const repDate = targetDate || window._caretakerDeskCache?.repDate || fallbackToday;
   if (typeof window.clearAllAppCaches === 'function') {
     await window.clearAllAppCaches({ reload: false, clearDbStatus: true, silent: true });
   } else {
@@ -1470,7 +1471,7 @@ function renderCaretakerDeskModalUI(repDate) {
 
   const prevDate = new Date(dObj.getTime() - 86400000).toISOString().slice(0, 10);
   const nextDate = new Date(dObj.getTime() + 86400000).toISOString().slice(0, 10);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   modal.innerHTML = `
     <div class="modal-box" style="max-width:1160px;width:96%;max-height:92vh;display:flex;flex-direction:column;padding:0;border-radius:18px;box-shadow:0 25px 60px rgba(0,0,0,0.35);background:#F8FAFC;overflow:hidden;">
@@ -1696,7 +1697,8 @@ window.filterDeskCards = filterDeskCards;
 // ═══════════════════════════════════════════════════════════════════════════════
 function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
   const cache = window._caretakerDeskCache;
-  const repDate = targetDate || cache?.repDate || new Date().toISOString().slice(0, 10);
+  const fallbackToday = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const repDate = targetDate || cache?.repDate || fallbackToday;
   const {
     items,
     totalPending,
@@ -1907,7 +1909,8 @@ async function downloadCaretakerDeskHDImage(orientation = 'portrait', explicitDp
   let holder = null;
   try {
     const cache = window._caretakerDeskCache;
-    const repDate = cache?.repDate || new Date().toISOString().slice(0, 10);
+    const fallbackToday = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const repDate = cache?.repDate || fallbackToday;
     const html = generateCaretakerDeskSheetHTML(repDate, orientation);
     holder = document.createElement('div');
     holder.style.cssText = `position:fixed;left:-99999px;top:0;width:${orientation === 'landscape' ? '297mm' : '210mm'};padding:5mm;background:#ffffff;z-index:-1;`;
@@ -1976,7 +1979,8 @@ window.downloadCaretakerDeskHDImage = downloadCaretakerDeskHDImage;
 
 function printCaretakerDeskSheet(orientation = 'portrait') {
   const cache = window._caretakerDeskCache;
-  const repDate = cache?.repDate || new Date().toISOString().slice(0, 10);
+  const fallbackToday = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const repDate = cache?.repDate || fallbackToday;
   const { bookedCount } = computeCaretakerDeskItems();
   const dObj = new Date(repDate + 'T00:00:00');
   const shortDateStr = isNaN(dObj)
@@ -1990,7 +1994,8 @@ window.printCaretakerDeskSheet = printCaretakerDeskSheet;
 
 async function copyCaretakerDeskWhatsApp(targetDate) {
   const cache = window._caretakerDeskCache;
-  const repDate = targetDate || cache?.repDate || new Date().toISOString().slice(0, 10);
+  const fallbackToday = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const repDate = targetDate || cache?.repDate || fallbackToday;
   const {
     items,
     totalPending,

@@ -1829,6 +1829,41 @@ function getISTParts() {
   };
 }
 
+// Hotel Business Day (11:00 AM IST Rollover):
+// Between 00:00 AM and 10:59 AM IST, operational stay date stays on previous day (check-out is 11:00 AM).
+function getHotelISTParts(cutoffHour = 11) {
+  const shifted = new Date(Date.now() - (cutoffHour * 3600 * 1000));
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+  const parts = {};
+  fmt.formatToParts(shifted).forEach(p => { parts[p.type] = p.value; });
+  const dateStr = `${parts.year}-${parts.month}-${parts.day}`;
+  const monthKey = `${parts.year}-${parts.month}`;
+  const monthStart = `${monthKey}-01`;
+  const nextM = Number(parts.month) === 12 ? 1 : Number(parts.month) + 1;
+  const nextY = Number(parts.month) === 12 ? Number(parts.year) + 1 : Number(parts.year);
+  const monthEndExclusive = `${nextY}-${String(nextM).padStart(2, '0')}-01`;
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthLabel = `${monthNames[parseInt(parts.month, 10) - 1]} ${parts.year}`;
+  const dayLabel = `${parseInt(parts.day, 10)} ${monthNames[parseInt(parts.month, 10) - 1]} ${parts.year}`;
+  return {
+    dateStr,
+    monthKey,
+    monthStart,
+    monthEndExclusive,
+    monthLabel,
+    dayLabel,
+    cutoffHour
+  };
+}
+
 function fmtShortDate(dt) {
   if (!dt) return '';
   const parts = String(dt).slice(0, 10).split('-');
@@ -2034,7 +2069,7 @@ function normalizePhoneDigits10(rawPhone) {
 }
 
 async function build6PmVehiclePlan(targetDate, cfg) {
-  const ist = getISTParts();
+  const ist = getHotelISTParts();
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
   const [activeRaw, roomsRaw] = await Promise.all([
     fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}`),
@@ -2091,7 +2126,7 @@ _The Unique Haven Homes_`;
 }
 
 async function build7PmGuestContactsPlan(targetDate, cfg) {
-  const ist = getISTParts();
+  const ist = getHotelISTParts();
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
   const [activeRaw, roomsRaw] = await Promise.all([
     fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}`),
@@ -2284,7 +2319,7 @@ function buildDailyPropDisplay(room, roomId) {
 }
 
 async function buildInvestorDispatchPlan(targetDate, cfg) {
-  const ist = getISTParts();
+  const ist = getHotelISTParts();
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
   const dateLabel = fmtShortDate(dateStr);
 
@@ -2481,7 +2516,8 @@ async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm', 
 
   _isRunningDaily1Pm = true;
   const ist = getISTParts();
-  const today = ist.dateStr;
+  const hotelIst = getHotelISTParts();
+  const today = hotelIst.dateStr;
   const ledger = loadDailyLedger();
   if (!ledger[today]) {
     ledger[today] = { guests: [], investors: [], reminded1230: false };
@@ -2765,7 +2801,9 @@ CRM me *"Send to Investors"* kholein ya preview dekhein:
 
 app.get('/preview', (req, res) => {
   const ist = getISTParts();
-  const reqDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.date || '')) ? String(req.query.date) : ist.dateStr;
+  const hotelIst = getHotelISTParts();
+  const isRolloverWindow = hotelIst.dateStr !== ist.dateStr;
+  const reqDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.date || '')) ? String(req.query.date) : hotelIst.dateStr;
   res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TUHH — Investor Message Preview</title>
 <style>
@@ -2786,11 +2824,11 @@ app.get('/preview', (req, res) => {
   <div class="top">
     <div>
       <div style="font-size:17px;font-weight:900;">📤 TUHH Send to Investors (Booked + Khali)</div>
-      <div style="font-size:12px;color:#CBD5E1;margin-top:2px;">Jo property book nahi hai unhe Khali jayega · Dobara send karne par sirf Pehle-Khali → Ab-Booked groups me jayega</div>
+      <div style="font-size:12px;color:#CBD5E1;margin-top:2px;">Jo property book nahi hai unhe Khali jayega · Dobara send karne par sirf Pehle-Khali → Ab-Booked groups me jayega${isRolloverWindow ? ` · <span style="color:#FDE047;font-weight:800;">🏨 Hotel Day: ${hotelIst.dayLabel} (11 AM tak same date)</span>` : ''}</div>
     </div>
     <div class="controls">
       <input type="date" id="dt" value="${reqDate}" onchange="loadPlan()" />
-      <button class="btn btn-blue" onclick="document.getElementById('dt').value='${ist.dateStr}';loadPlan()">Today</button>
+      <button class="btn btn-blue" onclick="document.getElementById('dt').value='${hotelIst.dateStr}';loadPlan()">Today</button>
       <button class="btn btn-green" id="sendBtn" onclick="sendSelected()">🚀 Send Pending Updates</button>
     </div>
   </div>
@@ -2846,12 +2884,16 @@ loadPlan();
 
 app.get('/api/daily-1pm-status', (req, res) => {
   const ist = getISTParts();
+  const hotelIst = getHotelISTParts();
   const ledger = loadDailyLedger();
   res.json({
     ok: true,
     istDate: ist.dateStr,
+    hotelDate: hotelIst.dateStr,
+    hotelDateLabel: hotelIst.dayLabel,
+    rolloverHour: 11,
     istTime: `${String(ist.hour).padStart(2, '0')}:${String(ist.minute).padStart(2, '0')} IST`,
-    todayLedger: ledger[ist.dateStr] || { guests: [], investors: [], reminded1230: false }
+    todayLedger: ledger[hotelIst.dateStr] || { guests: [], investors: [], reminded1230: false }
   });
 });
 
@@ -2873,7 +2915,7 @@ app.post('/api/send-approved-investor-batch', async (req, res) => {
   if (!items.length) {
     return res.status(400).json({ ok: false, error: 'No approved messages selected.' });
   }
-  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getISTParts().dateStr;
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getHotelISTParts().dateStr;
   const ledger = loadDailyLedger();
   if (!ledger[dateStr]) ledger[dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
   if (!ledger[dateStr].investorStatus) ledger[dateStr].investorStatus = {};
@@ -2932,7 +2974,7 @@ app.post('/api/send-investors-smart', async (req, res) => {
   }
   try {
     const cfg = loadPersistentConfig() || {};
-    const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getISTParts().dateStr;
+    const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getHotelISTParts().dateStr;
     const plan = await buildInvestorDispatchPlan(dateStr, cfg);
     const ledger = loadDailyLedger();
     if (!ledger[dateStr]) ledger[dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
@@ -3018,7 +3060,7 @@ app.post('/api/send-approved-6pm-vehicle', async (req, res) => {
   }
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
   if (!items.length) return res.status(400).json({ ok: false, error: 'No guests selected.' });
-  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getISTParts().dateStr;
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getHotelISTParts().dateStr;
   const ledger = loadDailyLedger();
   if (!ledger[dateStr]) ledger[dateStr] = { guests: [], investors: [], investorStatus: {}, vehicles: [], guestContacts7pm: [] };
   if (!Array.isArray(ledger[dateStr].vehicles)) ledger[dateStr].vehicles = [];
@@ -3081,7 +3123,7 @@ app.post('/api/send-approved-7pm-guest-details', async (req, res) => {
   }
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
   if (!items.length) return res.status(400).json({ ok: false, error: 'No guests selected.' });
-  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getISTParts().dateStr;
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : getHotelISTParts().dateStr;
   const ledger = loadDailyLedger();
   if (!ledger[dateStr]) ledger[dateStr] = { guests: [], investors: [], investorStatus: {}, vehicles: [], guestContacts7pm: [] };
   if (!Array.isArray(ledger[dateStr].guestContacts7pm)) ledger[dateStr].guestContacts7pm = [];

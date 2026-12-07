@@ -267,7 +267,7 @@ async function renderSmartManageBookings(forceRefresh = false) {
     return window.renderClassicManageBookings();
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   // If we already have cached bookings & rooms in memory and not forcing refresh,
   // we do NOT show a loading screen or query Supabase over network (instant 0ms response!)
@@ -2460,7 +2460,7 @@ window.renderSmartBookingsResultsOnly = function() {
   const all = window._sbkState.cachedBookings || [];
   const rooms = window._sbkState.cachedRooms || [];
   const paidMap = window._sbkState.cachedPaidMap || window._bkPaidMap || {};
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const canM = ['owner','admin','manager','moderator','developer','caretaker'].includes(SESSION.role);
   const tab = window._sbkState.activeTab || 'today';
   const sq = (window._sbkState.searchQuery || '').trim().toLowerCase();
@@ -2678,8 +2678,9 @@ async function renderSmartAddBooking(prefillOpts) {
     });
   }
 
-  const today = new Date().toISOString().slice(0, 10);
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const [ty, tm, td] = today.split('-').map(Number);
+  const tomorrow = new Date(Date.UTC(ty, tm - 1, td + 1)).toISOString().slice(0, 10);
   const pre = window._bookingPrefill || {};
 
   renderShell(`<div class="loading" style="padding:40px;text-align:center;"><div class="spinner"></div><div style="margin-top:10px;font-weight:600;color:var(--muted);">Loading Instant Booking Wizard...</div></div>`, 'bookings');
@@ -3432,7 +3433,7 @@ window.selectAlternativeRoom = function(roomId) {
 };
 
 window.applyDayUsePreset = function() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const ciEl = document.getElementById('checkIn');
   const coEl = document.getElementById('checkOut');
   const citEl = document.getElementById('checkInTime');

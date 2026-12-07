@@ -2632,7 +2632,7 @@ async function renderManageBookings() {
   // No ID filter (from dashboard KPI)
   // 🟢 Currently Staying filter
   if (SESSION._filterCurrentStay) {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     f = f.filter(b => 
       b.check_in && b.check_in <= today && 
       (!b.check_out || b.check_out > today) &&
@@ -2697,7 +2697,7 @@ async function renderManageBookings() {
   }
 
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   f.sort((a, b2) => {
     const aA = a.check_in <= today && a.check_out > today;

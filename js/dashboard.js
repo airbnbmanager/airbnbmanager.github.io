@@ -1,9 +1,11 @@
 // ═══════════════════════════════════════════════════════════
 // 🌐 TIMEZONE-AWARE LOCAL DATE HELPER (IST)
 // ═══════════════════════════════════════════════════════════
-function getLocalDateString(d = new Date()) {
-  const offset = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - offset).toISOString().slice(0, 10);
+function getLocalDateString(d) {
+  if (!d && typeof window.getHotelToday === 'function') return window.getHotelToday();
+  const target = d || new Date();
+  const offset = target.getTimezoneOffset() * 60000;
+  return new Date(target.getTime() - offset).toISOString().slice(0, 10);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -2879,7 +2881,7 @@ window.renderAnalytics = window.renderExecutiveDashboard;
 async function renderCheckinManagerView() {
   renderShell(`<div class="loading">Loading check-in manager dashboard...</div>`, 'dashboard');
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : getLocalDateString();
   const day7 = dateAdd(today, 7);
 
   const [g, f] = await Promise.all([
@@ -2984,7 +2986,7 @@ async function renderCheckinManagerView() {
 async function renderCheckinManagerViewNew() {
   renderShell(`<div class="loading">Loading your properties...</div>`, 'dashboard');
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : getLocalDateString();
   const day7 = dateAdd(today, 7);
 
   // Get employee's assigned properties
@@ -3130,7 +3132,7 @@ function filterAndShowBookings(type) {
   SESSION.bookingPeriod = '';
   SESSION.bookingPayFilter = '';
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : getLocalDateString();
 
   if (type === 'todayRevenue') {
     SESSION.bookingDateFilter = '';
@@ -3195,7 +3197,7 @@ function filterBookingsByMode(mode, period) {
   SESSION.bookingPayFilter = '';
   SESSION.bookingPeriod = '';
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : getLocalDateString();
 
   if (period === 'today') {
     SESSION.bookingDateFilter = today;
@@ -3214,7 +3216,7 @@ function filterBookingsByMode(mode, period) {
 // ═══════════════════════════════════════════════════════════
 async function showPendingIdModal(days) {
   const daysBack = days !== undefined ? days : 0;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : getLocalDateString();
   const fromDate = daysBack > 0 ? dateAdd(today, -daysBack) : today;
 
   const { data: bks } = await sb.from('guest_register').select('*, rooms(nickname, unit_no)');
@@ -3294,7 +3296,7 @@ async function showPendingIdModal(days) {
 
 function buildIdPendingMessage(daysBack) {
   const list = window._pendingIdCache || [];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = window.getHotelToday ? window.getHotelToday() : getLocalDateString();
   const NL = String.fromCharCode(10);
   const rangeLabel = daysBack === 0 ? 'Currently Staying' : ('Last ' + daysBack + ' days');
 
