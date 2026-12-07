@@ -1291,7 +1291,7 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg) {
     }
     return { allowed: true };
   }
-  if (type === 'laptop_reminder_1230' || type === 'manual_chat') {
+  if (type === 'laptop_reminder_1230' || type === 'laptop_startup_status' || type === 'manual_chat') {
     return { allowed: true };
   }
 

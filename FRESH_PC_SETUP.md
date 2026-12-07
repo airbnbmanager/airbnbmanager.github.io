@@ -40,10 +40,11 @@ GitHub does **not** store private credentials (`.gitignore` excludes them). Copy
    - `C:\Users\Praveen singh\Downloads\cert (2).pem`
    - `C:\Users\Praveen singh\.ssh\`
    - `C:\airbnbmanager.github.io\whatsapp-bot\auth_session\`
-4. Prepare the **Windows Backup Gateway** (only installs packages; do **not** run if Pi is already online):
+4. Install Windows startup health checker & backup dependencies (only installs packages; startup script keeps Pi default and auto-starts Windows only if Pi is offline):
    ```powershell
    cd C:\airbnbmanager.github.io\whatsapp-bot
    npm install --omit=dev
+   powershell -ExecutionPolicy Bypass -File C:\airbnbmanager.github.io\whatsapp-bot\install-windows-startup.ps1
    ```
 5. Verify Raspberry Pi gateway is live:
    ```powershell
