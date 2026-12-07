@@ -5125,3 +5125,79 @@ html, body {
     width: 100% !important;
   }
 }
+
+/* ─── Video-Inspired Clean Minimal UI Polish: Category Breakdown, Compact Rows & Typography Discipline ─── */
+.uh-cat-breakdown-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.uh-cat-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.uh-cat-bar-row:hover {
+  background: #F8FAFC;
+}
+.uh-cat-bar-track {
+  height: 6px;
+  width: 100%;
+  background: #F1F5F9;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.uh-cat-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.uh-chip-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 6px 0;
+  scrollbar-width: none;
+}
+.uh-chip-strip::-webkit-scrollbar { display: none; }
+.uh-chip-btn {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.uh-chip-btn.active {
+  background: #0F172A;
+  color: #FFFFFF;
+  border-color: #0F172A;
+}
+
+/* Compact List Density Mode (Tighter spacing for high-speed scanning) */
+body.uh-compact-mode table th,
+body.uh-compact-mode table td {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+  font-size: 12px !important;
+}
+body.uh-compact-mode .airbnb-res-row,
+body.uh-compact-mode .sbk-res-card {
+  padding: 10px 12px !important;
+  margin-bottom: 6px !important;
+}
+body.uh-compact-mode .card {
+  padding: 12px 14px;
+}

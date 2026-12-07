@@ -6997,22 +6997,87 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     }
   }, true);
 
-  // Global Backdrop Click Dismissal
-  document.addEventListener('click', function(e) {
-    if (!e.target) return;
-    const isBackdrop = 
-      e.target.classList.contains('modal-overlay') ||
-      e.target.classList.contains('upi-modal-overlay') ||
-      e.target.classList.contains('luxe-rev-modal-overlay') ||
-      e.target.classList.contains('sbk-drawer-overlay') ||
-      e.target.classList.contains('od-deposit-modal-overlay') ||
-      e.target.classList.contains('od-return-modal-overlay') ||
-      e.target.classList.contains('od-edit-modal-overlay');
+  // Protected Form-Sheet & Dirty Modal Guard (Capture Phase)
+  // Prevents accidental backdrop clicks from closing form modals/bottom-sheets & losing typed input.
+  const OVERLAY_SELECTORS = '.modal-overlay, .upi-modal-overlay, .luxe-rev-modal-overlay, .sbk-drawer-overlay, .od-deposit-modal-overlay, .od-return-modal-overlay, .od-edit-modal-overlay, #invPreviewModal, #waControlPanelModal, #quickGuestPetModal';
 
-    if (isBackdrop) {
-      e.target.remove();
+  function findBackdropTarget(el) {
+    if (!el || !(el instanceof HTMLElement)) return null;
+    if (el.matches(OVERLAY_SELECTORS)) return el;
+    return null;
+  }
+
+  function isProtectedFormOverlay(overlay) {
+    if (!overlay) return false;
+    if (overlay.getAttribute('data-sheet-lock') === 'true') return true;
+    if (overlay.dataset.uhDirty === '1') return true;
+    // Detect active form sheets: editable inputs/textareas alongside a primary submit/save button
+    const hasEditableFields = !!overlay.querySelector('input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([id*="Search" i]), textarea:not([readonly])');
+    if (!hasEditableFields) return false;
+    const actionBtns = Array.from(overlay.querySelectorAll('button'));
+    return actionBtns.some(b => /\b(save|submit|add|create|record|update|extend|convert|confirm|apply|recharge|handover)\b/i.test((b.textContent || '').trim()));
+  }
+
+  function showSheetProtectedNudge(overlay) {
+    const box = overlay.querySelector('.modal-box, .sbk-drawer, .modal-content, [class*="modal-box"]') || overlay.firstElementChild;
+    if (!box) return;
+    box.classList.remove('modal-sheet-nudge');
+    void box.offsetWidth;
+    box.classList.add('modal-sheet-nudge');
+    setTimeout(() => box.classList.remove('modal-sheet-nudge'), 360);
+
+    let toast = box.querySelector('.modal-sheet-guard-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.className = 'modal-sheet-guard-toast';
+      toast.innerHTML = '<span>🔒 Finish editing or tap <strong>✕</strong> to close</span>';
+      box.insertBefore(toast, box.firstChild);
     }
+    clearTimeout(overlay._guardToastTimer);
+    overlay._guardToastTimer = setTimeout(() => {
+      toast?.remove();
+    }, 2200);
+  }
+
+  // Mark modal dirty when user types or selects inside form inputs
+  ['input', 'change'].forEach(evtName => {
+    document.addEventListener(evtName, function(e) {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.matches('input[type="search"], [id*="Search" i]')) return;
+      const overlay = target.closest(OVERLAY_SELECTORS);
+      if (overlay) overlay.dataset.uhDirty = '1';
+    }, true);
   });
+
+  // Intercept backdrop click in capture phase BEFORE inline onclick / bubble listeners fire
+  document.addEventListener('click', function(e) {
+    const backdrop = findBackdropTarget(e.target);
+    if (!backdrop) return;
+    if (isProtectedFormOverlay(backdrop)) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      showSheetProtectedNudge(backdrop);
+      return;
+    }
+    backdrop.remove();
+  }, true);
+
+  // Compact List Density Preference
+  window.isCompactListMode = function() {
+    try { return localStorage.getItem('tuhh_compact_mode') === '1'; } catch (e) { return false; }
+  };
+  window.applyCompactListMode = function() {
+    document.body?.classList.toggle('uh-compact-mode', window.isCompactListMode());
+  };
+  window.toggleCompactListMode = function() {
+    const next = !window.isCompactListMode();
+    try { localStorage.setItem('tuhh_compact_mode', next ? '1' : '0'); } catch (e) {}
+    window.applyCompactListMode();
+    if (window.fsn?.info) window.fsn.info('Display Density', next ? 'Compact List View ON' : 'Standard Spacing ON');
+    if (typeof window.renderAppMenu === 'function' && document.querySelector('.tuhh-menu-wrap')) window.renderAppMenu();
+  };
+  window.applyCompactListMode();
 
   // Automatic Close Button Injector
   // Ensures any modal that forgets to render a close button gets an immediate, prominent close button!
@@ -7185,7 +7250,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#EFF6FF;color:#2563EB;"><i class="ti ti-calendar-check"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Bookings &amp; Reservations</div>
-              <div class="tuhh-row-sub">Guest register, check-ins, checkouts &amp; invoices</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7194,7 +7258,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#F0FDF4;color:#16A34A;"><i class="ti ti-calendar"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Calendar &amp; Availability</div>
-              <div class="tuhh-row-sub">Monthly occupancy grid, nightly rates &amp; slot blocks</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7203,7 +7266,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#FDF4FF;color:#A855F7;"><i class="ti ti-building"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Properties &amp; Units (${totalProps})</div>
-              <div class="tuhh-row-sub">19 homestays, amenities, pricing &amp; website showcase</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7212,7 +7274,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#ECFDF5;color:#059669;"><i class="ti ti-brand-whatsapp"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">WhatsApp Communications</div>
-              <div class="tuhh-row-sub">Automated guest check-in, Wi-Fi password &amp; review links</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7227,7 +7288,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#EEF2FF;color:#4F46E5;"><i class="ti ti-building-bank"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">TUHH-OD &amp; Claims Hub</div>
-              <div class="tuhh-row-sub">Overdraft balance, daily closing statement &amp; vendor claims</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7236,7 +7296,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#FEF3C7;color:#D97706;"><i class="ti ti-chart-pie"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Investor Reports &amp; P&amp;L</div>
-              <div class="tuhh-row-sub">3-page audited statements, 70/30 share &amp; payouts</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7245,7 +7304,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#FFF1F2;color:#E11D48;"><i class="ti ti-receipt-2"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Company Expenses &amp; Outflows</div>
-              <div class="tuhh-row-sub">Wi-Fi recharge, maintenance, staff claims &amp; bills</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7254,7 +7312,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#F0F9FF;color:#0284C7;"><i class="ti ti-wash-machine"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Laundry &amp; Linen Tracker</div>
-              <div class="tuhh-row-sub">Vendor dispatches, count audit &amp; settlement</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7263,7 +7320,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#F8FAFC;color:#475569;"><i class="ti ti-briefcase"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">CA Audit Pack &amp; GST</div>
-              <div class="tuhh-row-sub">Bank Reconciliation (BRS), GST reports &amp; compliance</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7277,8 +7333,7 @@ function renderAppMenu() {
           <div class="tuhh-menu-row" onclick="navigate('directory-manager')">
             <div class="tuhh-icon-box" style="background:#FEF3C7;color:#D97706;"><i class="ti ti-edit"></i></div>
             <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Directory Manager (Admin CRUD) 👑</div>
-              <div class="tuhh-row-sub">Add, edit &amp; delete caretakers &amp; vendors (Praveen Only)</div>
+              <div class="tuhh-row-title">Directory Manager 👑</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7287,7 +7342,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#E0F2FE;color:#0284C7;"><i class="ti ti-users"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Staff &amp; Caretaker Directory 📱</div>
-              <div class="tuhh-row-sub">Location-wise on-ground roster &amp; 1-tap call/WA</div>
             </div>
             <i class="ti ti-external-link tuhh-chevron" style="font-size:15px;color:#0284C7;"></i>
           </div>
@@ -7296,7 +7350,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#FEF3C7;color:#D97706;"><i class="ti ti-tools"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Emergency Vendors &amp; Maintenance 🔧</div>
-              <div class="tuhh-row-sub">Plumbers, electricians, carpenter, sofa cleaning</div>
             </div>
             <i class="ti ti-external-link tuhh-chevron" style="font-size:15px;color:#D97706;"></i>
           </div>
@@ -7305,7 +7358,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#ECFDF5;color:#059669;"><i class="ti ti-clipboard-check"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Staff Attendance &amp; Shifts</div>
-              <div class="tuhh-row-sub">Daily check-in logs, shifts &amp; monthly reports</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7314,7 +7366,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#EFF6FF;color:#3B82F6;"><i class="ti ti-checklist"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Tasks &amp; Housekeeping</div>
-              <div class="tuhh-row-sub">Room cleaning checklists &amp; caretaker tasks</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7323,7 +7374,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#FEF3C7;color:#B45309;"><i class="ti ti-gift"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Staff Advances &amp; Petrol Claims</div>
-              <div class="tuhh-row-sub">Salary linked advances &amp; field travel claims</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7334,11 +7384,21 @@ function renderAppMenu() {
       <div class="tuhh-menu-section">
         <div class="tuhh-section-header">SUPPORT &amp; SYSTEM</div>
         <div class="tuhh-menu-group">
+          <div class="tuhh-menu-row" onclick="window.toggleCompactListMode()">
+            <div class="tuhh-icon-box" style="background:#F1F5F9;color:#0F172A;"><i class="ti ti-layout-list"></i></div>
+            <div class="tuhh-row-content">
+              <div class="tuhh-row-title">Compact List View</div>
+              <div class="tuhh-row-sub">Tighter spacing for tables &amp; booking rows</div>
+            </div>
+            <span style="font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;background:${window.isCompactListMode && window.isCompactListMode() ? '#0F172A' : '#E2E8F0'};color:${window.isCompactListMode && window.isCompactListMode() ? '#fff' : '#475569'};">
+              ${window.isCompactListMode && window.isCompactListMode() ? 'ON' : 'OFF'}
+            </span>
+          </div>
+
           <div class="tuhh-menu-row" onclick="navigate('help')">
             <div class="tuhh-icon-box" style="background:#EFF6FF;color:#0284C7;"><i class="ti ti-help-circle"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Help Center &amp; Operating Guide</div>
-              <div class="tuhh-row-sub">Step-by-step CRM manual, workflows &amp; shortcut keys</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7347,7 +7407,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#FFFBEB;color:#F59E0B;"><i class="ti ti-bell"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Notifications &amp; Alerts ${notifCount > 0 ? `<span class="homeyhuts-badge-pill">${notifCount}</span>` : ''}</div>
-              <div class="tuhh-row-sub">Pending approvals, reminders &amp; alerts</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7356,7 +7415,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#F8FAFC;color:#475569;"><i class="ti ti-users"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">User Management &amp; Permissions</div>
-              <div class="tuhh-row-sub">Staff logins, role-based access &amp; security</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7365,7 +7423,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#F8FAFC;color:#64748B;"><i class="ti ti-settings"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Global Settings &amp; Brand</div>
-              <div class="tuhh-row-sub">System configuration, API keys &amp; company profile</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
@@ -7374,7 +7431,6 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#FEF2F2;color:#DC2626;"><i class="ti ti-logout"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title" style="color:#DC2626;font-weight:700;">Logout Session</div>
-              <div class="tuhh-row-sub">Sign out from this device safely</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron" style="color:#DC2626;"></i>
           </div>

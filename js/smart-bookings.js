@@ -580,6 +580,9 @@ async function renderSmartManageBookings(forceRefresh = false) {
             <button type="button" class="airbnb-view-btn ${window._sbkState.viewMode === 'table' ? 'active' : ''}" onclick="window.toggleViewMode('table')" title="Table View">
               <span>📑</span> <span>Table</span>
             </button>
+            <button type="button" class="airbnb-view-btn ${window.isCompactListMode && window.isCompactListMode() ? 'active' : ''}" onclick="window.toggleCompactListMode && window.toggleCompactListMode(); this.classList.toggle('active', window.isCompactListMode());" title="Toggle Compact Row Density">
+              <span>↕️</span> <span>Compact</span>
+            </button>
           </div>
         </div>
       </div>

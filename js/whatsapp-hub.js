@@ -2822,8 +2822,8 @@ _The Unique Haven Homes_`;
           ${renderSwitchCard({
             id: 'cfgSendInvestorBooking',
             checked: c.send_investor_booking === true,
-            title: '💼 Investor & Owner Night Report (11:00 PM Daily)',
-            subtitle: 'Har roz raat 11:00 PM par (7 PM par nahi) ya "📤 Send to Investors" button se Booked + Khali updates share karein.'
+            title: '💼 Investor & Owner Report (11:00 PM + 10:00 AM)',
+            subtitle: 'Raat 11:00 PM aur agle din subah 10:00 AM (late guests ke liye). Abhi Manual Preview mode on hai (VPS par Auto chalega).'
           })}
           ${renderSwitchCard({
             id: 'cfgDaily1PmCheckin',
@@ -2846,8 +2846,8 @@ _The Unique Haven Homes_`;
           ${renderSwitchCard({
             id: 'cfgLaptopReminder1230',
             checked: c.laptop_reminder_1230_enabled !== false,
-            title: '⏰ 11:00 PM Daily Investor Share Reminder',
-            subtitle: 'Har roz raat 11:00 PM par Investor/Owner groups me update share karne ka WhatsApp & Mobile Screen reminder bhejta hai.'
+            title: '⏰ 11:00 PM + 10:00 AM Investor Share Reminders',
+            subtitle: 'Raat 11:00 PM aur subah 10:00 AM (late-night arrivals catch-up) par WhatsApp & CRM screen reminder bhejta hai.'
           })}
           ${renderSwitchCard({
             id: 'cfgSendInvestor',
@@ -2881,10 +2881,10 @@ _The Unique Haven Homes_`;
               <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
                   <strong style="font-size:13.5px;color:#0F172A;">💼 Investor Groups</strong>
-                  <span style="font-size:10.5px;font-weight:700;color:#166534;background:#DCFCE7;padding:2px 8px;border-radius:999px;">Daily 11:00 PM</span>
+                  <span style="font-size:10.5px;font-weight:700;color:#166534;background:#DCFCE7;padding:2px 8px;border-radius:999px;">11 PM + 10 AM · Manual</span>
                 </div>
                 <p style="margin:0;font-size:12px;color:#475569;line-height:1.45;">
-                  Raat 11:00 PM par share karein (7 PM nahi). Booked + Khali group updates preview karein ya sirf pending groups me 1-click dispatch karein.
+                  Raat 11:00 PM + agle din subah 10:00 AM (late-night guests catch-up). Abhi Manual preview se send karein; VPS ke baad automatic hoga.
                 </p>
               </div>
               <div style="display:flex;flex-direction:column;gap:8px;">
@@ -2938,24 +2938,24 @@ _The Unique Haven Homes_`;
             <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 2px 6px rgba(15,23,42,0.03);">
               <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-                  <strong style="font-size:13.5px;color:#0F172A;">⏰ 11:00 PM Investor Alert</strong>
-                  <span style="font-size:10.5px;font-weight:700;color:#92400E;background:#FEF3C7;padding:2px 8px;border-radius:999px;">Daily 11 PM</span>
+                  <strong style="font-size:13.5px;color:#0F172A;">⏰ 11 PM &amp; 10 AM Alert</strong>
+                  <span style="font-size:10.5px;font-weight:700;color:#92400E;background:#FEF3C7;padding:2px 8px;border-radius:999px;">2 Daily Checks</span>
                 </div>
                 <p style="margin:0 0 10px 0;font-size:12px;color:#475569;line-height:1.45;">
-                  Daily raat 11:00 PM par Investor report share karne ke liye Mobile alarm aur WhatsApp reminder set karein.
+                  Raat 11:00 PM aur subah 10:00 AM (late guests) par Investor report share karne ke liye reminder set karein.
                 </p>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                   <button type="button" onclick="window.open11PmGoogleCalendarReminder()" style="min-height:38px;background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;padding:7px 8px;border-radius:8px;font-weight:700;font-size:11.5px;cursor:pointer;">
                     📅 11 PM Alarm
                   </button>
-                  <button type="button" onclick="window.notifications?.requestPushPermission?.()" style="min-height:38px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;padding:7px 8px;border-radius:8px;font-weight:700;font-size:11.5px;cursor:pointer;">
-                    🔔 Screen Alerts
+                  <button type="button" onclick="window.open10AmGoogleCalendarReminder()" style="min-height:38px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:7px 8px;border-radius:8px;font-weight:700;font-size:11.5px;cursor:pointer;">
+                    ☀️ 10 AM Alarm
                   </button>
                 </div>
               </div>
               <div style="padding-top:10px;border-top:1px solid #F1F5F9;">
                 <label for="cfgReminderPhones" style="display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:5px;">
-                  📲 11:00 PM WhatsApp Reminder Number(s)
+                  📲 11 PM &amp; 10 AM Reminder Number(s)
                 </label>
                 <div style="display:flex;gap:6px;align-items:center;">
                   <input type="text" id="cfgReminderPhones" value="${c.reminder_phones || '919454470872'}" placeholder="e.g. 919454470872, 918299600709" style="flex:1;min-width:0;height:36px;padding:6px 10px;border-radius:8px;border:1px solid #CBD5E1;font-family:monospace;font-size:12px;color:#0F172A;background:#F8FAFC;box-sizing:border-box;" />
@@ -3204,6 +3204,18 @@ _The Unique Haven Homes_`;
     const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(details)}&dates=${dates}&ctz=Asia/Kolkata&recur=${encodeURIComponent('RRULE:FREQ=DAILY')}`;
     window.open(url, '_blank');
   };
+  window.open10AmGoogleCalendarReminder = function() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    // Daily 10:00 AM to 10:10 AM IST morning catch-up reminder
+    const dates = `${y}${m}${d}T100000/${y}${m}${d}T101000`;
+    const title = '☀️ TUHH Morning Investor Catch-up (10:00 AM)';
+    const details = 'Subah 10:00 AM (11 AM rollover se pehle) — kal raat 11 PM ke baad aaye late-night guests ka Investor update share karein.';
+    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(details)}&dates=${dates}&ctz=Asia/Kolkata&recur=${encodeURIComponent('RRULE:FREQ=DAILY')}`;
+    window.open(url, '_blank');
+  };
   window.open1230GoogleCalendarReminder = window.open11PmGoogleCalendarReminder;
 
   window.openWhatsAppControlPanel = async function() {
@@ -3221,7 +3233,6 @@ _The Unique Haven Homes_`;
               <span>💬 WhatsApp Control Panel</span>
               <span id="waPanelGwBadge" style="font-size:10.5px;background:rgba(255,255,255,0.14);color:#E2E8F0;padding:2px 9px;border-radius:999px;font-weight:700;">Checking Gateway...</span>
             </div>
-            <div style="font-size:11.5px;color:#94A3B8;margin-top:2px;">Sabhi WhatsApp updates ek clean panel me · Desktop &amp; Mobile ready</div>
           </div>
           <button type="button" onclick="document.getElementById('waControlPanelModal')?.remove()" style="background:rgba(255,255,255,0.14);color:#fff;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
         </div>
@@ -3230,7 +3241,7 @@ _The Unique Haven Homes_`;
           <!-- Active Rule Strip -->
           <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:11.5px;color:#1E3A8A;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <span>🛎️ <b>New Booking:</b> ${HUB.config?.send_booking_group === false ? 'Booking Group OFF' : '📒Booking Data Group ON'} · ${HUB.config?.send_welcome === false ? 'Guest Welcome OFF' : 'Guest Welcome ON'}</span>
-            <span>⏰ <b>Schedule:</b> 6 PM Vehicle · 7 PM Guest Contacts · 11 PM Investors</span>
+            <span>⏰ <b>Investors:</b> 11 PM Night + 10 AM Morning (Manual)</span>
           </div>
 
           <!-- 4 Clean Action Cards -->
@@ -3240,10 +3251,10 @@ _The Unique Haven Homes_`;
               <div>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                   <span style="font-size:14px;font-weight:900;color:#1E1B4B;">📤 Send to Investors</span>
-                  <span style="font-size:10px;background:#EEF2FF;color:#4338CA;padding:2px 8px;border-radius:999px;font-weight:800;">11 PM / Manual</span>
+                  <span style="font-size:10px;background:#EEF2FF;color:#4338CA;padding:2px 8px;border-radius:999px;font-weight:800;">11 PM + 10 AM · Manual</span>
                 </div>
                 <div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.45;">
-                  Sabhi 20 properties (Booked + Khali) update bhejein. Dobara send karne par sirf <b>Pehle Khali → Ab Booked</b> groups me jayega.
+                  Raat 11 PM &amp; subah 10 AM (late guests catch-up). Dobara send karne par sirf <b>Pehle Khali → Ab Booked</b> groups me jayega.
                 </div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -3935,6 +3946,7 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
         'booking_group_alert': '🛎️ Booking Alert (Group)',
         'new_booking_investor': '💼 Investor Booking Alert',
         'investor_reminder_11pm': '⏰ 11:00 PM Investor Reminder',
+        'investor_reminder_10am': '☀️ 10:00 AM Morning Catch-up',
         'laptop_reminder_1230': '⏰ 12:30 PM Laptop Reminder',
         'housekeeping_checkout': '🧹 Housekeeping Checkout',
         'checkout_reminder': '👋 10 AM Checkout Reminder',
@@ -4010,6 +4022,7 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
         'booking_group_alert': '🛎️ Booking Alert (Group)',
         'new_booking_investor': '💼 Investor Booking Alert',
         'investor_reminder_11pm': '⏰ 11:00 PM Investor Reminder',
+        'investor_reminder_10am': '☀️ 10:00 AM Morning Catch-up',
         'laptop_reminder_1230': '⏰ 12:30 PM Laptop Reminder',
         'housekeeping_checkout': '🧹 Housekeeping Checkout',
         'checkout_reminder': '👋 10 AM Checkout Reminder',

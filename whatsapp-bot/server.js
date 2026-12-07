@@ -2756,12 +2756,16 @@ async function runDailySchedulerTick() {
   }
 
   // 5) 11:00 PM Daily Investor Report Reminder & Dispatch (STRICTLY 11:00 PM IST — NEVER 7:00 PM)
+  const hotelIst = getHotelISTParts();
+  if (!ledger[hotelIst.dateStr]) {
+    ledger[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+  }
   if (ist.hour === 23) {
-    if (cfg.send_investor_booking === true) {
+    if (cfg.send_investor_booking === true && cfg.require_investor_preview === false) {
       await runDaily1PmDispatch({ force: false, triggerSource: 'auto_23h_investor', investorsOnly: true });
-    } else if (cfg.laptop_reminder_1230_enabled !== false && cfg.investor_reminder_11pm_enabled !== false && !ledger[ist.dateStr].reminded11pmInvestor) {
+    } else if (cfg.laptop_reminder_1230_enabled !== false && cfg.investor_reminder_11pm_enabled !== false && !ledger[hotelIst.dateStr].reminded11pmInvestor) {
       try {
-        const plan = await buildInvestorDispatchPlan(ist.dateStr, cfg);
+        const plan = await buildInvestorDispatchPlan(hotelIst.dateStr, cfg);
         const unsentItems = (plan.items || []).filter(x => !x.alreadySent);
         if (unsentItems.length > 0) {
           const phones = String(cfg.reminder_phones || '919454470872')
@@ -2772,6 +2776,7 @@ async function runDailySchedulerTick() {
           const remText =
 `⏰ *TUHH 11:00 PM Investor Reminder (${plan.dateLabel})*
 Raat ke 11:00 PM ho gaye hain — aaj ke *${unsentItems.length}* Investor/Owner groups (Booked + Khali) share karna baaki hai.
+*(Late-night guests ke liye kal subah 10:00 AM par bhi final catch-up reminder milega.)*
 CRM me *"Send to Investors"* kholein ya preview dekhein:
 🔗 ${gwPublic}/preview`;
           for (const ph of phones) {
@@ -2790,10 +2795,54 @@ CRM me *"Send to Investors"* kholein ya preview dekhein:
             } catch (e) {}
           }
         }
-        ledger[ist.dateStr].reminded11pmInvestor = true;
+        ledger[hotelIst.dateStr].reminded11pmInvestor = true;
         saveDailyLedger(ledger);
       } catch (e) {
         console.warn('11 PM Investor reminder check error:', e.message);
+      }
+    }
+  }
+
+  // 6) 10:00 AM Next-Morning Catch-up Check (Before 11:00 AM Hotel Rollover — Catches Late-Night / Midnight Guests)
+  if (ist.hour === 10) {
+    if (cfg.send_investor_booking === true && cfg.require_investor_preview === false) {
+      await runDaily1PmDispatch({ force: false, triggerSource: 'auto_10am_investor', investorsOnly: true });
+    } else if (cfg.laptop_reminder_1230_enabled !== false && cfg.investor_reminder_11pm_enabled !== false && !ledger[hotelIst.dateStr].reminded10amInvestor) {
+      try {
+        const plan = await buildInvestorDispatchPlan(hotelIst.dateStr, cfg);
+        const unsentItems = (plan.items || []).filter(x => !x.alreadySent);
+        const upgradedCount = unsentItems.filter(x => x.upgradedFromKhali).length;
+        if (unsentItems.length > 0) {
+          const phones = String(cfg.reminder_phones || '919454470872')
+            .split(',')
+            .map(s => s.replace(/\D/g, ''))
+            .filter(s => s.length >= 10);
+          const gwPublic = (cfg.gateway_url && !cfg.gateway_url.includes('localhost') && !cfg.gateway_url.includes('onrender.com') ? cfg.gateway_url : 'https://wa.uniquehavenhomesstay.com').replace(/\/+$/, '');
+          const remText =
+`☀️ *TUHH 10:00 AM Morning Investor Check (${plan.dateLabel})*
+Kal raat (11 PM ke baad) ke late-night / pending *${unsentItems.length}* Investor updates${upgradedCount ? ` (*${upgradedCount}* Pehle Khali → Ab Booked)` : ''} share karne ke liye ready hain!
+*(11:00 AM se pehle same hotel date ${plan.dateLabel} active hai · Manual Preview Mode)*
+🔗 ${gwPublic}/preview`;
+          for (const ph of phones) {
+            try {
+              const sent = await sock.sendMessage(formatJid(ph), { text: remText });
+              recordAuditLog({
+                id: sent?.key?.id,
+                to: ph,
+                isGroup: false,
+                text: remText,
+                type: 'investor_reminder_10am',
+                guestName: 'Admin 10:00 AM Morning Investor Check',
+                status: 'sent',
+                gateway: 'Auto 10:00 AM Morning Scheduler (+91 9194109911)'
+              });
+            } catch (e) {}
+          }
+        }
+        ledger[hotelIst.dateStr].reminded10amInvestor = true;
+        saveDailyLedger(ledger);
+      } catch (e) {
+        console.warn('10 AM Investor catch-up check error:', e.message);
       }
     }
   }

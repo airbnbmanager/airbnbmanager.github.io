@@ -1993,6 +1993,47 @@ code {
   }
 }
 
+@keyframes modalBottomSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(42px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalProtectedNudge {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.modal-sheet-nudge {
+  animation: modalProtectedNudge 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97) !important;
+}
+
+.modal-sheet-guard-toast {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #0F172A;
+  color: #F8FAFC;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.2);
+}
+
 @media (max-width: 640px) {
   .modal-overlay {
     align-items: flex-end;
@@ -2000,9 +2041,20 @@ code {
   }
 
   .modal-box {
-    border-radius: 20px 20px 0 0;
-    max-height: 88vh;
-    padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    border-radius: 22px 22px 0 0;
+    max-height: 90vh;
+    padding: 22px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+    animation: modalBottomSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .modal-box::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: #CBD5E1;
+    margin: -10px auto 12px auto;
   }
 }
 

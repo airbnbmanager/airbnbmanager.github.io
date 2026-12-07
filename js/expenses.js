@@ -338,11 +338,8 @@ async function renderExpenses() {
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div>
           <h1 style="margin:0;font-size:20px;font-weight:900;color:#0F172A;display:flex;align-items:center;gap:8px;">
-            <span>💼</span> Company Expenses &amp; Outflow
+            <span>💼</span> Expenses &amp; Outflow
           </h1>
-          <div class="sub" style="margin-top:2px;font-size:12.5px;color:#64748B;">
-            Unified Spending Register · Wi-Fi · Travel · Advances · All Properties
-          </div>
         </div>
 
         <div class="exp-actions-row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -422,6 +419,15 @@ async function renderExpenses() {
             </button>
           </div>
         </div>
+      </div>
+
+      <div class="uh-chip-strip" id="expQuickCategoryChips" style="margin-bottom:10px;">
+        <button type="button" class="uh-chip-btn active" data-ch="all" onclick="window.setExpenseChannelChip('all')">All</button>
+        <button type="button" class="uh-chip-btn" data-ch="laundry" onclick="window.setExpenseChannelChip('laundry')">🧺 Laundry</button>
+        <button type="button" class="uh-chip-btn" data-ch="maintenance" onclick="window.setExpenseChannelChip('maintenance')">🔧 Maint &amp; Wi-Fi</button>
+        <button type="button" class="uh-chip-btn" data-ch="advance" onclick="window.setExpenseChannelChip('advance')">🎁 Advances</button>
+        <button type="button" class="uh-chip-btn" data-ch="staff_spend" onclick="window.setExpenseChannelChip('staff_spend')">🛵 Travel</button>
+        <button type="button" class="uh-chip-btn" data-ch="general" onclick="window.setExpenseChannelChip('general')">🧾 General</button>
       </div>
 
       <div class="exp-dropdowns-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:8px;">
@@ -533,7 +539,56 @@ function applyExpenseFilters() {
   window._currentFilteredExps = list;
   window._currentExpenseMonth = monthVal || 'All';
 
+  // Sync 1-tap category chip active state
+  document.querySelectorAll('#expQuickCategoryChips .uh-chip-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-ch') === channelVal);
+  });
+
+  // Build Category Breakdown Visual Summary (like modern spend trackers)
+  const catTotals = {};
+  const catMeta = {
+    laundry: { label: '🧺 Laundry', color: '#0284C7' },
+    maintenance: { label: '🔧 Maintenance & Wi-Fi', color: '#D97706' },
+    advance: { label: '🎁 Staff Advances', color: '#7C3AED' },
+    staff_spend: { label: '🛵 Travel / Rapido', color: '#0F172A' },
+    general: { label: '🧾 General Expenses', color: '#DC2626' }
+  };
+  list.forEach(item => {
+    const k = item.channel || 'general';
+    catTotals[k] = (catTotals[k] || 0) + (item.amount || 0);
+  });
+  const breakdownRows = Object.entries(catTotals)
+    .filter(([, amt]) => amt > 0)
+    .sort((a, b) => b[1] - a[1]);
+
+  const breakdownHtml = breakdownRows.length ? `
+    <div class="uh-cat-breakdown-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:13px;color:#0F172A;">Expense Summary</strong>
+        <span style="font-size:11.5px;color:#64748B;font-weight:700;">${list.length} transactions</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 16px;">
+        ${breakdownRows.map(([k, amt]) => {
+          const meta = catMeta[k] || { label: k, color: '#475569' };
+          const pct = total > 0 ? Math.max(2, Math.round((amt / total) * 100)) : 0;
+          return `
+            <div class="uh-cat-bar-row" onclick="window.setExpenseChannelChip('${k}')" title="Filter by ${meta.label}">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+                <span style="font-weight:700;color:#1E293B;">${meta.label}</span>
+                <span><span style="color:#64748B;font-size:11px;margin-right:6px;">${pct}%</span><strong style="color:#0F172A;">₹${amt.toLocaleString('en-IN')}</strong></span>
+              </div>
+              <div class="uh-cat-bar-track">
+                <div class="uh-cat-bar-fill" style="width:${pct}%;background:${meta.color};"></div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  ` : '';
+
   wrap.innerHTML = `
+    ${breakdownHtml}
     <div class="card exp-table-card">
       <div class="section-title exp-table-header-row" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -676,6 +731,14 @@ window.filterExpensesByChannel = function(chKey) {
   const chSelect = document.getElementById('expChannelFilter');
   if (chSelect) {
     chSelect.value = (chSelect.value === chKey) ? 'all' : chKey;
+    applyExpenseFilters();
+  }
+};
+
+window.setExpenseChannelChip = function(chKey) {
+  const chSelect = document.getElementById('expChannelFilter');
+  if (chSelect) {
+    chSelect.value = chKey || 'all';
     applyExpenseFilters();
   }
 };

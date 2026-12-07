@@ -1027,7 +1027,8 @@
 
       // 11:00 PM IST Daily Investor Update Reminder
       if (hr === 23 && min >= 0 && min <= 59) {
-        const invKey = 'uh_investor_11pm_reminded_' + todayIST;
+        const hotelDay = window.getHotelToday ? window.getHotelToday() : todayIST;
+        const invKey = 'uh_investor_11pm_reminded_' + hotelDay;
         if (!localStorage.getItem(invKey)) {
           localStorage.setItem(invKey, '1');
           notify({
@@ -1035,10 +1036,30 @@
             icon: '⏰',
             title: '⏰ 11:00 PM Investor Update Time!',
             message: 'Raat ke 11:00 PM ho gaye hain — sabhi Investor & Owner groups me aaj ka Booked + Khali update share karein.',
-            sub: 'WhatsApp Hub • Daily 11:00 PM Reminder',
+            sub: 'WhatsApp Hub • Daily 11:00 PM Reminder (Manual Preview)',
             page: 'whatsapp-hub',
             sound: 'booking',
-            entityId: 'investor_11pm_' + todayIST,
+            entityId: 'investor_11pm_' + hotelDay,
+            entityType: 'reminder'
+          });
+        }
+      }
+
+      // 10:00 AM IST Next-Morning Catch-up Reminder (for late-night / midnight walk-in guests before 11 AM rollover)
+      if (hr === 10 && min >= 0 && min <= 59) {
+        const hotelDay = window.getHotelToday ? window.getHotelToday() : todayIST;
+        const inv10Key = 'uh_investor_10am_reminded_' + hotelDay;
+        if (!localStorage.getItem(inv10Key)) {
+          localStorage.setItem(inv10Key, '1');
+          notify({
+            type: 'checkin',
+            icon: '☀️',
+            title: '☀️ 10:00 AM Morning Investor Check!',
+            message: `Subah 10:00 AM: Kal raat (11 PM ke baad) aaye kisi bhi late-night guest ka update Investor groups me share karein (${hotelDay}).`,
+            sub: 'WhatsApp Hub • Daily 10:00 AM Morning Catch-up',
+            page: 'whatsapp-hub',
+            sound: 'booking',
+            entityId: 'investor_10am_' + hotelDay,
             entityType: 'reminder'
           });
         }
