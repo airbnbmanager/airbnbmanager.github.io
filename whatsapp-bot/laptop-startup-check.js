@@ -87,15 +87,17 @@ function shouldSkipCooldown() {
 
 function launchLocalBotVisible() {
   if (os.platform() === 'win32') {
-    const batPath = path.join(BOT_DIR, 'start-windows.bat');
-    const child = spawn('cmd.exe', ['/c', 'start', '"TUHH WhatsApp Gateway"', batPath], {
+    const batPath = path.join(BOT_DIR, 'start-windows.bat').replace(/'/g, "''");
+    const workDir = BOT_DIR.replace(/'/g, "''");
+    const psCmd = `Start-Process -FilePath '${batPath}' -WorkingDirectory '${workDir}' -WindowStyle Normal`;
+    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psCmd], {
       cwd: BOT_DIR,
       detached: true,
-      windowsHide: false,
+      windowsHide: true,
       stdio: 'ignore'
     });
     child.unref();
-    appendLog('Launched start-windows.bat visible terminal');
+    appendLog('Launched start-windows.bat visible terminal via Start-Process');
   } else if (os.platform() === 'darwin') {
     const cmdPath = path.join(BOT_DIR, 'start-mac.command');
     const child = spawn('open', [cmdPath], { cwd: BOT_DIR, detached: true, stdio: 'ignore' });
