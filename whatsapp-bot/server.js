@@ -497,7 +497,16 @@ async function startWhatsApp() {
 
         if (!text) continue;
 
-        const senderPhone = from.replace(/[^0-9]/g, '');
+        let senderPhone = from.replace(/[^0-9]/g, '');
+        const altJid = msg.key?.remoteJidAlt || msg.key?.senderPn || '';
+        if (altJid && altJid.includes('@s.whatsapp.net')) {
+          senderPhone = altJid.replace(/[^0-9]/g, '');
+        } else if (from.endsWith('@lid')) {
+          try {
+            const pn = await sock?.signalRepository?.lidMapping?.getPNForLID?.(from);
+            if (pn) senderPhone = String(pn).replace(/[^0-9]/g, '');
+          } catch {}
+        }
         const senderName = msg.pushName || ('Guest ' + senderPhone.slice(-4));
 
         await handleGuestMessage(from, senderPhone, senderName, text, msgTime);
@@ -931,6 +940,7 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
 
   if (action === 'human_handover') {
     chat.mode = 'human';
+    chat.manualHumanOverride = true;
   }
 
   // Track/enrich lead in CRM Leads Store
@@ -1464,7 +1474,8 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     chat = {
       phone,
       name,
-      mode: isAiGlobalEnabled ? 'ai' : 'human',
+      mode: 'ai',
+      manualHumanOverride: false,
       channel,
       lastMessage: text,
       lastTime: new Date(msgTime * 1000).toISOString(),
@@ -1496,10 +1507,13 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     return;
   }
 
-  // 2. CHECK MODE: If in Human Mode, DO NOT AUTO-REPLY!
-  if (chat.mode === 'human') {
+  // 2. CHECK MODE: Only mute if staff or handover explicitly locked this chat into Human Mode!
+  if (chat.mode === 'human' && chat.manualHumanOverride === true) {
     console.log(`👤 [Human Mode Active] AI reply muted for ${phone}. Waiting for staff reply in CRM.`);
     return;
+  }
+  if (isAiGlobalEnabled && chat.mode === 'human' && chat.manualHumanOverride !== true) {
+    chat.mode = 'ai';
   }
 
   // 3. Debounce rapid identical messages (2 seconds debounce to prevent accidental double-tap)
@@ -1832,6 +1846,16 @@ app.post('/api/ai-toggle', (req, res) => {
   const cfg = loadPersistentConfig() || {};
   cfg.ai_auto_reply_enabled = !!enabled;
   savePersistentConfig(cfg);
+  if (cfg.ai_auto_reply_enabled) {
+    let unlocked = 0;
+    for (const c of chatsStore.values()) {
+      if (c && c.mode === 'human' && c.manualHumanOverride !== true) {
+        c.mode = 'ai';
+        unlocked++;
+      }
+    }
+    if (unlocked > 0) saveChatsStore();
+  }
   console.log(`🤖 [AI Auto-Reply Master Toggle] Updated to: ${cfg.ai_auto_reply_enabled ? 'ENABLED (ON)' : 'DISABLED (OFF)'}`);
   res.json({ ok: true, ai_auto_reply_enabled: cfg.ai_auto_reply_enabled });
 });
@@ -1849,6 +1873,7 @@ app.post('/api/chat/mode', (req, res) => {
       phone: cleanPhone,
       name: 'Guest ' + cleanPhone.slice(-4),
       mode,
+      manualHumanOverride: mode === 'human',
       lastMessage: '',
       lastTime: new Date().toISOString(),
       history: []
@@ -1856,6 +1881,7 @@ app.post('/api/chat/mode', (req, res) => {
     chatsStore.set(cleanPhone, chat);
   } else {
     chat.mode = mode;
+    chat.manualHumanOverride = mode === 'human';
   }
   saveChatsStore();
   console.log(`🔀 Switched chat for ${cleanPhone} to [${mode.toUpperCase()} MODE]`);
