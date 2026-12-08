@@ -747,8 +747,13 @@ Rules:
 1. NEVER send "Reply 1, 2, 3, 4, 5" menus! Write natural, warm, concise Hinglish/English (1–4 short sentences max, polite phrases like "Namaste ji", "Bilkul ji", "Zaroor").
 2. If the guest is RECOGNIZED in CRM (active or upcoming booking), greet them warmly by their first name and immediately use/reference their booked property context when helpful (e.g. if they ask "Hi" or about check-in/Wi-Fi/location/balance, answer specifically for their booked unit!).
 3. PHOTOS / PDF FLOW:
-   - If the guest asks for photos/images/PDF/brochure of a SPECIFIC property (or they have a booked property / pending context and confirm it): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short like "Bilkul ji! <Property Name> ka complete PDF abhi bhej raha hoon jisme saare rooms ki photos aur details hain 👇".
-   - If the guest asks for photos/PDF WITHOUT specifying which property (like "photos chahiye" or "pdf bhejo"), set action="ask_pdf_property", roomId=null, and warmly ask which area (Gomti Nagar vs Lulu Mall/Medanta) or property they want.
+   - If the guest asks for photos/images/PDF/brochure of ONE SPECIFIC property by name (or confirms the exact property from the prior turn WITHOUT naming a different area/cluster): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short like "Bilkul ji! <Property Name> ka complete PDF abhi bhej raha hoon jisme saare rooms ki photos aur details hain 👇".
+   - CLUSTER / AREA RULE (CRITICAL): Never confuse clusters or reuse a previous property when the guest asks about a different area!
+     • Madhav Kunj ("madhavkunj" / "madhav kunj", Near Lulu Mall) = ONLY VIL-106 Green Forest, VIL-107 The Velvet House, VIL-108 Pink Paradise.
+     • Vishesh Khand 3 ("visheshkhand") = ONLY VIL-103 Pink House, VIL-104 Green House, VIL-105 Yellow House.
+     • Vikalp Khand / Blossom Skyline = Flat 402 Tehzeeb Nest & GOM-101..GOM-502 (RedRose, Black Beauty, Dark Blue, Brown, Light Green, Unique, Nawabi, Starlight, Sukoon).
+     If guest asks "Madhavkunj ka pdf" or any area/cluster with multiple units, set action="ask_pdf_property", roomId=null, list the exact properties in THAT cluster with rates, and ask which one's PDF to send!
+   - If the guest asks for photos/PDF WITHOUT specifying any property or cluster, set action="ask_pdf_property", roomId=null, and warmly ask which area or property they want.
 4. LOCATION / MAP FLOW:
    - If the guest asks for location/address/Google Map/directions of a specific property OR they mention a property name in their message OR have a booked/last discussed property: set action="send_location" and roomId="<exact roomId>". Also include Caretaker name/phone in "reply" if they asked for caretaker along with map!
    - If unclear which property's location they want, set action="ask_location_property", roomId=null, and ask which property they booked/want.
@@ -865,8 +870,11 @@ function detectCategoryPreference(text = '') {
 
 function detectLocationPreference(text = '') {
   const lower = String(text || '').toLowerCase();
-  if (/\b(lulu|medanta|ekana|golf\s*city|shaheed|palassio|palasio|omaxe|airport|madhav|friends colony)\b/.test(lower)) return 'lulu';
-  if (/\b(gomti|vikalp|vishesh|chinhat|max\s*hospital|cinepolis|blossom|geetapuri|indira gandhi)\b/.test(lower)) return 'gomti';
+  if (/(madhav\s*kunj|friends\s*colony|roberts\s*lines)/.test(lower)) return 'madhavkunj';
+  if (/(vishesh\s*khand)/.test(lower)) return 'vishesh';
+  if (/(vikalp\s*khand|blossom\s*skyline)/.test(lower)) return 'vikalp';
+  if (/(lulu\s*mall|lulu|medanta|ekana|golf\s*city|shaheed|palassio|palasio|omaxe|airport)/.test(lower)) return 'lulu';
+  if (/(gomti\s*nagar|gomti|chinhat|max\s*hospital|cinepolis|geetapuri|indira\s*gandhi)/.test(lower)) return 'gomti';
   return null;
 }
 
@@ -901,7 +909,13 @@ function formatFilteredPropertyList(category, location, crmCtx, jiName) {
     pool = pool.filter(p => p.roomId.startsWith('GOM-') || p.roomId === 'Flat 402' || p.roomId === 'LUL-101');
   }
 
-  if (location === 'lulu') {
+  if (location === 'madhavkunj') {
+    pool = pool.filter(p => ['VIL-106', 'VIL-107', 'VIL-108'].includes(p.roomId));
+  } else if (location === 'vishesh') {
+    pool = pool.filter(p => p.cluster === 'vishesh');
+  } else if (location === 'vikalp') {
+    pool = pool.filter(p => p.cluster === 'vikalp');
+  } else if (location === 'lulu') {
     pool = pool.filter(p => p.cluster === 'lulu');
   } else if (location === 'gomti') {
     pool = pool.filter(p => p.cluster === 'vikalp' || p.cluster === 'vishesh');
@@ -909,8 +923,15 @@ function formatFilteredPropertyList(category, location, crmCtx, jiName) {
 
   if (pool.length === 0) pool = STATIC_PROPERTIES.slice(0, 4);
   const picks = pool.slice(0, 4);
-  const locLabel = location === 'lulu' ? 'Lulu Mall / Medanta side' : (location === 'gomti' ? 'Gomti Nagar' : 'Lucknow');
-  const catLabel = category === 'villa' ? 'Independent Villas' : (category === '1bhk' ? '1BHK Studio' : 'Luxury Flats');
+  const locLabels = {
+    madhavkunj: 'Madhav Kunj (Near Lulu Mall & Medanta)',
+    vishesh: 'Vishesh Khand 3, Gomti Nagar',
+    vikalp: 'Vikalp Khand (Blossom Skyline, Gomti Nagar)',
+    lulu: 'Lulu Mall / Medanta side',
+    gomti: 'Gomti Nagar'
+  };
+  const locLabel = locLabels[location] || 'Lucknow';
+  const catLabel = category === 'villa' ? 'Independent Villas' : (category === '1bhk' ? '1BHK Studio' : 'Luxury Stays');
 
   const lines = picks.map(p => {
     const availBadge = availTodaySet.has(p.roomId) ? '✅ Available Today' : '📅 Check Dates';
@@ -1236,15 +1257,20 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     if (explicitProp) {
       return buildPropertyDetailAndPdf(explicitProp);
     }
-    if ((chat?.pendingIntent === 'reel_choose_property' || chat?.pendingIntent === 'reel_next_step') && chat?.lastPropertyId) {
-      const remembered = STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId);
-      if (remembered) return buildPropertyDetailAndPdf(remembered);
-    }
     if (catPref && locPref) {
       return formatFilteredPropertyList(catPref, locPref, crmCtx, jiName);
     }
     if (locPref) {
-      return formatFilteredPropertyList(chat?.preferredCategory || null, locPref, crmCtx, jiName);
+      const listRes = formatFilteredPropertyList(null, locPref, crmCtx, jiName);
+      listRes.funnelMeta.pendingIntent = 'ask_pdf_property';
+      return listRes;
+    }
+    if (catPref) {
+      return formatFilteredPropertyList(catPref, null, crmCtx, jiName);
+    }
+    if ((chat?.pendingIntent === 'reel_choose_property' || chat?.pendingIntent === 'reel_next_step') && chat?.lastPropertyId) {
+      const remembered = STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId);
+      if (remembered) return buildPropertyDetailAndPdf(remembered);
     }
     if (booking && booking.property) {
       return {

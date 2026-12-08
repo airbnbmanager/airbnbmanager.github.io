@@ -458,6 +458,15 @@ function getRelevantContext(userQuery = '') {
       `• Caretaker: ${matchedProp.caretaker.name} (${matchedProp.caretaker.phone})\n` +
       `• Highlights: ${matchedProp.features}`
     );
+  } else if (/madhav\s*kunj|friends\s*colony/.test(q)) {
+    const mk = STATIC_PROPERTIES.filter(p => ['VIL-106', 'VIL-107', 'VIL-108'].includes(p.roomId));
+    contextChunks.push(`[CLUSTER: MADHAV KUNJ (Near Lulu Mall & Medanta)]\n` + mk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${p.rent}/night`).join('\n'));
+  } else if (/vishesh\s*khand/.test(q)) {
+    const vk = STATIC_PROPERTIES.filter(p => p.cluster === 'vishesh');
+    contextChunks.push(`[CLUSTER: VISHESH KHAND 3, GOMTI NAGAR]\n` + vk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${p.rent}/night`).join('\n'));
+  } else if (/vikalp\s*khand|blossom/.test(q)) {
+    const bk = STATIC_PROPERTIES.filter(p => p.cluster === 'vikalp');
+    contextChunks.push(`[CLUSTER: VIKALP KHAND / BLOSSOM SKYLINE, GOMTI NAGAR]\n` + bk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${p.rent}/night`).join('\n'));
   }
 
   for (const faq of GLOBAL_FAQS) {
