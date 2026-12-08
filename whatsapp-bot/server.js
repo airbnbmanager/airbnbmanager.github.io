@@ -12,7 +12,14 @@ const pino = require('pino');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { getRelevantContext, STATIC_PROPERTIES, GLOBAL_FAQS } = require('./knowledge-rag');
+const {
+  getRelevantContext,
+  STATIC_PROPERTIES,
+  GLOBAL_FAQS,
+  findPropertyMatch,
+  getPropertyPdfPath,
+  getPropertyDirectoryText
+} = require('./knowledge-rag');
 const { parseImageWithGemini } = require('./vision-parser');
 const {
   default: makeWASocket,
@@ -399,33 +406,250 @@ async function startWhatsApp() {
   }
 }
 
-// ─── 🧠 THE UNIQUE HAVEN HOMES AI RAG REASONING ENGINE (GEMINI) ───
-async function generateTuhhAIReply(userText, chatHistory = []) {
-  const geminiKey = process.env.GEMINI_API_KEY || '';
-  const context = getRelevantContext(userText);
+function getGeminiApiKey() {
+  const cfg = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
+  return String(process.env.GEMINI_API_KEY || cfg.gemini_api_key || '').trim();
+}
+
+let crmRoomsCache = { ts: 0, rooms: [], pdfGuides: {} };
+
+async function getCachedRoomsAndGuides() {
+  const now = Date.now();
+  if (crmRoomsCache.rooms.length > 0 && (now - crmRoomsCache.ts) < 120000) {
+    return crmRoomsCache;
+  }
+  try {
+    const [rooms, settings] = await Promise.all([
+      fetchSupabaseJson('rooms?select=room_id,property_name,address,unit_type,rent_per_night,max_guests,map_link,caretaker_name,caretaker_phone,wifi_ssid,wifi_password,directions,landmarks,lock_type&order=room_id'),
+      fetchSupabaseJson('app_settings?key=eq.property_pdf_guides&select=key,value')
+    ]);
+    let guides = {};
+    if (Array.isArray(settings) && settings[0]?.value) {
+      try { guides = typeof settings[0].value === 'string' ? JSON.parse(settings[0].value) : settings[0].value; } catch {}
+    }
+    crmRoomsCache = {
+      ts: now,
+      rooms: Array.isArray(rooms) ? rooms : [],
+      pdfGuides: guides || {}
+    };
+  } catch (err) {
+    console.warn('⚠️ CRM rooms cache fetch failed:', err.message);
+  }
+  return crmRoomsCache;
+}
+
+function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
+  const idStr = typeof propOrId === 'string' ? propOrId : (propOrId?.roomId || propOrId?.room_id || '');
+  const staticProp = STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(idStr).toLowerCase()) ||
+    (typeof propOrId === 'object' ? propOrId : null);
+  const dbRoom = (dbRooms || []).find(r => String(r.room_id || '').toLowerCase() === String(idStr).toLowerCase());
+  if (!staticProp && !dbRoom) return null;
+  const rid = staticProp?.roomId || dbRoom?.room_id;
+  return {
+    ...(staticProp || {}),
+    roomId: rid,
+    name: staticProp?.name || dbRoom?.property_name || rid,
+    type: staticProp?.type || dbRoom?.unit_type || 'Luxury Homestay',
+    area: staticProp?.area || dbRoom?.address || 'Lucknow',
+    address: (dbRoom?.address && dbRoom.address !== 'TBD') ? dbRoom.address : (staticProp?.address || staticProp?.area || 'Lucknow'),
+    rent: Number(dbRoom?.rent_per_night || staticProp?.rent || 5200),
+    maxGuests: Number(dbRoom?.max_guests || staticProp?.maxGuests || 6),
+    map: dbRoom?.map_link || staticProp?.map || '',
+    lat: staticProp?.lat || null,
+    lng: staticProp?.lng || null,
+    wifi: {
+      ssid: dbRoom?.wifi_ssid || staticProp?.wifi?.ssid || 'UniqueHaven',
+      pass: dbRoom?.wifi_password || staticProp?.wifi?.pass || 'Airbnb.in1'
+    },
+    caretaker: {
+      name: dbRoom?.caretaker_name || staticProp?.caretaker?.name || 'Host Concierge',
+      phone: dbRoom?.caretaker_phone || staticProp?.caretaker?.phone || '9194109911'
+    },
+    driveUrl: (pdfGuides && pdfGuides[rid]) || staticProp?.driveUrl || '',
+    pdfFile: staticProp?.pdfFile || `${String(rid).replace(/\s+/g, '_')}.pdf`,
+    pdfTitle: staticProp?.pdfTitle || `${staticProp?.name || dbRoom?.property_name || rid} - TUHH.pdf`
+  };
+}
+
+async function fetchGuestCrmContext(phone) {
+  const phoneDigits = String(phone || '').replace(/\D/g, '');
+  const phone10 = phoneDigits.slice(-10);
+  const { dateStr: todayStr } = getHotelISTParts(11);
+  const [todayY, todayM, todayD] = todayStr.split('-').map(Number);
+  const tomorrowDt = new Date(Date.UTC(todayY, todayM - 1, todayD + 1));
+  const tomorrowStr = tomorrowDt.toISOString().slice(0, 10);
+
+  const { rooms: dbRooms, pdfGuides } = await getCachedRoomsAndGuides();
+  let guestBookings = [];
+  let activeTodayRooms = new Set();
+  let activeTomorrowRooms = new Set();
+
+  try {
+    const windowQuery = `guest_register?check_out=gte.${todayStr}&check_in=lte.${tomorrowStr}&select=booking_id,room_id,guest_name,phone,check_in,check_out,total_amount,guests,booking_mode,payment_status,is_cancelled,notes`;
+    const guestQuery = phone10.length >= 10
+      ? `guest_register?phone=ilike.*${encodeURIComponent(phone10)}*&order=check_in.desc&limit=10&select=booking_id,room_id,guest_name,phone,check_in,check_out,total_amount,guests,booking_mode,payment_status,is_cancelled,verification_status,check_in_time,check_out_time`
+      : null;
+
+    const [windowRows, matchedRows] = await Promise.all([
+      fetchSupabaseJson(windowQuery),
+      guestQuery ? fetchSupabaseJson(guestQuery) : Promise.resolve([])
+    ]);
+
+    for (const b of (Array.isArray(windowRows) ? windowRows : [])) {
+      if (!isValidDispatchBooking(b)) continue;
+      if (b.check_in <= todayStr && b.check_out > todayStr) activeTodayRooms.add(b.room_id);
+      if (b.check_in <= tomorrowStr && b.check_out > tomorrowStr) activeTomorrowRooms.add(b.room_id);
+    }
+
+    const validGuestRows = (Array.isArray(matchedRows) ? matchedRows : []).filter(isValidDispatchBooking);
+    let paymentsByBooking = {};
+    if (validGuestRows.length > 0) {
+      const ids = validGuestRows.map(b => b.booking_id).filter(Boolean).slice(0, 8);
+      if (ids.length > 0) {
+        try {
+          const pays = await fetchSupabaseJson(`payment_history?booking_id=in.(${ids.map(encodeURIComponent).join(',')})&select=booking_id,amount`);
+          for (const p of (Array.isArray(pays) ? pays : [])) {
+            paymentsByBooking[p.booking_id] = (paymentsByBooking[p.booking_id] || 0) + Number(p.amount || 0);
+          }
+        } catch {}
+      }
+    }
+
+    guestBookings = validGuestRows.map(b => {
+      const paidHist = paymentsByBooking[b.booking_id] || 0;
+      const totalAmt = Number(b.total_amount || 0);
+      const isMarkedPaid = String(b.payment_status || '').toLowerCase() === 'paid';
+      const paidAmt = paidHist > 0 ? paidHist : (isMarkedPaid ? totalAmt : 0);
+      const pendingDue = Math.max(0, totalAmt - paidAmt);
+      const prop = mergePropertyWithDb(b.room_id, dbRooms, pdfGuides);
+      const isCheckedInOrToday = b.check_in <= todayStr && b.check_out >= todayStr;
+      const isUpcoming = b.check_in > todayStr;
+      return {
+        booking_id: b.booking_id,
+        room_id: b.room_id,
+        guest_name: b.guest_name,
+        mobile: b.phone,
+        checkin: b.check_in,
+        checkout: b.check_out,
+        checkinFmt: fmtShortDate(b.check_in),
+        checkoutFmt: fmtShortDate(b.check_out),
+        total_amount: totalAmt,
+        paid_amount: paidAmt,
+        pending_due: pendingDue,
+        total_guests: Number(b.guests || 2),
+        stay_type: b.booking_mode || 'Direct',
+        id_proof_status: b.verification_status || '',
+        state: isCheckedInOrToday ? 'active' : (isUpcoming ? 'upcoming' : 'past'),
+        property: prop
+      };
+    });
+  } catch (err) {
+    console.warn('⚠️ CRM guest context lookup failed:', err.message);
+  }
+
+  // Primary booking: prefer active first, then nearest upcoming, then most recent past
+  const active = guestBookings.find(b => b.state === 'active');
+  const upcoming = [...guestBookings].filter(b => b.state === 'upcoming').sort((a, b) => a.checkin.localeCompare(b.checkin))[0];
+  const past = guestBookings.find(b => b.state === 'past');
+  const primaryBooking = active || upcoming || null;
+
+  const allRoomsMerged = STATIC_PROPERTIES.map(p => {
+    const merged = mergePropertyWithDb(p, dbRooms, pdfGuides);
+    return {
+      ...merged,
+      availableToday: !activeTodayRooms.has(merged.roomId),
+      availableTomorrow: !activeTomorrowRooms.has(merged.roomId)
+    };
+  });
+
+  return {
+    todayStr,
+    tomorrowStr,
+    phone10,
+    guestBookings,
+    primaryBooking,
+    pastBooking: past || null,
+    allRooms: allRoomsMerged,
+    availableToday: allRoomsMerged.filter(r => r.availableToday),
+    availableTomorrow: allRoomsMerged.filter(r => r.availableTomorrow),
+    dbRooms,
+    pdfGuides
+  };
+}
+
+function buildCrmContextPrompt(crmCtx, chat = {}) {
+  const lines = [];
+  lines.push(`Current Hotel Date (IST 11AM rollover): ${crmCtx.todayStr} | Tomorrow: ${crmCtx.tomorrowStr}`);
+  if (crmCtx.primaryBooking) {
+    const b = crmCtx.primaryBooking;
+    const p = b.property || {};
+    lines.push(
+      `=== RECOGNIZED EXISTING GUEST IN CRM ===\n` +
+      `Guest Name: ${b.guest_name} | Booking State: ${b.state.toUpperCase()} (${b.booking_id})\n` +
+      `Booked Property: ${p.name || b.room_id} (${b.room_id}) — ${p.address || ''}\n` +
+      `Check-in: ${b.checkinFmt} (${b.checkin}, 2:00 PM) | Check-out: ${b.checkoutFmt} (${b.checkout}, 11:00 AM)\n` +
+      `Guests: ${b.total_guests} | Source: ${b.stay_type} | Total: ₹${b.total_amount} | Paid: ₹${b.paid_amount} | Balance Due: ₹${b.pending_due}\n` +
+      `Wi-Fi: SSID "${p.wifi?.ssid || 'UniqueHaven'}" | Password "${p.wifi?.pass || 'Airbnb.in1'}"\n` +
+      `Caretaker: ${p.caretaker?.name || 'Staff'} (${p.caretaker?.phone || '9194109911'})\n` +
+      `Map Link: ${p.map || 'Available'}`
+    );
+  } else if (crmCtx.pastBooking) {
+    const b = crmCtx.pastBooking;
+    lines.push(`=== RETURNING PAST GUEST ===\nGuest Name: ${b.guest_name} (Previously stayed at ${b.property?.name || b.room_id} on ${b.checkinFmt})`);
+  } else {
+    lines.push('=== NEW / UNBOOKED INQUIRY ===\nNo active or past booking found for this phone number in CRM.');
+  }
+
+  lines.push(
+    `=== LIVE AVAILABILITY SNAPSHOT ===\n` +
+    `Available Today (${crmCtx.todayStr}): ${crmCtx.availableToday.map(r => `${r.roomId} ${r.name} (₹${r.rent}, ${r.area})`).join(' | ') || 'None'}\n` +
+    `Available Tomorrow (${crmCtx.tomorrowStr}): ${crmCtx.availableTomorrow.map(r => `${r.roomId} ${r.name} (₹${r.rent}, ${r.area})`).join(' | ') || 'None'}`
+  );
+
+  if (chat?.lastPropertyId || chat?.pendingIntent) {
+    lines.push(`Conversation Memory: lastPropertyId=${chat.lastPropertyId || 'none'}, pendingIntent=${chat.pendingIntent || 'none'}`);
+  }
+  return lines.join('\n\n');
+}
+
+// ─── 🧠 THE UNIQUE HAVEN HOMES HUMAN-STYLE CONCIERGE (GEMINI + SMART FALLBACK) ───
+async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx = null, chat = {}) {
+  const geminiKey = getGeminiApiKey();
+  const ragContext = getRelevantContext(userText);
+  const crmSummary = crmCtx ? buildCrmContextPrompt(crmCtx, chat) : '';
+  const propDir = getPropertyDirectoryText();
 
   if (geminiKey) {
     try {
-      const historyParts = (chatHistory || []).slice(-4).map(h => ({
+      const historyParts = (chatHistory || []).slice(-6).map(h => ({
         role: h.fromMe ? 'model' : 'user',
         parts: [{ text: h.text || '' }]
       }));
 
-      const systemPrompt = `You are the official 24/7 Virtual Concierge & Reservation Support for "The Unique Haven Homes" (TUHH) luxury homestays in Lucknow.
-Location: Lucknow, Uttar Pradesh, India.
-Contact Mobile Number: +91 9194109911.
-Brand Name: "The Unique Haven Homes".
-Key Points:
-- Always speak and represent "The Unique Haven Homes" directly. Never call yourself Nisha or any other personal name.
-- Direct booking saves 15% to 20% compared to Airbnb/OTAs.
-- Total 20 verified luxury homestay apartments and independent private villas.
-- Tone: Polite, warm Indian Hinglish / English. Use respectful hospitality phrases: "Namaste ji", "Bilkul ji", "Zaroor ji".
-- Keep voice and chat answers short and crisp (2 to 4 sentences).
-- Strictly use the verified knowledge context below. Official contact is +91 9194109911. Never invent fake phone numbers, non-existent rooms, or arbitrary pricing:
+      const systemPrompt = `You are a warm, smart, real-human WhatsApp Reservation Concierge at "The Unique Haven Homes" (TUHH) in Lucknow (+91 9194109911).
+Talk EXACTLY like an attentive Indian hospitality manager chatting on WhatsApp — NEVER like an IVR menu!
+Rules:
+1. NEVER send "Reply 1, 2, 3, 4, 5" menus! Write natural, warm, concise Hinglish/English (1–4 short sentences max, polite phrases like "Namaste ji", "Bilkul ji", "Zaroor").
+2. If the guest is RECOGNIZED in CRM (active or upcoming booking), greet them warmly by their first name and immediately use/reference their booked property context when helpful (e.g. if they ask "Hi" or about check-in/Wi-Fi/location/balance, answer specifically for their booked unit!).
+3. PHOTOS / PDF FLOW:
+   - If the guest asks for photos/images/PDF/brochure of a SPECIFIC property (or they have a booked property / pending context and confirm it): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short like "Bilkul ji! <Property Name> ka complete PDF abhi bhej raha hoon jisme saare rooms ki photos aur details hain 👇".
+   - If the guest asks for photos/PDF WITHOUT specifying which property (like "photos chahiye" or "pdf bhejo"), set action="ask_pdf_property", roomId=null, and warmly ask which area (Gomti Nagar vs Lulu Mall/Medanta) or property they want (mention 3–4 popular examples concisely).
+4. LOCATION FLOW:
+   - If the guest asks for location/address/map/directions of a specific property (or has a booked property / last discussed property): set action="send_location" and roomId="<exact roomId>". Keep "reply" warm & short like "Bilkul ji! <Property Name> (${'area'}) ka exact location pin abhi bhej raha hoon 📍".
+   - If unclear which property's location they want, set action="ask_location_property", roomId=null, and ask which property or area.
+5. AVAILABILITY / RATES: Use ONLY the live availability & rates below. Mention that direct booking saves 15–20% over Airbnb.
+6. HUMAN HANDOVER: If they explicitly want a call with Praveen/manager/owner, set action="human_handover", roomId=null, and share Praveen Singh (+91 9194109911).
+7. Always respond ONLY with valid JSON (no markdown code fence):
+{"reply":"...","action":"none|send_pdf|send_location|ask_pdf_property|ask_location_property|human_handover","roomId":null or "GOM-102"}
 
-=== VERIFIED TUHH KNOWLEDGE CONTEXT ===
-${context}
-=======================================`;
+=== CRM LIVE DATA ===
+${crmSummary}
+
+=== ALL 20 PROPERTIES ===
+${propDir}
+
+=== MATCHED RAG KNOWLEDGE ===
+${ragContext}`;
 
       const contents = [
         ...historyParts,
@@ -435,32 +659,353 @@ ${context}
       const postData = JSON.stringify({
         system_instruction: { parts: [{ text: systemPrompt }] },
         contents,
-        generationConfig: { temperature: 0.2, maxOutputTokens: 350 }
+        generationConfig: {
+          temperature: 0.35,
+          maxOutputTokens: 420,
+          responseMimeType: 'application/json'
+        }
       });
 
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: postData
-      });
-
-      if (resp.ok) {
-        const data = await resp.json();
-        const candidate = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (candidate && candidate.trim()) {
-          return candidate.trim();
+      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      for (const model of models) {
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: postData
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+          try {
+            const parsed = JSON.parse(cleaned);
+            if (parsed && typeof parsed.reply === 'string' && parsed.reply.trim()) {
+              return {
+                reply: parsed.reply.trim(),
+                action: parsed.action || 'none',
+                roomId: parsed.roomId || null,
+                engine: model
+              };
+            }
+          } catch {
+            if (cleaned) return { reply: cleaned, action: 'none', roomId: null, engine: model };
+          }
+          break;
         }
       }
     } catch (err) {
-      console.warn('⚠️ Gemini RAG error, falling back to local knowledge:', err.message);
+      console.warn('⚠️ Gemini concierge error, using smart human fallback:', err.message);
     }
   }
 
-  // Fallback to RAG direct fact
-  if (context && !context.startsWith('[GENERAL OVERVIEW]')) {
-    return `🏨 *The Unique Haven Homes*\n\n${context}\n\n_Kisi aur query ke liye reply karein ya call karein: +91 9194109911_ 🙏`;
+  return buildSmartHumanFallback(userText, crmCtx, chat);
+}
+
+// Backwards-compatible wrapper used by /api/ai/rag-query
+async function generateTuhhAIReply(userText, chatHistory = []) {
+  const decision = await generateTuhhConciergeDecision(userText, chatHistory, null, {});
+  return decision?.reply || null;
+}
+
+function resolvePropFromContext(userText, crmCtx, chat) {
+  const explicit = findPropertyMatch(userText);
+  if (explicit) return explicit;
+  const lower = String(userText || '').toLowerCase().trim();
+  const affirmative = /^(haan|han|ha|yes|ok|okay|sure|bhejo|send|bhej do|yahi|same|please|pls|ji|yup|yep)\b/i.test(lower);
+  if (affirmative && chat?.lastPropertyId) {
+    return STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId) || null;
+  }
+  if (crmCtx?.primaryBooking?.property) {
+    return STATIC_PROPERTIES.find(p => p.roomId === crmCtx.primaryBooking.room_id) || crmCtx.primaryBooking.property;
+  }
+  if (chat?.lastPropertyId && (lower.includes('location') || lower.includes('map') || lower.includes('pdf') || lower.includes('photo') || lower.includes('pin') || lower.includes('wifi') || lower.includes('caretaker'))) {
+    return STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId) || null;
   }
   return null;
+}
+
+function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
+  const lower = String(userText || '').toLowerCase().trim();
+  const booking = crmCtx?.primaryBooking || null;
+  const past = crmCtx?.pastBooking || null;
+  const guestFirstName = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : (past?.guest_name ? past.guest_name.split(/\s+/)[0] : (chat?.name && !String(chat.name).startsWith('Guest ') ? String(chat.name).split(/\s+/)[0] : ''));
+  const jiName = guestFirstName ? `${guestFirstName} ji` : 'ji';
+  const haanjiOpen = guestFirstName ? `Haanji ${guestFirstName} ji!` : 'Haanji!';
+
+  // 1. Human Handover / Call request
+  if (lower.includes('human') || lower.includes('agent') || lower.includes('manager') || lower.includes('praveen') || lower.includes('call back') || lower.includes('callback') || lower === '5') {
+    return {
+      reply: `Bilkul ${jiName}! Main aapko hamare Property Manager *Praveen Singh* se connect kar raha hoon.\n📞 Call / WhatsApp: +91 9194109911\n\nAap apna message yahan bhi likh sakte hain, hamari team turant reply karegi 🙏`,
+      action: 'human_handover',
+      roomId: null
+    };
+  }
+
+  // Typo-tolerant intent detectors
+  const wantsPdf = /\b(pdf|fline|photo|photos|pic|pics|picture|pictures|image|images|brochure|catalogue|catalog|dekha|dekhna|dikhao|video)\b/.test(lower);
+  const wantsLocation = /\b(location|loc|map|maps|pin|direction|directions|address|kaha|kahan|rasta|route)\b/.test(lower);
+  const wantsWifi = /\b(wifi|wi-fi|password|pass|internet|net)\b/.test(lower);
+  const wantsCaretaker = /\b(caretaker|care taker|bhaiya|staff|guard|key|chabi)\b/.test(lower);
+  const wantsBalance = /\b(due|balance|pending|payment|paid|amount|kitna baki|bill)\b/.test(lower);
+  const wantsAvailability = /\b(availab|khali|room|rooms|flat|flats|villa|villas|stay|bhk|book|booking|kal|aaj|parso|today|tomorrow|weekend)\b/.test(lower);
+  const wantsRate = /\b(rate|price|cost|rent|charge|charges|kitna|kitne|budget)\b/.test(lower);
+  const isGreeting = /^(hi+|he+y+|he+l+o+|hlo|namaste|namaskar|good morning|good afternoon|good evening|salaam|assalam|hy+|sup)\b[!.\s]*$/i.test(lower);
+
+  const explicitProp = findPropertyMatch(userText);
+  const targetProp = resolvePropFromContext(userText, crmCtx, chat);
+
+  // 2. Follow-up on "ask_pdf_property"
+  if (chat?.pendingIntent === 'ask_pdf_property' && explicitProp) {
+    return {
+      reply: `Bilkul ${jiName}! *${explicitProp.name}* (${explicitProp.area}) ka complete PDF abhi bhej raha hoon jisme saare rooms ki photos aur details hain 👇`,
+      action: 'send_pdf',
+      roomId: explicitProp.roomId
+    };
+  }
+  if (chat?.pendingIntent === 'ask_location_property' && explicitProp) {
+    return {
+      reply: `Bilkul ${jiName}! *${explicitProp.name}* (${explicitProp.area}) ka exact location pin abhi bhej raha hoon 📍`,
+      action: 'send_location',
+      roomId: explicitProp.roomId
+    };
+  }
+
+  // 3. Greeting with CRM recognition
+  if (isGreeting) {
+    if (booking) {
+      const pName = booking.property?.name || booking.room_id;
+      const statusText = booking.state === 'active'
+        ? `aap abhi *${pName}* me stay kar rahe hain (Check-out: ${booking.checkoutFmt}, 11:00 AM)`
+        : `aapki *${pName}* me booking confirmed hai (${booking.checkinFmt} – ${booking.checkoutFmt})`;
+      return {
+        reply: `Namaste *${booking.guest_name}* ji! The Unique Haven Homes me swagat hai 😊\nHamare record ke hisaab se ${statusText}. Bataiye location pin, Wi-Fi, property PDF ya kisi bhi help ke liye kya bhejoon?`,
+        action: 'none',
+        roomId: booking.room_id
+      };
+    }
+    if (past) {
+      return {
+        reply: `Namaste *${past.guest_name}* ji! Dobara connect karne ke liye shukriya 😊 Bataiye is baar kab ka plan hai — Gomti Nagar side dekhna hai ya Lulu Mall / Medanta ke paas?`,
+        action: 'none',
+        roomId: null
+      };
+    }
+    return {
+      reply: `Namaste ${guestFirstName ? guestFirstName + ' ji' : 'ji'}! The Unique Haven Homes, Lucknow me aapka swagat hai 😊\nBataiye aaj main aapki kaise madad kar sakta hoon — room availability dekhni hai, property PDF/photos chahiye, ya check-in ke baare me poochhna hai?`,
+      action: 'none',
+      roomId: null
+    };
+  }
+
+  // 4. Existing guest Wi-Fi / Caretaker / Balance
+  if (booking && wantsWifi) {
+    const p = booking.property || {};
+    return {
+      reply: `${haanjiOpen} *${p.name || booking.room_id}* ka Wi-Fi details:\n📶 Network: *${p.wifi?.ssid || 'UniqueHaven'}*\n🔑 Password: *${p.wifi?.pass || 'Airbnb.in1'}*\n\nKisi support ke liye caretaker ${p.caretaker?.name || 'ji'} (+91 ${p.caretaker?.phone || '9194109911'}) ko call kar sakte hain 😊`,
+      action: 'none',
+      roomId: booking.room_id
+    };
+  }
+  if (booking && wantsCaretaker) {
+    const p = booking.property || {};
+    return {
+      reply: `Ji ${jiName}, *${p.name || booking.room_id}* ke caretaker *${p.caretaker?.name || 'Staff'}* hain — 📞 +91 ${p.caretaker?.phone || '9194109911'}. Check-in ya kisi bhi help ke liye inhe call kar sakte hain 🙏`,
+      action: 'none',
+      roomId: booking.room_id
+    };
+  }
+  if (booking && wantsBalance) {
+    const p = booking.property || {};
+    const dueLine = booking.pending_due > 0
+      ? `Remaining balance *₹${booking.pending_due.toLocaleString('en-IN')}* check-in ke time settle karna hoga.`
+      : `Aapki full payment *₹${booking.paid_amount.toLocaleString('en-IN')}* settled hai ✅`;
+    return {
+      reply: `Ji *${booking.guest_name}* ji, *${p.name || booking.room_id}* (${booking.checkinFmt} – ${booking.checkoutFmt}) ka summary:\n• Total: ₹${booking.total_amount.toLocaleString('en-IN')} | Paid: ₹${booking.paid_amount.toLocaleString('en-IN')}\n• ${dueLine}`,
+      action: 'none',
+      roomId: booking.room_id
+    };
+  }
+
+  // 5. Property PDF / Photos request
+  if (wantsPdf) {
+    if (explicitProp) {
+      return {
+        reply: `Bilkul ${jiName}! *${explicitProp.name}* (${explicitProp.area}) ka complete PDF abhi bhej raha hoon jisme saare rooms ki photos aur details hain 👇`,
+        action: 'send_pdf',
+        roomId: explicitProp.roomId
+      };
+    }
+    if (lower.includes('lulu') || lower.includes('medanta') || lower.includes('ekana') || lower.includes('golf') || lower.includes('shaheed')) {
+      return {
+        reply: `Bilkul ${jiName}! Lulu Mall / Medanta side hamare paas yeh options hain:\n• *The Luxe Haven* (1BHK) — ₹2,650/night\n• *The Velvet House* / *Green Forest* / *Pink Paradise* (3BHK) — ₹5,200/night\n• *Celebrity Garden* (5BHK Villa) — ₹11,500/night\n\nInme se kis property ka PDF aur photos bhejoon?`,
+        action: 'ask_pdf_property',
+        roomId: null
+      };
+    }
+    if (lower.includes('gomti') || lower.includes('vikalp') || lower.includes('chinhat') || lower.includes('vishesh') || lower.includes('max')) {
+      return {
+        reply: `Bilkul ${jiName}! Gomti Nagar side hamare paas yeh luxury options hain:\n• *Black Beauty* / *RedRose Palace* / *The Nawabi Stay* / *Sukoon Stay* (3BHK Flats) — ₹5,200/night\n• *Starlight Blue PentHouse* (4BHK Terrace) — ₹6,900/night\n• *The Yellow House* / *The Green House* (3BHK Villa) — ₹6,300/night\n\nInme se kis flat ya villa ka PDF bhejoon?`,
+        action: 'ask_pdf_property',
+        roomId: null
+      };
+    }
+    if (booking && booking.property) {
+      return {
+        reply: `Zaroor ${jiName}! Aapko apni booked property *${booking.property.name}* ka PDF bhejoon ya kisi aur flat/villa ka? Naam bata dijiye 😊`,
+        action: 'ask_pdf_property',
+        roomId: booking.room_id
+      };
+    }
+    return {
+      reply: `Zaroor ${jiName}! Hamare paas *Gomti Nagar* (e.g. Black Beauty, Nawabi Stay, Starlight Penthouse, Yellow House) aur *Lulu Mall / Medanta* side (The Luxe Haven 1BHK, Velvet House, Celebrity Garden) properties hain 😊\nAapko kis area ya kaunsi property ka PDF/photos bhejoon?`,
+      action: 'ask_pdf_property',
+      roomId: null
+    };
+  }
+
+  // 6. Location / Map request
+  if (wantsLocation) {
+    if (targetProp) {
+      return {
+        reply: `Bilkul ${jiName}! *${targetProp.name}* (${targetProp.address || targetProp.area}) ka exact location pin abhi bhej raha hoon 📍`,
+        action: 'send_location',
+        roomId: targetProp.roomId
+      };
+    }
+    return {
+      reply: `Zaroor ${jiName}! Hamari properties Lucknow me *Gomti Nagar (Vikalp Khand / Vishesh Khand 3)* aur *Lulu Mall / Medanta (Golf City / Omaxe City)* side hain.\nBataiye kaunsi specific property ka Google Maps pin bhejoon? 📍`,
+      action: 'ask_location_property',
+      roomId: null
+    };
+  }
+
+  // 7. Specific property mentioned directly
+  if (explicitProp) {
+    return {
+      reply: `${haanjiOpen} *${explicitProp.name}* (${explicitProp.type}) ${explicitProp.area} me hai — Max ${explicitProp.maxGuests} guests, direct rate *₹${explicitProp.rent.toLocaleString('en-IN')}/night* (Airbnb se ~15% kam).\n\nAgar iska photos wala PDF ya exact location pin chahiye toh bas "PDF bhejo" ya "location bhejo" bol dijiye 😊`,
+      action: 'none',
+      roomId: explicitProp.roomId
+    };
+  }
+
+  // 8. Live Availability inquiry
+  if (wantsAvailability) {
+    const isTomorrow = lower.includes('kal') || lower.includes('tomorrow');
+    const pool = isTomorrow ? (crmCtx?.availableTomorrow || STATIC_PROPERTIES) : (crmCtx?.availableToday || STATIC_PROPERTIES);
+    const dayLabel = isTomorrow ? `Kal (${crmCtx?.tomorrowStr || 'tomorrow'})` : `Aaj (${crmCtx?.todayStr || 'today'})`;
+    const picks = pool.slice(0, 4);
+    const lines = picks.map(p => `• *${p.name}* (${p.area.split(',')[0]}) — ₹${Number(p.rent).toLocaleString('en-IN')}/night`);
+    return {
+      reply: `${haanjiOpen} ${dayLabel} ke liye abhi hamare paas ${pool.length} properties available hain:\n${lines.join('\n')}\n\n_(Direct book karne par Airbnb se 15–20% savings milti hai.)_\nAapki check-in date, guests count aur pasand ka area bataiye — main kisi ka PDF bhi bhej sakta hoon 😊`,
+      action: 'none',
+      roomId: null
+    };
+  }
+
+  // 9. Pricing / FAQ / Policy general
+  if (wantsRate) {
+    return {
+      reply: `Ji ${jiName}, direct booking par (Airbnb se 15–20% sasta):\n• *1BHK Flat (Near Lulu Mall):* ₹2,650/night\n• *3BHK Luxury Flats (Gomti Nagar / Lulu Side):* ₹5,200/night\n• *4BHK Penthouse / 3BHK Villas:* ₹6,300 – ₹6,900/night\n• *Grand 4BHK–6BHK Villas:* ₹9,200 – ₹13,800/night\n\nCheck-in 2:00 PM aur modular kitchen + Wi-Fi included hai. Kis area me dekhein? 😊`,
+      action: 'none',
+      roomId: null
+    };
+  }
+
+  const ragAnswer = getRelevantContext(userText);
+  if (ragAnswer && !ragAnswer.startsWith('[GENERAL OVERVIEW]')) {
+    return {
+      reply: `Ji ${jiName} — ${ragAnswer.replace(/\[[^\]]+\]:?\s*/g, '')}\n\nKuch aur poochna ho ya kisi property ka PDF/location chahiye toh zaroor batayein 🙏`,
+      action: 'none',
+      roomId: null
+    };
+  }
+
+  return {
+    reply: `Ji ${jiName}, bilkul! Main aapki room availability, direct rates, property PDF/photos ya location pin bhejne me madad kar sakta hoon 😊 Bataiye aapko kis area ya date ke liye stay chahiye?`,
+    action: 'none',
+    roomId: null
+  };
+}
+
+// ─── TYPING INDICATOR + HUMAN CONCIERGE DISPATCHER ───
+async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, channel, chat) {
+  let sentId = null;
+  const now = Date.now();
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  if (channel === 'meta') {
+    const metaRes = await sendMetaMessage(phone, replyText);
+    sentId = metaRes?.messages?.[0]?.id;
+    if (extraAction?.type === 'send_pdf' && extraAction.prop?.driveUrl) {
+      await sendMetaMessage(phone, `📄 *${extraAction.prop.name}* Brochure & Photos:\n${extraAction.prop.driveUrl}`);
+    } else if (extraAction?.type === 'send_location' && extraAction.prop?.map) {
+      await sendMetaMessage(phone, `📍 *${extraAction.prop.name}* Map:\n${extraAction.prop.map}`);
+    }
+  } else if (sock) {
+    // Show realistic human typing indicator ("typing...")
+    try { await sock.presenceSubscribe(fromJid); } catch {}
+    try { await sock.sendPresenceUpdate('composing', fromJid); } catch {}
+    const typingDelayMs = Math.min(3200, Math.max(1400, 950 + Math.round(String(replyText || '').length * 14)));
+    await sleep(typingDelayMs);
+    try { await sock.sendPresenceUpdate('paused', fromJid); } catch {}
+
+    const sent = await sock.sendMessage(fromJid, { text: replyText });
+    sentId = sent?.key?.id;
+
+    // Optional rich media follow-up: Compressed PDF or Native Location Pin
+    if (extraAction?.type === 'send_pdf' && extraAction.prop) {
+      const prop = extraAction.prop;
+      const pdfPath = getPropertyPdfPath(prop);
+      if (pdfPath) {
+        try { await sock.sendPresenceUpdate('composing', fromJid); } catch {}
+        await sleep(750);
+        try { await sock.sendPresenceUpdate('paused', fromJid); } catch {}
+        await sock.sendMessage(fromJid, {
+          document: fs.readFileSync(pdfPath),
+          mimetype: 'application/pdf',
+          fileName: prop.pdfTitle || `${prop.name} - TUHH.pdf`,
+          caption: `📄 *${prop.name}* (${prop.area})\nIs PDF me saare rooms ki photos, amenities & details hain ji 🙏`
+        });
+        console.log(`📄 Sent Property PDF (${prop.roomId}) to ${phone}`);
+      } else if (prop.driveUrl) {
+        await sock.sendMessage(fromJid, {
+          text: `📄 *${prop.name}* Photos & PDF Guide:\n${prop.driveUrl}`
+        });
+      }
+    } else if (extraAction?.type === 'send_location' && extraAction.prop) {
+      const prop = extraAction.prop;
+      if (prop.lat && prop.lng) {
+        try { await sock.sendPresenceUpdate('composing', fromJid); } catch {}
+        await sleep(600);
+        try { await sock.sendPresenceUpdate('paused', fromJid); } catch {}
+        await sock.sendMessage(fromJid, {
+          location: {
+            degreesLatitude: Number(prop.lat),
+            degreesLongitude: Number(prop.lng),
+            name: `${prop.name} — The Unique Haven Homes`,
+            address: prop.address || prop.area || 'Lucknow'
+          }
+        });
+        console.log(`📍 Sent Native Location Pin (${prop.roomId}) to ${phone}`);
+      }
+      if (prop.map && !replyText.includes(prop.map)) {
+        await sock.sendMessage(fromJid, {
+          text: `🗺️ Google Maps Link: ${prop.map}\n📍 ${prop.address || prop.area}`
+        });
+      }
+    }
+  }
+
+  userLastReply.set(phone, now);
+
+  chat.history.push({
+    id: sentId || ('out_' + Date.now()),
+    fromMe: true,
+    text: replyText,
+    time: new Date().toISOString()
+  });
+  if (chat.history.length > 50) chat.history.shift();
+  saveChatsStore();
 }
 
 // ─── SMART AI AGENT FOR THE UNIQUE HAVEN HOMES ───
@@ -480,6 +1025,8 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
       channel,
       lastMessage: text,
       lastTime: new Date(msgTime * 1000).toISOString(),
+      pendingIntent: null,
+      lastPropertyId: null,
       history: []
     };
     chatsStore.set(phone, chat);
@@ -515,235 +1062,59 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   // 3. Debounce rapid identical messages (2 seconds debounce to prevent accidental double-tap)
   const lastReply = userLastReply.get(phone) || 0;
   const now = Date.now();
-  const lower = text.toLowerCase();
-
   if (now - lastReply < 2000) {
     console.log(`⏳ Rapid message debounce active for ${phone}. Skipping.`);
     return;
   }
 
-  // 4. GENERATE AI RESPONSE (Homestay Master Knowledge + RAG)
-  let replyText = '';
-
-  // Trigger Human Takeover via message
-  if (lower.includes('human') || lower.includes('agent') || lower.includes('manager se baat') || lower.includes('praveen')) {
-    chat.mode = 'human';
-    saveChatsStore();
-    replyText =
-`👤 *Switched to Human Support Mode!*
-
-Aapki chat ko hamare live property manager ko assign kar diya gaya hai.
-
-📞 *Direct Support Contacts:*
-• *Property Manager:* Praveen Singh — +91 9194109911
-• *Company Owners:* Mr. Shahanshah (+91 94500 55554) | Mr. Firoz Khan (+91 82996 00709)
-
-Hamari team aapse turant connect karegi. Aap apna requirement yahan likh sakte hain. 🙏`;
-
-  } else if (process.env.GEMINI_API_KEY) {
-    // 🧠 Try Gemini Flash with RAG
-    replyText = await generateTuhhAIReply(text, chat.history);
-  }
-
-  if (!replyText) {
-    if (
-      (lower.includes('kal') || lower.includes('aaj') || lower.includes('parso') || lower.includes('tomorrow') || lower.includes('today')) &&
-    (lower.includes('availab') || lower.includes('khali') || lower.includes('chahiye') || lower.includes('room') || lower.includes('flat') || lower.includes('bhk') || lower.includes('book'))
-  ) {
-    const isKal = lower.includes('kal') || lower.includes('tomorrow');
-    const dayLabel = isKal ? 'Kal' : (lower.includes('parso') ? 'Parso' : 'Aaj');
-    replyText =
-`🏡 *Haanji ${name}! ${dayLabel} ke liye Gomti Nagar me luxury flats available hain!*
-
-Hamare fully furnished 3BHK premium apartments ko aap *2BHK ya 3BHK dono requirements* ke liye direct book kar sakte hain:
-
-1️⃣ *Black Beauty* (3BHK Flat, Vikalp Khand, Gomti Nagar) — ₹3,499/night
-👉 https://uniquehavenhomesstay.com/black-beauty.html
-
-2️⃣ *The Dark Blue* (3BHK Flat, Gomti Nagar Prime) — ₹3,499/night
-👉 https://uniquehavenhomesstay.com/the-dark-blue.html
-
-3️⃣ *RedRose Palace* (3BHK Flat, Vikalp Khand) — ₹3,499/night
-👉 https://uniquehavenhomesstay.com/redrose-palace.html
-
-4️⃣ *Starlight Blue PentHouse* (4BHK Penthouse, Gomti Nagar) — ₹6,000/night
-👉 https://uniquehavenhomesstay.com/starlight-blue-penthouse.html
-
-✔ *Included Amenities:*
-✔ 3 AC Bedrooms & Elegant Living Room
-✔ Modular Kitchen with Gas Stove, Refrigerator & RO Water
-✔ High-Speed 200 Mbps Wi-Fi & Smart TV
-✔ Automatic Lift & Free Reserved Parking
-✔ 100% Couple-Friendly, Safe & Clean!
-
-🌐 *Direct Booking Link (Save 15% Airbnb Commission):*
-https://uniquehavenhomesstay.com/properties.html
-
-Agar aap dates lock karna chahte hain toh apna naam reply kar dijiye ya mujhe bataiye, main manager se confirm karwa deta hoon! 🙏`;
-
-  } else if (lower.includes('availab') || lower.includes('booking') || lower.includes('chahiye') || lower.includes('khali') || lower.includes('book')) {
-    replyText =
-`🏡 *Haanji! The Unique Haven Homes me luxury villas aur apartments available hain!*
-
-Hum Lucknow me 100% verified, fully furnished private serviced stays provide karte hain:
-• *3BHK Luxury Flats (Gomti Nagar):* ₹3,499 – ₹3,999/night
-• *3BHK Private Independent Villas:* ₹3,999 – ₹4,499/night
-• *4BHK/5BHK Grand Villas:* ₹4,999 – ₹6,999/night
-
-📅 *Aapki stay details kya hain?*
-1. Check-in Date & Check-out Date?
-2. Total kitne guests (adults/kids) hain?
-3. Kaunsi location pasand hai (Gomti Nagar / Lulu Mall / Shaheed Path)?
-
-Aap yahan dates batayein ya direct call karein:
-📞 *Manager Praveen Singh:* +91 9194109911
-🌐 *Live Property Showcase:* https://uniquehavenhomesstay.com/properties.html`;
-
-  } else if (lower === '1' || lower.includes('villa') || lower.includes('flat') || lower.includes('property') || lower.includes('photos') || lower.includes('room') || lower.includes('catalog')) {
-    replyText =
-`🏨 *The Unique Haven Homes — Verified Homestays in Lucknow*
-
-🏡 *TOP LUXURY INDEPENDENT VILLAS:*
-1. *The Yellow House* (3BHK Villa, Gomti Nagar) — ₹3,999/night
-👉 https://uniquehavenhomesstay.com/the-yellow-house.html
-
-2. *The Pink House* (5BR Luxury Villa, Lulu Mall) — ₹4,999/night
-👉 https://uniquehavenhomesstay.com/the-pink-house.html
-
-3. *The Green House* (3BR Private Villa, Gomti Nagar) — ₹3,999/night
-👉 https://uniquehavenhomesstay.com/the-green-house.html
-
-4. *Gomti Grand Villa* (4BHK Villa, Ekana Stadium) — ₹4,999/night
-👉 https://uniquehavenhomesstay.com/gomti-grand-villa.html
-
-🏢 *PREMIUM 3BHK APARTMENTS:*
-• *Black Beauty* (3BHK Luxury Flat, Chinhat) — ₹3,499/night
-👉 https://uniquehavenhomesstay.com/black-beauty.html
-
-• *The Dark Blue* (3BHK Flat, Gomti Nagar) — ₹3,499/night
-👉 https://uniquehavenhomesstay.com/the-dark-blue.html
-
-• *Starlight Blue PentHouse* (Near Max Hospital) — ₹3,999/night
-👉 https://uniquehavenhomesstay.com/starlight-blue-penthouse.html
-
-🌐 *Browse All 14+ Properties & Photos:*
-https://uniquehavenhomesstay.com/properties.html
-
-_Reply *2* for Pricing, *3* for Check-in Rules, or *5* to speak with Manager._`;
-
-  } else if (lower === '2' || lower.includes('rate') || lower.includes('price') || lower.includes('cost') || lower.includes('charges') || lower.includes('kitne ka')) {
-    replyText =
-`💰 *The Unique Haven Homes — Transparent Pricing Guide:*
-
-• *3BHK Luxury Apartments:* ₹3,499 – ₹3,999 per night
-• *3BHK Independent Villas:* ₹3,999 – ₹4,499 per night
-• *4BHK & 5BHK Grand Villas:* ₹4,999 – ₹6,999 per night
-
-✔ *Included Amenities:*
-✔ High-Speed Wi-Fi
-✔ Fully Equipped Kitchen & Gas
-✔ Air-Conditioned Bedrooms
-✔ 100% Power Backup & Geyser
-✔ Caretaker Support & Daily Housekeeping
-
-💳 *Booking Policy:* ₹2,000 to ₹5,000 advance payment secures your dates. Remaining balance payable at check-in.
-
-Direct booking ke liye reply karein ya call karein: 📞 +91 9194109911`;
-
-  } else if (lower === '3' || lower.includes('checkin') || lower.includes('check-in') || lower.includes('checkout') || lower.includes('rules') || lower.includes('id')) {
-    replyText =
-`📋 *Check-in Guidelines & Important House Rules:*
-
-⏰ *Standard Timings:*
-• Check-in Time: *02:00 PM*
-• Check-out Time: *11:00 AM*
-_(Early check-in subject to availability)_
-
-🪪 *Mandatory Requirements:*
-1. Original Govt ID (Aadhaar / Passport / DL) strictly required for all adult guests.
-2. Quiet hours: Residential quiet hours after 11:00 PM.
-3. Balance settlement: Any remaining balance is payable at check-in before key handover.`;
-
-  } else if (lower === '4' || lower.includes('location') || lower.includes('map') || lower.includes('kaha') || lower.includes('address') || lower.includes('kahan')) {
-    replyText =
-`📍 *The Unique Haven Homes — Prime Lucknow Locations:*
-
-🏢 Properties available at:
-• *Gomti Nagar & Gomti Nagar Extension* (Near Shaheed Path)
-• *Near Lulu Mall & Medanta Hospital*
-• *Near Ekana International Cricket Stadium*
-• *Chinhat & Faizabad Road*
-
-📍 *Central Location Link:*
-https://maps.google.com/?q=Lucknow+Homestays+Unique+Haven+Homes
-
-Exact property pin drop check-in ke time manager dwara share ki jati hai.
-📞 Need help with directions? Call: +91 9194109911`;
-
-  } else if (lower === '5' || lower.includes('call') || lower.includes('owner') || lower.includes('contact') || lower.includes('number')) {
-    replyText =
-`📞 *Direct Management & Owner Contacts:*
-
-👤 *Property Manager:*
-• Praveen Singh: 📞 +91 9194109911
-
-👑 *Company Owners:*
-• Mr. Shahanshah: 📞 +91 94500 55554
-• Mr. Firoz Khan: 📞 +91 82996 00709
-
-Office: The Unique Haven Homes Pvt. Ltd., Lucknow
-Website: https://uniquehavenhomesstay.com`;
-
-  } else {
-    // 🔍 Smart RAG Keyword Matcher Fallback for specific property/policy
-    const ragAnswer = getRelevantContext(text);
-    if (ragAnswer && !ragAnswer.startsWith('[GENERAL OVERVIEW]')) {
-      replyText = `🏨 *The Unique Haven Homes*\n\n${ragAnswer}\n\n_Kisi bhi query ke liye reply karein ya call karein: +91 9194109911_ 🙏`;
-    } else {
-      // Default Warm Welcome Menu
-      replyText =
-`👋 *Hello ${name}! Welcome to The Unique Haven Homes.* 🏨
-Luxury Serviced Homestays & Independent Villas in Lucknow.
-
-Aapki kya madad kar sakte hain?
-
-Reply with a number:
-*1* 🏡 View Luxury Villas & Flats
-*2* 💰 Pricing & Advance Booking
-*3* 🔑 Check-in & House Rules
-*4* 📍 Locations & Directions
-*5* 👤 Speak with Property Manager
-
-_Direct website: https://uniquehavenhomesstay.com_`;
-    }
-  }
-}
-
-  // 5. Send AI Reply (Meta Cloud API or Baileys)
+  // 4. CRM LOOKUP + LIVE AVAILABILITY + CONCIERGE REASONING
+  let crmCtx = null;
   try {
-    let sentId = null;
-    if (channel === 'meta') {
-      const metaRes = await sendMetaMessage(phone, replyText);
-      sentId = metaRes?.messages?.[0]?.id;
-    } else if (sock) {
-      const sent = await sock.sendMessage(fromJid, { text: replyText });
-      sentId = sent?.key?.id;
+    crmCtx = await fetchGuestCrmContext(phone);
+    if (crmCtx?.primaryBooking?.guest_name) {
+      chat.name = crmCtx.primaryBooking.guest_name;
+    } else if (crmCtx?.pastBooking?.guest_name) {
+      chat.name = crmCtx.pastBooking.guest_name;
     }
-    userLastReply.set(phone, now);
-
-    // Record AI reply in history
-    chat.history.push({
-      id: sentId || ('out_' + Date.now()),
-      fromMe: true,
-      text: replyText,
-      time: new Date().toISOString()
-    });
-    if (chat.history.length > 50) chat.history.shift();
-    saveChatsStore();
-
-    console.log(`🤖 AI Auto-Replied to ${phone} via ${channel.toUpperCase()} successfully!`);
   } catch (err) {
-    console.error(`❌ Failed to send AI auto-reply to ${phone} via ${channel}:`, err.message);
+    console.warn('⚠️ CRM lookup failed during incoming message:', err.message);
+  }
+
+  const decision = await generateTuhhConciergeDecision(text, chat.history.slice(0, -1), crmCtx, chat);
+  const replyText = decision?.reply || 'Namaste ji! The Unique Haven Homes me aapka swagat hai 😊 Bataiye kaise madad kar sakta hoon?';
+  const action = decision?.action || 'none';
+  const targetRoomId = decision?.roomId || null;
+
+  let targetProp = null;
+  if (targetRoomId && crmCtx) {
+    targetProp = crmCtx.allRooms.find(r => r.roomId.toLowerCase() === String(targetRoomId).toLowerCase()) || mergePropertyWithDb(targetRoomId, crmCtx.dbRooms, crmCtx.pdfGuides);
+  } else if (targetRoomId) {
+    targetProp = STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(targetRoomId).toLowerCase()) || null;
+  }
+
+  // Update chat memory
+  if (targetProp?.roomId) chat.lastPropertyId = targetProp.roomId;
+  if (action === 'ask_pdf_property' || action === 'ask_location_property') {
+    chat.pendingIntent = action;
+  } else if (action === 'send_pdf' || action === 'send_location' || action === 'human_handover') {
+    chat.pendingIntent = null;
+  }
+
+  if (action === 'human_handover') {
+    chat.mode = 'human';
+  }
+  saveChatsStore();
+
+  const extraAction = (action === 'send_pdf' || action === 'send_location') && targetProp
+    ? { type: action, prop: targetProp }
+    : null;
+
+  // 5. Send Human-Style Reply with Typing Indicator & Rich Media
+  try {
+    await sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, channel, chat);
+    console.log(`🤖 Human Concierge replied to ${phone} [${action}${targetProp ? ':' + targetProp.roomId : ''}] via ${channel.toUpperCase()}`);
+  } catch (err) {
+    console.error(`❌ Failed to send Concierge reply to ${phone} via ${channel}:`, err.message);
   }
 }
 
@@ -1555,7 +1926,7 @@ app.post('/api/config', (req, res) => {
     const protectedKeys = [
       'auto_send_enabled', 'send_welcome', 'send_booking_group',
       'send_daily_1pm_checkin', 'send_daily_6pm_vehicle', 'send_daily_7pm_guest_details',
-      'gateway_mode', 'gateway_url', 'config_client_version'
+      'gateway_mode', 'gateway_url', 'gemini_api_key', 'config_client_version'
     ];
     for (const k of protectedKeys) {
       if (existing[k] !== undefined) incoming[k] = existing[k];
@@ -1707,7 +2078,7 @@ app.post('/api/ai/vision-parse', async (req, res) => {
     if (!imageBase64) {
       return res.status(400).json({ ok: false, error: 'imageBase64 string is required.' });
     }
-    const result = await parseImageWithGemini(imageBase64, mimeType || 'image/jpeg', apiKey);
+    const result = await parseImageWithGemini(imageBase64, mimeType || 'image/jpeg', apiKey || getGeminiApiKey());
     res.json({ ok: true, result });
   } catch (err) {
     console.error('Vision parse endpoint error:', err);
@@ -1727,6 +2098,35 @@ app.post('/api/ai/rag-query', async (req, res) => {
     res.json({ ok: true, answer, context });
   } catch (err) {
     console.error('RAG query endpoint error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ─── 13B. DRY-RUN CONCIERGE TEST ENDPOINT (NO WHATSAPP SENT) ───
+app.post('/api/ai/test-concierge', async (req, res) => {
+  try {
+    const { phone, text, history, chat } = req.body || {};
+    if (!text) return res.status(400).json({ ok: false, error: 'text is required' });
+    const crmCtx = phone ? await fetchGuestCrmContext(phone) : null;
+    const decision = await generateTuhhConciergeDecision(text, history || [], crmCtx, chat || {});
+    const prop = decision?.roomId
+      ? (crmCtx?.allRooms?.find(r => r.roomId === decision.roomId) || STATIC_PROPERTIES.find(p => p.roomId === decision.roomId) || null)
+      : null;
+    res.json({
+      ok: true,
+      hasGeminiKey: Boolean(getGeminiApiKey()),
+      crmRecognized: crmCtx?.primaryBooking ? {
+        guest_name: crmCtx.primaryBooking.guest_name,
+        room_id: crmCtx.primaryBooking.room_id,
+        state: crmCtx.primaryBooking.state,
+        pending_due: crmCtx.primaryBooking.pending_due
+      } : null,
+      availableTodayCount: crmCtx?.availableToday?.length ?? null,
+      decision,
+      pdfExists: prop ? Boolean(getPropertyPdfPath(prop)) : false,
+      coordinates: prop?.lat ? { lat: prop.lat, lng: prop.lng } : null
+    });
+  } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });

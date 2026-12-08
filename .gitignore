@@ -35,6 +35,7 @@ node_modules/
 **/node_modules/
 auth_session/
 **/auth_session/
+whatsapp-bot/pdfs/
 .env
 .env.*
 *.session*

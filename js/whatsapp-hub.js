@@ -23,7 +23,8 @@
     meta_verify_token: 'uhhs_meta_secure_2026',
 
     // Essential Auto-Dispatches for New Bookings & Daily Schedules
-    ai_auto_reply_enabled: false, // 🤖 AI Guest Greeting & Menu Auto-Reply (OFF by default — only fires if explicitly enabled)
+    ai_auto_reply_enabled: false, // 🤖 Human-Style AI Concierge (Typing + CRM Lookup + PDFs + Maps)
+    gemini_api_key: '', // Optional Gemini 2.5 Flash API Key for smart natural Hinglish replies
     send_welcome: true, // 🔑 Direct Guest Welcome & Check-in Details on new booking
     send_booking_group: true, // 🛎️ 📒Booking Data Group Alert (ON by default)
     send_investor_booking: false, // 💼 Instant per-booking investor alert OFF (Use 11 PM schedule / Send to Investors button)
@@ -266,7 +267,7 @@
   async function saveCloudAndLocalConfig(c) {
     if (c && typeof c === 'object') {
       c.updated_at = new Date().toISOString();
-      c.config_client_version = 583;
+      c.config_client_version = 586;
     }
     setLocalConfig(c, true);
     // Realtime Cloud Persistence across all devices via Supabase app_settings
@@ -2382,10 +2383,10 @@ _The Unique Haven Homes_`;
         </div>
 
         <div class="hub-trigger-grid">
-          <!-- 0. AI Guest Greeting & Menu Auto-Reply -->
+          <!-- 0. AI Human Concierge Auto-Reply -->
           <div style="border:1.5px solid ${c.ai_auto_reply_enabled === true ? '#86EFAC' : '#E2E8F0'};background:${c.ai_auto_reply_enabled === true ? '#F0FDF4' : '#F8FAFC'};border-radius:10px;padding:14px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="color:#0F172A;">🤖 AI Guest Greeting &amp; Auto-Reply</strong>
+              <strong style="color:#0F172A;">🤖 Human-Style AI Concierge</strong>
               <button type="button" onclick="window.toggleAiAutoReply()" style="
                 border:1.5px solid ${c.ai_auto_reply_enabled === true ? '#86EFAC' : '#CBD5E1'};
                 background:${c.ai_auto_reply_enabled === true ? '#DCFCE7' : '#FFFFFF'};
@@ -2400,10 +2401,10 @@ _The Unique Haven Homes_`;
               </button>
             </div>
             <p style="font-size:12px;color:#64748B;margin:6px 0 10px 0;">
-              Guest ke incoming WhatsApp message aate hi welcome menu greeting bhejta hai. Turn OFF par staff manually reply karega.
+              Typing indicator ke saath natural Hinglish me reply karta hai — CRM booking auto-detect, Property PDFs &amp; Google Maps pins bhejta hai.
             </p>
             <div style="font-size:11px;color:#334155;background:rgba(0,0,0,0.04);padding:6px 8px;border-radius:6px;">
-              Status: <b>${c.ai_auto_reply_enabled === true ? 'Auto-Replying to incoming messages' : 'OFF — Muted (Staff handles replies manually)'}</b>
+              Status: <b>${c.ai_auto_reply_enabled === true ? 'Auto-Replying with CRM + PDFs + Maps' : 'OFF — Muted (Staff handles replies manually)'}</b>
             </div>
           </div>
 
@@ -2804,8 +2805,8 @@ _The Unique Haven Homes_`;
           ${renderSwitchCard({
             id: 'cfgAiAutoReply',
             checked: c.ai_auto_reply_enabled === true,
-            title: '🤖 AI Guest Greeting & Menu Auto-Reply',
-            subtitle: 'Guest ke incoming WhatsApp message aate hi automated menu greeting bhejta hai (Turn OFF to reply manually).'
+            title: '🤖 Human-Style AI Concierge (Typing + PDFs + Maps)',
+            subtitle: 'Guest message aate hi CRM booking pehchanta hai, typing indicator dikhata hai, aur poochh kar Property PDFs & Location Pin bhejta hai.'
           })}
           ${renderSwitchCard({
             id: 'cfgSendWelcome',
@@ -2965,6 +2966,21 @@ _The Unique Haven Homes_`;
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <h4 style="margin:0 0 10px 0;color:#0F172A;">🤖 AI Concierge Brain (Gemini API Key)</h4>
+        <div class="form-group" style="margin-bottom:18px;background:#F8FAFC;padding:12px 14px;border-radius:10px;border:1px solid #E2E8F0;">
+          <label for="cfgGeminiApiKey" style="font-weight:700;font-size:12.5px;display:block;margin-bottom:4px;color:#0F172A;">
+            ✨ Google Gemini API Key (Optional — Upgrades Smart Concierge to Gemini 2.5 Flash)
+          </label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="password" id="cfgGeminiApiKey" value="${c.gemini_api_key || ''}" placeholder="AIzaSy... (Google AI Studio key)" style="flex:1;min-width:0;font-family:monospace;padding:8px 10px;border-radius:6px;border:1px solid #CBD5E1;background:#FFFFFF;" />
+            <button type="button" onclick="const el=document.getElementById('cfgGeminiApiKey'); if(el) el.type=el.type==='password'?'text':'password';" style="padding:8px 10px;border-radius:6px;border:1px solid #CBD5E1;background:#FFFFFF;font-size:11.5px;font-weight:700;cursor:pointer;">👁️</button>
+            <button type="button" onclick="saveHubSettings()" style="padding:8px 14px;border-radius:6px;border:none;background:#0F172A;color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;">Save</button>
+          </div>
+          <div style="font-size:11.5px;color:#64748B;margin-top:4px;">
+            Status: <b>${c.gemini_api_key ? '🟢 Gemini 2.5 Flash Key Configured' : '🟡 Smart Local Concierge Active (Paste Gemini key for full LLM Hinglish chat)'}</b>
           </div>
         </div>
 
@@ -3172,6 +3188,7 @@ _The Unique Haven Homes_`;
       send_investor_reports: document.getElementById('cfgSendInvestor')?.checked === true,
       send_checkout: document.getElementById('cfgSendCheckout')?.checked === true,
       booking_group_id: document.getElementById('cfgBookingGroup')?.value?.trim() || '120363425834560086@g.us',
+      gemini_api_key: document.getElementById('cfgGeminiApiKey') ? document.getElementById('cfgGeminiApiKey').value.trim() : (HUB.config.gemini_api_key || ''),
       housekeeping_group_id: '',
       investor_groups: invGroups,
       gateway_type: document.getElementById('cfgGatewayType')?.value || 'baileys',
