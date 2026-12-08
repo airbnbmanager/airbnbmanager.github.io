@@ -2527,7 +2527,7 @@ app.post('/api/config', (req, res) => {
     return res.json({ ok: true, ignored_stale: true, config: existing });
   }
   const clientVer = Number(incoming.config_client_version || 0);
-  if (clientVer < 583 && existing && Object.keys(existing).length > 0) {
+  if (clientVer < 589 && existing && Object.keys(existing).length > 0) {
     // Prevent older cached CRM tabs/phones from reverting protected toggles or gateway URL
     const protectedKeys = [
       'auto_send_enabled', 'send_welcome', 'send_booking_group',

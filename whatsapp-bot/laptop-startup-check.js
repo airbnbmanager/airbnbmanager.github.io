@@ -18,6 +18,7 @@ const STATE_FILE = path.join(AUTH_DIR, 'last_startup_notify.json');
 const LOCK_FILE = path.join(AUTH_DIR, 'startup_check.lock');
 const LOG_FILE = path.join(AUTH_DIR, 'startup_check.log');
 
+const VPS_URL = 'https://tuhh-gw.103-169-176-42.sslip.io';
 const PI_URL = 'https://wa.uniquehavenhomesstay.com';
 const LOCAL_URL = 'http://localhost:3000';
 const SUPABASE_URL = 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
@@ -46,6 +47,7 @@ async function getRemoteGatewayCandidates(cfg) {
       if (parsed && parsed.gateway_mode !== 'local') addUrl(parsed.gateway_url);
     }
   } catch (e) {}
+  addUrl(VPS_URL);
   addUrl(PI_URL);
   return candidates;
 }

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v588';
-const RUNTIME_CACHE = 'tuhh-runtime-v583';
+const CACHE_NAME = 'tuhh-live-v589';
+const RUNTIME_CACHE = 'tuhh-runtime-v589';
 
 const CORE_ASSETS = [
   '/admin.html',
@@ -98,6 +98,11 @@ self.addEventListener('fetch', event => {
   }
 
   const url = new URL(req.url);
+
+  // Bypass Service Worker completely for WhatsApp Gateway hosts so API calls never hit stale cache or 503
+  if (url.hostname.includes('sslip.io') || url.hostname === 'wa.uniquehavenhomesstay.com' || url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+    return;
+  }
 
   // Supabase REST: Network first, cache last-good response for offline
   if (url.hostname.includes('supabase.co') || url.hostname.includes('supabase.in')) {
