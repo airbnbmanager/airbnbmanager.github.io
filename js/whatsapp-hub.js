@@ -132,6 +132,8 @@
     config: { ...DEFAULT_WA_CONFIG },
     templates: [],
     logs: [],
+    leads: [],
+    leadsFilter: 'all',
     scheduled: [],
     activeTab: 'settings', // ⚙️ Default to WhatsApp Automation & Groups
     scheduler: null,
@@ -267,7 +269,7 @@
   async function saveCloudAndLocalConfig(c) {
     if (c && typeof c === 'object') {
       c.updated_at = new Date().toISOString();
-      c.config_client_version = 586;
+      c.config_client_version = 587;
     }
     setLocalConfig(c, true);
     // Realtime Cloud Persistence across all devices via Supabase app_settings
@@ -2337,10 +2339,11 @@ _The Unique Haven Homes_`;
           </div>
         </div>
 
-        <!-- Navigation Tabs: Essential 3 Tabs (No Duplicates) -->
+        <!-- Navigation Tabs -->
         <div class="hub-tabs-scroller" id="hubTabsScroller">
           ${[
             { key: 'settings', label: '⚙️ WhatsApp Automation & Groups' },
+            { key: 'leads', label: '🎯 AI Leads & Inquiries' },
             { key: 'device', label: '📱 Link WhatsApp / QR Setting' },
             { key: 'log', label: '📊 Message Delivery Logs' }
           ].map(t => {
@@ -2364,6 +2367,7 @@ _The Unique Haven Homes_`;
     if (!el) return;
 
     if (HUB.activeTab === 'device') renderDeviceTab();
+    else if (HUB.activeTab === 'leads') renderLeadsTab();
     else if (HUB.activeTab === 'log') el.innerHTML = renderLogTab();
     else el.innerHTML = renderSettingsTab();
   }
@@ -3546,6 +3550,184 @@ _The Unique Haven Homes_`;
       if (btn) { btn.disabled = false; btn.textContent = '🚀 Approve & Send Selected Messages'; }
     }
   };
+
+  async function loadLeads(forceFetch = true) {
+    if (forceFetch) {
+      try {
+        const { data } = await gatewayFetch('/api/leads', {}, { timeoutMs: 5000 });
+        if (data && data.ok && Array.isArray(data.leads)) {
+          HUB.leads = data.leads;
+          return HUB.leads;
+        }
+      } catch {}
+      try {
+        if (window.sb) {
+          const { data } = await sb.from('app_settings').select('value').eq('key', 'tuhh_whatsapp_leads').limit(1);
+          if (data && data[0]?.value) {
+            HUB.leads = typeof data[0].value === 'string' ? JSON.parse(data[0].value) : data[0].value;
+          }
+        }
+      } catch {}
+    }
+    return HUB.leads || [];
+  }
+
+  window.setLeadsFilter = function(f) {
+    HUB.leadsFilter = f;
+    renderLeadsTab(false);
+  };
+
+  window.updateLeadStage = async function(phone, stage) {
+    const lead = (HUB.leads || []).find(l => l.phone10 === phone || l.phone === phone);
+    if (lead) lead.stage = stage;
+    try {
+      await gatewayFetch('/api/leads/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, stage })
+      }, { timeoutMs: 5000 });
+      if (window.fsn?.toast) fsn.toast(`Lead status updated: ${stage}`);
+    } catch (e) {
+      if (window.fsn?.error) fsn.error('Update Failed', e.message);
+    }
+    renderLeadsTab(false);
+  };
+
+  window.openLeadFollowUpModal = async function(phone) {
+    const lead = (HUB.leads || []).find(l => l.phone10 === phone || l.phone === phone);
+    if (!lead) return;
+    const pName = lead.propertyName || lead.location || 'The Unique Haven Homes';
+    const defaultMsg = lead.requestedDate
+      ? `Namaste ${lead.name && !lead.name.startsWith('Guest ') ? lead.name.split(' ')[0] + ' ' : ''}ji! Aapki *${pName}* ke liye *${lead.requestedDate}*${lead.requestedTime ? ' (' + lead.requestedTime + ')' : ''} ki visit/booking inquiry par follow-up kar rahe hain 😊 Kya aap time confirm ya reschedule karna chahenge?`
+      : `Namaste ${lead.name && !lead.name.startsWith('Guest ') ? lead.name.split(' ')[0] + ' ' : ''}ji! Aapne *${pName}* ke baare me poochha tha 😊 Bataiye PDF details, dates ya site visit schedule karne me koi help chahiye?`;
+
+    const msg = prompt(`📲 Send Follow-Up WhatsApp to ${lead.name} (+91 ${lead.phone10}):`, defaultMsg);
+    if (!msg || !msg.trim()) return;
+    try {
+      const { data } = await gatewayFetch('/api/leads/followup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: lead.phone || lead.phone10, message: msg.trim() })
+      }, { timeoutMs: 12000 });
+      if (data?.ok) {
+        if (window.fsn?.success) fsn.success('Follow-Up Sent', `✅ WhatsApp follow-up sent to ${lead.name}`);
+        await renderLeadsTab(true);
+      } else {
+        throw new Error(data?.error || 'Could not send follow-up');
+      }
+    } catch (err) {
+      alert('❌ Follow-up failed: ' + err.message);
+    }
+  };
+
+  async function renderLeadsTab(refreshFromServer = true) {
+    const el = document.getElementById('hubBody');
+    if (!el) return;
+    if (refreshFromServer) {
+      el.innerHTML = `<div class="card" style="padding:24px;text-align:center;color:#64748B;">⏳ Loading tracked WhatsApp leads & inquiries...</div>`;
+      await loadLeads(true);
+    }
+    const all = HUB.leads || [];
+    const counts = {
+      all: all.length,
+      hot: all.filter(l => l.stage === 'visit_or_booking_requested').length,
+      pdf: all.filter(l => l.stage === 'pdf_sent').length,
+      followup: all.filter(l => l.stage === 'follow_up_needed' || l.stage === 'follow_up_sent').length,
+      converted: all.filter(l => l.stage === 'converted' || l.stage === 'booked_guest').length
+    };
+    const filtered = all.filter(l => {
+      if (HUB.leadsFilter === 'hot') return l.stage === 'visit_or_booking_requested';
+      if (HUB.leadsFilter === 'pdf') return l.stage === 'pdf_sent';
+      if (HUB.leadsFilter === 'followup') return l.stage === 'follow_up_needed' || l.stage === 'follow_up_sent';
+      if (HUB.leadsFilter === 'converted') return l.stage === 'converted' || l.stage === 'booked_guest';
+      return true;
+    });
+
+    const stageLabels = {
+      new: { label: '🆕 New Inquiry', bg: '#F1F5F9', fg: '#334155' },
+      browsing: { label: '👀 Browsing Options', bg: '#EFF6FF', fg: '#1D4ED8' },
+      pdf_sent: { label: '📄 PDF Sent', bg: '#EEF2FF', fg: '#4338CA' },
+      visit_or_booking_requested: { label: '🔥 Visit / Dates Requested', bg: '#FEF3C7', fg: '#B45309' },
+      follow_up_needed: { label: '⏳ Follow-Up Needed', bg: '#FEE2E2', fg: '#B91C1C' },
+      follow_up_sent: { label: '📲 Follow-Up Sent', bg: '#FCE7F3', fg: '#BE185D' },
+      converted: { label: '✅ Converted', bg: '#DCFCE7', fg: '#15803D' },
+      booked_guest: { label: '🏡 CRM Booked Guest', bg: '#DCFCE7', fg: '#15803D' },
+      closed: { label: '⚪ Closed', bg: '#F1F5F9', fg: '#64748B' }
+    };
+
+    const escapeH = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const pills = [
+      { key: 'all', label: `All (${counts.all})` },
+      { key: 'hot', label: `🔥 Visit / Dates (${counts.hot})` },
+      { key: 'pdf', label: `📄 PDF Sent (${counts.pdf})` },
+      { key: 'followup', label: `⏳ Follow-Up (${counts.followup})` },
+      { key: 'converted', label: `✅ Booked (${counts.converted})` }
+    ];
+
+    el.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0;color:#0F172A;font-size:16px;">🎯 AI WhatsApp Leads &amp; Follow-Up Tracker</h3>
+            <p style="margin:3px 0 0 0;font-size:12px;color:#64748B;">Har guest inquiry automatically yahan capture hoti hai — interested property, date/time aur 1-click WhatsApp follow-up.</p>
+          </div>
+          <button type="button" onclick="window.renderLeadsTab(true)" style="background:#0F172A;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">🔄 Refresh Leads</button>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
+          ${pills.map(p => {
+            const act = HUB.leadsFilter === p.key;
+            return `<button type="button" onclick="window.setLeadsFilter('${p.key}')" style="padding:6px 12px;border-radius:999px;border:1.5px solid ${act ? '#0F172A' : '#CBD5E1'};background:${act ? '#0F172A' : '#fff'};color:${act ? '#fff' : '#334155'};font-size:12px;font-weight:700;cursor:pointer;">${p.label}</button>`;
+          }).join('')}
+        </div>
+
+        ${filtered.length === 0 ? `
+          <div style="padding:36px 16px;text-align:center;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:12px;color:#64748B;">
+            <div style="font-size:28px;margin-bottom:6px;">🎯</div>
+            <b>Abhi is category me koi lead nahi hai.</b><br>
+            <span style="font-size:12px;">Jaise hi guests WhatsApp par message karenge, unka naam, number, interested property aur date/time yahan live dikhne lagega.</span>
+          </div>
+        ` : `
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;">
+            ${filtered.map(l => {
+              const st = stageLabels[l.stage] || stageLabels.new;
+              const p10 = l.phone10 || String(l.phone || '').replace(/\D/g, '').slice(-10);
+              const dtStr = l.updatedAt ? new Date(l.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+              return `
+                <div style="border:1.5px solid #E2E8F0;border-radius:12px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:8px;">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                    <div>
+                      <div style="font-weight:800;font-size:14px;color:#0F172A;">${escapeH(l.name || ('Guest ' + p10.slice(-4)))}</div>
+                      <div style="font-size:12px;color:#475569;font-family:monospace;">+91 ${escapeH(p10)} ${dtStr ? '· ' + escapeH(dtStr) : ''}</div>
+                    </div>
+                    <span style="background:${st.bg};color:${st.fg};font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;">${st.label}</span>
+                  </div>
+
+                  <div style="background:#F8FAFC;border-radius:8px;padding:8px 10px;font-size:12px;color:#334155;line-height:1.45;">
+                    <div><b>🏡 Property:</b> ${escapeH(l.propertyName || (l.category ? l.category + (l.location ? ' · ' + l.location : '') : 'Exploring Options'))}</div>
+                    ${(l.requestedDate || l.requestedTime) ? `<div><b>📅 Date/Time:</b> ${escapeH(l.requestedDate || 'TBD')}${l.requestedTime ? ' @ ' + escapeH(l.requestedTime) : ''}</div>` : ''}
+                    ${l.lastMessage ? `<div style="margin-top:4px;color:#64748B;"><i>"${escapeH(String(l.lastMessage).slice(0, 95))}"</i></div>` : ''}
+                  </div>
+
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px;">
+                    <select onchange="window.updateLeadStage('${escapeH(p10)}', this.value)" style="flex:1;min-width:120px;padding:6px 8px;border-radius:7px;border:1px solid #CBD5E1;font-size:11.5px;font-weight:700;background:#fff;color:#0F172A;">
+                      ${Object.entries(stageLabels).map(([k, v]) => `<option value="${k}" ${l.stage === k ? 'selected' : ''}>${v.label}</option>`).join('')}
+                    </select>
+                    <a href="tel:+91${escapeH(p10)}" style="text-decoration:none;padding:6px 10px;border-radius:7px;background:#F1F5F9;color:#0F172A;font-size:11.5px;font-weight:700;">📞 Call</a>
+                    <button type="button" onclick="window.openLeadFollowUpModal('${escapeH(p10)}')" style="padding:6px 10px;border-radius:7px;border:none;background:#16A34A;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">
+                      📲 Follow-Up${l.followUpCount ? ' (' + l.followUpCount + ')' : ''}
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </div>
+    `;
+  }
+  window.renderLeadsTab = renderLeadsTab;
 
   window.triggerManual1PmDispatch = async function() {
     const btn = document.getElementById('btnRun1PmNow');
