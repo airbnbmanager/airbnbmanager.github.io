@@ -813,7 +813,7 @@ Rules:
    - If unclear which property's location they want, set action="ask_location_property", roomId=null, and ask which property they booked/want.
 5. CARETAKER & WI-FI FLOW:
    - If the guest mentions ANY property (e.g. "meri Nawabi Stay ki booking hai caretaker ka number do") OR has a CRM booking, ALWAYS share that exact property's Caretaker name & phone / Wi-Fi SSID & password from the tables below. Never refuse just because their phone number isn't in CRM.
-6. AVAILABILITY / RATES: Use ONLY the live availability & rates below. Direct booking saves 15–20% over Airbnb.
+6. AVAILABILITY / RATES (PEAK SEASON POLICY): Use ONLY the live availability & rates below. NEVER mention or offer any "15-20% discount", "15-20% off", or "cheaper/sasta" pricing. Right now it is peak wedding (lagan) season in India — quote our standard direct tariff rates politely and firmly (only add that direct booking has zero extra Airbnb platform fees if relevant). If guest insists on a discount, politely clarify that rates are fixed due to high seasonal demand, or share Mr. Firoz Khan (+91 82996 00709) / Praveen Singh (+91 9194109911).
 7. FUNNEL FLOW (WHEN A NEW GUEST GREETS OR SAYS NO BOOKING):
    - Greet warmly & offer quick natural options (NO 1-5 numbers!): *Luxury Flats (3BHK/Penthouse ₹5,200+)*, *Independent Villas (₹6,300–₹13,800)*, *1BHK Studio Near Lulu Mall (₹2,650)*.
    - Once they choose category (Flats/Villas), ask preferred location (*Gomti Nagar* vs *Lulu Mall / Medanta / Ekana*).
@@ -1119,7 +1119,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }).join(' / ');
 
   const buildPropertyDetailAndPdf = (prop) => ({
-    reply: `Bilkul ${jiName}! Yeh rahi *${prop.name}* (${prop.roomId}) ki complete details:\n\n🏡 *Type:* ${prop.type} (Max ${prop.maxGuests} Guests)\n📍 *Location:* ${prop.address || prop.area}\n💰 *Direct Rate:* *₹${prop.rent.toLocaleString('en-IN')}/night* _(Airbnb se 15–20% kam)_\n✨ *Highlights:* ${prop.features}\n📶 *Wi-Fi:* ${prop.wifi?.ssid || 'UniqueHaven'} | *Caretaker:* ${prop.caretaker?.name || 'Staff'}\n\n📄 Saare rooms ki **photos & details PDF** neeche bhej raha hoon 👇\n\n*Next step kya karein?*\n• Agar **Site Visit ya Booking** lock karni hai toh bas apni **Date aur Time** likh dein\n• Ya kisi aur property/location ka option dekhne ke liye bataiye 😊`,
+    reply: `Bilkul ${jiName}! Yeh rahi *${prop.name}* (${prop.roomId}) ki complete details:\n\n🏡 *Type:* ${prop.type} (Max ${prop.maxGuests} Guests)\n📍 *Location:* ${prop.address || prop.area}\n💰 *Standard Tariff:* *₹${prop.rent.toLocaleString('en-IN')}/night* _(Direct booking — zero extra platform fee)_\n✨ *Highlights:* ${prop.features}\n📶 *Wi-Fi:* ${prop.wifi?.ssid || 'UniqueHaven'} | *Caretaker:* ${prop.caretaker?.name || 'Staff'}\n\n📄 Saare rooms ki **photos & details PDF** neeche bhej raha hoon 👇\n\n*Next step kya karein?*\n• Agar **Site Visit ya Booking** lock karni hai toh bas apni **Date aur Time** likh dein\n• Ya kisi aur property/location ka option dekhne ke liye bataiye 😊`,
     action: 'send_pdf',
     roomId: prop.roomId,
     funnelMeta: { pendingIntent: 'reel_next_step', leadStage: 'pdf_sent' }
@@ -1436,7 +1436,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     const picks = pool.slice(0, 4);
     const lines = picks.map(p => `• *${p.name}* (${p.area.split(',')[0]}) — ₹${Number(p.rent).toLocaleString('en-IN')}/night`);
     return {
-      reply: `${haanjiOpen} ${dayLabel} ke liye abhi hamare paas ${pool.length} properties available hain:\n${lines.join('\n')}\n\n_(Direct book karne par Airbnb se 15–20% savings milti hai.)_\nKisi property ka **PDF photos** chahiye toh uska naam likh dein, ya **Flats / Villas** & location bataiye 😊`,
+      reply: `${haanjiOpen} ${dayLabel} ke liye abhi hamare paas ${pool.length} properties available hain:\n${lines.join('\n')}\n\n_(Direct booking me koi extra Airbnb platform fee nahi lagti.)_\nKisi property ka **PDF photos** chahiye toh uska naam likh dein, ya **Flats / Villas** & location bataiye 😊`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: 'reel_choose_property', leadStage: 'browsing' }
@@ -1446,7 +1446,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   // 11. Pricing / FAQ / Policy general
   if (wantsRate) {
     return {
-      reply: `${jiOpen}, direct booking par (Airbnb se 15–20% sasta):\n• *1BHK Flat (Near Lulu Mall):* ₹2,650/night\n• *3BHK Luxury Flats (Gomti Nagar / Lulu Side):* ₹5,200/night\n• *4BHK Penthouse / 3BHK Villas:* ₹6,300 – ₹6,900/night\n• *Grand 4BHK–6BHK Villas:* ₹9,200 – ₹13,800/night\n\nBataiye kaunsi category (Flat / Villa) aur area me options bhejoon? 😊`,
+      reply: `${jiOpen}, hamare standard fixed tariff rates yeh hain (zero extra Airbnb fee):\n• *1BHK Flat (Near Lulu Mall):* ₹2,650/night\n• *3BHK Luxury Flats (Gomti Nagar / Lulu Side):* ₹5,200/night\n• *4BHK Penthouse / 3BHK Villas:* ₹6,300 – ₹6,900/night\n• *Grand 4BHK–6BHK Villas:* ₹9,200 – ₹13,800/night\n\nPeak season ke kaaran fixed rates par hi advance se room lock hota hai. Bataiye kaunsi category (Flat / Villa) aur area me options bhejoon? 😊`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: 'reel_ask_category', leadStage: 'browsing' }

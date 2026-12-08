@@ -400,8 +400,8 @@ const GLOBAL_FAQS = [
   },
   {
     topic: 'Direct Booking & Rates',
-    keywords: ['discount', 'save', 'rate', 'price', 'kitna', 'charge', 'rent', 'advance', 'payment', 'direct', 'airbnb', 'book'],
-    answer: 'Direct booking saves 15–20% vs Airbnb! 1BHK starts at ₹2,650/night, Luxury 3BHK Flats ₹5,200/night, Penthouse ₹6,900/night, Villas ₹6,300–₹13,800/night. A 30%–50% UPI advance confirms your booking.'
+    keywords: ['discount', 'less', 'kam', 'save', 'rate', 'price', 'kitna', 'charge', 'rent', 'advance', 'payment', 'direct', 'airbnb', 'book'],
+    answer: 'Peak wedding (lagan) season ke kaaran rooms standard fixed tariff par hi book hote hain (koi discount nahi hai, bas direct booking par extra Airbnb platform fee nahi lagti): 1BHK ₹2,650/night, 3BHK Luxury Flats ₹5,200/night, Penthouse ₹6,900/night, Villas ₹6,300–₹13,800/night. 30%–50% UPI advance se booking lock hoti hai.'
   },
   {
     topic: 'Locations & Distance',
@@ -478,7 +478,7 @@ function getRelevantContext(userQuery = '') {
       `• Type: ${matchedProp.type} | Floor: ${fl} | Max Capacity: ${matchedProp.maxGuests} guests\n` +
       `• Address: ${matchedProp.address}\n` +
       `• Map Link: ${matchedProp.map} (Lat: ${matchedProp.lat}, Lng: ${matchedProp.lng})\n` +
-      `• Direct Rate: ₹${matchedProp.rent}/night (15-20% cheaper than Airbnb)\n` +
+      `• Standard Tariff: ₹${matchedProp.rent}/night (Fixed rate, no extra platform fee)\n` +
       `• Wi-Fi: "${matchedProp.wifi.ssid}" | Password: "${matchedProp.wifi.pass}"\n` +
       `• Caretaker: ${matchedProp.caretaker.name} (${matchedProp.caretaker.phone})\n` +
       `• Highlights: ${matchedProp.features}`
