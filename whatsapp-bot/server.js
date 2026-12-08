@@ -3382,7 +3382,16 @@ async function runNewBookingWatcherTick() {
     const now = Date.now();
 
     for (const [bid, b] of byId.entries()) {
+      const vst = String(b.verification_status || '').trim().toLowerCase();
+      if (b.is_cancelled !== true && b.is_cancelled !== 'true' && (vst === 'pending' || vst === 'phone_verified')) {
+        if (!knownSet.has(bid) && !pendingSet.has(bid)) {
+          pendingSet.add(bid);
+          storeDirty = true;
+        }
+        continue;
+      }
       if (!isValidDispatchBooking(b)) {
+        pendingSet.delete(bid);
         if (!knownSet.has(bid)) { knownSet.add(bid); storeDirty = true; }
         continue;
       }
@@ -3393,15 +3402,6 @@ async function runNewBookingWatcherTick() {
       }
       if (b.synced_from_ical === true && !phoneDigits && /not available|reserved|blocked/i.test(String(b.guest_name || ''))) {
         if (!knownSet.has(bid)) { knownSet.add(bid); storeDirty = true; }
-        continue;
-      }
-
-      const vst = String(b.verification_status || '').toLowerCase();
-      if (vst === 'pending' || vst === 'phone_verified') {
-        if (!knownSet.has(bid) && !pendingSet.has(bid)) {
-          pendingSet.add(bid);
-          storeDirty = true;
-        }
         continue;
       }
 
@@ -3455,7 +3455,8 @@ async function fetchSupabaseJson(relUrl) {
 function isValidDispatchBooking(b) {
   if (!b) return false;
   if (b.is_cancelled === true || b.is_cancelled === 'true') return false;
-  if (b.verification_status === 'rejected') return false;
+  const vst = String(b.verification_status || '').trim().toLowerCase();
+  if (vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') return false;
   if (/^cancel(l)?ed$/i.test((b.payment_status || '').trim())) return false;
   if (b.is_review_booking === true) return false;
   if (b.is_blocked === true || b.is_blocked === 'true') return false;

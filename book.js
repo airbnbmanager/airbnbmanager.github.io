@@ -519,7 +519,10 @@ async function fetchBookedDates() {
       .neq('is_cancelled', true)
       .gte('check_out', from)
       .lte('check_in', to);
-    bookedDates = (data || []).filter(b => b.verification_status !== 'rejected');
+    bookedDates = (data || []).filter(b => {
+      const vs = String(b.verification_status || '').trim().toLowerCase();
+      return vs !== 'rejected' && vs !== 'pending' && vs !== 'phone_verified';
+    });
   } catch(e) { console.warn('fetchBookedDates error:', e); }
   renderCalendar();
   checkAvailability();

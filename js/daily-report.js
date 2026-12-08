@@ -693,6 +693,8 @@ function isDeskCancelledBooking(b) {
 function isDeskActiveBooking(b) {
   if (!b) return false;
   if (isDeskCancelledBooking(b)) return false;
+  const vst = String(b.verification_status || '').trim().toLowerCase();
+  if (vst === 'pending' || vst === 'phone_verified') return false;
   if (b.is_review_booking === true) return false;
   if (isBlockedSlotBooking(b)) return false;
   return true;

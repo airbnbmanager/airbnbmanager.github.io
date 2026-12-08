@@ -1070,9 +1070,10 @@ function renderAirbnbReservationsHtml(bookings, paidMap, canM, today) {
 
   // If on Today tab and no active text search, render the clean 4 operational sections
   if (isTodayTab && !sq) {
-    const departures = bookings.filter(b => b.check_out === today && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
-    const arrivals = bookings.filter(b => b.check_in === today && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
-    const inHouse = bookings.filter(b => b.check_in < today && (b.check_out > today || (!b.check_out && b.checkout_confirmed === false)) && !b.is_cancelled && !(window.isBkBlocked && window.isBkBlocked(b)));
+    const isApprovedActive = b => !b.is_cancelled && String(b.verification_status || '').trim().toLowerCase() !== 'rejected' && !(window.isPendingSbkBooking && window.isPendingSbkBooking(b)) && !(window.isBkBlocked && window.isBkBlocked(b));
+    const departures = bookings.filter(b => b.check_out === today && isApprovedActive(b));
+    const arrivals = bookings.filter(b => b.check_in === today && isApprovedActive(b));
+    const inHouse = bookings.filter(b => b.check_in < today && (b.check_out > today || (!b.check_out && b.checkout_confirmed === false)) && isApprovedActive(b));
     const allList = window._sbkState?.cachedBookings || window._allBookings || [];
     const upcoming = allList.filter(b => b.check_in > today && !b.is_cancelled && b.verification_status !== 'rejected' && !window.isPendingSbkBooking(b) && !(window.isBkBlocked && window.isBkBlocked(b))).sort((a,b) => (a.check_in||'').localeCompare(b.check_in||''));
 
@@ -2688,11 +2689,15 @@ async function renderSmartAddBooking(prefillOpts) {
 
   renderShell(`<div class="loading" style="padding:40px;text-align:center;"><div class="spinner"></div><div style="margin-top:10px;font-weight:600;color:var(--muted);">Loading Instant Booking Wizard...</div></div>`, 'bookings');
 
-  // Load rooms and recent bookings for conflict checking
-  const [{ data: rawRooms }, { data: existingBookings }] = await Promise.all([
+  // Load rooms and recent bookings for conflict checking (exclude unapproved/rejected website requests)
+  const [{ data: rawRooms }, { data: rawExistingBookings }] = await Promise.all([
     sb.from('rooms').select('room_id, unit_no, nickname, property_name, rent_per_night, bookable').order('unit_no'),
-    sb.from('guest_register').select('booking_id, room_id, check_in, check_out, guest_name, is_cancelled').gte('check_out', today).order('check_in', { ascending: true })
+    sb.from('guest_register').select('booking_id, room_id, check_in, check_out, guest_name, is_cancelled, verification_status').gte('check_out', today).order('check_in', { ascending: true })
   ]);
+  const existingBookings = (rawExistingBookings || []).filter(b => {
+    const vst = String(b.verification_status || '').trim().toLowerCase();
+    return vst !== 'rejected' && vst !== 'pending' && vst !== 'phone_verified';
+  });
 
   let rooms = rawRooms || [];
   if (SESSION.role === 'caretaker') {
@@ -3375,7 +3380,10 @@ window.triggerLiveRadarCheck = function() {
     return;
   }
 
-  const existing = window._smartRecentBookings || [];
+  const existing = (window._smartRecentBookings || []).filter(b => {
+    const vst = String(b.verification_status || '').trim().toLowerCase();
+    return vst !== 'rejected' && vst !== 'pending' && vst !== 'phone_verified';
+  });
   const clashes = existing.filter(b => 
     b.room_id === roomId &&
     !b.is_cancelled &&
@@ -3877,13 +3885,15 @@ window.saveSmartBooking = async function() {
     const isReview = (document.getElementById('isReviewBookingVal')?.value === 'yes') || (document.getElementById('isReviewBooking')?.checked || false);
     if (!isReview && window.sb) {
       const { data: exBookings, error: chkErr } = await sb.from('guest_register')
-        .select('booking_id, guest_name, phone, room_id, check_in, check_out, booking_mode, total_amount, is_cancelled, is_review_booking')
+        .select('booking_id, guest_name, phone, room_id, check_in, check_out, booking_mode, total_amount, is_cancelled, is_review_booking, verification_status')
         .eq('room_id', rid)
         .neq('is_cancelled', true);
 
       if (!chkErr && exBookings && exBookings.length > 0) {
         const clashes = exBookings.filter(b => {
           if (b.is_review_booking) return false;
+          const vst = String(b.verification_status || '').trim().toLowerCase();
+          if (vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') return false;
           const bIn = b.check_in;
           const bOut = b.check_out || b.check_in;
           return bIn < co && bOut > ci;

@@ -3132,7 +3132,8 @@ function findOverlappingBookings(bookings) {
   const grouped = {};
   (bookings || []).forEach(b => {
     if (!b.room_id || !b.check_in || !b.check_out) return;
-    if (b.is_review_booking || b.is_cancelled || b.verification_status === 'rejected' || /^cancel(l)?ed$/i.test((b.payment_status || '').trim())) return; // Skip ghost, cancelled & rejected bookings
+    const vst = String(b.verification_status || '').trim().toLowerCase();
+    if (b.is_review_booking || b.is_cancelled || vst === 'rejected' || vst === 'pending' || vst === 'phone_verified' || /^cancel(l)?ed$/i.test((b.payment_status || '').trim())) return; // Skip ghost, cancelled, rejected & pending approvals
     if (!grouped[b.room_id]) grouped[b.room_id] = [];
     grouped[b.room_id].push(b);
   });
@@ -3167,14 +3168,19 @@ async function autoCheckout() {
 
   for (const roomId of roomIds) {
     const cf = flatMap[roomId] || {};
-    const rb = (bookings || []).filter(b =>
-      b.room_id === roomId &&
-      b.is_cancelled !== true &&
-      b.verification_status !== 'rejected' &&
-      !/^cancel(l)?ed$/i.test((b.payment_status || '').trim()) &&
-      !b.is_review_booking &&
-      !String(b.booking_id || '').startsWith('BLK_')
-    );
+    const rb = (bookings || []).filter(b => {
+      const vst = String(b.verification_status || '').trim().toLowerCase();
+      return (
+        b.room_id === roomId &&
+        b.is_cancelled !== true &&
+        vst !== 'rejected' &&
+        vst !== 'pending' &&
+        vst !== 'phone_verified' &&
+        !/^cancel(l)?ed$/i.test((b.payment_status || '').trim()) &&
+        !b.is_review_booking &&
+        !String(b.booking_id || '').startsWith('BLK_')
+      );
+    });
     if (cf.status === 'Blocked-Maintenance' || cf.status === 'Maintenance' || cf.status === 'Blocked') continue;
 
     const activeNow = rb.some(b => isBookingActiveNow(b, now));

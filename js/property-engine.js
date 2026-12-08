@@ -356,6 +356,8 @@
 
           if (!error && Array.isArray(data)) {
             data.forEach(b => {
+              const vs = String(b.verification_status || '').trim().toLowerCase();
+              if (vs === 'rejected' || vs === 'pending' || vs === 'phone_verified') return;
               if (b.check_in && b.check_out) {
                 intervals.push({
                   check_in: b.check_in,
@@ -364,7 +366,7 @@
                 });
               }
             });
-            console.log(`Loaded ${data.length} CRM bookings for ${roomId}`);
+            console.log(`Loaded ${intervals.length} approved CRM bookings for ${roomId}`);
           }
         }
 
@@ -2496,12 +2498,8 @@
         }
       }
 
-      // 3. Update local bookedIntervals so dates immediately turn red/booked on screen
-      this.bookedIntervals.push({
-        check_in: this.checkIn,
-        check_out: this.checkOut
-      });
-      this.renderInteractiveCalendar();
+      // 3. Do NOT auto-block calendar dates while booking is pending Host Approval.
+      // Dates will automatically show as booked once approved in CRM (verification_status = 'verified').
 
       // 4. Pre-fill WhatsApp message for Host Mr. Shahanshah (9450055554)
       const waReceipt = `🏨 *THE UNIQUE HAVEN HOMES*
@@ -2620,9 +2618,9 @@ _Please confirm room allotment and issue official GST Tax Invoice. Thank you!_`;
             <img src="assets/logo.png" alt="Logo" style="width:48px; height:48px; border-radius:10px; object-fit:contain;" />
           </div>
 
-          <div style="text-align:center; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:10px; margin-bottom:16px;">
-            <div style="font-size:18px; font-weight:800; color:#166534;">🎉 Booking Confirmed &amp; GST Pass</div>
-            <div style="font-size:12px; color:#15803d; margin-top:2px;">Booking Ref: <strong>${details.bookingId}</strong> · Status: <span style="font-weight:700;">Confirmed in CRM</span></div>
+          <div style="text-align:center; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px; margin-bottom:16px;">
+            <div style="font-size:18px; font-weight:800; color:#92400e;">🕒 Booking Request Received — Awaiting Approval</div>
+            <div style="font-size:12px; color:#b45309; margin-top:2px;">Booking Ref: <strong>${details.bookingId}</strong> · Status: <span style="font-weight:700;">Pending Host Approval (WhatsApp pass sent after approval)</span></div>
           </div>
 
           <!-- Stay & Guest Details Table -->

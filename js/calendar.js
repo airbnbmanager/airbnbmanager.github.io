@@ -1668,6 +1668,12 @@ async function showBookingPopup(roomId, dateStr, directBookingId) {
     });
   }
 
+  // Strictly exclude unapproved pending website bookings so unapproved requests never block calendar slots
+  bookings = bookings.filter(b => {
+    const vs = String(b.verification_status || '').trim().toLowerCase();
+    return b.is_cancelled !== true && vs !== 'rejected' && vs !== 'pending' && vs !== 'phone_verified';
+  });
+
   if (bookings.length === 0) {
     // If no booking found on this room, allow host to create booking on this slot
     if (typeof calCreateBooking === 'function') {

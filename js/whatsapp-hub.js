@@ -271,7 +271,7 @@
   async function saveCloudAndLocalConfig(c) {
     if (c && typeof c === 'object') {
       c.updated_at = new Date().toISOString();
-      c.config_client_version = 591;
+      c.config_client_version = 592;
     }
     setLocalConfig(c, true);
     // Realtime Cloud Persistence across all devices via Supabase app_settings
@@ -796,6 +796,10 @@
   // A. Trigger New Booking Alert to Booking Group (📒Booking Data)
   window.triggerBookingGroupAlert = async function(b) {
     if (!b) return;
+    const vst = String(b.verification_status || '').trim().toLowerCase();
+    if (b.is_cancelled || vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') {
+      return;
+    }
     const gChk = String(b.guest_name || '');
     const idChk = String(b.booking_id || '');
     if (b.is_blocked || idChk.startsWith('BLK_') || /blocked/i.test(b.booking_mode || '') || /blocked/i.test(gChk) || gChk.includes('🔒')) {
@@ -1096,7 +1100,8 @@
     if (!b) return;
     const bidStr = String(b.booking_id || '');
     const gnameStr = String(b.guest_name || '');
-    if (bidStr.startsWith('BLK_') || b.booking_mode === 'Offline-Blocked' || /blocked/i.test(gnameStr) || gnameStr.includes('🔒') || b.is_cancelled || b.verification_status === 'rejected' || b.is_review_booking || b.show_to_investor === false) {
+    const vst = String(b.verification_status || '').trim().toLowerCase();
+    if (bidStr.startsWith('BLK_') || b.booking_mode === 'Offline-Blocked' || /blocked/i.test(gnameStr) || gnameStr.includes('🔒') || b.is_cancelled || vst === 'rejected' || vst === 'pending' || vst === 'phone_verified' || b.is_review_booking || b.show_to_investor === false) {
       return;
     }
     try {
@@ -1216,6 +1221,11 @@ _The Unique Haven Homes_`;
     console.log('📱 [triggerGuestBookingPass] Invoked with booking payload:', b);
     if (!b || !b.phone) {
       console.warn('⚠️ [triggerGuestBookingPass] Missing booking object or phone:', b);
+      return;
+    }
+    const vst = String(b.verification_status || '').trim().toLowerCase();
+    if (b.is_cancelled || vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') {
+      console.log('⏸️ [triggerGuestBookingPass] Skipped unapproved/cancelled booking:', b.booking_id, vst);
       return;
     }
     const gChk = String(b.guest_name || '');

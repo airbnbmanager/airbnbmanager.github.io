@@ -864,9 +864,11 @@
             window.fetchPendingCount();
           }
 
-          // Fail-safe WhatsApp confirmation pass & group triggers (skip if current tab is already dispatching save triggers)
+          // Fail-safe WhatsApp confirmation pass & group triggers (skip if current tab is already dispatching save triggers, or while booking awaits approval)
           const isSavingLocally = !!(b && b.booking_id && window._localBookingSavingIds && window._localBookingSavingIds.has(b.booking_id));
-          if (!isSavingLocally) {
+          const vstRealtime = String(b?.verification_status || '').trim().toLowerCase();
+          const isUnapprovedOrRejected = vstRealtime === 'pending' || vstRealtime === 'phone_verified' || vstRealtime === 'rejected';
+          if (!isSavingLocally && !isUnapprovedOrRejected) {
             if (!isWeb && b && b.phone && typeof window.triggerGuestBookingPass === 'function') {
               window.triggerGuestBookingPass(b).catch(err => console.warn('Realtime booking pass error:', err));
             }

@@ -87,6 +87,43 @@ window.isPendingBookingApproval = function(b) {
   return vs === 'pending' || vs === 'phone_verified';
 };
 
+// Shared post-approval WhatsApp & flats_status dispatcher (only fires AFTER booking becomes verified)
+window.dispatchWhatsAppAfterBookingApproval = async function(bkIds) {
+  const ids = (Array.isArray(bkIds) ? bkIds : [bkIds]).map(x => String(x || '').trim()).filter(Boolean);
+  if (!ids.length || typeof sb === 'undefined') return;
+  try {
+    const { data: rows, error } = await sb.from('guest_register').select('*').in('booking_id', ids);
+    if (error || !rows || !rows.length) return;
+    const today = typeof todayStr === 'function' ? todayStr() : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    for (const b of rows) {
+      const vst = String(b.verification_status || '').trim().toLowerCase();
+      if (b.is_cancelled || vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') continue;
+      if (!b.is_review_booking && b.room_id && b.check_in && b.check_out && b.check_in <= today && b.check_out > today) {
+        try {
+          await sb.from('flats_status').upsert({
+            room_id: b.room_id,
+            status: 'Booked',
+            active_booking_id: b.booking_id,
+            guest_name: b.guest_name,
+            updated_at: new Date().toISOString()
+          });
+        } catch (fsErr) { console.warn('flats_status post-approve sync error:', fsErr); }
+      }
+      if (b.phone && typeof window.triggerGuestBookingPass === 'function') {
+        await window.triggerGuestBookingPass(b).catch(err => console.warn('Post-approve pass error:', err));
+      }
+      if (typeof window.triggerBookingGroupAlert === 'function') {
+        await window.triggerBookingGroupAlert(b).catch(err => console.warn('Post-approve group alert error:', err));
+      }
+      if (typeof window.triggerInvestorBookingAlert === 'function') {
+        await window.triggerInvestorBookingAlert(b).catch(err => console.warn('Post-approve investor alert error:', err));
+      }
+    }
+  } catch (e) {
+    console.warn('dispatchWhatsAppAfterBookingApproval error:', e);
+  }
+};
+
 // ═══ APPROVE / REJECT BOOKING ═══
 window.approveBooking = async function(bkId) {
   if (!isTrustedUser()) { fsn.error('Denied', 'Only owner/developer can approve'); return; }
@@ -98,6 +135,9 @@ window.approveBooking = async function(bkId) {
   }).eq('booking_id', bkId);
   if (error) { fsn.error('Error', error.message); return; }
   fsn.success('Approved', '✅ Booking approved & added to confirmed bookings!');
+  if (typeof window.dispatchWhatsAppAfterBookingApproval === 'function') {
+    window.dispatchWhatsAppAfterBookingApproval([bkId]);
+  }
   
   // Update cached state & clear stale desk caches so approved booking appears everywhere immediately
   if (window._sbkState && window._sbkState.cachedBookings) {
@@ -409,6 +449,9 @@ window.submitFounderDiscount = async function(bkId, origTotal, andApprove) {
     }
   }
 
+  if (andApprove && typeof window.dispatchWhatsAppAfterBookingApproval === 'function') {
+    window.dispatchWhatsAppAfterBookingApproval([bkId]);
+  }
   if (window.fetchPendingCount) window.fetchPendingCount();
   if (window.renderPendingApprovals) renderPendingApprovals();
   if (window.renderManageBookings && document.getElementById('bkTable')) renderManageBookings();
@@ -4441,12 +4484,14 @@ async function saveBooking() {
     let doubleBookingNote = null;
     if (ci && co) {
       const { data: ex } = await sb.from('guest_register')
-        .select('booking_id,guest_name,check_in,check_out,booking_mode,total_amount,is_cancelled')
+        .select('booking_id,guest_name,check_in,check_out,booking_mode,total_amount,is_cancelled,verification_status')
         .eq('room_id', rid);
       const isReviewBk = document.getElementById('isReviewBooking')?.checked;
-      const allClashes = isReviewBk ? [] : (ex || []).filter(b =>
-        !b.is_cancelled && b.check_in && b.check_out && b.check_in < co && b.check_out > ci
-      );
+      const allClashes = isReviewBk ? [] : (ex || []).filter(b => {
+        const vst = String(b.verification_status || '').trim().toLowerCase();
+        if (vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') return false;
+        return !b.is_cancelled && b.check_in && b.check_out && b.check_in < co && b.check_out > ci;
+      });
 
       // Distinguish real revenue bookings from auto-synced dummy 0-amount blocks
       const dummyBlocksToClean = allClashes.filter(c => 
@@ -4834,14 +4879,18 @@ window.quickExtend = async function(bkId) {
 
   // Check room availability for extension period
   const today = new Date().toISOString().slice(0, 10);
-  const { data: conflicts } = await sb.from('guest_register')
-    .select('booking_id, guest_name, check_in')
+  const { data: rawConflicts } = await sb.from('guest_register')
+    .select('booking_id, guest_name, check_in, verification_status')
     .eq('room_id', b.room_id)
     .neq('booking_id', bkId)
     .neq('is_cancelled', true)
     .gte('check_in', b.check_out)
     .lt('check_in', newCheckoutStr);
 
+  const conflicts = (rawConflicts || []).filter(c => {
+    const vst = String(c.verification_status || '').trim().toLowerCase();
+    return vst !== 'rejected' && vst !== 'pending' && vst !== 'phone_verified';
+  });
   if (conflicts && conflicts.length > 0) {
     fsn.error('Conflict', 'Room booked by ' + conflicts[0].guest_name + ' on ' + conflicts[0].check_in);
     return;
@@ -7772,6 +7821,9 @@ window.bulkApproveBookings = async function() {
 
   if (error) { fsn.error('Error', error.message); return; }
   fsn.success('Approved', `✅ ${selectedIds.length} booking(s) approved`);
+  if (typeof window.dispatchWhatsAppAfterBookingApproval === 'function') {
+    window.dispatchWhatsAppAfterBookingApproval(selectedIds);
+  }
   if (window.fetchPendingCount) window.fetchPendingCount();
   if (window.renderPendingApprovals) renderPendingApprovals();
   if (window.renderManageBookings && document.getElementById('bkTable')) renderManageBookings();

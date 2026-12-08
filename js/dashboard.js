@@ -29,6 +29,11 @@ window.isBkBlocked = function(b) {
          notes.includes('offline-blocked');
 };
 
+function isUnapprovedOrRejectedBk(b) {
+  const vs = String(b?.verification_status || '').trim().toLowerCase();
+  return vs === 'rejected' || vs === 'pending' || vs === 'phone_verified';
+}
+
 // ═══════════════════════════════════════════════════════════
 // ⏰ ATTENTION NEEDED helper (late checkouts + arriving soon)
 // ═══════════════════════════════════════════════════════════
@@ -500,9 +505,9 @@ async function renderDashboard() {
     const filteredTasks = globalProp ? (tasks || []).filter(t => matchesRoom(t, globalProp)) : (tasks || []);
     const filteredMaint = globalProp ? (maint || []).filter(m => matchesRoom(m, globalProp)) : (maint || []);
 
-    // Today's check-ins/outs (strictly exclude blocked dates, cancelled & rejected)
-    const rawCheckins = allBookings.filter(x => x.check_in === today && !window.isBkBlocked(x) && !x.is_cancelled && x.verification_status !== 'rejected');
-    const rawCheckouts = allBookings.filter(x => x.check_out === today && !window.isBkBlocked(x) && !x.is_cancelled && x.verification_status !== 'rejected');
+    // Today's check-ins/outs (strictly exclude blocked dates, cancelled, rejected & pending website approvals)
+    const rawCheckins = allBookings.filter(x => x.check_in === today && !window.isBkBlocked(x) && !x.is_cancelled && !isUnapprovedOrRejectedBk(x));
+    const rawCheckouts = allBookings.filter(x => x.check_out === today && !window.isBkBlocked(x) && !x.is_cancelled && !isUnapprovedOrRejectedBk(x));
 
     // Shifts detection
     const shiftGuests = new Set();
@@ -534,7 +539,7 @@ async function renderDashboard() {
       paidMap[p.booking_id] = (paidMap[p.booking_id] || 0) + (p.amount || 0);
     });
 
-    const todayCheckinBookings = allBookings.filter(b => b.check_in === today && !window.isBkBlocked(b) && !b.is_cancelled);
+    const todayCheckinBookings = allBookings.filter(b => b.check_in === today && !window.isBkBlocked(b) && !b.is_cancelled && !isUnapprovedOrRejectedBk(b));
     const todayRevenue = todayCheckinBookings.reduce((s, b) => s + (b.total_amount || 0), 0);
     const todayCollected = todayCheckinBookings.reduce((s, b) => s + (paidMap[b.booking_id] || 0), 0);
     const todayPending = todayRevenue - todayCollected;
@@ -545,7 +550,7 @@ async function renderDashboard() {
 
     const monthCheckinBookings = allBookings.filter(b => {
       const ci = b.check_in || '';
-      return ci >= monthStart && ci <= monthEnd && !b.is_cancelled && !window.isBkBlocked(b);
+      return ci >= monthStart && ci <= monthEnd && !b.is_cancelled && !window.isBkBlocked(b) && !isUnapprovedOrRejectedBk(b);
     });
     const monthRevenue = monthCheckinBookings.reduce((s, b) => s + (b.total_amount || 0), 0);
     const monthCollected = monthCheckinBookings.reduce((s, b) => s + (paidMap[b.booking_id] || 0), 0);
@@ -567,7 +572,7 @@ async function renderDashboard() {
     // Previous Period Dynamic Comparison Calculation
     const prevPeriodCheckinBookings = allBookings.filter(b => {
       const ci = b.check_in || '';
-      return ci >= prevPeriodStart && ci <= prevPeriodEnd && !b.is_cancelled;
+      return ci >= prevPeriodStart && ci <= prevPeriodEnd && !b.is_cancelled && !window.isBkBlocked(b) && !isUnapprovedOrRejectedBk(b);
     });
     const prevRevenue = prevPeriodCheckinBookings.reduce((s, b) => s + (b.total_amount || 0), 0);
     const prevBookedNights = prevPeriodCheckinBookings.reduce((s, b) => s + Math.max(1, Math.round((new Date(b.check_out || b.check_in) - new Date(b.check_in)) / 86400000)), 0);
@@ -767,11 +772,11 @@ async function renderDashboard() {
     const monthBookings = monthCheckinBookings.length;
 
     const upcoming7 = allBookings
-      .filter(b => b.check_in > today && b.check_in <= day7 && !window.isBkBlocked(b) && !b.is_cancelled && b.verification_status !== 'rejected')
+      .filter(b => b.check_in > today && b.check_in <= day7 && !window.isBkBlocked(b) && !b.is_cancelled && !isUnapprovedOrRejectedBk(b))
       .sort((a, b) => (a.check_in || '').localeCompare(b.check_in || ''));
 
     // Active stays (in-house currently)
-    const activeNow = allBookings.filter(b => b.check_in <= today && (b.check_out > today || !b.check_out) && !window.isBkBlocked(b) && !b.is_cancelled && b.verification_status !== 'rejected');
+    const activeNow = allBookings.filter(b => b.check_in <= today && (b.check_out > today || !b.check_out) && !window.isBkBlocked(b) && !b.is_cancelled && !isUnapprovedOrRejectedBk(b));
 
     // Attendance today
     const presentToday = (attendance || []).filter(a => a.status === 'Present').length;
@@ -818,12 +823,12 @@ async function renderDashboard() {
     const fName = fl => `${propLabel(fl.rooms) || fl.room_id || '-'}`;
 
     const upcomingReservations = allBookings
-      .filter(b => b.check_in > today && !window.isBkBlocked(b) && !b.is_cancelled && b.verification_status !== 'rejected')
+      .filter(b => b.check_in > today && !window.isBkBlocked(b) && !b.is_cancelled && !isUnapprovedOrRejectedBk(b))
       .sort((a, b) => (a.check_in || '').localeCompare(b.check_in || ''));
 
     const past14Days = dateAdd(today, -14);
     const checkoutFollowups = allBookings
-      .filter(b => b.check_out && b.check_out >= past14Days && b.check_out < today && !window.isBkBlocked(b) && !b.is_cancelled && b.verification_status !== 'rejected')
+      .filter(b => b.check_out && b.check_out >= past14Days && b.check_out < today && !window.isBkBlocked(b) && !b.is_cancelled && !isUnapprovedOrRejectedBk(b))
       .slice(0, 5);
 
     const totalTodayReservations = realCheckouts.length + realCheckins.length + activeNow.length;
@@ -2087,7 +2092,7 @@ window.renderExecutiveDashboard = async function () {
 
     const monthCheckinBookings = allBookings.filter(b => {
       const ci = b.check_in || '';
-      return ci >= periodStart && ci <= periodEnd && !b.is_cancelled;
+      return ci >= periodStart && ci <= periodEnd && !b.is_cancelled && !window.isBkBlocked(b) && !isUnapprovedOrRejectedBk(b);
     });
     const monthRevenue = monthCheckinBookings.reduce((s, b) => s + (b.total_amount || 0), 0);
     const monthCollected = monthCheckinBookings.reduce((s, b) => s + (paidMap[b.booking_id] || 0), 0);
@@ -2109,7 +2114,7 @@ window.renderExecutiveDashboard = async function () {
     // Previous Period Comparison
     const prevPeriodCheckinBookings = allBookings.filter(b => {
       const ci = b.check_in || '';
-      return ci >= prevPeriodStart && ci <= prevPeriodEnd && !b.is_cancelled;
+      return ci >= prevPeriodStart && ci <= prevPeriodEnd && !b.is_cancelled && !window.isBkBlocked(b) && !isUnapprovedOrRejectedBk(b);
     });
     const prevRevenue = prevPeriodCheckinBookings.reduce((s, b) => s + (b.total_amount || 0), 0);
     const prevBookedNights = prevPeriodCheckinBookings.reduce((s, b) => s + Math.max(1, Math.round((new Date(b.check_out || b.check_in) - new Date(b.check_in)) / 86400000)), 0);
@@ -2892,11 +2897,11 @@ async function renderCheckinManagerView() {
   const allBookings = g.data || [];
   const allFlats = f.data || [];
 
-  const checkins = allBookings.filter(x => x.check_in === today && !window.isBkBlocked(x) && !x.is_cancelled);
-  const checkouts = allBookings.filter(x => x.check_out === today && !window.isBkBlocked(x) && !x.is_cancelled);
-  const upcoming = allBookings.filter(b => b.check_in > today && b.check_in <= day7 && !window.isBkBlocked(b) && !b.is_cancelled)
+  const checkins = allBookings.filter(x => x.check_in === today && !window.isBkBlocked(x) && !x.is_cancelled && !isUnapprovedOrRejectedBk(x));
+  const checkouts = allBookings.filter(x => x.check_out === today && !window.isBkBlocked(x) && !x.is_cancelled && !isUnapprovedOrRejectedBk(x));
+  const upcoming = allBookings.filter(b => b.check_in > today && b.check_in <= day7 && !window.isBkBlocked(b) && !b.is_cancelled && !isUnapprovedOrRejectedBk(b))
     .sort((a, b) => (a.check_in || '').localeCompare(b.check_in || ''));
-  const activeNow = allBookings.filter(b => b.check_in <= today && b.check_out > today && !window.isBkBlocked(b) && !b.is_cancelled);
+  const activeNow = allBookings.filter(b => b.check_in <= today && b.check_out > today && !window.isBkBlocked(b) && !b.is_cancelled && !isUnapprovedOrRejectedBk(b));
   const bookedNow = allFlats.filter(x => x.status === 'Booked');
   const dirty = allFlats.filter(x => x.cleaning_status === 'Dirty');
 
@@ -3019,11 +3024,11 @@ async function renderCheckinManagerViewNew() {
   const allBookings = g.data || [];
   const allFlats = f.data || [];
 
-  const checkins = allBookings.filter(x => x.check_in === today && !window.isBkBlocked(x) && !x.is_cancelled);
-  const checkouts = allBookings.filter(x => x.check_out === today && !window.isBkBlocked(x) && !x.is_cancelled);
-  const upcoming = allBookings.filter(b => b.check_in > today && b.check_in <= day7 && !window.isBkBlocked(b) && !b.is_cancelled)
+  const checkins = allBookings.filter(x => x.check_in === today && !window.isBkBlocked(x) && !x.is_cancelled && !isUnapprovedOrRejectedBk(x));
+  const checkouts = allBookings.filter(x => x.check_out === today && !window.isBkBlocked(x) && !x.is_cancelled && !isUnapprovedOrRejectedBk(x));
+  const upcoming = allBookings.filter(b => b.check_in > today && b.check_in <= day7 && !window.isBkBlocked(b) && !b.is_cancelled && !isUnapprovedOrRejectedBk(b))
     .sort((a, b) => (a.check_in || '').localeCompare(b.check_in || ''));
-  const activeNow = allBookings.filter(b => b.check_in <= today && b.check_out > today && !window.isBkBlocked(b) && !b.is_cancelled);
+  const activeNow = allBookings.filter(b => b.check_in <= today && b.check_out > today && !window.isBkBlocked(b) && !b.is_cancelled && !isUnapprovedOrRejectedBk(b));
   const bookedNow = allFlats.filter(x => x.status === 'Booked');
   const dirty = allFlats.filter(x => x.cleaning_status === 'Dirty');
 

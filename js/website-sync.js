@@ -266,10 +266,10 @@ async function loadLiveAvailability() {
     const today = new Date();
     const todayStr = today.toISOString().split('T')[0]; // YYYY-MM-DD
 
-    // Fetch active bookings that cover today from guest_register
+    // Fetch active approved bookings that cover today from guest_register
     const { data: bookings, error } = await sbClient
       .from('guest_register')
-      .select('room_id, guest_name, check_in, check_out, is_cancelled')
+      .select('room_id, guest_name, check_in, check_out, is_cancelled, verification_status')
       .lte('check_in', todayStr)
       .gt('check_out', todayStr)
       .eq('is_cancelled', false);
@@ -279,8 +279,15 @@ async function loadLiveAvailability() {
       return;
     }
 
-    // Build a set of booked room IDs for today
-    const bookedRoomIds = new Set((bookings || []).map(b => b.room_id));
+    // Build a set of booked room IDs for today (ignore rejected or unapproved pending website requests)
+    const bookedRoomIds = new Set(
+      (bookings || [])
+        .filter(b => {
+          const vs = String(b.verification_status || '').trim().toLowerCase();
+          return vs !== 'rejected' && vs !== 'pending' && vs !== 'phone_verified';
+        })
+        .map(b => b.room_id)
+    );
 
     // Update each property card
     const allCards = document.querySelectorAll('.dir-card[data-room-id]');

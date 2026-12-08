@@ -145,11 +145,14 @@
         if (sbClient) {
           document.body.innerHTML = '<div style="font-family:monospace;padding:20px;">Generating live iCal feed for ' + exportRoom + '...</div>';
           sbClient.from('guest_register')
-            .select('booking_id, check_in, check_out, guest_name, booking_mode, is_cancelled')
+            .select('booking_id, check_in, check_out, guest_name, booking_mode, is_cancelled, verification_status')
             .eq('room_id', exportRoom)
             .neq('is_cancelled', true)
             .then(function(res) {
-              const bks = res.data || [];
+              const bks = (res.data || []).filter(function(b) {
+                const vs = String(b.verification_status || '').trim().toLowerCase();
+                return vs !== 'rejected' && vs !== 'pending' && vs !== 'phone_verified';
+              });
               let ics = [
                 'BEGIN:VCALENDAR',
                 'VERSION:2.0',
@@ -232,15 +235,18 @@
         const toDate   = new Date(calCurrentDate.getFullYear(), calCurrentDate.getMonth() + 2, 0).toISOString().slice(0,10);
 
         const { data, error } = await sb.from('guest_register')
-          .select('booking_id, room_id, guest_name, check_in, check_out, booking_mode, is_cancelled')
+          .select('booking_id, room_id, guest_name, check_in, check_out, booking_mode, is_cancelled, verification_status')
           .gte('check_out', fromDate)
           .lte('check_in', toDate)
           .neq('is_cancelled', true)
           .order('check_in', { ascending: true });
 
         if (error) throw error;
-        // Normalize field names so rendering code works
-        calBookings = (data || []).map(function(b) {
+        // Normalize field names so rendering code works (exclude unapproved pending/rejected bookings)
+        calBookings = (data || []).filter(function(b) {
+          const vs = String(b.verification_status || '').trim().toLowerCase();
+          return vs !== 'rejected' && vs !== 'pending' && vs !== 'phone_verified';
+        }).map(function(b) {
           return {
             id: b.booking_id,
             room_id: b.room_id,
