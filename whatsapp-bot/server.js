@@ -3791,7 +3791,7 @@ async function runDaily6PmVehicleDispatch({ force = false, triggerSource = 'auto
 }
 
 let _isRunning7PmGuestContacts = false;
-async function runDaily7PmGuestDetailsDispatch({ force = false, triggerSource = 'auto_7pm_ist' } = {}) {
+async function runDaily7PmGuestDetailsDispatch({ force = false, triggerSource = 'auto_2pm_ist' } = {}) {
   if (_isRunning7PmGuestContacts) return { ok: false, reason: 'already_running' };
   if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
   const cfg = loadPersistentConfig() || {};
@@ -3827,7 +3827,7 @@ async function runDaily7PmGuestDetailsDispatch({ force = false, triggerSource = 
           guestName: item.guest_name,
           propertyName: item.property,
           status: 'sent',
-          gateway: '7:00 PM Guest Contacts (+91 9194109911)'
+          gateway: '2:00 PM Guest Contacts (+91 9194109911)'
         });
         sentCount++;
         await new Promise(r => setTimeout(r, 1200));
@@ -4284,9 +4284,9 @@ async function runDailySchedulerTick() {
     await runDaily6PmVehicleDispatch({ force: false, triggerSource: 'auto_6pm_ist' });
   }
 
-  // 4) 7:00 PM Daily Caretaker + Owners Contacts to All Active Guests (19:00-19:59 IST)
-  if (cfg.send_daily_7pm_guest_details !== false && ist.hour === 19) {
-    await runDaily7PmGuestDetailsDispatch({ force: false, triggerSource: 'auto_7pm_ist' });
+  // 4) 2:00 PM Daily Caretaker + Owners Contacts to All Active Guests (14:00-14:59 IST)
+  if (cfg.send_daily_7pm_guest_details !== false && ist.hour === 14) {
+    await runDaily7PmGuestDetailsDispatch({ force: false, triggerSource: 'auto_2pm_ist' });
   }
 
   // 5) 11:00 PM Daily Investor Report Reminder & Dispatch (STRICTLY 11:00 PM IST — NEVER 7:00 PM)
@@ -4733,7 +4733,7 @@ app.post('/api/send-approved-7pm-guest-details', async (req, res) => {
         guestName: item.guest_name,
         propertyName: item.property,
         status: 'sent',
-        gateway: 'Approved 7 PM Contacts Msg (+91 9194109911)'
+        gateway: 'Approved 2 PM Contacts Msg (+91 9194109911)'
       });
       sentCount++;
       results.push({ ok: true, guest: item.guest_name, phone: item.phone });

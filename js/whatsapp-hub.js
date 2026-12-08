@@ -32,7 +32,7 @@
     require_investor_preview: true, // 👁️ Preview-First Safety Lock (never auto-blasts investors without review)
     send_daily_1pm_checkin: false, // 🕐 1:00 PM Guest Check-in Pass (OFF until explicitly enabled)
     send_daily_6pm_vehicle: true, // 🚗 6:00 PM Daily Vehicle & Registration Collection (Guests)
-    send_daily_7pm_guest_details: true, // 🛡️ 7:00 PM Daily Caretaker & Owners Contacts (All Active Guests)
+    send_daily_7pm_guest_details: true, // 🛡️ 2:00 PM Daily Caretaker & Owners Contacts (All Active Guests)
     cluster_caretakers: {
       shuaib: '8957725081',
       arman: '8467080284',
@@ -271,7 +271,7 @@
   async function saveCloudAndLocalConfig(c) {
     if (c && typeof c === 'object') {
       c.updated_at = new Date().toISOString();
-      c.config_client_version = 589;
+      c.config_client_version = 590;
     }
     setLocalConfig(c, true);
     // Realtime Cloud Persistence across all devices via Supabase app_settings
@@ -2647,7 +2647,7 @@ _The Unique Haven Homes_`;
       cfgSendInvestorBooking: 'Investor Booking Alert',
       cfgDaily1PmCheckin: '1:00 PM Guest Check-in',
       cfgDaily6PmVehicle: '6:00 PM Vehicle & Parking Request',
-      cfgDaily7PmGuestDetails: '7:00 PM Caretaker & Owner Details',
+      cfgDaily7PmGuestDetails: '2:00 PM Caretaker & Owner Details',
       cfgLaptopReminder1230: '11:00 PM Investor Reminder',
       cfgSendInvestor: 'Investor Monthly Reports',
       cfgSendCheckout: 'Checkout Review Message'
@@ -2860,8 +2860,8 @@ _The Unique Haven Homes_`;
           ${renderSwitchCard({
             id: 'cfgDaily7PmGuestDetails',
             checked: c.send_daily_7pm_guest_details !== false,
-            title: '🛡️ 7:00 PM Caretaker & Owner Contacts (Daily)',
-            subtitle: 'Har roz 7:00 PM par sabhi active guests ko unke cluster (Vikalp/Vishesh/Madhavkunj/Whitehouse) ke Caretaker & Owners numbers bhejta hai.'
+            title: '🛡️ 2:00 PM Caretaker & Owner Contacts (Daily)',
+            subtitle: 'Har roz dopahar 2:00 PM par sabhi active guests ko unke cluster (Vikalp/Vishesh/Madhavkunj/Whitehouse) ke Caretaker & Owners numbers bhejta hai.'
           })}
           ${renderSwitchCard({
             id: 'cfgLaptopReminder1230',
@@ -2936,7 +2936,7 @@ _The Unique Haven Homes_`;
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:9px;">
                   <div style="min-width:0;">
                     <div style="font-size:12px;font-weight:700;color:#0F172A;">🛡️ Caretaker &amp; Owners</div>
-                    <div style="font-size:10.5px;color:#64748B;">Daily 7:00 PM IST</div>
+                    <div style="font-size:10.5px;color:#64748B;">Daily 2:00 PM IST</div>
                   </div>
                   <button type="button" id="btnRun7PmContacts" onclick="window.triggerManual7PmGuestDetails()" style="flex-shrink:0;min-height:34px;background:#6D28D9;color:#FFFFFF;border:none;padding:6px 12px;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;">
                     Preview
@@ -3336,12 +3336,12 @@ _The Unique Haven Homes_`;
               </button>
             </div>
 
-            <!-- Card 4: 7 PM Caretaker & Owners -->
+            <!-- Card 4: 2 PM Caretaker & Owners -->
             <div style="background:#fff;border:1.5px solid #DDD6FE;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(124,58,237,0.06);display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
               <div>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                  <span style="font-size:14px;font-weight:900;color:#4C1D95;">🛡️ 7 PM Caretaker &amp; Owners</span>
-                  <span style="font-size:10px;background:#F5F3FF;color:#6D28D9;padding:2px 8px;border-radius:999px;font-weight:800;">Auto 7:00 PM</span>
+                  <span style="font-size:14px;font-weight:900;color:#4C1D95;">🛡️ 2 PM Caretaker &amp; Owners</span>
+                  <span style="font-size:10px;background:#F5F3FF;color:#6D28D9;padding:2px 8px;border-radius:999px;font-weight:800;">Auto 2:00 PM</span>
                 </div>
                 <div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.45;">
                   Har guest ko unke cluster (Vikalp/Vishesh/Madhavkunj/Whitehouse) ke Caretaker + Firoz &amp; Shahanshah ke numbers bhejein.
@@ -3826,7 +3826,7 @@ _The Unique Haven Homes_`;
     const isVeh = mode === 'vehicle';
     const previewEp = isVeh ? '/api/preview-6pm-vehicle' : '/api/preview-7pm-guest-details';
     const sendEp = isVeh ? '/api/send-approved-6pm-vehicle' : '/api/send-approved-7pm-guest-details';
-    const title = isVeh ? '🚗 6:00 PM Guest Vehicle Collection — Preview' : '🛡️ 7:00 PM Guest Caretaker & Owner Contacts — Preview';
+    const title = isVeh ? '🚗 6:00 PM Guest Vehicle Collection — Preview' : '🛡️ 2:00 PM Guest Caretaker & Owner Contacts — Preview';
     const sub = isVeh
       ? 'Review & edit message per guest before sending (Car Model + Registration collection)'
       : 'Har guest ko unke cluster ke Caretaker aur Owners (Firoz & Shahanshah) details message preview';
@@ -4157,6 +4157,8 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
         'guest_confirmation': '🎉 Guest Booking Pass',
         'guest_welcome': '🎉 Guest Booking Pass',
         'daily_1pm_guest_checkin': '🕐 1 PM Check-in (Caretaker + Maps)',
+        'daily_6pm_vehicle': '🚗 6:00 PM Car Registration',
+        'daily_7pm_guest_details': '🛡️ 2:00 PM Caretaker & Owners',
         'new_booking_group': '🛎️ Booking Alert (Group)',
         'booking_group_alert': '🛎️ Booking Alert (Group)',
         'new_booking_investor': '💼 Investor Booking Alert',
@@ -4233,6 +4235,8 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
         'guest_confirmation': '🎉 Guest Booking Pass',
         'guest_welcome': '🎉 Guest Booking Pass',
         'daily_1pm_guest_checkin': '🕐 1 PM Check-in (Caretaker + Maps)',
+        'daily_6pm_vehicle': '🚗 6:00 PM Car Registration',
+        'daily_7pm_guest_details': '🛡️ 2:00 PM Caretaker & Owners',
         'new_booking_group': '🛎️ Booking Alert (Group)',
         'booking_group_alert': '🛎️ Booking Alert (Group)',
         'new_booking_investor': '💼 Investor Booking Alert',
