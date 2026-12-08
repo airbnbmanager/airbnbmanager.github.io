@@ -20,8 +20,35 @@ const LOG_FILE = path.join(AUTH_DIR, 'startup_check.log');
 
 const PI_URL = 'https://wa.uniquehavenhomesstay.com';
 const LOCAL_URL = 'http://localhost:3000';
+const SUPABASE_URL = 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
 const COOLDOWN_MS = 10 * 60 * 1000; // 10 min cooldown between unlock wakes in same boot
 const FORCE = process.argv.includes('--force');
+
+async function getRemoteGatewayCandidates(cfg) {
+  const candidates = [];
+  const addUrl = (raw) => {
+    const u = String(raw || '').trim().replace(/\/+$/, '');
+    if (!u || u.includes('localhost') || u.includes('127.0.0.1') || u.includes('onrender.com')) return;
+    if (!candidates.includes(u)) candidates.push(u);
+  };
+  if (cfg && cfg.gateway_mode !== 'local') {
+    addUrl(cfg.gateway_url);
+  }
+  try {
+    const supaRes = await fetchJsonTimeout(
+      `${SUPABASE_URL}/rest/v1/app_settings?key=eq.whatsapp_hub_config&select=value`,
+      { headers: { apikey: SUPABASE_KEY } },
+      4500
+    );
+    if (supaRes.ok && Array.isArray(supaRes.data) && supaRes.data[0]?.value) {
+      const parsed = JSON.parse(supaRes.data[0].value);
+      if (parsed && parsed.gateway_mode !== 'local') addUrl(parsed.gateway_url);
+    }
+  } catch (e) {}
+  addUrl(PI_URL);
+  return candidates;
+}
 
 function appendLog(msg) {
   try {
@@ -151,18 +178,24 @@ async function main() {
     let noteLine = '';
     let waStatus = null;
 
-    // 1. Check Primary Raspberry Pi first
-    try {
-      const piRes = await fetchJsonTimeout(PI_URL + '/status', {}, 6500);
-      if (piRes.ok && piRes.data && piRes.data.connected) {
-        activeUrl = PI_URL;
-        gatewayLabel = '🍓 Raspberry Pi 400 (Default · 24×7)';
-        waStatus = piRes.data;
-        noteLine = 'Primary Pi online hai (Windows backup band rakha gaya hai).';
-      }
-    } catch (e) {}
+    // 1. Check Primary 24x7 Cloud VPS / Raspberry Pi first (from local config, Supabase, then default domain)
+    const remoteCandidates = await getRemoteGatewayCandidates(cfg);
+    for (const remoteUrl of remoteCandidates) {
+      try {
+        const remoteRes = await fetchJsonTimeout(remoteUrl + '/status', {}, 6500);
+        if (remoteRes.ok && remoteRes.data && remoteRes.data.connected) {
+          activeUrl = remoteUrl;
+          gatewayLabel = remoteUrl.includes('sslip.io')
+            ? '☁️ Cloud VPS 24×7 (Primary)'
+            : '☁️ 24×7 Cloud / Pi Gateway (Primary)';
+          waStatus = remoteRes.data;
+          noteLine = '24×7 Cloud Server online hai (Windows/Mac backup band rakha gaya hai).';
+          break;
+        }
+      } catch (e) {}
+    }
 
-    // 2. Fallback to Local Windows / Mac Gateway if Pi is offline
+    // 2. Fallback to Local Windows / Mac Gateway if remote 24x7 gateway is offline
     if (!activeUrl) {
       let localUp = false;
       try {
@@ -197,7 +230,7 @@ async function main() {
       if (activeUrl) {
         const osLabel = os.platform() === 'darwin' ? '💻 Mac Local Server (Backup)' : '💻 Windows Local Server (Backup)';
         gatewayLabel = osLabel;
-        noteLine = 'Raspberry Pi offline hai, isliye Local Gateway auto-start / active hai.';
+        noteLine = 'Cloud VPS / Pi offline hai, isliye Local Gateway auto-start / active hai.';
       }
     }
 

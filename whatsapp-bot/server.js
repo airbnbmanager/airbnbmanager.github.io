@@ -50,7 +50,9 @@ const GATEWAY_HOST_LABEL =
     ? 'Mac Local (+91 9194109911)'
     : os.platform() === 'win32'
       ? 'Windows Local (+91 9194109911)'
-      : 'Raspberry Pi (+91 9194109911)';
+      : (os.arch() === 'x64' || os.arch() === 'amd64')
+        ? 'Cloud VPS (+91 9194109911)'
+        : 'Raspberry Pi (+91 9194109911)';
 const AUTH_FOLDER = path.join(__dirname, 'auth_session');
 const CHATS_FILE = path.join(AUTH_FOLDER, 'chats_store.json');
 const AUDIT_FILE = path.join(AUTH_FOLDER, 'audit_logs.json');

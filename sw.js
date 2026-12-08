@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tuhh-live-v587';
+const CACHE_NAME = 'tuhh-live-v588';
 const RUNTIME_CACHE = 'tuhh-runtime-v583';
 
 const CORE_ASSETS = [

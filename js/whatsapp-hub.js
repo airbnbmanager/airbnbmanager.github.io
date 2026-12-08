@@ -176,7 +176,7 @@
 
   function formatGatewayBadgeText(url) {
     if (!url) return 'Gateway';
-    if (url.includes('wa.uniquehavenhomesstay.com')) return '🍓 Raspberry Pi';
+    if (url.includes('sslip.io') || url.includes('wa.uniquehavenhomesstay.com')) return '☁️ 24×7 Cloud VPS';
     if (url.includes('localhost') || url.includes('127.0.0.1')) return '💻 Mac / Windows Local';
     return '🌐 Custom Gateway';
   }
@@ -230,10 +230,10 @@
     await saveCloudAndLocalConfig(HUB.config);
     if (!opts.silent && window.fsn?.success) {
       fsn.success(
-        isLocal ? 'Switched to Mac / Windows Local' : 'Switched to Raspberry Pi',
+        isLocal ? 'Switched to Mac / Windows Local' : 'Switched to 24×7 Cloud / Pi Server',
         isLocal
-          ? 'Using Mac / Windows local server (http://localhost:3000) with Pi fallback.'
-          : 'Default Raspberry Pi (https://wa.uniquehavenhomesstay.com) active with Mac/Windows local fallback.'
+          ? 'Using Mac / Windows local server (http://localhost:3000) with Cloud fallback.'
+          : 'Default 24×7 Cloud / Pi Server (https://wa.uniquehavenhomesstay.com) active with Mac/Windows fallback.'
       );
     }
     if (document.getElementById('waControlPanelModal')) {
@@ -269,7 +269,7 @@
   async function saveCloudAndLocalConfig(c) {
     if (c && typeof c === 'object') {
       c.updated_at = new Date().toISOString();
-      c.config_client_version = 587;
+      c.config_client_version = 588;
     }
     setLocalConfig(c, true);
     // Realtime Cloud Persistence across all devices via Supabase app_settings
@@ -307,7 +307,13 @@
           .limit(1);
         if (!error && data && data[0] && data[0].value) {
           const parsed = JSON.parse(data[0].value);
-          if (parsed && typeof parsed === 'object') cloudCfg = parsed;
+          if (parsed && typeof parsed === 'object') {
+            cloudCfg = parsed;
+            if (cloudCfg.gateway_url && !cloudCfg.gateway_url.includes('onrender.com') && !cloudCfg.gateway_url.includes('localhost') && !cloudCfg.gateway_url.includes('127.0.0.1')) {
+              HUB.config.gateway_url = cloudCfg.gateway_url;
+              HUB.config.gateway_mode = cloudCfg.gateway_mode || (cloudCfg.gateway_url.includes('wa.uniquehavenhomesstay.com') ? 'raspberry' : 'custom');
+            }
+          }
         }
       }
     } catch (e) { console.warn('Supabase config load fallback:', e); }
@@ -1766,13 +1772,13 @@ _The Unique Haven Homes_`;
 
           <div style="margin-top:12px;background:#FFF;border:1px solid #FECDD3;padding:14px;border-radius:10px;text-align:left;color:#7F1D1D;font-size:12.5px;line-height:1.5;">
             <div style="font-weight:800;color:#991B1B;font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:6px;">
-              🔄 Switch Gateway (Raspberry Pi Default / Mac &amp; Windows Backup)
+              🔄 Switch Gateway (24×7 Cloud VPS / Pi Default · Mac &amp; Windows Backup)
             </div>
-            By default Raspberry Pi 400 (<code>wa.uniquehavenhomesstay.com</code>) use hota hai; emergency me Mac ya Windows par Local Bot chala kar neeche switch kar sakte hain:
+            By default 24×7 Cloud VPS / Pi server use hota hai; emergency me Mac ya Windows par Local Bot chala kar neeche switch kar sakte hain:
             
             <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
               <button onclick="window.switchGatewayPreset('raspberry')" style="flex:1;background:#0F766E;color:#fff;border:none;padding:10px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">
-                🍓 Raspberry Pi 400 (Default)
+                ☁️ 24×7 Cloud / Pi (Default)
               </button>
               <button onclick="window.switchGatewayPreset('local')" style="flex:1;background:#0F172A;color:#fff;border:none;padding:10px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">
                 💻 Mac / Windows Local (localhost:3000)
@@ -3113,11 +3119,11 @@ _The Unique Haven Homes_`;
           </button>
         </div>
 
-        <h4 style="margin:0 0 10px 0;color:#0F172A;">📡 WhatsApp Gateway Server (Raspberry Pi Default + Mac / Windows Backup)</h4>
+        <h4 style="margin:0 0 10px 0;color:#0F172A;">📡 WhatsApp Gateway Server (24×7 Cloud VPS Default + Mac / Windows Backup)</h4>
         <div class="form-group" style="margin-bottom:12px;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
             <button type="button" onclick="window.switchGatewayPreset('raspberry')" style="flex:1 1 200px;padding:9px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;border:1.5px solid ${(c.gateway_mode || 'raspberry') !== 'local' ? '#0F766E' : '#CBD5E1'};background:${(c.gateway_mode || 'raspberry') !== 'local' ? '#CCFBF1' : '#F8FAFC'};color:${(c.gateway_mode || 'raspberry') !== 'local' ? '#115E59' : '#334155'};">
-              🍓 Raspberry Pi 400 (Default · 24×7)
+              ☁️ 24×7 Cloud VPS / Pi (Default)
             </button>
             <button type="button" onclick="window.switchGatewayPreset('local')" style="flex:1 1 200px;padding:9px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;border:1.5px solid ${c.gateway_mode === 'local' ? '#1D4ED8' : '#CBD5E1'};background:${c.gateway_mode === 'local' ? '#DBEAFE' : '#F8FAFC'};color:${c.gateway_mode === 'local' ? '#1E3A8A' : '#334155'};">
               💻 Mac / Windows Local Server (Backup)
@@ -3126,7 +3132,7 @@ _The Unique Haven Homes_`;
           <label style="font-weight:700;font-size:12.5px;display:block;margin-bottom:4px;">Gateway Server URL (Active Primary + Auto-Failover Enabled)</label>
           <input type="text" id="cfgGatewayUrl" value="${c.gateway_url || DEFAULT_GATEWAY_URL}" style="width:100%;box-sizing:border-box;font-family:monospace;margin-bottom:6px;" />
           <div style="font-size:11px;color:#64748B;margin-bottom:8px;">
-            By default <b>Raspberry Pi</b> (<code>wa.uniquehavenhomesstay.com</code>) primary rehta hai; agar Pi offline ho to automatic fallback <b>Mac / Windows Local</b> (<code>localhost:3000</code>) par switch ho jata hai.
+            By default <b>24×7 Cloud VPS</b> primary rehta hai (laptop ON/OFF ki zaroorat nahi); agar Cloud server offline ho to automatic fallback <b>Mac / Windows Local</b> (<code>localhost:3000</code>) par switch ho jata hai.
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button id="testGatewayBtn" onclick="testWhatsAppGateway()" style="padding:9px 14px;background:#0F172A;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;white-space:nowrap;flex:1 1 auto;">
@@ -3343,8 +3349,8 @@ _The Unique Haven Homes_`;
             <button type="button" onclick="window.syncCaretakerPhonesFromTable?.(true)" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:8px;padding:7px 11px;font-size:11.5px;font-weight:700;cursor:pointer;">
               🔄 Sync CRM Phones
             </button>
-            <button type="button" onclick="window.switchGatewayPreset('raspberry')" style="background:${(HUB.config?.gateway_mode || 'raspberry') !== 'local' ? '#CCFBF1' : '#F8FAFC'};color:#115E59;border:1px solid ${(HUB.config?.gateway_mode || 'raspberry') !== 'local' ? '#14B8A6' : '#CBD5E1'};border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;" title="Default 24x7 Raspberry Pi Server">
-              🍓 Pi Default
+            <button type="button" onclick="window.switchGatewayPreset('raspberry')" style="background:${(HUB.config?.gateway_mode || 'raspberry') !== 'local' ? '#CCFBF1' : '#F8FAFC'};color:#115E59;border:1px solid ${(HUB.config?.gateway_mode || 'raspberry') !== 'local' ? '#14B8A6' : '#CBD5E1'};border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;" title="Default 24x7 Cloud VPS Server">
+              ☁️ Cloud / Pi Default
             </button>
             <button type="button" onclick="window.switchGatewayPreset('local')" style="background:${HUB.config?.gateway_mode === 'local' ? '#DBEAFE' : '#F8FAFC'};color:#1E3A8A;border:1px solid ${HUB.config?.gateway_mode === 'local' ? '#3B82F6' : '#CBD5E1'};border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;" title="Backup Mac / Windows Local Server">
               💻 Mac/Win Backup
