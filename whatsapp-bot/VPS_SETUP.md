@@ -13,6 +13,12 @@ The Unique Haven Homes WhatsApp AI & Automation Gateway runs 24×7 on a headless
   - Process name: `tuhh-whatsapp` (auto-starts on reboot via `pm2-root.service`)
   - Local bind: `http://127.0.0.1:3000`
   - Runtime logs: `/root/whatsapp-bot/auth_session/bot_runtime.log`
+  - Autonomous 24×7 workflows running inside `server.js`:
+    - Supabase new-booking watcher (every 20s with dedup ledger `auth_session/dispatched_bookings.json`): sends Guest Confirmation (`send_welcome`) and `📒Booking Data` group alert (`send_booking_group`)
+    - **6:00 PM IST:** Daily Vehicle / Car Registration collection (`send_daily_6pm_vehicle`)
+    - **7:00 PM IST:** Daily Caretaker & Owners contact dispatch (`send_daily_7pm_guest_details`)
+    - **11:00 PM IST** (+ **10:00 AM IST** catch-up): Investor Send Preview Reminder to admin phone (`investor_reminder_11pm_enabled`)
+    - **24×7 Incoming AI Auto-Reply:** Human Concierge replies (`ai_auto_reply_enabled`)
 - **HTTPS Reverse Proxy (`caddy.service`):**
   - Config file: `/etc/caddy/Caddyfile`
   - Proxies `https://<vps-sslip-domain>` and `wa.uniquehavenhomesstay.com` -> `127.0.0.1:3000`

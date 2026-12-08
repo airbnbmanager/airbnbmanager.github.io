@@ -58,6 +58,7 @@ const CHATS_FILE = path.join(AUTH_FOLDER, 'chats_store.json');
 const AUDIT_FILE = path.join(AUTH_FOLDER, 'audit_logs.json');
 const CONFIG_FILE = path.join(AUTH_FOLDER, 'config.json');
 const DAILY_DISPATCH_FILE = path.join(AUTH_FOLDER, 'daily_1pm_sent.json');
+const DISPATCHED_BOOKINGS_FILE = path.join(AUTH_FOLDER, 'dispatched_bookings.json');
 const LEADS_FILE = path.join(AUTH_FOLDER, 'leads_store.json');
 const RUNTIME_LOG_FILE = path.join(AUTH_FOLDER, 'bot_runtime.log');
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
@@ -457,7 +458,7 @@ async function startWhatsApp() {
           try {
             const files = fs.readdirSync(AUTH_FOLDER);
             for (const f of files) {
-              if (['config.json', 'audit_logs.json', 'chats_store.json', 'daily_1pm_sent.json'].includes(f)) continue;
+              if (['config.json', 'audit_logs.json', 'chats_store.json', 'daily_1pm_sent.json', 'dispatched_bookings.json', 'leads_store.json', 'bot_runtime.log'].includes(f)) continue;
               fs.rmSync(path.join(AUTH_FOLDER, f), { recursive: true, force: true });
             }
           } catch(e) {}
@@ -478,6 +479,9 @@ async function startWhatsApp() {
         setTimeout(() => {
           runDailySchedulerTick().catch(e => console.warn('Scheduler tick notice:', e.message));
         }, 12000);
+        setTimeout(() => {
+          seedKnownBookingsOnBoot().then(() => runNewBookingWatcherTick()).catch(e => console.warn('Booking watcher boot notice:', e.message));
+        }, 6000);
       }
     });
 
@@ -2294,6 +2298,18 @@ app.post('/send-message', async (req, res) => {
     });
   }
 
+  // 🛡️ Persistent Booking-Level Dedup Guard (prevents double sends between CRM browser & VPS auto-watcher)
+  const bookingSlot = getBookingDispatchSlot(req.body.type, isGroupMsg, to);
+  if (!req.body.force && req.body.bookingId && bookingSlot && isBookingEventAlreadyDispatched(req.body.bookingId, bookingSlot)) {
+    console.log(`⏭️ [BOOKING DEDUP] Skipped duplicate ${bookingSlot} for ${to} (${req.body.bookingId})`);
+    return res.json({
+      ok: true,
+      deduplicated: true,
+      recipient: to,
+      message: `Already dispatched ${bookingSlot} for booking ${req.body.bookingId}`
+    });
+  }
+
   // 🛡️ Deduplication Guard (Prevents multi-tab / duplicate events)
   if (isDuplicateDispatch(to, message, req.body.bookingId)) {
     console.log(`⏭️ [GATEWAY DEBOUNCE] Dropped duplicate message for ${to} (${req.body.bookingId})`);
@@ -2311,6 +2327,7 @@ app.post('/send-message', async (req, res) => {
       console.log(`🔀 Baileys offline. Smart failover: Sending guest message to ${to} via Meta Cloud API...`);
       const metaRes = await sendMetaMessage(to, message);
       const metaId = metaRes?.messages?.[0]?.id;
+      if (req.body.bookingId && bookingSlot) markBookingEventDispatched(req.body.bookingId, bookingSlot);
       recordAuditLog({
         id: metaId,
         to,
@@ -2354,6 +2371,7 @@ app.post('/send-message', async (req, res) => {
     const result = await sock.sendMessage(jid, { text: message });
     rememberSentMessage(result);
     const msgId = result?.key?.id;
+    if (req.body.bookingId && bookingSlot) markBookingEventDispatched(req.body.bookingId, bookingSlot);
 
     recordAuditLog({
       id: msgId,
@@ -2367,18 +2385,7 @@ app.post('/send-message', async (req, res) => {
       gateway: GATEWAY_HOST_LABEL
     });
 
-    const cleanPhone = String(to).replace(/\D/g, '');
-    let chat = chatsStore.get(cleanPhone);
-    if (chat) {
-      chat.history.push({
-        id: msgId || ('out_' + Date.now()),
-        fromMe: true,
-        text: message,
-        time: new Date().toISOString()
-      });
-      if (chat.history.length > 50) chat.history.shift();
-      saveChatsStore();
-    }
+    appendOutgoingToChatStore(String(to).replace(/\D/g, ''), req.body.guestName, msgId, message);
 
     res.json({
       ok: true,
@@ -2440,6 +2447,17 @@ app.post('/send-group', async (req, res) => {
     });
   }
 
+  const bookingSlot = getBookingDispatchSlot(req.body.type || 'group_alert', true, to);
+  if (!req.body.force && req.body.bookingId && bookingSlot && isBookingEventAlreadyDispatched(req.body.bookingId, bookingSlot)) {
+    console.log(`⏭️ [BOOKING DEDUP] Skipped duplicate group ${bookingSlot} for ${to} (${req.body.bookingId})`);
+    return res.json({
+      ok: true,
+      deduplicated: true,
+      recipient: to,
+      message: `Already dispatched ${bookingSlot} for booking ${req.body.bookingId}`
+    });
+  }
+
   // Deduplication guard
   if (isDuplicateDispatch(to, message, req.body.bookingId)) {
     console.log(`⏭️ [GATEWAY DEBOUNCE] Dropped duplicate group message for ${to} (${req.body.bookingId})`);
@@ -2457,6 +2475,7 @@ app.post('/send-group', async (req, res) => {
   try {
     const result = await sock.sendMessage(to, { text: message });
     const msgId = result?.key?.id;
+    if (req.body.bookingId && bookingSlot) markBookingEventDispatched(req.body.bookingId, bookingSlot);
 
     recordAuditLog({
       id: msgId,
@@ -2959,6 +2978,453 @@ function saveDailyLedger(ledger) {
     fs.writeFileSync(DAILY_DISPATCH_FILE, JSON.stringify(trimmed, null, 2), 'utf8');
   } catch (e) {
     console.warn('⚠️ Could not save daily_1pm_sent.json:', e.message);
+  }
+}
+
+// ─── VPS AUTONOMOUS NEW-BOOKING WATCHER & UNIFIED DEDUPLICATION ───
+const _bookingWatcherState = {
+  seeded: false,
+  seededAt: null,
+  lastPollAt: null,
+  lastError: null,
+  knownCount: 0,
+  recentAutoDispatches: []
+};
+const _candidateFirstSeenAt = new Map();
+let _isRunningBookingWatcher = false;
+
+function loadDispatchedBookingsStore() {
+  try {
+    if (fs.existsSync(DISPATCHED_BOOKINGS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(DISPATCHED_BOOKINGS_FILE, 'utf8'));
+      return {
+        seededAt: parsed?.seededAt || null,
+        knownIds: Array.isArray(parsed?.knownIds) ? parsed.knownIds : [],
+        pendingIds: Array.isArray(parsed?.pendingIds) ? parsed.pendingIds : [],
+        events: parsed?.events && typeof parsed.events === 'object' ? parsed.events : {}
+      };
+    }
+  } catch (e) {}
+  return { seededAt: null, knownIds: [], pendingIds: [], events: {} };
+}
+
+function saveDispatchedBookingsStore(store) {
+  try {
+    if (!fs.existsSync(AUTH_FOLDER)) fs.mkdirSync(AUTH_FOLDER, { recursive: true });
+    if (Array.isArray(store.knownIds) && store.knownIds.length > 8000) {
+      store.knownIds = store.knownIds.slice(-8000);
+    }
+    if (Array.isArray(store.pendingIds) && store.pendingIds.length > 500) {
+      store.pendingIds = store.pendingIds.slice(-500);
+    }
+    const evKeys = Object.keys(store.events || {});
+    if (evKeys.length > 600) {
+      const nextEv = {};
+      evKeys.slice(-600).forEach(k => { nextEv[k] = store.events[k]; });
+      store.events = nextEv;
+    }
+    fs.writeFileSync(DISPATCHED_BOOKINGS_FILE, JSON.stringify(store, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('⚠️ Could not save dispatched_bookings.json:', e.message);
+  }
+}
+
+function getBookingDispatchSlot(type, isGroupMsg, to) {
+  const t = String(type || '').toLowerCase();
+  if (t === 'new_booking_group' || t === 'booking_group_alert' || (isGroupMsg && String(to || '').includes('120363425834560086'))) {
+    return 'groupSent';
+  }
+  if (!isGroupMsg && (t === 'guest_welcome' || t === 'guest_confirmation')) {
+    return 'welcomeSent';
+  }
+  return null;
+}
+
+function isBookingEventAlreadyDispatched(bookingId, slot) {
+  if (!bookingId || !slot) return false;
+  const store = loadDispatchedBookingsStore();
+  return store.events?.[String(bookingId)]?.[slot] === true;
+}
+
+function markBookingEventDispatched(bookingId, slot) {
+  if (!bookingId || !slot) return;
+  const bid = String(bookingId);
+  const store = loadDispatchedBookingsStore();
+  if (!store.events[bid]) store.events[bid] = {};
+  store.events[bid][slot] = true;
+  store.events[bid].updatedAt = new Date().toISOString();
+  if (!store.knownIds.includes(bid)) store.knownIds.push(bid);
+  store.pendingIds = store.pendingIds.filter(id => id !== bid);
+  saveDispatchedBookingsStore(store);
+}
+
+function appendOutgoingToChatStore(cleanPhone, guestName, msgId, text) {
+  if (!cleanPhone || cleanPhone.length < 10) return;
+  const norm = cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone;
+  let chat = chatsStore.get(norm) || chatsStore.get(cleanPhone);
+  if (!chat && guestName) {
+    chat = {
+      phone: norm,
+      name: guestName,
+      mode: 'ai',
+      manualHumanOverride: false,
+      channel: 'baileys',
+      lastMessage: text,
+      lastTime: new Date().toISOString(),
+      pendingIntent: null,
+      lastPropertyId: null,
+      history: []
+    };
+    chatsStore.set(norm, chat);
+  }
+  if (chat) {
+    chat.lastMessage = text;
+    chat.lastTime = new Date().toISOString();
+    chat.history.push({
+      id: msgId || ('out_' + Date.now()),
+      fromMe: true,
+      text,
+      time: new Date().toISOString()
+    });
+    if (chat.history.length > 50) chat.history.shift();
+    saveChatsStore();
+  }
+}
+
+function buildVpsBookingGroupAlertText(b, room, paidAmt) {
+  const rawNick = String(room?.nickname || b.room_name || b.room_id || 'Apartment').replace(/\s*\(₹\s*[\d,]+\/night\)/gi, '').trim();
+  const unit = String(room?.unit_no || '').trim();
+  const needsUnit = unit && !rawNick.toLowerCase().includes(unit.toLowerCase());
+  const rentNum = Number(room?.rent_per_night || 0);
+  const rateTag = rentNum > 0 ? ` (₹${rentNum}/night)` : '';
+  const roomName = `${rawNick}${needsUnit ? ' (' + unit + ')' : ''}${rateTag}`;
+
+  const guest = (b.guest_name || 'Guest').trim();
+  const phone = b.phone || '-';
+  let nights = 1;
+  if (b.check_in && b.check_out) {
+    const d1 = new Date(String(b.check_in).slice(0, 10) + 'T00:00:00');
+    const d2 = new Date(String(b.check_out).slice(0, 10) + 'T00:00:00');
+    const diff = Math.round((d2 - d1) / 86400000);
+    if (Number.isFinite(diff) && diff >= 1) nights = diff;
+  }
+  const tot = Number(b.total_amount || 0);
+  const adv = Number.isFinite(Number(paidAmt)) ? Number(paidAmt) : 0;
+  const due = Math.max(0, tot - adv);
+
+  return (
+    `🛎️ *NEW BOOKING CONFIRMED — 📒BOOKING DATA*\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `🏠 *Property:* ${roomName}\n` +
+    `👤 *Guest:* ${guest}\n` +
+    `📞 *Phone:* ${phone}\n` +
+    `📅 *Check-in:* ${fmtShortDate(b.check_in)} (${b.check_in_time || '14:00'})\n` +
+    `📅 *Check-out:* ${fmtShortDate(b.check_out)} (${b.check_out_time || '11:00'})\n` +
+    `🌙 *Duration:* ${nights} Night${nights > 1 ? 's' : ''}\n` +
+    `💰 *Total:* ₹${tot.toLocaleString('en-IN')} | Paid: ₹${adv.toLocaleString('en-IN')} | Due: ₹${due.toLocaleString('en-IN')}\n` +
+    `🌐 *Source:* ${b.booking_mode || 'Offline'}\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `Caretaker: Please prepare property.`
+  );
+}
+
+function buildVpsGuestConfirmationText(b, room, cfg) {
+  const propName = (room?.nickname || b.room_name || b.room_id || 'Apartment').trim();
+  const flatNo = (room?.unit_no || b.room_id || '-').trim();
+  const floorVal = (room?.floor || '').trim();
+  const floorStr = (floorVal && !flatNo.toLowerCase().includes('floor') && !flatNo.toLowerCase().includes(floorVal.toLowerCase())) ? ` (${floorVal} floor)` : '';
+  const addr = room?.address || 'Vikalp Khand, Gomti Nagar, Lucknow';
+  const mapLink = resolveBotMapLink(room, b.room_id);
+  const mapStr = mapLink ? `\n📍 *Map:* ${mapLink}` : '';
+
+  const isWhiteHouse = String(b.room_id || '').toUpperCase() === 'VIL-102' || propName.toLowerCase().includes('white house');
+  const rawRoomPhone = String(room?.caretaker_phone || '').trim();
+  const roomCareDigits = rawRoomPhone.replace(/\D/g, '');
+  const hasValidDirectRoomCt = !!(
+    room?.caretaker_name &&
+    room.caretaker_name !== 'Pending' &&
+    room.caretaker_name !== 'Unassigned' &&
+    roomCareDigits.length >= 10 &&
+    !(isWhiteHouse && (roomCareDigits === '9194109911' || roomCareDigits === '7355323771'))
+  );
+
+  let ctName, ctPhone;
+  if (hasValidDirectRoomCt) {
+    ctName = room.caretaker_name.trim();
+    ctPhone = rawRoomPhone;
+  } else {
+    const cluster = resolveClusterContacts(b.room_id, room, cfg);
+    ctName = cluster.caretakers.map(c => c.name).join(' & ');
+    ctPhone = cluster.caretakers.map(c => c.phone).join(' / ');
+  }
+  const ctLabel = (ctName.includes('&') || ctPhone.includes('/')) ? 'Caretakers' : 'Caretaker';
+  const keyNo = room?.key_number || 'With Caretaker';
+  const lockType = room?.lock_type
+    ? ` (${String(room.lock_type).includes('Lock') ? room.lock_type : room.lock_type + ' Lock'})`
+    : ' (Physical Lock)';
+  const wifiPass = room?.wifi_password || 'Airbnb.in1';
+  const guest = (b.guest_name || 'Guest').trim();
+
+  return (
+    `🏨 *THE UNIQUE HAVEN HOMES*\n` +
+    `Namaste *${guest}* ji 🙏\n` +
+    `Thank you for booking with us!\n\n` +
+    `🏠 *Property:* ${propName}\n` +
+    `🚪 *Flat:* ${flatNo}${floorStr}\n` +
+    `📍 *Address:* ${addr}${mapStr}\n\n` +
+    `⏰ *Check-in:* ${fmtShortDate(b.check_in)} at ${b.check_in_time || '14:00'}\n` +
+    `⏰ *Check-out:* ${fmtShortDate(b.check_out)} at ${b.check_out_time || '11:00'}\n\n` +
+    `👤 *Manager:* Praveen Singh (9194109911) — 10 AM to 09 PM\n` +
+    `🛡️ *${ctLabel}:* ${ctName} (${ctPhone})\n\n` +
+    `🔑 *Key / Lock:* ${keyNo}${lockType}\n` +
+    `🔑 *WiFi Password:* ${wifiPass}\n\n` +
+    `*Quick Rules:*\n` +
+    `• Govt ID required at check-in\n\n` +
+    `House Rules⚠️\n` +
+    `• No loud music after 11 PM\n` +
+    `• Early check in/late check out subject to Availability\n` +
+    `• No wild parties or disruptive gatherings\n` +
+    `We want to keep the neighbourhood peaceful for everyone.\n\n` +
+    `*Contact*\n` +
+    `If you need anything, message me anytime or call directly\n` +
+    `📞Mr Shahansha 9450055554\n` +
+    `📞Mr Firoz khan 8299600709\n` +
+    `Happy to help whenever you need.\n` +
+    `🌐 https://uniquehavenhomesstay.com`
+  );
+}
+
+async function seedKnownBookingsOnBoot() {
+  const store = loadDispatchedBookingsStore();
+  if (store.seededAt && store.knownIds.length > 0) {
+    _bookingWatcherState.seeded = true;
+    _bookingWatcherState.seededAt = store.seededAt;
+    _bookingWatcherState.knownCount = store.knownIds.length;
+    console.log(`👀 [Booking Watcher] Resumed ledger (${store.knownIds.length} known bookings, seeded ${store.seededAt}).`);
+    return true;
+  }
+
+  try {
+    const knownSet = new Set(store.knownIds);
+    const pendingSet = new Set(store.pendingIds);
+    const hotelToday = getHotelISTParts().dateStr;
+    for (let offset = 0; offset < 10000; offset += 1000) {
+      const chunk = await fetchSupabaseJson(`guest_register?select=booking_id,verification_status,check_in&order=booking_id.asc&limit=1000&offset=${offset}`);
+      if (!Array.isArray(chunk) || chunk.length === 0) break;
+      for (const row of chunk) {
+        if (!row?.booking_id) continue;
+        const bid = String(row.booking_id);
+        const vst = String(row.verification_status || '').toLowerCase();
+        if ((vst === 'pending' || vst === 'phone_verified') && row.check_in && String(row.check_in) >= hotelToday) {
+          pendingSet.add(bid);
+        } else {
+          knownSet.add(bid);
+        }
+      }
+      if (chunk.length < 1000) break;
+    }
+
+    store.seededAt = new Date().toISOString();
+    store.knownIds = Array.from(knownSet);
+    store.pendingIds = Array.from(pendingSet);
+    saveDispatchedBookingsStore(store);
+
+    _bookingWatcherState.seeded = true;
+    _bookingWatcherState.seededAt = store.seededAt;
+    _bookingWatcherState.knownCount = store.knownIds.length;
+    console.log(`👀 [Booking Watcher] Initialized baseline (${store.knownIds.length} existing bookings, ${store.pendingIds.length} pending web).`);
+    return true;
+  } catch (err) {
+    _bookingWatcherState.lastError = 'Seed error: ' + err.message;
+    console.warn('⚠️ [Booking Watcher] Seed failed (will retry):', err.message);
+    return false;
+  }
+}
+
+async function dispatchNewBookingAutoMessages(b, cfg) {
+  const bid = String(b.booking_id);
+  const [freshRows, roomRows, payRows] = await Promise.all([
+    fetchSupabaseJson(`guest_register?select=*&booking_id=eq.${encodeURIComponent(bid)}&limit=1`).catch(() => []),
+    b.room_id ? fetchSupabaseJson(`rooms?select=*&room_id=eq.${encodeURIComponent(b.room_id)}&limit=1`).catch(() => []) : Promise.resolve([]),
+    fetchSupabaseJson(`payment_history?booking_id=eq.${encodeURIComponent(bid)}&verification_status=neq.rejected&select=amount`).catch(() => [])
+  ]);
+
+  const fresh = (Array.isArray(freshRows) && freshRows[0]) ? freshRows[0] : b;
+  const room = (Array.isArray(roomRows) && roomRows[0]) ? roomRows[0] : null;
+  if (!isValidDispatchBooking(fresh)) return;
+
+  const store = loadDispatchedBookingsStore();
+  if (!store.knownIds.includes(bid)) store.knownIds.push(bid);
+  store.pendingIds = store.pendingIds.filter(id => id !== bid);
+  saveDispatchedBookingsStore(store);
+
+  if (cfg.auto_send_enabled === false) {
+    console.log(`⏸️ [Booking Watcher] Skipped ${bid} (auto_send_enabled=false)`);
+    return;
+  }
+
+  const paidAmt = (Array.isArray(payRows) ? payRows : []).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const evRec = { booking_id: bid, guest_name: fresh.guest_name, room_id: fresh.room_id, at: new Date().toISOString(), groupSent: false, welcomeSent: false };
+
+  // 1. Booking Data Group Alert
+  const bookingGroupId = cfg.booking_group_id || '120363425834560086@g.us';
+  if (cfg.send_booking_group !== false && bookingGroupId && !isBookingEventAlreadyDispatched(bid, 'groupSent')) {
+    try {
+      const grpText = buildVpsBookingGroupAlertText(fresh, room, paidAmt);
+      const sentGrp = await sock.sendMessage(formatJid(bookingGroupId), { text: grpText });
+      rememberSentMessage(sentGrp);
+      markBookingEventDispatched(bid, 'groupSent');
+      evRec.groupSent = true;
+      recordAuditLog({
+        id: sentGrp?.key?.id,
+        to: bookingGroupId,
+        isGroup: true,
+        text: grpText,
+        type: 'new_booking_group',
+        bookingId: bid,
+        guestName: fresh.guest_name || 'Guest',
+        propertyName: room?.nickname || fresh.room_id,
+        status: 'sent',
+        gateway: `VPS Auto Booking Watcher (${GATEWAY_HOST_LABEL})`
+      });
+      console.log(`🛎️ [Booking Watcher] Sent Booking Data group alert for ${bid} (${fresh.guest_name})`);
+    } catch (err) {
+      console.error(`❌ [Booking Watcher] Group alert failed for ${bid}:`, err.message);
+    }
+  }
+
+  // 2. Guest Booking Confirmation Pass
+  const guestPhone = normalizePhoneDigits10(fresh.phone);
+  if (cfg.send_welcome !== false && guestPhone && !isBookingEventAlreadyDispatched(bid, 'welcomeSent')) {
+    try {
+      await new Promise(r => setTimeout(r, 800));
+      const welcomeText = buildVpsGuestConfirmationText(fresh, room, cfg);
+      const sentGuest = await sock.sendMessage(formatJid(guestPhone), { text: welcomeText });
+      rememberSentMessage(sentGuest);
+      markBookingEventDispatched(bid, 'welcomeSent');
+      evRec.welcomeSent = true;
+      recordAuditLog({
+        id: sentGuest?.key?.id,
+        to: guestPhone,
+        isGroup: false,
+        text: welcomeText,
+        type: 'guest_welcome',
+        bookingId: bid,
+        guestName: fresh.guest_name || 'Guest',
+        propertyName: room?.nickname || fresh.room_id,
+        status: 'sent',
+        gateway: `VPS Auto Booking Watcher (${GATEWAY_HOST_LABEL})`
+      });
+      appendOutgoingToChatStore(guestPhone, fresh.guest_name || 'Guest', sentGuest?.key?.id, welcomeText);
+      console.log(`🏨 [Booking Watcher] Sent Guest Confirmation for ${bid} to ${guestPhone}`);
+    } catch (err) {
+      console.error(`❌ [Booking Watcher] Guest pass failed for ${bid}:`, err.message);
+    }
+  }
+
+  if (evRec.groupSent || evRec.welcomeSent) {
+    _bookingWatcherState.recentAutoDispatches.unshift(evRec);
+    if (_bookingWatcherState.recentAutoDispatches.length > 25) _bookingWatcherState.recentAutoDispatches.length = 25;
+  }
+}
+
+async function runNewBookingWatcherTick() {
+  if (_isRunningBookingWatcher) return;
+  if (connectionStatus !== 'connected' || !sock) return;
+  _isRunningBookingWatcher = true;
+  try {
+    if (!_bookingWatcherState.seeded) {
+      const ok = await seedKnownBookingsOnBoot();
+      if (!ok) return;
+    }
+
+    const store = loadDispatchedBookingsStore();
+    const knownSet = new Set(store.knownIds);
+    const pendingSet = new Set(store.pendingIds);
+
+    const istYest = new Date(Date.now() - 36 * 3600 * 1000).toISOString().slice(0, 10);
+    const [recentEpochRows, upcomingRows] = await Promise.all([
+      fetchSupabaseJson('guest_register?select=*&booking_id=like.B*&order=booking_id.desc&limit=50'),
+      fetchSupabaseJson(`guest_register?select=*&check_in=gte.${istYest}&limit=250`)
+    ]);
+
+    const byId = new Map();
+    for (const r of [...(Array.isArray(recentEpochRows) ? recentEpochRows : []), ...(Array.isArray(upcomingRows) ? upcomingRows : [])]) {
+      if (r?.booking_id) byId.set(String(r.booking_id), r);
+    }
+
+    if (pendingSet.size > 0) {
+      const missingPending = Array.from(pendingSet).filter(id => !byId.has(id)).slice(0, 30);
+      if (missingPending.length > 0) {
+        const pRows = await fetchSupabaseJson(`guest_register?select=*&booking_id=in.(${missingPending.map(encodeURIComponent).join(',')})`).catch(() => []);
+        for (const r of (Array.isArray(pRows) ? pRows : [])) {
+          if (r?.booking_id) byId.set(String(r.booking_id), r);
+        }
+      }
+    }
+
+    const cfg = loadPersistentConfig() || {};
+    let storeDirty = false;
+    const now = Date.now();
+
+    for (const [bid, b] of byId.entries()) {
+      if (!isValidDispatchBooking(b)) {
+        if (!knownSet.has(bid)) { knownSet.add(bid); storeDirty = true; }
+        continue;
+      }
+      const phoneDigits = normalizePhoneDigits10(b.phone);
+      if (Number(b.total_amount || 0) === 0 && !phoneDigits) {
+        if (!knownSet.has(bid)) { knownSet.add(bid); storeDirty = true; }
+        continue;
+      }
+      if (b.synced_from_ical === true && !phoneDigits && /not available|reserved|blocked/i.test(String(b.guest_name || ''))) {
+        if (!knownSet.has(bid)) { knownSet.add(bid); storeDirty = true; }
+        continue;
+      }
+
+      const vst = String(b.verification_status || '').toLowerCase();
+      if (vst === 'pending' || vst === 'phone_verified') {
+        if (!knownSet.has(bid) && !pendingSet.has(bid)) {
+          pendingSet.add(bid);
+          storeDirty = true;
+        }
+        continue;
+      }
+
+      if (knownSet.has(bid) && !pendingSet.has(bid)) continue;
+
+      if (!_candidateFirstSeenAt.has(bid)) {
+        _candidateFirstSeenAt.set(bid, now);
+        continue; // Give CRM browser 20s head start if open
+      }
+      if (now - _candidateFirstSeenAt.get(bid) < 18000) continue;
+
+      _candidateFirstSeenAt.delete(bid);
+      knownSet.add(bid);
+      pendingSet.delete(bid);
+      storeDirty = true;
+
+      store.knownIds = Array.from(knownSet);
+      store.pendingIds = Array.from(pendingSet);
+      saveDispatchedBookingsStore(store);
+      storeDirty = false;
+
+      await dispatchNewBookingAutoMessages(b, cfg);
+    }
+
+    if (storeDirty) {
+      store.knownIds = Array.from(knownSet);
+      store.pendingIds = Array.from(pendingSet);
+      saveDispatchedBookingsStore(store);
+    }
+    _bookingWatcherState.knownCount = store.knownIds.length;
+    _bookingWatcherState.lastPollAt = new Date().toISOString();
+    _bookingWatcherState.lastError = null;
+  } catch (err) {
+    _bookingWatcherState.lastError = err.message;
+    console.warn('⚠️ [Booking Watcher] Poll error:', err.message);
+  } finally {
+    _isRunningBookingWatcher = false;
   }
 }
 
@@ -3831,7 +4297,7 @@ async function runDailySchedulerTick() {
   if (ist.hour === 23) {
     if (cfg.send_investor_booking === true && cfg.require_investor_preview === false) {
       await runDaily1PmDispatch({ force: false, triggerSource: 'auto_23h_investor', investorsOnly: true });
-    } else if (cfg.laptop_reminder_1230_enabled !== false && cfg.investor_reminder_11pm_enabled !== false && !ledger[hotelIst.dateStr].reminded11pmInvestor) {
+    } else if (cfg.investor_reminder_11pm_enabled !== false && !ledger[hotelIst.dateStr].reminded11pmInvestor) {
       try {
         const plan = await buildInvestorDispatchPlan(hotelIst.dateStr, cfg);
         const unsentItems = (plan.items || []).filter(x => !x.alreadySent);
@@ -3875,7 +4341,7 @@ CRM me *"Send to Investors"* kholein ya preview dekhein:
   if (ist.hour === 10) {
     if (cfg.send_investor_booking === true && cfg.require_investor_preview === false) {
       await runDaily1PmDispatch({ force: false, triggerSource: 'auto_10am_investor', investorsOnly: true });
-    } else if (cfg.laptop_reminder_1230_enabled !== false && cfg.investor_reminder_11pm_enabled !== false && !ledger[hotelIst.dateStr].reminded10amInvestor) {
+    } else if (cfg.investor_reminder_11pm_enabled !== false && !ledger[hotelIst.dateStr].reminded10amInvestor) {
       try {
         const plan = await buildInvestorDispatchPlan(hotelIst.dateStr, cfg);
         const unsentItems = (plan.items || []).filter(x => !x.alreadySent);
@@ -4279,9 +4745,17 @@ app.post('/api/send-approved-7pm-guest-details', async (req, res) => {
   res.json({ ok: true, sentCount, results });
 });
 
+app.get('/api/booking-watcher-status', (req, res) => {
+  res.json({ ok: true, ..._bookingWatcherState });
+});
+
 setInterval(() => {
   runDailySchedulerTick().catch(e => console.warn('Daily scheduler tick warning:', e.message));
 }, 60 * 1000);
+
+setInterval(() => {
+  runNewBookingWatcherTick().catch(e => console.warn('Booking watcher tick notice:', e.message));
+}, 20 * 1000);
 
 // ─── START SERVER & DAEMON ───
 app.listen(PORT, () => {
