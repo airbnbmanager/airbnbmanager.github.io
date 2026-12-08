@@ -21,14 +21,20 @@ const {
   getPropertyDirectoryText
 } = require('./knowledge-rag');
 const { parseImageWithGemini } = require('./vision-parser');
-const {
-  default: makeWASocket,
-  useMultiFileAuthState,
-  DisconnectReason,
-  fetchLatestBaileysVersion,
-  fetchLatestWaWebVersion,
-  Browsers
-} = require('@whiskeysockets/baileys');
+let _baileysModPromise = null;
+async function getBaileys() {
+  if (!_baileysModPromise) {
+    _baileysModPromise = import('@whiskeysockets/baileys').then(m => ({
+      makeWASocket: m.default || m.makeWASocket,
+      useMultiFileAuthState: m.useMultiFileAuthState,
+      DisconnectReason: m.DisconnectReason,
+      fetchLatestBaileysVersion: m.fetchLatestBaileysVersion,
+      fetchLatestWaWebVersion: m.fetchLatestWaWebVersion,
+      Browsers: m.Browsers
+    }));
+  }
+  return _baileysModPromise;
+}
 
 const app = express();
 app.use((req, res, next) => {
@@ -400,6 +406,14 @@ async function startWhatsApp() {
       fs.mkdirSync(AUTH_FOLDER, { recursive: true });
     }
 
+    const {
+      makeWASocket,
+      useMultiFileAuthState,
+      DisconnectReason,
+      fetchLatestBaileysVersion,
+      fetchLatestWaWebVersion,
+      Browsers
+    } = await getBaileys();
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_FOLDER);
     let verInfo = null;
     if (typeof fetchLatestWaWebVersion === 'function') {
