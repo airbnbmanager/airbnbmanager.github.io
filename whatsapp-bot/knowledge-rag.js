@@ -295,7 +295,8 @@ const STATIC_PROPERTIES = [
   {
     roomId: 'LUL-101',
     name: 'The Luxe Haven',
-    type: '1BHK Luxury Flat',
+    type: '1BHK Luxury Flat (Ground Floor)',
+    floor: 'Ground Floor',
     area: 'Golf City, 3 mins from Lulu Mall & Medanta Hospital',
     cluster: 'lulu',
     rent: 2650,
@@ -305,7 +306,7 @@ const STATIC_PROPERTIES = [
     ...MAP_CLUSTERS.MADHAV_KUNJ_LULU,
     pdfFile: 'LUL-101.pdf',
     pdfTitle: 'The Luxe Haven - 1BHK Near Lulu Mall (TUHH).pdf',
-    features: 'Cozy 1BHK, modular kitchen, elevator, walk to Lulu Mall, couple friendly',
+    features: 'Ground Floor (zero stairs, easy entry), cozy 1BHK, modular kitchen, walk to Lulu Mall, couple friendly',
     aliases: ['luxe haven', 'luxe', '1bhk', '1 bhk', 'lul-101', 'lul 101']
   },
   {
@@ -436,9 +437,32 @@ function getPropertyPdfPath(prop) {
   return fs.existsSync(fullPath) ? fullPath : null;
 }
 
+const FLOOR_MAP = {
+  'Flat 402': '4th Floor',
+  'GOM-101': '1st Floor',
+  'GOM-102': '1st Floor',
+  'GOM-201': '2nd Floor',
+  'GOM-202': '2nd Floor',
+  'GOM-301': '3rd Floor',
+  'GOM-302': '3rd Floor',
+  'GOM-401': '4th Floor',
+  'GOM-501': '5th Floor Penthouse',
+  'GOM-502': '5th Floor',
+  'LUL-101': 'Ground Floor',
+  'LUL-402': '4th Floor',
+  'VIL-101': 'Full Independent Estate Villa',
+  'VIL-102': 'Full Independent Estate Villa',
+  'VIL-103': '2nd & 3rd Floor Duplex',
+  'VIL-104': '1st Floor',
+  'VIL-105': 'Ground Floor',
+  'VIL-106': '2nd Floor',
+  'VIL-107': '1st Floor',
+  'VIL-108': '3rd Floor'
+};
+
 function getPropertyDirectoryText() {
   return STATIC_PROPERTIES.map(p =>
-    `${p.roomId} | ${p.name} | ${p.type} | ${p.area} | ₹${p.rent}/night | Max ${p.maxGuests} guests | PDF: ${p.pdfFile}`
+    `${p.roomId} | ${p.name} | ${p.type} | Floor: ${p.floor || FLOOR_MAP[p.roomId] || 'Standard'} | ${p.area} | ₹${p.rent}/night | Max ${p.maxGuests} guests | PDF: ${p.pdfFile}`
   ).join('\n');
 }
 
@@ -448,9 +472,10 @@ function getRelevantContext(userQuery = '') {
 
   const matchedProp = findPropertyMatch(q);
   if (matchedProp) {
+    const fl = matchedProp.floor || FLOOR_MAP[matchedProp.roomId] || 'Standard';
     contextChunks.push(
       `[PROPERTY DETAILS: ${matchedProp.name} (${matchedProp.roomId})]\n` +
-      `• Type: ${matchedProp.type} | Max Capacity: ${matchedProp.maxGuests} guests\n` +
+      `• Type: ${matchedProp.type} | Floor: ${fl} | Max Capacity: ${matchedProp.maxGuests} guests\n` +
       `• Address: ${matchedProp.address}\n` +
       `• Map Link: ${matchedProp.map} (Lat: ${matchedProp.lat}, Lng: ${matchedProp.lng})\n` +
       `• Direct Rate: ₹${matchedProp.rent}/night (15-20% cheaper than Airbnb)\n` +

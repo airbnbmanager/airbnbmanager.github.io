@@ -535,7 +535,7 @@ async function getCachedRoomsAndGuides() {
   }
   try {
     const [rooms, settings] = await Promise.all([
-      fetchSupabaseJson('rooms?select=room_id,property_name,address,unit_type,rent_per_night,max_guests,map_link,caretaker_name,caretaker_phone,wifi_ssid,wifi_password,directions,landmarks,lock_type&order=room_id'),
+      fetchSupabaseJson('rooms?select=room_id,property_name,address,unit_type,floor,floor_info,rent_per_night,max_guests,map_link,caretaker_name,caretaker_phone,wifi_ssid,wifi_password,directions,landmarks,lock_type&order=room_id'),
       fetchSupabaseJson('app_settings?key=eq.property_pdf_guides&select=key,value')
     ]);
     let guides = {};
@@ -565,6 +565,7 @@ function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
     roomId: rid,
     name: staticProp?.name || dbRoom?.property_name || rid,
     type: staticProp?.type || dbRoom?.unit_type || 'Luxury Homestay',
+    floor: dbRoom?.floor_info || dbRoom?.floor || staticProp?.floor || '',
     area: staticProp?.area || dbRoom?.address || 'Lucknow',
     address: (dbRoom?.address && dbRoom.address !== 'TBD') ? dbRoom.address : (staticProp?.address || staticProp?.area || 'Lucknow'),
     rent: Number(dbRoom?.rent_per_night || staticProp?.rent || 5200),
@@ -701,7 +702,7 @@ function buildCrmContextPrompt(crmCtx, chat = {}) {
     lines.push(
       `=== RECOGNIZED EXISTING GUEST IN CRM ===\n` +
       `Guest Name: ${b.guest_name} | Booking State: ${b.state.toUpperCase()} (${b.booking_id})\n` +
-      `Booked Property: ${p.name || b.room_id} (${b.room_id}) — ${p.address || ''}\n` +
+      `Booked Property: ${p.name || b.room_id} (${b.room_id}) — Floor: ${p.floor || 'Standard'} — ${p.address || ''}\n` +
       `Check-in: ${b.checkinFmt} (${b.checkin}, 2:00 PM) | Check-out: ${b.checkoutFmt} (${b.checkout}, 11:00 AM)\n` +
       `Guests: ${b.total_guests} | Source: ${b.stay_type} | Total: ₹${b.total_amount} | Paid: ₹${b.paid_amount} | Balance Due: ₹${b.pending_due}\n` +
       `Wi-Fi: SSID "${p.wifi?.ssid || 'UniqueHaven'}" | Password "${p.wifi?.pass || 'Airbnb.in1'}"\n` +
@@ -725,6 +726,59 @@ function buildCrmContextPrompt(crmCtx, chat = {}) {
     lines.push(`Conversation Memory: lastPropertyId=${chat.lastPropertyId || 'none'}, pendingIntent=${chat.pendingIntent || 'none'}`);
   }
   return lines.join('\n\n');
+}
+
+function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
+  if (!decision || typeof decision !== 'object') return decision;
+  const replyLower = String(decision.reply || '').toLowerCase();
+  const userLower = String(userText || '').toLowerCase();
+  const bookingRoomId = crmCtx?.primaryBooking?.room_id || null;
+
+  // Never override explicit ask_* clarification or human_handover
+  if (String(decision.action || '').startsWith('ask_') || decision.action === 'human_handover') {
+    return decision;
+  }
+
+  const resolveSingleRoomId = () => {
+    if (decision.roomId && STATIC_PROPERTIES.some(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase())) {
+      return STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase()).roomId;
+    }
+    const fromUser = findPropertyMatch(userText);
+    if (fromUser) return fromUser.roomId;
+    const fromReply = findPropertyMatch(decision.reply || '');
+    if (fromReply) return fromReply.roomId;
+    if (chat?.lastPropertyId) return chat.lastPropertyId;
+    if (bookingRoomId) return bookingRoomId;
+    return null;
+  };
+
+  const clusterQuery = !findPropertyMatch(userText) && Boolean(detectLocationPreference(userText));
+
+  const replyPromisesPdf = /\b(pdf|brochure)\b/.test(replyLower) && /(bhej raha|bhej deta|aa raha|check kij|neeche|send kar)/.test(replyLower);
+  const userAskedPdf = /\b(pdf|photo|photos|pic|pics|aaya nahi|nahi aaya|dobara bhej)\b/.test(userLower) && !clusterQuery;
+
+  const replyPromisesLocation = /maps\.app\.goo\.gl|google\.com\/maps/.test(replyLower) || (/\b(location|map|pin)\b/.test(replyLower) && /(ye rahi|bhej raha|bhej deta|pin neeche)/.test(replyLower));
+  const userAskedLocation = /\b(location|map|maps|pin|direction|rasta)\b/.test(userLower) && !clusterQuery;
+
+  if (decision.action === 'send_pdf' || (decision.action === 'none' && (replyPromisesPdf || userAskedPdf))) {
+    const rid = resolveSingleRoomId();
+    if (rid) {
+      decision.action = 'send_pdf';
+      decision.roomId = rid;
+      return decision;
+    }
+  }
+
+  if (decision.action === 'send_location' || (decision.action === 'none' && (replyPromisesLocation || userAskedLocation))) {
+    const rid = resolveSingleRoomId();
+    if (rid) {
+      decision.action = 'send_location';
+      decision.roomId = rid;
+      return decision;
+    }
+  }
+
+  return decision;
 }
 
 // ─── 🧠 THE UNIQUE HAVEN HOMES HUMAN-STYLE CONCIERGE (GEMINI + SMART FALLBACK) ───
@@ -814,15 +868,15 @@ ${ragContext}`;
           try {
             const parsed = JSON.parse(cleaned);
             if (parsed && typeof parsed.reply === 'string' && parsed.reply.trim()) {
-              return {
+              return enforceRichMediaDecision({
                 reply: parsed.reply.trim(),
                 action: parsed.action || 'none',
                 roomId: parsed.roomId || null,
                 engine: model
-              };
+              }, userText, crmCtx, chat);
             }
           } catch {
-            if (cleaned) return { reply: cleaned, action: 'none', roomId: null, engine: model };
+            if (cleaned) return enforceRichMediaDecision({ reply: cleaned, action: 'none', roomId: null, engine: model }, userText, crmCtx, chat);
           }
           break;
         } else {
