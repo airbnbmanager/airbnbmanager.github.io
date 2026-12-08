@@ -57,8 +57,30 @@ const AUDIT_FILE = path.join(AUTH_FOLDER, 'audit_logs.json');
 const CONFIG_FILE = path.join(AUTH_FOLDER, 'config.json');
 const DAILY_DISPATCH_FILE = path.join(AUTH_FOLDER, 'daily_1pm_sent.json');
 const LEADS_FILE = path.join(AUTH_FOLDER, 'leads_store.json');
+const RUNTIME_LOG_FILE = path.join(AUTH_FOLDER, 'bot_runtime.log');
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
 const SUPABASE_KEY = process.env.SUPABASE_KEY || 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
+
+// Tee console output to bot_runtime.log for cross-platform diagnostics (Windows/Mac/Pi)
+(function setupRuntimeLogTee() {
+  try {
+    fs.mkdirSync(AUTH_FOLDER, { recursive: true });
+    if (fs.existsSync(RUNTIME_LOG_FILE) && fs.statSync(RUNTIME_LOG_FILE).size > 512 * 1024) {
+      fs.writeFileSync(RUNTIME_LOG_FILE, '', 'utf8');
+    }
+    const util = require('util');
+    for (const method of ['log', 'warn', 'error']) {
+      const orig = console[method].bind(console);
+      console[method] = (...args) => {
+        orig(...args);
+        try {
+          const line = `[${new Date().toISOString()}] [${method.toUpperCase()}] ${util.format(...args)}\n`;
+          fs.appendFileSync(RUNTIME_LOG_FILE, line, 'utf8');
+        } catch (e) {}
+      };
+    }
+  } catch (e) {}
+})();
 
 function loadPersistentConfig() {
   try {
@@ -474,24 +496,33 @@ async function startWhatsApp() {
         const from = msg.key.remoteJid;
         if (!from || from === 'status@broadcast' || from.endsWith('@g.us')) continue; // Ignore groups and status
 
-        // 🛡️ STRICT RULE 1: Never reply to any message timestamped BEFORE the bot booted!
+        // 🛡️ STRICT RULE 1: Never reply to historical backlog (with 5s handshake grace)
         const msgTime = Number(msg.messageTimestamp || 0);
-        if (msgTime < botBootTimestamp) {
-          // Past synced message from phone history — skip completely!
+        if (botBootTimestamp && msgTime > 0 && msgTime < (botBootTimestamp - 5)) {
           continue;
         }
 
         // 🛡️ STRICT RULE 2: Ignore stale messages older than 90 seconds
         const nowSec = Math.floor(Date.now() / 1000);
-        if (nowSec - msgTime > 90) {
+        if (msgTime > 0 && (nowSec - msgTime > 90)) {
           continue;
         }
 
-        // Extract message text
+        // Extract message text (unwrap ephemeral/viewOnce wrappers)
+        const innerMsg =
+          msg.message.ephemeralMessage?.message ||
+          msg.message.viewOnceMessage?.message ||
+          msg.message.viewOnceMessageV2?.message ||
+          msg.message.documentWithCaptionMessage?.message ||
+          msg.message;
+
         const text = (
-          msg.message.conversation ||
-          msg.message.extendedTextMessage?.text ||
-          msg.message.imageMessage?.caption ||
+          innerMsg?.conversation ||
+          innerMsg?.extendedTextMessage?.text ||
+          innerMsg?.imageMessage?.caption ||
+          innerMsg?.videoMessage?.caption ||
+          innerMsg?.buttonsResponseMessage?.selectedDisplayText ||
+          innerMsg?.listResponseMessage?.title ||
           ''
         ).trim();
 
@@ -509,7 +540,7 @@ async function startWhatsApp() {
         }
         const senderName = msg.pushName || ('Guest ' + senderPhone.slice(-4));
 
-        await handleGuestMessage(from, senderPhone, senderName, text, msgTime);
+        await handleGuestMessage(from, senderPhone, senderName, text, msgTime || nowSec);
       }
     });
 
@@ -2152,8 +2183,12 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg) {
   const cfg = loadPersistentConfig();
   if (!cfg) return { allowed: true };
 
+  if (type === 'laptop_startup_status' || type === 'manual_chat') {
+    return { allowed: true };
+  }
+
   // 1. MASTER AUTOMATION CHECK
-  if (cfg.auto_send_enabled === false && type !== 'manual_chat') {
+  if (cfg.auto_send_enabled === false) {
     return { allowed: false, reason: 'master_automation_paused' };
   }
 
