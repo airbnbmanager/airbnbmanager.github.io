@@ -271,7 +271,7 @@
   async function saveCloudAndLocalConfig(c) {
     if (c && typeof c === 'object') {
       c.updated_at = new Date().toISOString();
-      c.config_client_version = 590;
+      c.config_client_version = 591;
     }
     setLocalConfig(c, true);
     // Realtime Cloud Persistence across all devices via Supabase app_settings
@@ -3862,12 +3862,14 @@ _The Unique Haven Homes_`;
       const cardsHtml = items.map((it, idx) => `
         <div style="border:1.5px solid ${it.alreadySent ? '#E2E8F0' : '#CBD5E1'};background:${it.alreadySent ? '#F8FAFC' : '#fff'};opacity:${it.alreadySent ? '0.72' : '1'};border-radius:10px;padding:12px;margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-            <label style="display:flex;align-items:center;gap:8px;font-weight:800;color:#0F172A;cursor:pointer;">
-              <input type="checkbox" class="gSchedChk" data-idx="${idx}" ${it.alreadySent ? '' : 'checked'} style="width:16px;height:16px;" />
-              <span>${idx + 1}. 👤 ${escapeHtml(it.guest_name)}</span>
+            <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-weight:800;color:#0F172A;">
+              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:2px 4px;">
+                <input type="checkbox" class="gSchedChk" data-idx="${idx}" ${it.alreadySent ? '' : 'checked'} style="width:18px;height:18px;" />
+                <span>${idx + 1}. 👤 ${escapeHtml(it.guest_name)}</span>
+              </label>
               <span style="font-size:11px;background:#EEF2FF;color:#4338CA;padding:2px 8px;border-radius:999px;">📞 ${escapeHtml(it.phone)}</span>
               <span style="font-size:11px;background:#F1F5F9;color:#334155;padding:2px 8px;border-radius:999px;">🏠 ${escapeHtml(it.property)}</span>
-            </label>
+            </div>
             <div style="display:flex;gap:6px;align-items:center;">
               ${it.clusterLabel ? `<span style="font-size:10.5px;background:#F5F3FF;color:#6D28D9;padding:2px 8px;border-radius:999px;font-weight:700;">${escapeHtml(it.clusterLabel)}</span>` : ''}
               ${it.alreadySent ? '<span style="font-size:11px;background:#DCFCE7;color:#15803D;padding:2px 8px;border-radius:999px;font-weight:800;">✓ Already Sent</span>' : '<span style="font-size:11px;background:#FEF3C7;color:#92400E;padding:2px 8px;border-radius:999px;font-weight:800;">⏳ Pending</span>'}
@@ -3922,7 +3924,7 @@ _The Unique Haven Homes_`;
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date: ctx.plan.dateStr, items: selected })
-      }, { timeoutMs: 60000, preferUrl: ctx.gwUrl });
+      }, { timeoutMs: 90000, preferUrl: ctx.gwUrl });
       if (!res.ok) throw new Error(res.error || 'Dispatch failed');
       alert(`✅ Sent ${res.sentCount} of ${selected.length} messages!`);
       document.getElementById('guestSchedulePreviewModal')?.remove();

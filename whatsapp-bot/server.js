@@ -3595,9 +3595,10 @@ function resolveClusterContacts(roomId, room, cfg) {
 }
 
 function normalizePhoneDigits10(rawPhone) {
-  const s = String(rawPhone || '').trim();
-  if (!s || /x/i.test(s)) return null;
-  const d = s.replace(/\D/g, '');
+  const first = String(rawPhone || '').split(/[,/\n;|]+/)[0].trim();
+  if (!first || /x/i.test(first)) return null;
+  let d = first.replace(/\D/g, '');
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
   if (d.length < 10) return null;
   return d.length === 10 ? '91' + d : d;
 }
@@ -3613,7 +3614,6 @@ async function build6PmVehiclePlan(targetDate, cfg) {
   (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
 
   const ledger = loadDailyLedger();
-  const askedBookings = new Set(ledger._askedVehicleIds || []);
   const sentTodayPhones = new Set(ledger[dateStr]?.vehicles || []);
 
   const byPhone = new Map();
@@ -3624,7 +3624,8 @@ async function build6PmVehiclePlan(targetDate, cfg) {
     const room = roomMap[b.room_id] || {};
     const propName = buildDailyPropDisplay(room, b.room_id);
     const hasVehAlready = !!(b.vehicle_number && String(b.vehicle_number).trim());
-    const alreadyAsked = askedBookings.has(b.booking_id) || sentTodayPhones.has(digits) || hasVehAlready;
+    // Ask daily at 6 PM unless already asked today OR vehicle number already recorded in CRM
+    const alreadyAsked = sentTodayPhones.has(digits) || hasVehAlready;
 
     if (!byPhone.has(digits)) {
       byPhone.set(digits, {
@@ -3776,8 +3777,9 @@ async function runDaily6PmVehicleDispatch({ force = false, triggerSource = 'auto
           status: 'sent',
           gateway: '6:00 PM Vehicle Collection (+91 9194109911)'
         });
+        appendOutgoingToChatStore(item.phone, item.guest_name, sent?.key?.id, item.message);
         sentCount++;
-        await new Promise(r => setTimeout(r, 1200));
+        await new Promise(r => setTimeout(r, 900));
       } catch (err) {
         errors.push(`${item.guest_name}: ${err.message}`);
       }
@@ -3829,8 +3831,9 @@ async function runDaily7PmGuestDetailsDispatch({ force = false, triggerSource = 
           status: 'sent',
           gateway: '2:00 PM Guest Contacts (+91 9194109911)'
         });
+        appendOutgoingToChatStore(item.phone, item.guest_name, sent?.key?.id, item.message);
         sentCount++;
-        await new Promise(r => setTimeout(r, 1200));
+        await new Promise(r => setTimeout(r, 900));
       } catch (err) {
         errors.push(`${item.guest_name}: ${err.message}`);
       }
@@ -4735,9 +4738,10 @@ app.post('/api/send-approved-7pm-guest-details', async (req, res) => {
         status: 'sent',
         gateway: 'Approved 2 PM Contacts Msg (+91 9194109911)'
       });
+      appendOutgoingToChatStore(item.phone, item.guest_name, sent?.key?.id, item.message);
       sentCount++;
       results.push({ ok: true, guest: item.guest_name, phone: item.phone });
-      await new Promise(r => setTimeout(r, 1200));
+      await new Promise(r => setTimeout(r, 800));
     } catch (err) {
       results.push({ ok: false, guest: item.guest_name, phone: item.phone, error: err.message });
     }
