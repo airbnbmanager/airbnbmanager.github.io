@@ -633,14 +633,21 @@ Rules:
 2. If the guest is RECOGNIZED in CRM (active or upcoming booking), greet them warmly by their first name and immediately use/reference their booked property context when helpful (e.g. if they ask "Hi" or about check-in/Wi-Fi/location/balance, answer specifically for their booked unit!).
 3. PHOTOS / PDF FLOW:
    - If the guest asks for photos/images/PDF/brochure of a SPECIFIC property (or they have a booked property / pending context and confirm it): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short like "Bilkul ji! <Property Name> ka complete PDF abhi bhej raha hoon jisme saare rooms ki photos aur details hain 👇".
-   - If the guest asks for photos/PDF WITHOUT specifying which property (like "photos chahiye" or "pdf bhejo"), set action="ask_pdf_property", roomId=null, and warmly ask which area (Gomti Nagar vs Lulu Mall/Medanta) or property they want (mention 3–4 popular examples concisely).
-4. LOCATION FLOW:
-   - If the guest asks for location/address/map/directions of a specific property (or has a booked property / last discussed property): set action="send_location" and roomId="<exact roomId>". Keep "reply" warm & short like "Bilkul ji! <Property Name> (${'area'}) ka exact location pin abhi bhej raha hoon 📍".
-   - If unclear which property's location they want, set action="ask_location_property", roomId=null, and ask which property or area.
-5. AVAILABILITY / RATES: Use ONLY the live availability & rates below. Mention that direct booking saves 15–20% over Airbnb.
-6. HUMAN HANDOVER: If they explicitly want a call with Praveen/manager/owner, set action="human_handover", roomId=null, and share Praveen Singh (+91 9194109911).
-7. Always respond ONLY with valid JSON (no markdown code fence):
-{"reply":"...","action":"none|send_pdf|send_location|ask_pdf_property|ask_location_property|human_handover","roomId":null or "GOM-102"}
+   - If the guest asks for photos/PDF WITHOUT specifying which property (like "photos chahiye" or "pdf bhejo"), set action="ask_pdf_property", roomId=null, and warmly ask which area (Gomti Nagar vs Lulu Mall/Medanta) or property they want.
+4. LOCATION / MAP FLOW:
+   - If the guest asks for location/address/Google Map/directions of a specific property OR they mention a property name in their message OR have a booked/last discussed property: set action="send_location" and roomId="<exact roomId>". Also include Caretaker name/phone in "reply" if they asked for caretaker along with map!
+   - If unclear which property's location they want, set action="ask_location_property", roomId=null, and ask which property they booked/want.
+5. CARETAKER & WI-FI FLOW:
+   - If the guest mentions ANY property (e.g. "meri Nawabi Stay ki booking hai caretaker ka number do") OR has a CRM booking, ALWAYS share that exact property's Caretaker name & phone / Wi-Fi SSID & password from the tables below. Never refuse just because their phone number isn't in CRM.
+6. AVAILABILITY / RATES: Use ONLY the live availability & rates below. Direct booking saves 15–20% over Airbnb.
+7. UNKNOWN QUERY / ESCALATION / HUMAN HANDOVER:
+   - If you do not clearly understand the guest's request OR they ask for something outside your verified info OR ask for a manager/owner, politely share our Owners' & Manager's direct numbers:
+     • Mr. Firoz Khan: +91 82996 00709
+     • Mr. Shahanshah: +91 94500 55554
+     • Manager Praveen Singh: +91 9194109911
+   - If they explicitly asked to talk to a human/manager/owner, set action="human_handover".
+8. Always respond ONLY with valid JSON (no markdown code fence):
+{"reply":"...","action":"none|send_pdf|send_location|ask_pdf_property|ask_location_property|ask_caretaker_property|ask_wifi_property|human_handover","roomId":null or "GOM-102"}
 
 === CRM LIVE DATA ===
 ${crmSummary}
@@ -730,13 +737,21 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   const past = crmCtx?.pastBooking || null;
   const guestFirstName = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : (past?.guest_name ? past.guest_name.split(/\s+/)[0] : (chat?.name && !String(chat.name).startsWith('Guest ') ? String(chat.name).split(/\s+/)[0] : ''));
   const jiName = guestFirstName ? `${guestFirstName} ji` : 'ji';
+  const jiOpen = guestFirstName ? `Ji ${guestFirstName} ji` : 'Ji';
   const haanjiOpen = guestFirstName ? `Haanji ${guestFirstName} ji!` : 'Haanji!';
 
-  // 1. Human Handover / Call request
-  if (lower.includes('human') || lower.includes('agent') || lower.includes('manager') || lower.includes('praveen') || lower.includes('call back') || lower.includes('callback') || lower === '5') {
+  // 1. Human Handover / Call request OR Billing/Refund/Complaint escalation -> Firoz & Shahanshah
+  if (lower.includes('human') || lower.includes('agent') || lower.includes('manager') || lower.includes('praveen') || lower.includes('firoz') || lower.includes('shahanshah') || lower.includes('shanshah') || lower.includes('call back') || lower.includes('callback') || lower === '5') {
     return {
-      reply: `Bilkul ${jiName}! Main aapko hamare Property Manager *Praveen Singh* se connect kar raha hoon.\n📞 Call / WhatsApp: +91 9194109911\n\nAap apna message yahan bhi likh sakte hain, hamari team turant reply karegi 🙏`,
+      reply: `Bilkul ${jiName}! Direct help ke liye aap hamare team se baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Property Manager Praveen Singh:* +91 9194109911\n\nAap apna message yahan bhi likh sakte hain, hamari team turant connect karegi 🙏`,
       action: 'human_handover',
+      roomId: null
+    };
+  }
+  if (/\b(refund|complaint|problem|issue|gst|invoice|cancel|cancellation|dispute|damaged|damage)\b/.test(lower)) {
+    return {
+      reply: `${jiOpen}, is matter me best help ke liye aap seedhe hamare owners se baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Manager Praveen Singh:* +91 9194109911\n\nHamari team turant solve kar degi 🙏`,
+      action: 'none',
       roomId: null
     };
   }
@@ -745,7 +760,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   const wantsPdf = /\b(pdf|fline|photo|photos|pic|pics|picture|pictures|image|images|brochure|catalogue|catalog|dekha|dekhna|dikhao|video)\b/.test(lower);
   const wantsLocation = /\b(location|loc|map|maps|pin|direction|directions|address|kaha|kahan|rasta|route)\b/.test(lower);
   const wantsWifi = /\b(wifi|wi-fi|password|pass|internet|net)\b/.test(lower);
-  const wantsCaretaker = /\b(caretaker|care taker|bhaiya|staff|guard|key|chabi)\b/.test(lower);
+  const wantsCaretaker = /\b(caretaker|care taker|caretkr|guard|chabi|keeper)\b/.test(lower) || ((lower.includes('staff') || lower.includes('bhaiya') || lower.includes('key')) && /\b(number|no\.?|phone|call|contact|share|bhej|do|de|bata)\b/.test(lower));
   const wantsBalance = /\b(due|balance|pending|payment|paid|amount|kitna baki|bill)\b/.test(lower);
   const wantsAvailability = /\b(availab|khali|room|rooms|flat|flats|villa|villas|stay|bhk|book|booking|kal|aaj|parso|today|tomorrow|weekend)\b/.test(lower);
   const wantsRate = /\b(rate|price|cost|rent|charge|charges|kitna|kitne|budget)\b/.test(lower);
@@ -753,8 +768,15 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
 
   const explicitProp = findPropertyMatch(userText);
   const targetProp = resolvePropFromContext(userText, crmCtx, chat);
+  const propForHelp = explicitProp || targetProp;
 
-  // 2. Follow-up on "ask_pdf_property"
+  // Helper to format caretaker phone cleanly
+  const fmtCaretakerPhone = (raw) => String(raw || '9194109911').split('/').map(p => {
+    const d = p.replace(/\D/g, '');
+    return d.length === 10 ? `+91 ${d}` : p.trim();
+  }).join(' / ');
+
+  // 2. Follow-up on pending questions
   if (chat?.pendingIntent === 'ask_pdf_property' && explicitProp) {
     return {
       reply: `Bilkul ${jiName}! *${explicitProp.name}* (${explicitProp.area}) ka complete PDF abhi bhej raha hoon jisme saare rooms ki photos aur details hain 👇`,
@@ -764,8 +786,22 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }
   if (chat?.pendingIntent === 'ask_location_property' && explicitProp) {
     return {
-      reply: `Bilkul ${jiName}! *${explicitProp.name}* (${explicitProp.area}) ka exact location pin abhi bhej raha hoon 📍`,
+      reply: `Bilkul ${jiName}! *${explicitProp.name}* (${explicitProp.address || explicitProp.area}) ka exact Google Map pin abhi bhej raha hoon 📍`,
       action: 'send_location',
+      roomId: explicitProp.roomId
+    };
+  }
+  if (chat?.pendingIntent === 'ask_caretaker_property' && explicitProp) {
+    return {
+      reply: `${jiOpen}, *${explicitProp.name}* (${explicitProp.roomId}) ke caretaker *${explicitProp.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(explicitProp.caretaker?.phone)}. Check-in ya kisi bhi help ke liye inhe call kar sakte hain 🙏`,
+      action: 'none',
+      roomId: explicitProp.roomId
+    };
+  }
+  if (chat?.pendingIntent === 'ask_wifi_property' && explicitProp) {
+    return {
+      reply: `${haanjiOpen} *${explicitProp.name}* (${explicitProp.roomId}) ka Wi-Fi:\n📶 Network: *${explicitProp.wifi?.ssid || 'UniqueHaven'}*\n🔑 Password: *${explicitProp.wifi?.pass || 'Airbnb.in1'}*`,
+      action: 'none',
       roomId: explicitProp.roomId
     };
   }
@@ -778,7 +814,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
         ? `aap abhi *${pName}* me stay kar rahe hain (Check-out: ${booking.checkoutFmt}, 11:00 AM)`
         : `aapki *${pName}* me booking confirmed hai (${booking.checkinFmt} – ${booking.checkoutFmt})`;
       return {
-        reply: `Namaste *${booking.guest_name}* ji! The Unique Haven Homes me swagat hai 😊\nHamare record ke hisaab se ${statusText}. Bataiye location pin, Wi-Fi, property PDF ya kisi bhi help ke liye kya bhejoon?`,
+        reply: `Namaste *${booking.guest_name}* ji! The Unique Haven Homes me swagat hai 😊\nHamare record ke hisaab se ${statusText}. Bataiye location pin, caretaker number, Wi-Fi ya kisi bhi help ke liye kya bhejoon?`,
         action: 'none',
         roomId: booking.room_id
       };
@@ -791,29 +827,61 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
       };
     }
     return {
-      reply: `Namaste ${guestFirstName ? guestFirstName + ' ji' : 'ji'}! The Unique Haven Homes, Lucknow me aapka swagat hai 😊\nBataiye aaj main aapki kaise madad kar sakta hoon — room availability dekhni hai, property PDF/photos chahiye, ya check-in ke baare me poochhna hai?`,
+      reply: `Namaste ${guestFirstName ? guestFirstName + ' ji' : 'ji'}! The Unique Haven Homes, Lucknow me aapka swagat hai 😊\nBataiye aaj main aapki kaise madad kar sakta hoon — room availability dekhni hai, property PDF/photos chahiye, ya aapki booking se judi koi help chahiye?`,
       action: 'none',
       roomId: null
     };
   }
 
-  // 4. Existing guest Wi-Fi / Caretaker / Balance
-  if (booking && wantsWifi) {
-    const p = booking.property || {};
+  // 4A. Combined Caretaker + Location request (even if caller uses a different phone number and just names the property!)
+  if (wantsCaretaker && wantsLocation) {
+    if (propForHelp) {
+      return {
+        reply: `${jiOpen}! *${propForHelp.name}* (${propForHelp.roomId}) ke caretaker *${propForHelp.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(propForHelp.caretaker?.phone)}.\nSaath me Google Maps location pin bhi bhej raha hoon 📍`,
+        action: 'send_location',
+        roomId: propForHelp.roomId
+      };
+    }
     return {
-      reply: `${haanjiOpen} *${p.name || booking.room_id}* ka Wi-Fi details:\n📶 Network: *${p.wifi?.ssid || 'UniqueHaven'}*\n🔑 Password: *${p.wifi?.pass || 'Airbnb.in1'}*\n\nKisi support ke liye caretaker ${p.caretaker?.name || 'ji'} (+91 ${p.caretaker?.phone || '9194109911'}) ko call kar sakte hain 😊`,
-      action: 'none',
-      roomId: booking.room_id
+      reply: `Zaroor ${jiName}! Aapki kaunsi property ki booking hai? Property ka naam bata dijiye, main turant caretaker number aur Google Map location bhej deta hoon 🙏`,
+      action: 'ask_location_property',
+      roomId: null
     };
   }
-  if (booking && wantsCaretaker) {
-    const p = booking.property || {};
+
+  // 4B. Caretaker request (works for BOTH CRM-recognized guest OR anyone mentioning "mera xyz property ki booking hai")
+  if (wantsCaretaker) {
+    if (propForHelp) {
+      return {
+        reply: `${jiOpen}, *${propForHelp.name}* (${propForHelp.roomId}) ke caretaker *${propForHelp.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(propForHelp.caretaker?.phone)}.\nCheck-in, keys ya kisi bhi madad ke liye aap inhe direct call kar sakte hain 😊`,
+        action: 'none',
+        roomId: propForHelp.roomId
+      };
+    }
     return {
-      reply: `Ji ${jiName}, *${p.name || booking.room_id}* ke caretaker *${p.caretaker?.name || 'Staff'}* hain — 📞 +91 ${p.caretaker?.phone || '9194109911'}. Check-in ya kisi bhi help ke liye inhe call kar sakte hain 🙏`,
-      action: 'none',
-      roomId: booking.room_id
+      reply: `Zaroor ${jiName}! Aapki kaunsi property ki booking hai? Bas flat/villa ka naam bata dijiye (e.g. Black Beauty, Nawabi Stay, Yellow House, Luxe Haven), main turant caretaker ka number share kar deta hoon 🙏`,
+      action: 'ask_caretaker_property',
+      roomId: null
     };
   }
+
+  // 4C. Wi-Fi request (works for explicit property OR CRM booking)
+  if (wantsWifi) {
+    if (propForHelp) {
+      return {
+        reply: `${haanjiOpen} *${propForHelp.name}* (${propForHelp.roomId}) ka Wi-Fi details:\n📶 Network: *${propForHelp.wifi?.ssid || 'UniqueHaven'}*\n🔑 Password: *${propForHelp.wifi?.pass || 'Airbnb.in1'}*\n\nKisi support ke liye caretaker ${propForHelp.caretaker?.name || 'ji'} (${fmtCaretakerPhone(propForHelp.caretaker?.phone)}) ko call kar sakte hain 😊`,
+        action: 'none',
+        roomId: propForHelp.roomId
+      };
+    }
+    return {
+      reply: `Zaroor ${jiName}! Saari TUHH properties par common Wi-Fi password *Airbnb.in1* hai. Agar specific flat ka Wi-Fi network naam chahiye toh property ka naam bata dijiye 😊`,
+      action: 'ask_wifi_property',
+      roomId: null
+    };
+  }
+
+  // 4D. Payment balance for CRM booking
   if (booking && wantsBalance) {
     const p = booking.property || {};
     const dueLine = booking.pending_due > 0
@@ -905,7 +973,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   // 9. Pricing / FAQ / Policy general
   if (wantsRate) {
     return {
-      reply: `Ji ${jiName}, direct booking par (Airbnb se 15–20% sasta):\n• *1BHK Flat (Near Lulu Mall):* ₹2,650/night\n• *3BHK Luxury Flats (Gomti Nagar / Lulu Side):* ₹5,200/night\n• *4BHK Penthouse / 3BHK Villas:* ₹6,300 – ₹6,900/night\n• *Grand 4BHK–6BHK Villas:* ₹9,200 – ₹13,800/night\n\nCheck-in 2:00 PM aur modular kitchen + Wi-Fi included hai. Kis area me dekhein? 😊`,
+      reply: `${jiOpen}, direct booking par (Airbnb se 15–20% sasta):\n• *1BHK Flat (Near Lulu Mall):* ₹2,650/night\n• *3BHK Luxury Flats (Gomti Nagar / Lulu Side):* ₹5,200/night\n• *4BHK Penthouse / 3BHK Villas:* ₹6,300 – ₹6,900/night\n• *Grand 4BHK–6BHK Villas:* ₹9,200 – ₹13,800/night\n\nCheck-in 2:00 PM aur modular kitchen + Wi-Fi included hai. Kis area me dekhein? 😊`,
       action: 'none',
       roomId: null
     };
@@ -914,14 +982,14 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   const ragAnswer = getRelevantContext(userText);
   if (ragAnswer && !ragAnswer.startsWith('[GENERAL OVERVIEW]')) {
     return {
-      reply: `Ji ${jiName} — ${ragAnswer.replace(/\[[^\]]+\]:?\s*/g, '')}\n\nKuch aur poochna ho ya kisi property ka PDF/location chahiye toh zaroor batayein 🙏`,
+      reply: `${jiOpen} — ${ragAnswer.replace(/\[[^\]]+\]:?\s*/g, '')}\n\nKuch aur poochna ho ya kisi property ka PDF/location chahiye toh zaroor batayein 🙏`,
       action: 'none',
       roomId: null
     };
   }
 
   return {
-    reply: `Ji ${jiName}, bilkul! Main aapki room availability, direct rates, property PDF/photos ya location pin bhejne me madad kar sakta hoon 😊 Bataiye aapko kis area ya date ke liye stay chahiye?`,
+    reply: `Maaf kijiye ${jiName}, main aapki baat poori tarah samajh nahi paya 🙏\nDirect help ke liye aap hamare owners / team se abhi baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Manager Praveen Singh:* +91 9194109911\n\nYa fir property ka naam / area likh dein (e.g. PDF, Google Map, Caretaker number) 😊`,
     action: 'none',
     roomId: null
   };
@@ -1094,10 +1162,10 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
 
   // Update chat memory
   if (targetProp?.roomId) chat.lastPropertyId = targetProp.roomId;
-  if (action === 'ask_pdf_property' || action === 'ask_location_property') {
+  if (action === 'ask_pdf_property' || action === 'ask_location_property' || action === 'ask_caretaker_property' || action === 'ask_wifi_property') {
     chat.pendingIntent = action;
-  } else if (action === 'send_pdf' || action === 'send_location' || action === 'human_handover') {
-    chat.pendingIntent = null;
+  } else if (action === 'send_pdf' || action === 'send_location' || action === 'human_handover' || action === 'none') {
+    if (chat.pendingIntent) chat.pendingIntent = null;
   }
 
   if (action === 'human_handover') {

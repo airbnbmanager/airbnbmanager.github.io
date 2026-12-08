@@ -379,7 +379,7 @@ const STATIC_PROPERTIES = [
 const GLOBAL_FAQS = [
   {
     topic: 'Check-in & Check-out',
-    keywords: ['checkin', 'check in', 'checkout', 'check out', 'timing', 'early', 'late', 'baje'],
+    keywords: ['checkin', 'check in', 'check-in', 'checkout', 'check out', 'check-out', 'timing', 'early checkin', 'early check-in', 'late checkout', 'late check-out', 'kitne baje'],
     answer: 'Standard Check-in is 2:00 PM and Check-out is 11:00 AM. Early check-in / late check-out can be arranged subject to room availability.'
   },
   {
