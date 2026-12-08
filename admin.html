@@ -93,7 +93,7 @@
   <script src="js/expenses.js?v=585"></script>
   <script src="js/store.js?v=492"></script>
   <script src="js/maintenance.js?v=492"></script>
-  <script src="js/investors.js?v=503"></script>
+  <script src="js/investors.js?v=593"></script>
   <script src="js/sop.js?v=492"></script>
   <script src="js/whatsapp.js?v=584"></script>
   <script src="js/reconciliation.js?v=492"></script>
@@ -123,7 +123,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=592').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=593').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

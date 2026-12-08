@@ -786,6 +786,33 @@ async function unlinkProperty(inv, room) {
   renderManageInvestors();
 }
 
+// Shared monthly booking overlap & night-date proration helper (excludes 0-night boundary check-outs like Oct 31 -> Nov 01 from Nov)
+function getMonthProratedNightsAndRev(b, selMonth, totalPaid) {
+  if (!b || !b.check_in || !b.check_out || !selMonth) return { nights: 0, rev: 0 };
+  const cinParts = String(b.check_in).slice(0, 10).split('-');
+  const coutParts = String(b.check_out).slice(0, 10).split('-');
+  if (cinParts.length < 3 || coutParts.length < 3) return { nights: 0, rev: 0 };
+
+  const yIn = parseInt(cinParts[0], 10), mIn = parseInt(cinParts[1], 10) - 1, dIn = parseInt(cinParts[2], 10);
+  const yOut = parseInt(coutParts[0], 10), mOut = parseInt(coutParts[1], 10) - 1, dOut = parseInt(coutParts[2], 10);
+  if ([yIn, mIn, dIn, yOut, mOut, dOut].some(Number.isNaN)) return { nights: 0, rev: 0 };
+
+  const cinDt = new Date(yIn, mIn, dIn);
+  const coutDt = new Date(yOut, mOut, dOut);
+  const totalNights = Math.max(Math.round((coutDt - cinDt) / 86400000), 1);
+
+  let monthNights = 0;
+  for (let i = 0; i < totalNights; i++) {
+    const nightDt = new Date(yIn, mIn, dIn + i);
+    const nightMonthStr = `${nightDt.getFullYear()}-${String(nightDt.getMonth() + 1).padStart(2, '0')}`;
+    if (nightMonthStr === selMonth) monthNights++;
+  }
+
+  if (monthNights <= 0) return { nights: 0, rev: 0 };
+  const proratedRev = Math.round((totalPaid || 0) * (monthNights / totalNights));
+  return { nights: monthNights, rev: proratedRev };
+}
+
 // ============ INVESTOR REPORT ============
 // ============ INVESTOR REPORT (3-PAGE AUDITED LUXURY STATEMENT) ============
 async function renderInvestorReport(investorId, roomId, month) {
@@ -793,24 +820,21 @@ async function renderInvestorReport(investorId, roomId, month) {
 
   const now = new Date();
   const selMonth = month || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const monthDate = new Date(selMonth + '-01');
-  const monthName = monthDate.toLocaleString('en-IN', { month: 'long' }).toUpperCase();
-  const monthYear = monthDate.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
   const monthStart = selMonth + '-01';
   const [mYear, mMonth] = selMonth.split('-').map(Number);
+  const monthDate = new Date(mYear, mMonth - 1, 1);
+  const monthName = monthDate.toLocaleString('en-IN', { month: 'long' }).toUpperCase();
+  const monthYear = monthDate.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
   const lastDay = new Date(mYear, mMonth, 0).getDate();
   const monthEnd = `${selMonth}-${String(lastDay).padStart(2, '0')}`;
   const monthShort = monthDate.toLocaleString('en-IN', { month: 'short', year: 'numeric' }).replace(' ', '-');
-  const cn = b => (b && b.check_in && b.check_out) ? Math.max(Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000), 0) : 0;
-  const rev = b => (b && b.booking_id && pm) ? (pm[b.booking_id] || 0) : 0;
 
-  const [{data:inv}, {data:room}, {data:bookings}, {data:defaults}, {data:expenses}, {data:payments}, {data:link}] = await Promise.all([
+  const [{data:inv}, {data:room}, {data:bookings}, {data:defaults}, {data:expenses}, {data:link}] = await Promise.all([
     sb.from('investors').select('*').eq('investor_id', investorId).single(),
     sb.from('rooms').select('*').eq('room_id', roomId).single(),
     sb.from('guest_register').select('*').eq('room_id', roomId).lte('check_in', monthEnd + 'T23:59:59').gte('check_out', monthStart).order('check_in'),
     sb.from('property_default_expenses').select('*').eq('room_id', roomId).order('expense_name'),
     sb.from('expenses').select('*, expense_categories(category_name)').eq('room_id', roomId).eq('month', monthShort),
-    sb.from('payment_history').select('booking_id, amount'),
     sb.from('investor_properties').select('share_percent').eq('investor_id', investorId).eq('room_id', roomId).maybeSingle(),
   ]);
 
@@ -837,8 +861,9 @@ async function renderInvestorReport(investorId, roomId, month) {
 
   const isExcluded = (b) => {
     if (!b) return true;
-    if (b.is_cancelled === true) return true;
-    if (b.verification_status === 'rejected') return true;
+    if (b.is_cancelled === true || b.is_cancelled === 'true') return true;
+    const vst = String(b.verification_status || '').trim().toLowerCase();
+    if (vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') return true;
     if (isBlockedSlot(b)) return true; // Strictly exclude blocked fill bookings
 
     const name = (b.guest_name || '').toLowerCase().replace(/\s+/g, ' ');
@@ -849,12 +874,15 @@ async function renderInvestorReport(investorId, roomId, month) {
     return excludeKeywords.some(k => name.includes(k) || notes.includes(k));
   };
 
+  // Strictly keep bookings with at least 1 night in selMonth (excludes prev-month last date checking out on 1st)
+  const monthScopedBookings = (bookings || []).filter(b => getMonthProratedNightsAndRev(b, selMonth, 0).nights > 0);
+
   // Only real friends/complimentary stays go into excludedBookings for the Friends Report
-  const excludedBookings = (bookings || []).filter(b => !isBlockedSlot(b) && isExcluded(b));
-  const activeBookings = (bookings || []).filter(b => !isExcluded(b));
+  const excludedBookings = monthScopedBookings.filter(b => !isBlockedSlot(b) && isExcluded(b));
+  const activeBookings = monthScopedBookings.filter(b => !isExcluded(b));
   
   // Count hidden bookings (for footer transparency)
-  const hiddenCount = (bookings || []).filter(b => !isBlockedSlot(b) && b.show_to_investor === false).length;
+  const hiddenCount = monthScopedBookings.filter(b => !isBlockedSlot(b) && b.show_to_investor === false).length;
 
   // MULTI-INVESTOR FORMULA:
   // Company: FIXED 30%
@@ -865,39 +893,19 @@ async function renderInvestorReport(investorId, roomId, month) {
   const investorPoolShare = link?.share_percent || 100;  // % of pool for THIS investor
   const share = INVESTOR_POOL_PCT;      // for display "70% investor pool"
   const cs = COMPANY_PCT;                // for display "30% company"
-  const bkIds = activeBookings.map(b => b.booking_id);
+  const bkIds = activeBookings.map(b => b.booking_id).filter(Boolean);
+  const { data: payments } = bkIds.length > 0
+    ? await sb.from('payment_history').select('booking_id, amount, verification_status').in('booking_id', bkIds)
+    : { data: [] };
   const pm = {};
-  (payments || []).forEach(p => { if (bkIds.includes(p.booking_id)) pm[p.booking_id] = (pm[p.booking_id] || 0) + (p.amount || 0); });
+  (payments || []).forEach(p => {
+    if (String(p.verification_status || '').trim().toLowerCase() === 'rejected') return;
+    if (bkIds.includes(p.booking_id)) pm[p.booking_id] = (pm[p.booking_id] || 0) + (Number(p.amount) || 0);
+  });
 
   // PURE HOSPITALITY NIGHT-DATE STRING PRORATION (100% AUTOMATIC FOR ALL MONTHS)
   function getProratedStats(b, totalPaid) {
-    if (!b.check_in || !b.check_out) return { nights: 0, rev: 0 };
-
-    const cinParts = b.check_in.split('-');
-    const coutParts = b.check_out.split('-');
-    if (cinParts.length < 3 || coutParts.length < 3) return { nights: 0, rev: 0 };
-
-    const cinDt = new Date(parseInt(cinParts[0]), parseInt(cinParts[1]) - 1, parseInt(cinParts[2]));
-    const coutDt = new Date(parseInt(coutParts[0]), parseInt(coutParts[1]) - 1, parseInt(coutParts[2]));
-
-    const totalNights = Math.max(Math.round((coutDt - cinDt) / 86400000), 1);
-
-    let monthNights = 0;
-    for (let i = 0; i < totalNights; i++) {
-      const nightDt = new Date(parseInt(cinParts[0]), parseInt(cinParts[1]) - 1, parseInt(cinParts[2]) + i);
-      const yyyy = nightDt.getFullYear();
-      const mm = String(nightDt.getMonth() + 1).padStart(2, '0');
-      const nightMonthStr = `${yyyy}-${mm}`;
-
-      if (nightMonthStr === selMonth) {
-        monthNights++;
-      }
-    }
-
-    if (monthNights <= 0) return { nights: 0, rev: 0 };
-
-    const proratedRev = Math.round((totalPaid || 0) * (monthNights / totalNights));
-    return { nights: monthNights, rev: proratedRev };
+    return getMonthProratedNightsAndRev(b, selMonth, totalPaid);
   }
 
   const isOnline = (b) => {
@@ -2132,10 +2140,10 @@ async function renderFriendsReport(investorId, roomId, month) {
 
   const now = new Date();
   const selMonth = month || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const monthDate = new Date(selMonth + '-01');
-  const monthYear = monthDate.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
   const monthStart = selMonth + '-01';
   const [mYear, mMonth] = selMonth.split('-').map(Number);
+  const monthDate = new Date(mYear, mMonth - 1, 1);
+  const monthYear = monthDate.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
   const lastDay = new Date(mYear, mMonth, 0).getDate();
   const monthEnd = `${selMonth}-${String(lastDay).padStart(2, '0')}`;
 
@@ -2145,9 +2153,13 @@ async function renderFriendsReport(investorId, roomId, month) {
     sb.from('guest_register').select('*').eq('room_id', roomId).lte('check_in', monthEnd + 'T23:59:59').gte('check_out', monthStart).order('check_in'),
   ]);
 
-  // Only friends bookings (strictly excluding dummy blocked slots)
+  // Only friends bookings (strictly excluding dummy blocked slots, unapproved/cancelled bookings, and 0-night boundary checkouts)
   const excludeKeywords = ['(friends)', '(complimentary)', '(comp)', '(free)', '(owner)', '(family)'];
   const friendsBookings = (bookings || []).filter(b => {
+    if (!b || b.is_cancelled === true || b.is_cancelled === 'true') return false;
+    const vst = String(b.verification_status || '').trim().toLowerCase();
+    if (vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') return false;
+    if (getMonthProratedNightsAndRev(b, selMonth, 0).nights <= 0) return false;
     const bId = String(b.booking_id || '');
     const bMode = (b.booking_mode || '').toLowerCase();
     const name = (b.guest_name || '').toLowerCase();
@@ -2156,7 +2168,7 @@ async function renderFriendsReport(investorId, roomId, month) {
     return excludeKeywords.some(k => name.includes(k) || notes.includes(k));
   });
 
-  const cn = b => b.check_in && b.check_out ? calcNights(b.check_in, b.check_out) : 0;
+  const cn = b => getMonthProratedNightsAndRev(b, selMonth, 0).nights;
   const totalNights = friendsBookings.reduce((s, b) => s + cn(b), 0);
 
   const today = new Date().toLocaleDateString('en-GB');
