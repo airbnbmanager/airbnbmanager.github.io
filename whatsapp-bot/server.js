@@ -755,13 +755,19 @@ Rules:
 5. CARETAKER & WI-FI FLOW:
    - If the guest mentions ANY property (e.g. "meri Nawabi Stay ki booking hai caretaker ka number do") OR has a CRM booking, ALWAYS share that exact property's Caretaker name & phone / Wi-Fi SSID & password from the tables below. Never refuse just because their phone number isn't in CRM.
 6. AVAILABILITY / RATES: Use ONLY the live availability & rates below. Direct booking saves 15–20% over Airbnb.
-7. UNKNOWN QUERY / ESCALATION / HUMAN HANDOVER:
+7. FUNNEL FLOW (WHEN A NEW GUEST GREETS OR SAYS NO BOOKING):
+   - Greet warmly & offer quick natural options (NO 1-5 numbers!): *Luxury Flats (3BHK/Penthouse ₹5,200+)*, *Independent Villas (₹6,300–₹13,800)*, *1BHK Studio Near Lulu Mall (₹2,650)*.
+   - Once they choose category (Flats/Villas), ask preferred location (*Gomti Nagar* vs *Lulu Mall / Medanta / Ekana*).
+   - Once they choose location, list 3–4 matching options from live data below with rates, and offer *full details + PDF photos* or *Site Visit / Booking Date & Time*.
+   - Once they pick a property or ask details, set action="send_pdf" and roomId, and ask if they'd like to schedule a Visit / Booking Date & Time.
+   - Once they give Visit/Booking Date & Time, confirm warmly & set action="send_location" if property is known.
+8. UNKNOWN QUERY / ESCALATION / HUMAN HANDOVER:
    - If you do not clearly understand the guest's request OR they ask for something outside your verified info OR ask for a manager/owner, politely share our Owners' & Manager's direct numbers:
      • Mr. Firoz Khan: +91 82996 00709
      • Mr. Shahanshah: +91 94500 55554
      • Manager Praveen Singh: +91 9194109911
    - If they explicitly asked to talk to a human/manager/owner, set action="human_handover".
-8. Always respond ONLY with valid JSON (no markdown code fence):
+9. Always respond ONLY with valid JSON (no markdown code fence):
 {"reply":"...","action":"none|send_pdf|send_location|ask_pdf_property|ask_location_property|ask_caretaker_property|ask_wifi_property|human_handover","roomId":null or "GOM-102"}
 
 === CRM LIVE DATA ===
@@ -783,12 +789,12 @@ ${ragContext}`;
         contents,
         generationConfig: {
           temperature: 0.35,
-          maxOutputTokens: 420,
+          maxOutputTokens: 1024,
           responseMimeType: 'application/json'
         }
       });
 
-      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
       for (const model of models) {
         const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`, {
           method: 'POST',
@@ -797,7 +803,8 @@ ${ragContext}`;
         });
         if (resp.ok) {
           const data = await resp.json();
-          const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const parts = data.candidates?.[0]?.content?.parts || [];
+          const raw = parts.filter(p => !p.thought).map(p => p.text || '').join('').trim();
           const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
           try {
             const parsed = JSON.parse(cleaned);
@@ -813,6 +820,8 @@ ${ragContext}`;
             if (cleaned) return { reply: cleaned, action: 'none', roomId: null, engine: model };
           }
           break;
+        } else {
+          console.warn(`⚠️ Gemini ${model} HTTP ${resp.status}`);
         }
       }
     } catch (err) {
@@ -1017,6 +1026,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   const wantsAvailability = /\b(availab|khali|room|rooms|stay|kal|aaj|parso|today|tomorrow|weekend)\b/.test(lower);
   const wantsRate = /\b(rate|price|cost|rent|charge|charges|kitna|kitne|budget)\b/.test(lower);
   const isGreeting = /^(hi+|he+y+|he+l+o+|hlo|namaste|namaskar|good morning|good afternoon|good evening|salaam|assalam|hy+|sup)\b[!.\s]*$/i.test(lower);
+  const isNewInquiryNoBooking = /\b(booking nahi|no booking|abhi nahi|naya dekhna|new stay|stay dekhna)\b/.test(lower);
 
   const explicitProp = findPropertyMatch(userText);
   const targetProp = resolvePropFromContext(userText, crmCtx, chat);
@@ -1128,7 +1138,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }
 
   // 3. Greeting with CRM recognition OR Interactive Reel Category Opener
-  if (isGreeting) {
+  if (isGreeting || isNewInquiryNoBooking) {
     if (booking) {
       const pName = booking.property?.name || booking.room_id;
       const statusText = booking.state === 'active'

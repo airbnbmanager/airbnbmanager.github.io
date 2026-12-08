@@ -60,14 +60,14 @@ Return ONLY raw JSON without markdown formatting or codeblocks:
       }],
       generationConfig: {
         temperature: 0.1,
-        maxOutputTokens: 500
+        maxOutputTokens: 1024
       }
     });
 
     const options = {
       hostname: 'generativelanguage.googleapis.com',
       port: 443,
-      path: `/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
+      path: `/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiKey}`,
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
