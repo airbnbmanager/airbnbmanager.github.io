@@ -53,7 +53,7 @@ app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v606';
+const BOT_VERSION = 'v607';
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_HOST_LABEL =
   os.platform() === 'darwin'
@@ -2631,6 +2631,27 @@ app.post('/api/push/test', async (req, res) => {
   res.json({ ok: true, ...result });
 });
 
+// Instant CRM-triggered Background Web Push (Booking Created, Deleted, Cancelled, Payment, etc.)
+app.post('/api/push/event', async (req, res) => {
+  try {
+    const b = req.body || {};
+    const title = String(b.title || 'TUHH Update').trim();
+    const body = String(b.body || b.message || 'CRM activity recorded').trim();
+    const result = await sendBackgroundWebPush({
+      title,
+      body,
+      icon: b.icon || '/assets/icon-192.png',
+      page: b.page || 'bookings',
+      entityId: b.entityId || null,
+      entityType: b.entityType || 'booking',
+      tag: b.tag || (`tuhh-ev-${b.entityId || Date.now()}`)
+    });
+    res.json({ ok: true, botVersion: BOT_VERSION, ...result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', connected: connectionStatus === 'connected' });
 });
@@ -4308,9 +4329,38 @@ async function runNewBookingWatcherTick() {
     ]);
 
     const byId = new Map();
-    for (const r of [...(Array.isArray(recentEpochRows) ? recentEpochRows : []), ...(Array.isArray(upcomingRows) ? upcomingRows : [])]) {
+    const upcomingMap = new Map();
+    for (const r of (Array.isArray(upcomingRows) ? upcomingRows : [])) {
+      if (r?.booking_id) {
+        const bid = String(r.booking_id);
+        byId.set(bid, r);
+        upcomingMap.set(bid, r);
+      }
+    }
+    for (const r of (Array.isArray(recentEpochRows) ? recentEpochRows : [])) {
       if (r?.booking_id) byId.set(String(r.booking_id), r);
     }
+
+    // Detect external booking deletions / cancellations in upcoming window
+    if (global._tuhhUpcomingSnapshot instanceof Map) {
+      for (const [oldId, oldRow] of global._tuhhUpcomingSnapshot.entries()) {
+        const stillThere = upcomingMap.get(oldId);
+        const wasActive = oldRow && oldRow.is_cancelled !== true && oldRow.is_cancelled !== 'true'
+          && oldRow.booking_mode !== 'Offline-Blocked' && oldRow.guest_name !== '🔒 Blocked Slot';
+        const deletedOrCancelled = !stillThere || stillThere.is_cancelled === true || stillThere.is_cancelled === 'true';
+        if (wasActive && deletedOrCancelled) {
+          sendBackgroundWebPush({
+            title: `🗑️ Booking ${!stillThere ? 'Deleted' : 'Cancelled'}: ${oldRow.guest_name || 'Guest'}`,
+            body: `${oldRow.room_id || 'Unit'} · ${oldRow.check_in || ''} to ${oldRow.check_out || ''}`,
+            page: 'bookings',
+            entityId: oldId,
+            entityType: 'booking',
+            tag: `del-${oldId}`
+          }).catch(() => {});
+        }
+      }
+    }
+    global._tuhhUpcomingSnapshot = new Map(upcomingMap);
 
     if (pendingSet.size > 0) {
       const missingPending = Array.from(pendingSet).filter(id => !byId.has(id)).slice(0, 30);

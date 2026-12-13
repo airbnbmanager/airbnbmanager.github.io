@@ -4688,6 +4688,24 @@ async function saveBooking() {
       });
     }
 
+    // Immediate Bell, Sound, Native OS Alert & Background Web Push
+    if (window.notifications) {
+      const amtFmt = Number(tot || 0).toLocaleString('en-IN');
+      window.notifications.notify?.({
+        type: 'booking', icon: '📅',
+        title: `📅 New Booking: ${rid} (₹${amtFmt})`,
+        message: `${gn || 'Guest'} — ${rid}`,
+        sub: `Check-in: ${ci || '-'} • ₹${amtFmt}`,
+        page: 'bookings', sound: 'booking',
+        entityId: bkId, entityType: 'booking'
+      });
+      window.notifications.sendEventPush?.({
+        title: `📅 New Booking: ${gn || 'Guest'}`,
+        body: `${rid} · Check-in ${ci || '-'} to ${co || '-'} · ₹${amtFmt}`,
+        page: 'bookings', entityId: bkId, entityType: 'booking', tag: `bk-add-${bkId}`
+      });
+    }
+
     if (adv > 0) {
       // Compute current booking's remaining due (total - already-paid, though for new booking paid=0)
       const currTotal = tot || 0;
@@ -6064,6 +6082,25 @@ async function delBooking(bkId, guestName, roomId) {
         guestName: bk?.guest_name || guestName || 'Guest',
         roomId: bk?.room_id || roomId,
         totalAmount: bk?.total_amount
+      });
+    }
+
+    // Immediate Bell, Sound, Native OS Alert & Background Web Push on Delete
+    if (window.notifications) {
+      const delGuest = bk?.guest_name || guestName || 'Guest';
+      const delRoom = bk?.room_id || roomId || 'Stay';
+      window.notifications.notify?.({
+        type: 'booking', icon: '🗑️',
+        title: `🗑️ Booking Deleted: ${delGuest}`,
+        message: `${delGuest} — ${delRoom}`,
+        sub: `${bk?.check_in || '-'} to ${bk?.check_out || '-'} • Removed & vaulted`,
+        page: 'bookings', sound: 'booking',
+        entityId: `del_${bkId}`, entityType: 'booking'
+      });
+      window.notifications.sendEventPush?.({
+        title: `🗑️ Booking Deleted: ${delGuest}`,
+        body: `${delRoom} · ${bk?.check_in || ''} to ${bk?.check_out || ''} removed from CRM`,
+        page: 'bookings', entityId: bkId, entityType: 'booking', tag: `del-${bkId}`
       });
     }
 
