@@ -849,9 +849,9 @@ async function renderDashboard() {
         if (upcomingSec) upcomingSec.style.display = 'none';
         if (heading) heading.textContent = `You have ${window._airbnbTodayCount || 0} reservations`;
         if (btnToday) {
-          btnToday.style.background = '#222222';
+          btnToday.style.background = '#18202B';
           btnToday.style.color = '#ffffff';
-          btnToday.style.boxShadow = '0 2px 6px rgba(0,0,0,0.15)';
+          btnToday.style.boxShadow = '0 4px 10px -2px rgba(15,23,42,0.28)';
         }
         if (btnUpcoming) {
           btnUpcoming.style.background = 'transparent';
@@ -863,9 +863,9 @@ async function renderDashboard() {
         if (upcomingSec) upcomingSec.style.display = 'block';
         if (heading) heading.textContent = `You have ${window._airbnbUpcomingCount || 0} upcoming reservations`;
         if (btnUpcoming) {
-          btnUpcoming.style.background = '#222222';
+          btnUpcoming.style.background = '#18202B';
           btnUpcoming.style.color = '#ffffff';
-          btnUpcoming.style.boxShadow = '0 2px 6px rgba(0,0,0,0.15)';
+          btnUpcoming.style.boxShadow = '0 4px 10px -2px rgba(15,23,42,0.28)';
         }
         if (btnToday) {
           btnToday.style.background = 'transparent';
@@ -1699,32 +1699,79 @@ async function renderDashboard() {
       <!-- 🏡 AIRBNB HOST EXECUTIVE HUB (MATCHES OFFICIAL AIRBNB APP)    -->
       <!-- ═══════════════════════════════════════════════════════════ -->
       <div class="airbnb-today-portal" style="max-width:860px;margin:0 auto 28px;padding:0 8px;">
+        <!-- AppCrafting Obsidian Hero Card -->
+        <section class="ac-ops-hero" aria-label="Live Operations Overview">
+          <div class="ac-hero-left">
+            <div class="ac-hero-eyebrow">
+              <span class="ac-hero-live-dot" aria-hidden="true"></span>
+              <span>OPERATIONS LIVE &bull; ${escapeHtml(today)}${globalProp ? ` &bull; ${escapeHtml((window._globalRoomsList || []).find(r => (r.room_id || '').toUpperCase() === globalProp.toUpperCase())?.nickname || globalProp)}` : ''}</span>
+            </div>
+            <h2 class="ac-hero-title">
+              Today at TUHH. <span class="ac-hero-title-accent ac-tabular">${totalTodayReservations} active stays.</span>
+            </h2>
+            <div class="ac-hero-chips">
+              <span class="ac-hero-stat-pill">🚪 ${realCheckouts.length} Out</span>
+              <span class="ac-hero-stat-pill">🔑 ${realCheckins.length} In</span>
+              <span class="ac-hero-stat-pill">🏠 ${activeNow.length} In-House</span>
+            </div>
+          </div>
+          <div class="ac-hero-actions">
+            <button type="button" class="ac-hero-cta" onclick="if(window.renderAddBooking) renderAddBooking();">
+              <i class="ti ti-plus" style="font-size:16px;"></i>
+              <span>New Booking</span>
+              <i class="ti ti-arrow-right" style="font-size:15px;"></i>
+            </button>
+            <div class="ac-hero-sub-row">
+              <button type="button" class="ac-hero-sub-btn" onclick="typeof window.openCaretakerDeskSheetModal === 'function' ? window.openCaretakerDeskSheetModal() : (window.navigate('daily-report'), setTimeout(() => window.openCaretakerDeskSheetModal?.(), 500))" title="Generate 1-Page A4 Caretaker Desk Sheet">
+                <i class="ti ti-printer" style="font-size:14px;"></i>
+                <span>Desk Sheet</span>
+              </button>
+              <button type="button" class="ac-hero-sub-btn" onclick="typeof window.openBlossomSkylineDailyStatusModal === 'function' ? window.openBlossomSkylineDailyStatusModal() : (window.navigate('daily-report'), setTimeout(() => window.openBlossomSkylineDailyStatusModal?.(), 500))" title="Generate 1-Click WhatsApp Booking Data Status">
+                <i class="ti ti-brand-whatsapp" style="font-size:14px;color:#4ADE80;"></i>
+                <span>WA Status</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4-Tile Quick Service Actions -->
+        <div class="ac-quick-grid">
+          <button type="button" class="ac-quick-tile" onclick="navigate('bookings')">
+            <span class="ac-quick-icon" style="background:#EFF6FF;color:#0284C7;"><i class="ti ti-calendar-check"></i></span>
+            <span class="ac-quick-label">Bookings</span>
+          </button>
+          <button type="button" class="ac-quick-tile" onclick="navigate('expenses')">
+            <span class="ac-quick-icon" style="background:#FFF1F2;color:#E13C2D;"><i class="ti ti-receipt-2"></i></span>
+            <span class="ac-quick-label">Expenses</span>
+          </button>
+          <button type="button" class="ac-quick-tile" onclick="navigate('whatsapp-hub')">
+            <span class="ac-quick-icon" style="background:#ECFDF5;color:#059669;"><i class="ti ti-brand-whatsapp"></i></span>
+            <span class="ac-quick-label">WA Hub</span>
+          </button>
+          <button type="button" class="ac-quick-tile" onclick="navigate('analytics')">
+            <span class="ac-quick-icon" style="background:#F3F4F6;color:#18202B;"><i class="ti ti-wallet"></i></span>
+            <span class="ac-quick-label">Finances</span>
+          </button>
+        </div>
+
         <!-- Top Pill Bar: Today | Upcoming | Filter -->
-        <div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0 20px;position:relative;flex-wrap:wrap;gap:12px;">
-          <div style="display:inline-flex;background:#F1F5F9;padding:4px;border-radius:999px;border:1px solid #E2E8F0;">
-            <button type="button" id="airbnbTabBtnToday" onclick="window.switchAirbnbFeedTab('today')" style="background:${window._airbnbFeedTab === 'upcoming' ? 'transparent' : '#222222'};color:${window._airbnbFeedTab === 'upcoming' ? '#475569' : '#ffffff'};border:none;border-radius:999px;padding:8px 24px;font-size:14px;font-weight:700;box-shadow:${window._airbnbFeedTab === 'upcoming' ? 'none' : '0 2px 6px rgba(0,0,0,0.15)'};cursor:pointer;transition:all 0.15s ease;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0 18px;position:relative;flex-wrap:wrap;gap:12px;">
+          <div style="display:inline-flex;background:#ECEFF4;padding:4px;border-radius:999px;border:1px solid rgba(15,23,42,0.08);">
+            <button type="button" id="airbnbTabBtnToday" onclick="window.switchAirbnbFeedTab('today')" style="background:${window._airbnbFeedTab === 'upcoming' ? 'transparent' : '#18202B'};color:${window._airbnbFeedTab === 'upcoming' ? '#475569' : '#ffffff'};border:none;border-radius:999px;padding:8px 24px;font-size:14px;font-weight:700;box-shadow:${window._airbnbFeedTab === 'upcoming' ? 'none' : '0 4px 10px -2px rgba(15,23,42,0.28)'};cursor:pointer;transition:all 0.18s cubic-bezier(0.16, 1, 0.3, 1);">
               Today
             </button>
-            <button type="button" id="airbnbTabBtnUpcoming" onclick="window.switchAirbnbFeedTab('upcoming')" style="background:${window._airbnbFeedTab === 'upcoming' ? '#222222' : 'transparent'};color:${window._airbnbFeedTab === 'upcoming' ? '#ffffff' : '#475569'};border:none;border-radius:999px;padding:8px 24px;font-size:14px;font-weight:700;box-shadow:${window._airbnbFeedTab === 'upcoming' ? '0 2px 6px rgba(0,0,0,0.15)' : 'none'};cursor:pointer;transition:all 0.15s ease;">
+            <button type="button" id="airbnbTabBtnUpcoming" onclick="window.switchAirbnbFeedTab('upcoming')" style="background:${window._airbnbFeedTab === 'upcoming' ? '#18202B' : 'transparent'};color:${window._airbnbFeedTab === 'upcoming' ? '#ffffff' : '#475569'};border:none;border-radius:999px;padding:8px 24px;font-size:14px;font-weight:700;box-shadow:${window._airbnbFeedTab === 'upcoming' ? '0 4px 10px -2px rgba(15,23,42,0.28)' : 'none'};cursor:pointer;transition:all 0.18s cubic-bezier(0.16, 1, 0.3, 1);">
               Upcoming
             </button>
           </div>
 
           <div style="display:flex;align-items:center;gap:8px;">
-            <button type="button" onclick="window.openPropertyFilterDialog()" title="Filter by property" style="width:38px;height:38px;border-radius:50%;border:1.5px solid #CBD5E1;background:#ffffff;color:#1E293B;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.06);transition:all 0.15s ease;">
+            <button type="button" onclick="window.openPropertyFilterDialog()" title="Filter by property" style="width:40px;height:40px;border-radius:50%;border:1px solid rgba(15,23,42,0.12);background:#ffffff;color:#18202B;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(15,23,42,0.05);transition:all 0.18s ease;">
               <i class="ti ti-adjustments-horizontal" style="font-size:17px;"></i>
             </button>
 
-            <button type="button" class="btn-sm" onclick="navigate('analytics')" style="background:#0F172A;color:#ffffff;border:none;border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:700;box-shadow:0 2px 6px rgba(15,23,42,0.18);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s ease;">
-              <span>📊 Financials ➔</span>
-            </button>
-
-            <button type="button" class="btn-sm" onclick="typeof window.openCaretakerDeskSheetModal === 'function' ? window.openCaretakerDeskSheetModal() : (window.navigate('daily-report'), setTimeout(() => window.openCaretakerDeskSheetModal?.(), 500))" style="background:linear-gradient(135deg, #D97706 0%, #B45309 100%);color:#ffffff;border:none;border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:700;box-shadow:0 2px 8px rgba(217,119,6,0.35);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s ease;" title="Generate 1-Page A4 Caretaker Desk Sheet">
-              <span>🖨️ Caretaker Desk Sheet</span>
-            </button>
-
-            <button type="button" class="btn-sm" onclick="typeof window.openBlossomSkylineDailyStatusModal === 'function' ? window.openBlossomSkylineDailyStatusModal() : (window.navigate('daily-report'), setTimeout(() => window.openBlossomSkylineDailyStatusModal?.(), 500))" style="background:#25D366;color:#ffffff;border:none;border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:700;box-shadow:0 2px 8px rgba(37,211,102,0.35);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s ease;" title="Generate 1-Click WhatsApp Booking Data Status">
-              <span>📋 WhatsApp Status</span>
+            <button type="button" class="btn-sm" onclick="navigate('analytics')" style="background:#18202B;color:#ffffff;border:none;border-radius:999px;padding:8px 18px;font-size:12.5px;font-weight:700;box-shadow:0 4px 10px -2px rgba(15,23,42,0.2);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.18s ease;">
+              <span>📊 Financials &rarr;</span>
             </button>
           </div>
         </div>

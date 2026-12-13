@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v599';
-const RUNTIME_CACHE = 'tuhh-runtime-v599';
+const CACHE_NAME = 'tuhh-live-v602';
+const RUNTIME_CACHE = 'tuhh-runtime-v602';
 
 const CORE_ASSETS = [
   '/admin.html',
@@ -15,6 +15,7 @@ const CORE_ASSETS = [
   '/blossom-skyline.html',
   '/style.css',
   '/css/homeyindia-crm-theme.css',
+  '/css/appcrafting-ui.css',
   '/config.js',
   '/manifest.json',
   '/assets/logo.png',
