@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v599';
-const RUNTIME_CACHE = 'tuhh-runtime-v599';
+const CACHE_NAME = 'tuhh-live-v605';
+const RUNTIME_CACHE = 'tuhh-runtime-v605';
 
 const CORE_ASSETS = [
   '/admin.html',
@@ -232,6 +232,12 @@ self.addEventListener('notificationclick', event => {
   let targetUrl = '/admin.html';
   if (d.page === 'bookings' || d.entityType === 'booking') {
     targetUrl = '/admin.html#bookings';
+  } else if (d.page === 'whatsapp-hub') {
+    targetUrl = '/admin.html#whatsapp-hub';
+  } else if (d.page === 'investors') {
+    targetUrl = '/admin.html#investors';
+  } else if (d.page === 'daily-report') {
+    targetUrl = '/admin.html#daily-report';
   } else if (d.page === 'store') {
     targetUrl = '/admin.html#store';
   } else if (d.page === 'expenses') {

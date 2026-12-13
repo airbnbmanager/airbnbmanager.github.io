@@ -71,7 +71,7 @@
   <!-- App Modules — order matters -->
   <script src="js/core.js?v=595"></script>
   <script src="js/user-audit.js?v=506"></script>
-  <script src="js/notifications.js?v=592"></script>
+  <script src="js/notifications.js?v=605"></script>
   <script src="js/dashboard.js?v=592"></script>
   <script src="js/daily-report.js?v=592"></script>
   <script src="js/reminders.js?v=492"></script>
@@ -123,7 +123,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=599').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=605').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
