@@ -1490,13 +1490,23 @@ async function calculateLiveODBalance(supabaseClient) {
             endDate, 
             isDecCycle ? Number(window._tuhhDecOpeningBalance ?? DEFAULT_DEC_OD_OPENING_BALANCE) : null
         );
-        const { txns, totalInflow, totalOutflow, netBalance, secCollected = 0, secRefunded = 0 } = ledgerRes;
+        const { txns, totalInflow, totalOutflow, netBalance, openingBalance = 0, secCollected = 0, secRefunded = 0 } = ledgerRes;
+        const totalAvailable = Number(openingBalance || 0) + Number(totalInflow || 0);
 
         // Update Claims Manager Inflow / Outflow Sub-elements if present (Operational Only — Security Deposit is Record Only)
+        const opEl = document.getElementById('claims-od-opening');
+        if (opEl) opEl.innerText = `₹${Number(openingBalance || 0).toLocaleString('en-IN')}`;
         const inEl = document.getElementById('claims-od-inflow');
         if (inEl) inEl.innerText = `₹${totalInflow.toLocaleString('en-IN')}`;
+        const availEl = document.getElementById('claims-od-total-avail');
+        if (availEl) availEl.innerText = `₹${totalAvailable.toLocaleString('en-IN')}`;
         const outEl = document.getElementById('claims-od-outflow');
         if (outEl) outEl.innerText = `₹${totalOutflow.toLocaleString('en-IN')}`;
+        const formEl = document.getElementById('claims-od-formula-pill');
+        if (formEl) {
+            const bStr = (netBalance < 0 ? '-₹' : '₹') + Math.abs(netBalance).toLocaleString('en-IN');
+            formEl.innerHTML = `💡 Clear Hisab: Opening ₹${Number(openingBalance || 0).toLocaleString('en-IN')} + Paisa Mila ₹${totalInflow.toLocaleString('en-IN')} = Total ₹${totalAvailable.toLocaleString('en-IN')} − Expenses ₹${totalOutflow.toLocaleString('en-IN')} = <span style="color:${netBalance < 0 ? '#DC2626' : '#0F766E'};">Bacha Balance ${bStr}</span>`;
+        }
         const secEl = document.getElementById('claims-od-sec-note');
         if (secEl) {
             if (secCollected > 0 || secRefunded > 0) {

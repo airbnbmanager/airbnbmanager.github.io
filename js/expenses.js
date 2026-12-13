@@ -132,7 +132,7 @@ async function renderExpenses() {
     if (/\b(electric|electricity|bijli|uppcl|mcb|inverter|power\s*bill|meter\s*recharge)\b/.test(hay)) return 'electricity';
     if (/\b(petrol|diesel|fuel|cng|rapido|uber|ola|cab|bike|conveyance|transport|travel)\b/.test(hay)) return 'petrol';
     if (baseChannel === 'advance' || baseChannel === 'staff_spend' || /\b(staff|salary|advance|maid|caretaker|chai|tea|snack|allowance|emp)\b/.test(hay)) return 'staff';
-    if (baseChannel === 'maintenance' || /\b(repair|maint|plumb|ac|geyser|ro\s*service|carpenter|lock|paint|hardware|electrician)\b/.test(hay)) return 'maintenance';
+    if (baseChannel === 'maintenance' || /\b(repair|maint|maintenance|plumb|ac|geyser|ro\s*service|carpenter|lock|paint|hardware|electrician)\b/.test(hay)) return 'maintenance';
     return 'general';
   }
 
@@ -416,18 +416,9 @@ async function renderExpenses() {
           </h1>
         </div>
 
-        <div class="exp-actions-row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <button onclick="if(window.renderAddReimbursement) window.renderAddReimbursement(); else navigate('expenses');" style="background:#0284C7;color:#fff;font-weight:700;font-size:12px;padding:6px 12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+        <div class="exp-actions-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button onclick="if(window.renderAddReimbursement) window.renderAddReimbursement('expenses'); else navigate('expenses');" style="background:#0284C7;color:#fff;font-weight:800;font-size:13px;padding:8px 16px;border-radius:10px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(2,132,199,0.25);">
             <span>➕</span> Add Expense
-          </button>
-          <button onclick="window.openEmployeeTransportModal()" style="background:#D97706;color:#fff;font-weight:700;font-size:12px;padding:6px 12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-            <span>🛵</span> Travel / Rapido
-          </button>
-          <button onclick="window.openWifiRechargeModal()" style="background:#2563EB;color:#fff;font-weight:700;font-size:12px;padding:6px 12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-            <i class="ti ti-wifi"></i> Wi-Fi
-          </button>
-          <button onclick="window.openStaffAdvanceModal()" style="background:#7C3AED;color:#fff;font-weight:700;font-size:12px;padding:6px 12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-            <span>🎁</span> Staff Advance
           </button>
         </div>
       </div>

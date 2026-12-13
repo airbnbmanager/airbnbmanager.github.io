@@ -135,18 +135,28 @@ window.renderClaims = async function () {
             }
           </div>
         </div>
-        <div class="claims-od-stats-row" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
-          <div class="claims-od-stat-box" style="text-align:right;">
-            <div style="font-size:11px;color:#64748B;font-weight:700;" title="Excludes Security Deposits (Record Only)">📥 PAISA MILA (EXCL. SEC)</div>
-            <div style="font-size:18px;font-weight:800;color:#059669;" id="claims-od-inflow">₹0</div>
+        <div class="claims-od-stats-row" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          ${isDec ? `
+            <div class="claims-od-stat-box" style="text-align:right;background:#EFF6FF;border:1px solid #BFDBFE;padding:6px 10px;border-radius:8px;">
+              <div style="font-size:10px;color:#1D4ED8;font-weight:800;">💼 1-DEC OPENING</div>
+              <div style="font-size:16px;font-weight:800;color:#2563EB;" id="claims-od-opening">₹${Number(window._tuhhDecOpeningBalance ?? 11217).toLocaleString('en-IN')}</div>
+            </div>
+          ` : ''}
+          <div class="claims-od-stat-box" style="text-align:right;background:#ECFDF5;border:1px solid #A7F3D0;padding:6px 10px;border-radius:8px;">
+            <div style="font-size:10px;color:#166534;font-weight:800;" title="Excludes Security Deposits (Record Only)">📥 PAISA MILA (+)</div>
+            <div style="font-size:16px;font-weight:800;color:#059669;" id="claims-od-inflow">₹0</div>
           </div>
-          <div class="claims-od-stat-box" style="text-align:right;">
-            <div style="font-size:11px;color:#64748B;font-weight:700;" title="Excludes Security Refunds (Record Only)">📤 EXPENSES HUA (EXCL. SEC)</div>
-            <div style="font-size:18px;font-weight:800;color:#DC2626;" id="claims-od-outflow">₹0</div>
+          <div class="claims-od-stat-box" style="text-align:right;background:#F0F9FF;border:1px solid #BAE6FD;padding:6px 10px;border-radius:8px;">
+            <div style="font-size:10px;color:#0369A1;font-weight:800;" title="Opening + Paisa Mila">🔢 TOTAL AVAILABLE</div>
+            <div style="font-size:16px;font-weight:800;color:#0284C7;" id="claims-od-total-avail">₹0</div>
           </div>
-          <div class="claims-od-stat-box claims-od-bal-box" style="text-align:right;padding-left:14px;border-left:1.5px solid #CBD5E1;">
-            <div style="font-size:11px;color:#64748B;font-weight:700;">LIVE TUHH-OD BALANCE</div>
-            <div style="font-size:24px;font-weight:900;" id="claims-od-banner-bal" class="claims-od-bal-value">₹0</div>
+          <div class="claims-od-stat-box" style="text-align:right;background:#FEF2F2;border:1px solid #FECACA;padding:6px 10px;border-radius:8px;">
+            <div style="font-size:10px;color:#991B1B;font-weight:800;" title="Excludes Security Refunds (Record Only)">📤 EXPENSES HUA (-)</div>
+            <div style="font-size:16px;font-weight:800;color:#DC2626;" id="claims-od-outflow">₹0</div>
+          </div>
+          <div class="claims-od-stat-box claims-od-bal-box" style="text-align:right;padding:6px 12px;border-radius:8px;background:#FFFFFF;border:1.5px solid #10B981;">
+            <div style="font-size:10px;color:#065F46;font-weight:800;">🏦 BACHA BALANCE (=)</div>
+            <div style="font-size:22px;font-weight:900;" id="claims-od-banner-bal" class="claims-od-bal-value">₹0</div>
           </div>
           <button onclick="openUhhsDepositModal()" style="padding:8px 14px;background:#10B981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(16,185,129,0.3);">
             📥 + Deposit Funds
@@ -156,7 +166,8 @@ window.renderClaims = async function () {
           </button>
         </div>
       </div>
-      <div id="claims-od-sec-note" style="display:none;margin-top:10px;padding:7px 10px;background:rgba(14,116,144,0.08);border:1px solid rgba(14,116,144,0.25);border-radius:8px;font-size:11.5px;color:#0E7490;"></div>
+      <div id="claims-od-formula-pill" style="margin-top:10px;padding:7px 11px;background:#FFFFFF;border:1px solid #BBF7D0;border-radius:8px;font-size:11.5px;color:#065F46;font-weight:700;"></div>
+      <div id="claims-od-sec-note" style="display:none;margin-top:6px;padding:7px 10px;background:rgba(14,116,144,0.08);border:1px solid rgba(14,116,144,0.25);border-radius:8px;font-size:11.5px;color:#0E7490;"></div>
     </div>
     `;
     })()}
@@ -1198,19 +1209,19 @@ window.showUhhsStatementModal = async function () {
               </div>
             ` : ''}
             <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;text-align:center;">
-              <div class="kpi-label" style="font-size:9px;color:#166534;font-weight:700;">📥 PAISA MILA (EXCL. SEC)</div>
+              <div class="kpi-label" style="font-size:9px;color:#166534;font-weight:700;">📥 PAISA MILA (+)</div>
               <div class="kpi-val" style="font-size:14.5px;font-weight:800;color:#059669;margin-top:2px;">₹${totalInflow.toLocaleString('en-IN')}</div>
             </div>
+            <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:#F0F9FF;border:1px solid #BAE6FD;border-radius:8px;text-align:center;">
+              <div class="kpi-label" style="font-size:9px;color:#0369A1;font-weight:700;">🔢 TOTAL AVAILABLE</div>
+              <div class="kpi-val" style="font-size:14.5px;font-weight:800;color:#0284C7;margin-top:2px;">₹${(openingBalance + totalInflow).toLocaleString('en-IN')}</div>
+            </div>
             <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:#FEF2F2;border:1px solid #FECDD3;border-radius:8px;text-align:center;">
-              <div class="kpi-label" style="font-size:9px;color:#991B1B;font-weight:700;">📤 EXPENSES HUA (EXCL. SEC)</div>
+              <div class="kpi-label" style="font-size:9px;color:#991B1B;font-weight:700;">📤 EXPENSES HUA (-)</div>
               <div class="kpi-val" style="font-size:14.5px;font-weight:800;color:#DC2626;margin-top:2px;">₹${totalOutflow.toLocaleString('en-IN')}</div>
             </div>
-            <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;text-align:center;">
-              <div class="kpi-label" style="font-size:9px;color:#334155;font-weight:700;">⚖️ PERIOD HISAB (MILA − KHARCH)</div>
-              <div class="kpi-val" style="font-size:14px;font-weight:800;color:${periodNetHisab >= 0 ? '#0F766E' : '#B91C1C'};margin-top:2px;">${periodNetHisab < 0 ? '-₹' : '+₹'}${Math.abs(periodNetHisab).toLocaleString('en-IN')}</div>
-            </div>
             <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:${netBalance >= 0 ? '#ECFDF5' : '#FFF1F2'};border:1.5px solid ${netBalance >= 0 ? '#10B981' : '#EF4444'};border-radius:8px;text-align:center;">
-              <div class="kpi-label" style="font-size:9px;color:${netBalance >= 0 ? '#065F46' : '#9F1239'};font-weight:800;">🏦 OD BANK BALANCE</div>
+              <div class="kpi-label" style="font-size:9px;color:${netBalance >= 0 ? '#065F46' : '#9F1239'};font-weight:800;">🏦 BACHA BALANCE</div>
               <div class="kpi-val" style="font-size:15px;font-weight:900;color:${netBalance >= 0 ? '#059669' : '#DC2626'};margin-top:2px;">${netBalance < 0 ? '-₹' : '₹'}${Math.abs(netBalance).toLocaleString('en-IN')}</div>
             </div>
           </div>

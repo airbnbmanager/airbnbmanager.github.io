@@ -2,7 +2,29 @@
 // 💸 DAILY EXPENSES (REIMBURSEMENTS) MODULE v7
 // ═══════════════════════════════════════════════════════════
 
-const REIMB_CATEGORIES = ['🧹 Cleaning Supplies', '🚚 Delivery/Transport', '🛒 Grocery/Food', '🔧 Maintenance', '💡 Utilities', '📱 Recharge/Internet', '🎁 Guest Requests', '📦 Other'];
+const REIMB_CATEGORIES = [
+  '⚡ Electricity',
+  '⛽ Petrol / Travel',
+  '👷 Staff',
+  '🧺 Laundry',
+  '📶 Internet & Wi-Fi Recharge',
+  '🔧 Maintenance',
+  '🧹 Cleaning / General Supplies',
+  '🛒 Grocery / Food',
+  '📦 Other'
+];
+
+window.goBackFromReimbursement = function() {
+  if (window._reimbReturnTarget === 'reimbursements' && typeof window.renderReimbursements === 'function') {
+    window.renderReimbursements();
+  } else if (typeof window.navigate === 'function') {
+    window.navigate('expenses');
+  } else if (typeof window.renderExpenses === 'function') {
+    window.renderExpenses();
+  } else if (typeof window.renderReimbursements === 'function') {
+    window.renderReimbursements();
+  }
+};
 
 window.renderReimbursements = async function() {
   if (!['owner', 'admin', 'moderator', 'developer', 'manager'].includes(SESSION.role)) {
@@ -113,85 +135,93 @@ window.renderReimbursements = async function() {
   `, 'reimbursements');
 };
 
-window.renderAddReimbursement = async function() {
+window.renderAddReimbursement = async function(returnTo) {
+  window._reimbReturnTarget = (returnTo === 'reimbursements') ? 'reimbursements' : 'expenses';
   const { data: rooms } = await sb.from('rooms').select('room_id, nickname, unit_no').order('unit_no');
-  
+
   renderShell(`
-    <div class="card">
-      <h1>➕ Add Daily Expense</h1>
-      <button class="secondary btn-sm" onclick="renderReimbursements()">← Back</button>
-    </div>
-    <div class="card">
-      <div class="form-grid">
-        <div class="form-group">
-          <label>Date *</label>
-          <input id="rDate" type="date" value="${new Date().toISOString().slice(0,10)}">
+    <div style="max-width:780px;margin:0 auto;">
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;margin-bottom:12px;">
+        <div>
+          <h1 style="margin:0;font-size:19px;font-weight:900;color:#0F172A;display:flex;align-items:center;gap:8px;">
+            <span>➕</span> Add Expense
+          </h1>
+          <div style="font-size:12px;color:#64748B;margin-top:2px;">Kharch add karte hi wapas Expenses &amp; Outflow page par aayega.</div>
         </div>
-        <div class="form-group">
-          <label>Category *</label>
-          <select id="rCat">
-            ${REIMB_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}
-          </select>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Description *</label>
-        <textarea id="rDesc" rows="2" placeholder="Kya kharcha kiya... e.g. Gas cylinder refill"></textarea>
-      </div>
-      <div class="form-group">
-        <label>Amount ₹ *</label>
-        <input id="rAmt" type="number" placeholder="0">
-      </div>
-    </div>
-    
-    <div class="card">
-      <div class="section-title">📍 From / To Location (Optional)</div>
-      <div class="form-grid">
-        <div class="form-group">
-          <label>From</label>
-          <input id="rFromText" type="text" list="propList" placeholder="Property name OR any location...">
-        </div>
-        <div class="form-group">
-          <label>To</label>
-          <input id="rToText" type="text" list="propList" placeholder="Property name OR any location...">
-        </div>
-      </div>
-      <datalist id="propList">
-        ${(rooms || []).map(r => `<option value="${r.nickname || r.unit_no}">`).join('')}
-      </datalist>
-    </div>
-    
-        <div class="card">
-      <div class="form-group">
-        <label style="font-weight:700;font-size:14px;color:#1e293b;">💳 Payment Source / Account *</label>
-        <select id="rPaymentSource" style="width:100%;padding:10px 12px;font-size:14px;font-weight:600;border:1.5px solid #0d6efd;border-radius:8px;background:#ffffff;color:#0f172a;">
-          <option value="COMPANY">🏢 COMPANY (Guest Rent / Cash in Hand)</option>
-          <option value="UHHS-OD" selected>🏦 TUHH-OD (Overdraft Account)</option>
-          <option value="FIROZ">👤 FIROZ (Direct Personal)</option>
-        </select>
+        <button type="button" class="secondary btn-sm" onclick="window.goBackFromReimbursement()" style="padding:7px 14px;border-radius:8px;font-weight:700;">← Back to Expenses</button>
       </div>
 
-      <div class="form-group" style="margin-top:14px;">
-        <label>📸 Receipt Photo</label>
-        <div style="display:flex;gap:8px;margin-bottom:8px;">
-          <button type="button" class="btn-sm" style="background:#3B82F6;color:#fff;padding:8px 14px;" onclick="document.getElementById('rPhotoCam').click()">📷 Camera</button>
-          <button type="button" class="btn-sm" style="background:#6B7280;color:#fff;padding:8px 14px;" onclick="document.getElementById('rPhotoGal').click()">🖼️ Gallery</button>
+      <div class="card" style="padding:18px;margin-bottom:12px;">
+        <div class="form-grid">
+          <div class="form-group">
+            <label style="font-weight:700;">Date *</label>
+            <input id="rDate" type="date" value="${new Date().toISOString().slice(0,10)}" style="font-weight:600;">
+          </div>
+          <div class="form-group">
+            <label style="font-weight:700;">Category *</label>
+            <select id="rCat" style="font-weight:700;">
+              ${REIMB_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}
+            </select>
+          </div>
         </div>
-        <input id="rPhotoCam" type="file" accept="image/*" capture="environment" style="display:none;">
-        <input id="rPhotoGal" type="file" accept="image/*,image/heic,image/heif,.heic,.heif" style="display:none;">
-        <div id="rPhotoPreview" style="margin-top:8px;"></div>
-      </div>
 
-      <div class="form-group">
-        <label>Notes</label>
-        <textarea id="rNotes" rows="2" placeholder="Optional notes..."></textarea>
-      </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label style="font-weight:700;">Amount ₹ *</label>
+            <input id="rAmt" type="number" inputmode="numeric" placeholder="0" onfocus="this.select()" style="font-size:16px;font-weight:800;">
+          </div>
+          <div class="form-group">
+            <label style="font-weight:700;">💳 Payment Source / Account *</label>
+            <select id="rPaymentSource" style="width:100%;padding:9px 12px;font-size:13.5px;font-weight:700;border:1.5px solid #0284C7;border-radius:8px;background:#ffffff;color:#0f172a;">
+              <option value="UHHS-OD" selected>🏦 TUHH-OD (Overdraft Account)</option>
+              <option value="COMPANY">🏢 COMPANY (Guest Rent / Cash in Hand)</option>
+              <option value="FIROZ">👤 FIROZ (Direct Personal)</option>
+            </select>
+          </div>
+        </div>
 
-      <button onclick="saveReimbursement()" style="width:100%;margin-top:10px;">💾 Save Expense</button>
-      <div id="rErr"></div>
+        <div class="form-group">
+          <label style="font-weight:700;">Description *</label>
+          <textarea id="rDesc" rows="2" placeholder="Kya kharcha kiya... e.g. Electricity bill, Petrol, Staff chai, Pipe repair"></textarea>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label style="font-weight:700;">Property / From (Optional)</label>
+            <input id="rFromText" type="text" list="propList" placeholder="General OR select property...">
+          </div>
+          <div class="form-group">
+            <label style="font-weight:700;">To / Location (Optional)</label>
+            <input id="rToText" type="text" list="propList" placeholder="Optional destination...">
+          </div>
+        </div>
+        <datalist id="propList">
+          ${(rooms || []).map(r => `<option value="${r.nickname || r.unit_no}">`).join('')}
+        </datalist>
+
+        <div class="form-grid" style="margin-top:4px;align-items:end;">
+          <div class="form-group">
+            <label style="font-weight:700;">📸 Receipt Photo (Optional)</label>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn-sm" style="background:#3B82F6;color:#fff;padding:8px 14px;border-radius:8px;" onclick="document.getElementById('rPhotoCam').click()">📷 Camera</button>
+              <button type="button" class="btn-sm" style="background:#6B7280;color:#fff;padding:8px 14px;border-radius:8px;" onclick="document.getElementById('rPhotoGal').click()">🖼️ Gallery</button>
+            </div>
+            <input id="rPhotoCam" type="file" accept="image/*" capture="environment" style="display:none;">
+            <input id="rPhotoGal" type="file" accept="image/*,image/heic,image/heif,.heic,.heif" style="display:none;">
+            <div id="rPhotoPreview" style="margin-top:8px;"></div>
+          </div>
+          <div class="form-group">
+            <label style="font-weight:700;">Notes (Optional)</label>
+            <input id="rNotes" type="text" placeholder="Extra remark...">
+          </div>
+        </div>
+
+        <button onclick="saveReimbursement()" style="width:100%;margin-top:12px;padding:12px;font-size:15px;font-weight:800;border-radius:10px;">💾 Save Expense</button>
+        <div id="rErr" style="margin-top:8px;"></div>
+      </div>
     </div>
-  `, 'reimbursements');
-  
+  `, window._reimbReturnTarget === 'reimbursements' ? 'reimbursements' : 'expenses');
+
   setupReimbPhotoInput('rPhotoCam', 'rPhotoGal', 'rPhotoPreview');
 };
 
@@ -350,7 +380,7 @@ window.saveReimbursement = async function() {
     window._reimbPhotoBlob = null;
     fsn.success('Success', '✅ Expense saved!');
     if (window.notifyDataChanged) window.notifyDataChanged();
-    renderReimbursements();
+    window.goBackFromReimbursement();
   } catch (err) {
     if (window.fsn) fsn.error('Error', err.message);
     else alert('Error: ' + err.message);
@@ -381,19 +411,20 @@ window.markReimbReceived = async function(id) {
 };
 
 window.editReimbursement = async function(id) {
+  if (!window._reimbReturnTarget) window._reimbReturnTarget = 'expenses';
   const [{ data: rec }, { data: rooms }] = await Promise.all([
     sb.from('reimbursements').select('*').eq('id', id).single(),
     sb.from('rooms').select('room_id, nickname, unit_no').order('unit_no')
   ]);
-  
+
   if (!rec) { fsn.error('Error', 'Record not found'); return; }
   window._reimbEditId = id;
   window._reimbEditPhoto = rec.receipt_photo;
-  
+
   renderShell(`
     <div class="card">
       <h1>✏️ Edit Daily Expense</h1>
-      <button class="secondary btn-sm" onclick="renderReimbursements()">← Back</button>
+      <button class="secondary btn-sm" onclick="window.goBackFromReimbursement()">← Back</button>
     </div>
     <div class="card">
       <div class="form-grid">
@@ -558,7 +589,7 @@ window.updateReimbursement = async function() {
   window._reimbEditPhoto = null;
   fsn.success('Success', '✅ Updated!');
   if (window.notifyDataChanged) window.notifyDataChanged();
-  renderReimbursements();
+  window.goBackFromReimbursement();
 };
 
 window.deleteReimbursement = async function(id) {
@@ -566,7 +597,7 @@ window.deleteReimbursement = async function(id) {
   await sb.from('reimbursements').delete().eq('id', id);
   fsn.success('Success', '✅ Deleted');
   if (window.notifyDataChanged) window.notifyDataChanged();
-  renderReimbursements();
+  window.goBackFromReimbursement();
 };
 
 // ─── SMART CASH HANDOVER LOGIC (legacy — no longer used by the payment-source form) ───
