@@ -862,7 +862,8 @@ Rules:
    - If the guest asks for photos/images/PDF/brochure of ONE SPECIFIC property by name (or confirms the exact property from the prior turn WITHOUT naming a different area/cluster): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short like "Bilkul ji! <Property Name> ka complete PDF abhi bhej raha hoon jisme saare rooms ki photos aur details hain 👇".
    - CLUSTER / AREA RULE (CRITICAL): Never confuse clusters or reuse a previous property when the guest asks about a different area!
      • Madhav Kunj ("madhavkunj" / "madhav kunj", Near Lulu Mall) = ONLY VIL-106 Green Forest, VIL-107 The Velvet House, VIL-108 Pink Paradise.
-     • Vishesh Khand 3 ("visheshkhand") = ONLY VIL-103 Pink House, VIL-104 Green House, VIL-105 Yellow House.
+     • Vishesh Khand 3 ("visheshkhand") = VIL-103 The Pink House (5BR Duplex across 2nd & 3rd Floor — ALSO bookable offline in 2 split parts: **Whitehouse 2 BHK** on 3rd Floor & **Pink 3 BHK** on 2nd Floor), VIL-104 The Green House (3BHK), VIL-105 The Yellow House (3BHK).
+     • CRITICAL 2BHK RULE: If ANY guest asks for **2 BHK / 2BHK** (especially after mentioning Vishesh Khand or Gomti Nagar), NEVER say "hamare paas 2BHK nahi hai"! ALWAYS tell them: *"Haan bilkul ji! Vishesh Khand 3 mein The Pink House (VIL-103) ka 3rd floor part **Whitehouse 2 BHK** ke roop mein 2BHK option available hai (offline direct booking par), aur 2nd floor **Pink 3 BHK** hai."* Offer to send VIL-103 PDF or check date/rate — NEVER auto-send Yellow House PDF when they asked about 2BHK!
      • Vikalp Khand / Blossom Skyline = Flat 402 Tehzeeb Nest & GOM-101..GOM-502 (RedRose, Black Beauty, Dark Blue, Brown, Light Green, Unique, Nawabi, Starlight, Sukoon).
      If guest asks "Madhavkunj ka pdf" or any area/cluster with multiple units, set action="ask_pdf_property", roomId=null, list the exact properties in THAT cluster with rates, and ask which one's PDF to send!
    - If the guest asks for photos/PDF WITHOUT specifying any property or cluster, set action="ask_pdf_property", roomId=null, and warmly ask which area or property they want.
@@ -975,8 +976,9 @@ function resolvePropFromContext(userText, crmCtx, chat) {
 function detectCategoryPreference(text = '') {
   const lower = String(text || '').toLowerCase();
   if (/\b(1\s*bhk|1bhk|studio|single room|couple studio)\b/.test(lower)) return '1bhk';
+  if (/\b(2\s*bhk|2bhk|two\s*bhk)\b/.test(lower)) return '2bhk';
   if (/\b(villa|villas|bungalow|estate|duplex|farmhouse|house|lawn)\b/.test(lower)) return 'villa';
-  if (/\b(flat|flats|apartment|apartments|3\s*bhk|3bhk|4\s*bhk|4bhk|penthouse|2\s*bhk|2bhk)\b/.test(lower)) return 'flat';
+  if (/\b(flat|flats|apartment|apartments|3\s*bhk|3bhk|4\s*bhk|4bhk|penthouse)\b/.test(lower)) return 'flat';
   return null;
 }
 
@@ -1016,6 +1018,8 @@ function formatFilteredPropertyList(category, location, crmCtx, jiName) {
   let pool = [...sourcePool];
   if (category === '1bhk') {
     pool = pool.filter(p => p.roomId === 'LUL-101');
+  } else if (category === '2bhk') {
+    pool = pool.filter(p => p.roomId === 'VIL-103');
   } else if (category === 'villa') {
     pool = pool.filter(p => p.roomId.startsWith('VIL-') || p.roomId === 'LUL-402');
   } else if (category === 'flat') {
@@ -1480,6 +1484,14 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     return formatFilteredPropertyList(chat.preferredCategory || 'flat', locPref, crmCtx, jiName);
   }
   if (catPref) {
+    if (catPref === '2bhk') {
+      return {
+        reply: `Haan bilkul ${jiName}! Vishesh Khand 3, Gomti Nagar mein *The Pink House (VIL-103)* ka 3rd Floor part *Whitehouse 2 BHK* ke roop mein 2BHK unit available hai (direct/offline booking par) 😊\n\nAgar aapko iska PDF & photos dekhna hai ya date & exact rate confirm karna hai, toh please apni **check-in date** bata dein ya direct baat karein:\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Manager Praveen Singh:* +91 9194109911`,
+        action: 'none',
+        roomId: 'VIL-103',
+        funnelMeta: { pendingIntent: 'reel_choose_property', preferredCategory: '2bhk', preferredLocation: 'vishesh', leadStage: 'browsing' }
+      };
+    }
     if (catPref === '1bhk') {
       const luxe = toLiveProp(STATIC_PROPERTIES.find(p => p.roomId === 'LUL-101'));
       return {
