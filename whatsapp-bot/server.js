@@ -518,17 +518,37 @@ async function startWhatsApp() {
       if (type !== 'notify') return;
 
       for (const msg of messages) {
-        if (!msg.message || msg.key.fromMe) continue;
+        if (!msg.message) continue;
         const from = msg.key.remoteJid;
         if (!from || from === 'status@broadcast' || from.endsWith('@g.us')) continue; // Ignore groups and status
 
-        // 🛡️ STRICT RULE 1: Never reply to historical backlog (with 5s handshake grace)
+        // 🛡️ STRICT RULE 1: Never act on historical backlog (with 5s handshake grace)
         const msgTime = Number(msg.messageTimestamp || 0);
         if (botBootTimestamp && msgTime > 0 && msgTime < (botBootTimestamp - 5)) {
           continue;
         }
 
-        // 🛡️ STRICT RULE 2: Ignore stale messages older than 90 seconds
+        // Resolve real phone (needed for both fromMe manual reply cancellation & incoming)
+        let senderPhone = from.replace(/[^0-9]/g, '');
+        const altJid = msg.key?.remoteJidAlt || msg.key?.senderPn || '';
+        if (altJid && altJid.includes('@s.whatsapp.net')) {
+          senderPhone = altJid.replace(/[^0-9]/g, '');
+        } else if (from.endsWith('@lid')) {
+          try {
+            const pn = await sock?.signalRepository?.lidMapping?.getPNForLID?.(from);
+            if (pn) senderPhone = String(pn).replace(/[^0-9]/g, '');
+          } catch {}
+        }
+
+        if (msg.key.fromMe) {
+          const msgId = msg.key?.id;
+          if (!msgId || !botSentMsgIds.has(msgId)) {
+            markOwnerReplied(senderPhone);
+          }
+          continue;
+        }
+
+        // 🛡️ STRICT RULE 2: Ignore stale incoming messages older than 90 seconds
         const nowSec = Math.floor(Date.now() / 1000);
         if (msgTime > 0 && (nowSec - msgTime > 90)) {
           continue;
@@ -554,16 +574,6 @@ async function startWhatsApp() {
 
         if (!text) continue;
 
-        let senderPhone = from.replace(/[^0-9]/g, '');
-        const altJid = msg.key?.remoteJidAlt || msg.key?.senderPn || '';
-        if (altJid && altJid.includes('@s.whatsapp.net')) {
-          senderPhone = altJid.replace(/[^0-9]/g, '');
-        } else if (from.endsWith('@lid')) {
-          try {
-            const pn = await sock?.signalRepository?.lidMapping?.getPNForLID?.(from);
-            if (pn) senderPhone = String(pn).replace(/[^0-9]/g, '');
-          } catch {}
-        }
         const senderName = msg.pushName || ('Guest ' + senderPhone.slice(-4));
 
         await handleGuestMessage(from, senderPhone, senderName, text, msgTime || nowSec);
@@ -1555,6 +1565,125 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   };
 }
 
+// ─── NIGHT SLEEP FALLBACK (11:00 PM – 10:00 AM IST · 3-MIN WAIT -> FIROZ -> SHAHANSHAH) ───
+const NIGHT_ESCALATION_WAIT_MS = 3 * 60 * 1000; // Wait 3 mins (within 2-4 min window) before auto-sharing owner backup
+const NIGHT_ESCALATION_COOLDOWN_MS = 2 * 60 * 60 * 1000; // 2h anti-spam cooldown per stage
+const botSentMsgIds = new Set();
+const lastOwnerReplyAt = new Map();
+const pendingNightTimers = new Map();
+const nightEscalationState = new Map();
+
+function recordBotSentId(id) {
+  if (!id) return;
+  botSentMsgIds.add(id);
+  if (botSentMsgIds.size > 500) {
+    const first = botSentMsgIds.values().next().value;
+    if (first) botSentMsgIds.delete(first);
+  }
+}
+
+function getISTHour(date = new Date()) {
+  try {
+    const hStr = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      hour12: false
+    }).format(date);
+    return parseInt(hStr, 10) % 24;
+  } catch {
+    const utcMins = date.getUTCHours() * 60 + date.getUTCMinutes() + 330;
+    return Math.floor((utcMins % 1440) / 60);
+  }
+}
+
+function isNightSleepWindowIST(date = new Date()) {
+  const h = getISTHour(date);
+  return h >= 23 || h < 10; // 11:00 PM to 9:59:59 AM IST
+}
+
+function markOwnerReplied(phone) {
+  const key = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
+  if (!key) return;
+  lastOwnerReplyAt.set(key, Date.now());
+  const pending = pendingNightTimers.get(key);
+  if (pending) {
+    clearTimeout(pending.timer);
+    pendingNightTimers.delete(key);
+    console.log(`👤 [Night Escalation Cancelled] Praveen replied manually to ${key}.`);
+  }
+  nightEscalationState.delete(key);
+}
+
+function scheduleNightSleepFallback(fromJid, phone, name, text, channel = 'baileys', chat = null, opts = {}) {
+  const nowDate = new Date();
+  if (!isNightSleepWindowIST(nowDate)) return false;
+
+  const key = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
+  const now = Date.now();
+  const prevEsc = nightEscalationState.get(key);
+  const lower = String(text || '').toLowerCase();
+
+  // Decide target stage: 'firoz' first -> 'shahanshah' if Firoz couldn't solve / didn't pick up / guest follows up
+  const unresolvedCue = /\b(nahi|nhi|no|busy|not\s*(pick|ans|reach|solve|reply|connect)|utha|unavailable|switch\s*off|another|second|dusra|shanshah|shahanshah|solve\s*nahi|call\s*nahi)\b/i.test(lower);
+  let targetStage = 'firoz';
+  if (opts.forceShahanshah || (prevEsc && prevEsc.stage === 'firoz' && (unresolvedCue || (now - prevEsc.lastSentAt > 45000)))) {
+    targetStage = 'shahanshah';
+  }
+
+  // Prevent repeat spam if already sent the same stage recently
+  if (prevEsc && prevEsc.stage === targetStage && (now - prevEsc.lastSentAt < NIGHT_ESCALATION_COOLDOWN_MS)) {
+    return false;
+  }
+
+  // Replace any active timer for the same user so we wait 3 mins cleanly from latest prompt
+  const existingTimer = pendingNightTimers.get(key);
+  if (existingTimer) {
+    clearTimeout(existingTimer.timer);
+  }
+
+  const triggeredAt = now;
+  const firstName = (name && !String(name).startsWith('Guest ')) ? String(name).split(/\s+/)[0] : '';
+  const jiName = firstName ? `${firstName} ji` : 'ji';
+
+  const timer = setTimeout(async () => {
+    pendingNightTimers.delete(key);
+
+    // Abort if Praveen manually replied within those 3 minutes
+    const manualTs = lastOwnerReplyAt.get(key) || 0;
+    if (manualTs >= triggeredAt) {
+      return;
+    }
+
+    const msgText = targetStage === 'shahanshah'
+      ? `Maaf kijiye ${jiName}! Agar Mr. Firoz ji se connect nahi ho paya ya aapka issue abhi solve nahi hua hai, toh please seedhe **Mr. Shahanshah (Owner)** se call ya WhatsApp par baat kar lein:\n\n📞 *Mr. Shahanshah:* +91 94500 55554\n\nWoh turant aapki madad kar denge.`
+      : `Namaste ${jiName}! Praveen ji abhi late night hone ke kaaran unavailable hain. Urgent help ke liye aap **Mr. Firoz Khan** se call ya WhatsApp par baat kar sakte hain:\n\n📞 *Mr. Firoz Khan:* +91 82996 00709\n\nAgar unse bhi aapka issue solve na ho paye, toh yahin bata dijiyega — main **Mr. Shahanshah ji** ka number share kar dunga.`;
+
+    try {
+      const targetChat = chat || chatsStore.get(phone);
+      if (channel === 'meta') {
+        const metaRes = await sendMetaMessage(phone, msgText);
+        recordBotSentId(metaRes?.messages?.[0]?.id);
+      } else if (sock) {
+        const sent = await sock.sendMessage(fromJid, { text: msgText });
+        recordBotSentId(sent?.key?.id);
+      }
+      if (targetChat) {
+        targetChat.history.push({ id: 'night_' + Date.now(), fromMe: true, text: msgText, time: new Date().toISOString() });
+        if (targetChat.history.length > 50) targetChat.history.shift();
+        saveChatsStore();
+      }
+      nightEscalationState.set(key, { stage: targetStage, lastSentAt: Date.now() });
+      console.log(`🌙 [Night Fallback Sent -> ${targetStage.toUpperCase()}] to ${phone} after 3-min no-reply.`);
+    } catch (err) {
+      console.warn(`⚠️ Failed to send Night Fallback (${targetStage}) to ${phone}:`, err.message);
+    }
+  }, NIGHT_ESCALATION_WAIT_MS);
+
+  pendingNightTimers.set(key, { timer, triggeredAt, targetStage });
+  console.log(`🌙 [Night Sleep Window] Scheduled 3-min fallback (${targetStage}) for ${phone} if Praveen does not reply.`);
+  return true;
+}
+
 // ─── TYPING INDICATOR + HUMAN CONCIERGE DISPATCHER ───
 async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, channel, chat) {
   let sentId = null;
@@ -1564,6 +1693,7 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
   if (channel === 'meta') {
     const metaRes = await sendMetaMessage(phone, replyText);
     sentId = metaRes?.messages?.[0]?.id;
+    recordBotSentId(sentId);
     if (extraAction?.type === 'send_pdf' && extraAction.prop?.driveUrl) {
       await sendMetaMessage(phone, `📄 *${extraAction.prop.name}* Brochure & Photos:\n${extraAction.prop.driveUrl}`);
     } else if (extraAction?.type === 'send_location' && extraAction.prop?.map) {
@@ -1579,6 +1709,7 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
 
     const sent = await sock.sendMessage(fromJid, { text: replyText });
     sentId = sent?.key?.id;
+    recordBotSentId(sentId);
 
     // Optional rich media follow-up: Compressed PDF or Native Location Pin
     if (extraAction?.type === 'send_pdf' && extraAction.prop) {
@@ -1588,17 +1719,19 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
         try { await sock.sendPresenceUpdate('composing', fromJid); } catch {}
         await sleep(750);
         try { await sock.sendPresenceUpdate('paused', fromJid); } catch {}
-        await sock.sendMessage(fromJid, {
+        const pdfSent = await sock.sendMessage(fromJid, {
           document: fs.readFileSync(pdfPath),
           mimetype: 'application/pdf',
           fileName: prop.pdfTitle || `${prop.name} - TUHH.pdf`,
           caption: `📄 *${prop.name}* (${prop.area})\nIs PDF me saare rooms ki photos, amenities & details hain ji.`
         });
+        recordBotSentId(pdfSent?.key?.id);
         console.log(`📄 Sent Property PDF (${prop.roomId}) to ${phone}`);
       } else if (prop.driveUrl) {
-        await sock.sendMessage(fromJid, {
+        const drvSent = await sock.sendMessage(fromJid, {
           text: `📄 *${prop.name}* Photos & PDF Guide:\n${prop.driveUrl}`
         });
+        recordBotSentId(drvSent?.key?.id);
       }
     } else if (extraAction?.type === 'send_location' && extraAction.prop) {
       const prop = extraAction.prop;
@@ -1606,7 +1739,7 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
         try { await sock.sendPresenceUpdate('composing', fromJid); } catch {}
         await sleep(600);
         try { await sock.sendPresenceUpdate('paused', fromJid); } catch {}
-        await sock.sendMessage(fromJid, {
+        const locSent = await sock.sendMessage(fromJid, {
           location: {
             degreesLatitude: Number(prop.lat),
             degreesLongitude: Number(prop.lng),
@@ -1614,12 +1747,14 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
             address: prop.address || prop.area || 'Lucknow'
           }
         });
+        recordBotSentId(locSent?.key?.id);
         console.log(`📍 Sent Native Location Pin (${prop.roomId}) to ${phone}`);
       }
       if (prop.map && !replyText.includes(prop.map)) {
-        await sock.sendMessage(fromJid, {
+        const mapSent = await sock.sendMessage(fromJid, {
           text: `🗺️ Google Maps Link: ${prop.map}\n📍 ${prop.address || prop.area}`
         });
+        recordBotSentId(mapSent?.key?.id);
       }
     }
   }
@@ -1679,16 +1814,29 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   // 1.5 CHECK GLOBAL AI AUTO-REPLY MASTER SWITCH
   if (!isAiGlobalEnabled) {
     console.log(`🤖 [Global AI Auto-Reply is OFF] Muted automated menu reply for ${phone}. Staff will reply manually.`);
+    scheduleNightSleepFallback(fromJid, phone, name, text, channel, chat);
     return;
   }
 
   // 2. CHECK MODE: Only mute if staff or handover explicitly locked this chat into Human Mode!
   if (chat.mode === 'human' && chat.manualHumanOverride === true) {
     console.log(`👤 [Human Mode Active] AI reply muted for ${phone}. Waiting for staff reply in CRM.`);
+    scheduleNightSleepFallback(fromJid, phone, name, text, channel, chat);
     return;
   }
   if (isAiGlobalEnabled && chat.mode === 'human' && chat.manualHumanOverride !== true) {
     chat.mode = 'ai';
+  }
+
+  // 2.5 NIGHT WINDOW ESCALATION CHECK: If Firoz was already shared during 11 PM - 10 AM & guest says issue is still unresolved, wait 3 mins for Praveen -> then share Shahanshah!
+  if (isNightSleepWindowIST()) {
+    const nightKey = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
+    const prevNight = nightEscalationState.get(nightKey);
+    const unresolvedFollowup = /\b(nahi|nhi|no|busy|not\s*(pick|ans|reach|solve|reply|connect)|utha|unavailable|switch\s*off|another|second|dusra|shanshah|shahanshah|solve\s*nahi|call\s*nahi)\b/i.test(text);
+    if (prevNight && prevNight.stage === 'firoz' && unresolvedFollowup) {
+      scheduleNightSleepFallback(fromJid, phone, name, text, channel, chat, { forceShahanshah: true });
+      return;
+    }
   }
 
   // 3. Debounce rapid identical messages (2 seconds debounce to prevent accidental double-tap)
@@ -1736,6 +1884,11 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   try {
     await sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, channel, chat);
     console.log(`🤖 Human Concierge replied to ${phone} [${action}${targetProp ? ':' + targetProp.roomId : ''}] via ${channel.toUpperCase()}`);
+    if (isNightSleepWindowIST() && (action === 'human_handover' || /82996\s*00709/.test(replyText))) {
+      const nightKey = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
+      const hasSh = /94500\s*55554/.test(replyText);
+      nightEscalationState.set(nightKey, { stage: hasSh ? 'shahanshah' : 'firoz', lastSentAt: Date.now() });
+    }
   } catch (err) {
     console.error(`❌ Failed to send Concierge reply to ${phone} via ${channel}:`, err.message);
   }
@@ -2083,19 +2236,23 @@ app.post('/api/chat/send', async (req, res) => {
       const resMeta = await sendMetaMessage(cleanPhone, message);
       sentVia = 'meta';
       messageId = resMeta?.messages?.[0]?.id;
+      recordBotSentId(messageId);
     } else if (sock && connectionStatus === 'connected') {
       const jid = formatJid(cleanPhone);
       const result = await sock.sendMessage(jid, { text: message });
       rememberSentMessage(result);
       sentVia = 'baileys';
       messageId = result?.key?.id;
+      recordBotSentId(messageId);
     } else if (META_ACCESS_TOKEN) {
       const resMeta = await sendMetaMessage(cleanPhone, message);
       sentVia = 'meta';
       messageId = resMeta?.messages?.[0]?.id;
+      recordBotSentId(messageId);
     } else {
       return res.status(503).json({ ok: false, error: 'Neither Meta WhatsApp Cloud API nor QR connection is active.' });
     }
+    if (!keepAIMode) markOwnerReplied(cleanPhone);
 
     // Update chat history
     let chat = chatsStore.get(cleanPhone);
