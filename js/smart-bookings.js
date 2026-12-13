@@ -962,6 +962,12 @@ function renderSingleAirbnbResCard(b, paidMap, canM, today) {
             <span class="airbnb-chip paid">✅ Paid ₹${dynamicTotal.toLocaleString('en-IN')}</span>
           `}
 
+          ${(b.source_room_id && b.source_room_id !== b.room_id) ? (() => {
+            const srcR = (window._roomsCache || []).find(r => r.room_id === b.source_room_id);
+            const srcLabel = srcR?.nickname || b.source_room_id;
+            return `<span class="airbnb-chip" style="background:#FFFBEB;color:#B45309;border:1.5px solid #FCD34D;font-weight:800;" title="Original booking: ${escapeHtml(srcLabel)} — Guest shifted & stayed here">🔄 Booking: ${escapeHtml(srcLabel)} → Stay Here</span>`;
+          })() : ''}
+
           ${(b.is_review_booking || (b.notes && b.notes.includes('Review Booking'))) ? `
             <span class="airbnb-chip" style="background:#FEF3C7;color:#92400E;border:1.5px solid #FCD34D;font-weight:800;" title="Review Booking Stay">
               ⭐ Review Booking

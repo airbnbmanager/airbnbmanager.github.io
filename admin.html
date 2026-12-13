@@ -79,7 +79,7 @@
   <script src="js/calendar.js?v=592"></script>
   <script src="js/bookings.js?v=595"></script>
   <script src="js/seasonal-pricing.js?v=492"></script>
-  <script src="js/smart-bookings.js?v=595"></script>
+  <script src="js/smart-bookings.js?v=597"></script>
   <script src="js/pos-terminal.js?v=492"></script>
   <script src="js/html2canvas.min.js"></script>
   <script src="js/booking-receipt.js?v=500"></script>
@@ -123,7 +123,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=596').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=597').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

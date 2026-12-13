@@ -3176,10 +3176,15 @@ function buildVpsBookingGroupAlertText(b, room, paidAmt) {
   const adv = Number.isFinite(Number(paidAmt)) ? Number(paidAmt) : 0;
   const due = Math.max(0, tot - adv);
 
+  const sourceShiftLine = (b.source_room_id && b.source_room_id !== b.room_id)
+    ? `🔄 *Shifted From:* ${b.source_room_id} (Stayed at ${roomName})\n`
+    : '';
+
   return (
     `🛎️ *NEW BOOKING CONFIRMED — 📒BOOKING DATA*\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
     `🏠 *Property:* ${roomName}\n` +
+    sourceShiftLine +
     `👤 *Guest:* ${guest}\n` +
     `📞 *Phone:* ${phone}\n` +
     `📅 *Check-in:* ${fmtShortDate(b.check_in)} (${b.check_in_time || '14:00'})\n` +
@@ -3995,6 +4000,12 @@ async function buildInvestorDispatchPlan(targetDate, cfg) {
         const amt = amtNum.toLocaleString('en-IN');
         const pinkPartInv = (String(rid || '').toUpperCase() === 'VIL-103') ? extractPinkSplitPart(b) : null;
         const bookingPropDisplay = pinkPartInv ? `${room?.nickname || 'The Pink House'} — ${pinkPartInv}` : propDisplay;
+        const hasShiftOrigin = !!(b.source_room_id && String(b.source_room_id).trim() && String(b.source_room_id).trim() !== rid);
+        const srcRoomObj = hasShiftOrigin ? (roomMap[b.source_room_id] || {}) : null;
+        const srcRoomDisplay = hasShiftOrigin ? buildDailyPropDisplay(srcRoomObj, b.source_room_id) : '';
+        const shiftNoteLine = hasShiftOrigin
+          ? `\n🔄 *Shift Note:* Online booking ${srcRoomDisplay} par thi — stay aur 13 Dec ka revenue yahan (${bookingPropDisplay}) shift hua hai`
+          : '';
 
         const message =
 `📌 *Booking Update (${dateLabel})*
@@ -4002,7 +4013,7 @@ async function buildInvestorDispatchPlan(targetDate, cfg) {
 👤 *Guest Name:* ${guestName}
 📅 *Check-in Date:* ${fmtShortDate(b.check_in)}
 📅 *Check-out Date:* ${fmtShortDate(b.check_out)} (${nights}N)
-💰 *Total Booking Amount:* ₹${amt}
+💰 *Total Booking Amount:* ₹${amt}${shiftNoteLine}
 
 _The Unique Haven Homes_`;
 
