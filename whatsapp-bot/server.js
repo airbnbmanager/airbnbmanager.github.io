@@ -927,17 +927,80 @@ function assertVerifiedPhonesInReply(replyText, crmCtx) {
 
 function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
   const lower = String(userText || '').toLowerCase().trim();
-  const asksCaretaker = /\b(caretaker|care\s*taker|caretkr|guard|chabi|keeper)\b/.test(lower) ||
-    ((lower.includes('staff') || lower.includes('bhaiya') || lower.includes('key') || /\bno\.?\b|number/.test(lower)) && (chat?.pendingIntent === 'ask_caretaker_property' || /\b(vishesh\s*khand|visheshkhand|chinhat|vikalp\s*khand|blossom|madhav\s*kunj|madhavkunj|lulu|golf\s*city|white\s*house|grand\s*villa|celebrity)\b/.test(lower)));
-  if (!asksCaretaker && chat?.pendingIntent !== 'ask_caretaker_property') return null;
-
   const cfg = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
   const saved = cfg?.cluster_caretakers || {};
   const booking = crmCtx?.primaryBooking || crmCtx?.pastBooking || null;
   const guestFirst = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : '';
   const jiOpen = guestFirst ? `Ji ${guestFirst} ji` : 'Bilkul ji';
 
-  // 1. Cluster match (Visheshkhand / Chinhat / Vikalp Khand / Madhav Kunj / Lulu)
+  // 0. If guest says a caretaker is NOT picking up ("Aniket phone nahi utha raha"), escalate immediately to Owners & Manager
+  const mentionsStaffName = /\b(sarvan|sarwan|shrwan|shravan|aniket|arman|shuaib|shoaib|kanchan)\b/.test(lower);
+  const notPickingUp = /\b(nahi\s*utha|nhi\s*utha|not\s*(pick|ans|reach|connect)|busy|switch\s*off|kisko\s*call|unreachable)\b/.test(lower);
+  if (mentionsStaffName && notPickingUp) {
+    return {
+      reply: `Maaf kijiye ${guestFirst ? guestFirst + ' ji' : 'ji'}! Agar caretaker call nahi utha pa rahe hain, toh aap turant hamare Owners / Manager desk par call karein — woh abhi madad kar denge:\n\n• 📞 *Mr. Firoz Khan (Owner):* +91 82996 00709\n• 📞 *Mr. Shahanshah (Owner):* +91 94500 55554\n• 📞 *Manager Praveen Singh:* +91 9194109911`,
+      action: 'human_handover',
+      roomId: booking?.room_id || null,
+      funnelMeta: { leadStage: 'follow_up_needed' }
+    };
+  }
+
+  // 1. Direct Caretaker / Staff Name Match (e.g. "Sarvan ka no share kijiye", "Aniket ka number do")
+  const asksNumberOrDirectStaff = mentionsStaffName && (/\b(no\.?|number|num|phone|call|contact|share|bhej|do|de|bata|kijiye|dijiye|caretaker)\b/.test(lower) || lower.split(/\s+/).length <= 3);
+  if (asksNumberOrDirectStaff) {
+    if (/\b(sarvan|sarwan|shrwan|shravan)\b/.test(lower)) {
+      const p10 = (saved.sarvan || '8858034382').replace(/\D/g, '').slice(-10);
+      return {
+        reply: `${jiOpen}! *Sarvan / Shrwan ji* (Madhav Kunj, Golf City, The Luxe Haven & Celebrity Garden Caretaker) ka verified number yeh raha:\n• 📞 *Sarvan / Shrwan:* +91 ${p10}\n\nCheck-in ya keys ke liye aap inhe direct call kar sakte hain.`,
+        action: 'none',
+        roomId: booking?.room_id || null,
+        funnelMeta: { pendingIntent: null }
+      };
+    }
+    if (/\b(aniket)\b/.test(lower)) {
+      const p10 = (saved.aniket || '9214246820').replace(/\D/g, '').slice(-10);
+      return {
+        reply: `${jiOpen}! *Aniket ji* (Vishesh Khand 3 — Pink House, Green House, Yellow House & Gomti Grand Villa Caretaker) ka verified number yeh raha:\n• 📞 *Aniket:* +91 ${p10}`,
+        action: 'none',
+        roomId: 'VIL-103',
+        funnelMeta: { pendingIntent: null }
+      };
+    }
+    if (/\b(arman)\b/.test(lower)) {
+      const p10 = (saved.arman || '8467080284').replace(/\D/g, '').slice(-10);
+      return {
+        reply: `${jiOpen}! *Arman Commandar ji* (Chinhat / Vikalp Khand / Blossom Skyline Caretaker) ka verified number yeh raha:\n• 📞 *Arman Commandar:* +91 ${p10}`,
+        action: 'none',
+        roomId: null,
+        funnelMeta: { pendingIntent: null }
+      };
+    }
+    if (/\b(shuaib|shoaib)\b/.test(lower)) {
+      const p10 = (saved.shuaib || '8957725081').replace(/\D/g, '').slice(-10);
+      return {
+        reply: `${jiOpen}! *Shuaib ji* (Chinhat / Vikalp Khand / Blossom Skyline Field Executive) ka verified number yeh raha:\n• 📞 *Shuaib:* +91 ${p10}`,
+        action: 'none',
+        roomId: null,
+        funnelMeta: { pendingIntent: null }
+      };
+    }
+    if (/\b(kanchan)\b/.test(lower)) {
+      const k1 = (saved.kanchan || '7398004157').replace(/\D/g, '').slice(-10);
+      const k2 = (saved.kanchan_alt || '7307298408').replace(/\D/g, '').slice(-10);
+      return {
+        reply: `${jiOpen}! *Kanchan ji* (Royal White House Caretaker) ka verified number yeh raha:\n• 📞 *Kanchan:* +91 ${k1} / +91 ${k2}`,
+        action: 'none',
+        roomId: 'VIL-102',
+        funnelMeta: { pendingIntent: null }
+      };
+    }
+  }
+
+  const asksCaretaker = /\b(caretaker|care\s*taker|caretkr|guard|chabi|keeper)\b/.test(lower) ||
+    ((lower.includes('staff') || lower.includes('bhaiya') || lower.includes('key') || /\bno\.?\b|number/.test(lower)) && (chat?.pendingIntent === 'ask_caretaker_property' || /\b(vishesh\s*khand|visheshkhand|chinhat|vikalp\s*khand|blossom|madhav\s*kunj|madhavkunj|lulu|golf\s*city|white\s*house|grand\s*villa|celebrity)\b/.test(lower)));
+  if (!asksCaretaker && chat?.pendingIntent !== 'ask_caretaker_property') return null;
+
+  // 2. Cluster match (Visheshkhand / Chinhat / Vikalp Khand / Madhav Kunj / Lulu)
   if (/\b(vishesh\s*khand|visheshkhand|gomti\s*grand)\b/.test(lower)) {
     const aniketPhone = saved.aniket || '9214246820';
     return {
@@ -1315,6 +1378,10 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
 
   const catLabel = meta.category || (chat.preferredCategory === 'villa' ? 'Independent Villas' : chat.preferredCategory === '1bhk' ? '1BHK Studio' : chat.preferredCategory === 'flat' ? 'Luxury Flats' : (detectedCat === 'villa' ? 'Independent Villas' : detectedCat === '1bhk' ? '1BHK Studio' : detectedCat === 'flat' ? 'Luxury Flats' : null));
   const locLabel = meta.location || (chat.preferredLocation === 'lulu' ? 'Lulu Mall / Medanta' : chat.preferredLocation === 'gomti' ? 'Gomti Nagar' : (detectedLoc === 'lulu' ? 'Lulu Mall / Medanta' : detectedLoc === 'gomti' ? 'Gomti Nagar' : null));
+
+  const p10Lead = String(phone || '').replace(/\D/g, '').slice(-10);
+  const internalTeamSet = new Set(['8299600709', '9450055554', '8957725081', '8467080284', '9214246820', '8858034382', '7398004157', '7307298408', '9194109911']);
+  if (internalTeamSet.has(p10Lead)) return null;
 
   return upsertWhatsAppLead(phone, {
     name: booking?.guest_name || (name && !String(name).startsWith('Guest ') ? name : undefined),
