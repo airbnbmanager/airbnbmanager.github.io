@@ -646,7 +646,9 @@ function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
     },
     caretaker: {
       name: dbRoom?.caretaker_name || staticProp?.caretaker?.name || 'Host Concierge',
-      phone: dbRoom?.caretaker_phone || staticProp?.caretaker?.phone || '9194109911'
+      phone: (String(rid).toUpperCase() === 'VIL-102' && (!dbRoom?.caretaker_phone || dbRoom.caretaker_phone === '9194109911' || dbRoom.caretaker_phone === '7355323771'))
+        ? '7398004157 / 7307298408'
+        : (dbRoom?.caretaker_phone || staticProp?.caretaker?.phone || '9194109911')
     },
     driveUrl: (pdfGuides && pdfGuides[rid]) || staticProp?.driveUrl || '',
     pdfFile: staticProp?.pdfFile || `${String(rid).replace(/\s+/g, '_')}.pdf`,
@@ -848,8 +850,114 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   return decision;
 }
 
+// ─── DETERMINISTIC VERIFIED CARETAKER DESK & ANTI-HALLUCINATION GUARD ───
+function getVerifiedPhoneWhitelist(crmCtx) {
+  const cfg = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
+  const saved = cfg?.cluster_caretakers || {};
+  const set = new Set([
+    '8467080284', '8957725081', '9214246820', '8858034382',
+    '7398004157', '7307298408', '9194109911', '9450055554', '8299600709', '9454470872'
+  ]);
+  Object.values(saved).forEach(v => {
+    String(v || '').replace(/\D/g, ' ').trim().split(/\s+/).forEach(d => { if (d.length >= 10) set.add(d.slice(-10)); });
+  });
+  const rooms = (crmCtx?.allRooms && crmCtx.allRooms.length) ? crmCtx.allRooms : STATIC_PROPERTIES;
+  rooms.forEach(r => {
+    String(r?.caretaker?.phone || r?.caretaker_phone || '').replace(/\D/g, ' ').trim().split(/\s+/).forEach(d => {
+      if (d.length >= 10) set.add(d.slice(-10));
+    });
+  });
+  return set;
+}
+
+function assertVerifiedPhonesInReply(replyText, crmCtx) {
+  const matches = String(replyText || '').match(/(?:\+?91[\s-]*)?[6-9]\d{4}[\s-]?\d{5}\b/g) || [];
+  if (matches.length === 0) return true;
+  const whitelist = getVerifiedPhoneWhitelist(crmCtx);
+  for (const raw of matches) {
+    const d10 = raw.replace(/\D/g, '').slice(-10);
+    if (d10.length === 10 && !whitelist.has(d10)) {
+      console.warn(`🛡️ [Hallucination Blocked] Unverified phone "${raw}" detected in AI reply — falling back to verified desk.`);
+      return false;
+    }
+  }
+  return true;
+}
+
+function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
+  const lower = String(userText || '').toLowerCase().trim();
+  const asksCaretaker = /\b(caretaker|care\s*taker|caretkr|guard|chabi|keeper)\b/.test(lower) ||
+    ((lower.includes('staff') || lower.includes('bhaiya') || lower.includes('key') || /\bno\.?\b|number/.test(lower)) && (chat?.pendingIntent === 'ask_caretaker_property' || /\b(vishesh\s*khand|visheshkhand|chinhat|vikalp\s*khand|blossom|madhav\s*kunj|madhavkunj|lulu|golf\s*city|white\s*house|grand\s*villa|celebrity)\b/.test(lower)));
+  if (!asksCaretaker && chat?.pendingIntent !== 'ask_caretaker_property') return null;
+
+  const cfg = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
+  const saved = cfg?.cluster_caretakers || {};
+  const booking = crmCtx?.primaryBooking || crmCtx?.pastBooking || null;
+  const guestFirst = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : '';
+  const jiOpen = guestFirst ? `Ji ${guestFirst} ji` : 'Bilkul ji';
+
+  // 1. Cluster match (Visheshkhand / Chinhat / Vikalp Khand / Madhav Kunj / Lulu)
+  if (/\b(vishesh\s*khand|visheshkhand|gomti\s*grand)\b/.test(lower)) {
+    const aniketPhone = saved.aniket || '9214246820';
+    return {
+      reply: `${jiOpen}! Vishesh Khand 3 (*The Pink House, Green House & Yellow House*) aur *Gomti Grand Villa* ke verified caretaker *Aniket ji* hain:\n• 📞 *Aniket:* +91 ${aniketPhone.replace(/\D/g, '').slice(-10)}\n\nCheck-in, keys ya kisi bhi madad ke liye aap inhe direct call kar sakte hain.`,
+      action: 'none',
+      roomId: 'VIL-103',
+      funnelMeta: { pendingIntent: null }
+    };
+  }
+  if (/\b(chinhat|vikalp\s*khand|vikalp|blossom)\b/.test(lower)) {
+    const armanPhone = saved.arman || '8467080284';
+    const shuaibPhone = saved.shuaib || '8957725081';
+    return {
+      reply: `${jiOpen}! Chinhat / Vikalp Khand (*Blossom Skyline* — RedRose, Black Beauty, Dark Blue, Brown, Light Green, Unique, Nawabi, Starlight, Sukoon, Tehzeeb Nest) ke verified caretakers:\n• 📞 *Arman Commandar:* +91 ${armanPhone.replace(/\D/g, '').slice(-10)}\n• 📞 *Shuaib:* +91 ${shuaibPhone.replace(/\D/g, '').slice(-10)}\n\nCheck-in, keys ya flat help ke liye aap inhe direct call kar sakte hain.`,
+      action: 'none',
+      roomId: null,
+      funnelMeta: { pendingIntent: null }
+    };
+  }
+  if (/\b(madhav\s*kunj|madhavkunj|lulu|golf\s*city|medanta|ekana|celebrity)\b/.test(lower)) {
+    const sarvanPhone = saved.sarvan || '8858034382';
+    return {
+      reply: `${jiOpen}! Madhav Kunj / Lulu Mall / Golf City (*The Luxe Haven, Celebrity Garden, Green Forest, The Velvet House & Pink Paradise*) ke verified caretaker *Shrwan / Sarvan ji* hain:\n• 📞 *Shrwan / Sarvan:* +91 ${sarvanPhone.replace(/\D/g, '').slice(-10)}\n\nKisi bhi check-in ya support ke liye seedhe inhe call kar sakte hain.`,
+      action: 'none',
+      roomId: null,
+      funnelMeta: { pendingIntent: null }
+    };
+  }
+  if (/\b(royal\s*white|omaxe|vil-102)\b/.test(lower)) {
+    const k1 = saved.kanchan || '7398004157';
+    const k2 = saved.kanchan_alt || '7307298408';
+    return {
+      reply: `${jiOpen}! *Royal White House (VIL-102)* ke verified caretaker *Kanchan ji* hain:\n• 📞 *Kanchan:* +91 ${k1.replace(/\D/g, '').slice(-10)} / +91 ${k2.replace(/\D/g, '').slice(-10)}`,
+      action: 'none',
+      roomId: 'VIL-102',
+      funnelMeta: { pendingIntent: null }
+    };
+  }
+
+  // 2. Specific property match
+  const explicit = findPropertyMatch(userText);
+  if (explicit) {
+    const live = (crmCtx?.allRooms || STATIC_PROPERTIES).find(r => r.roomId === explicit.roomId) || explicit;
+    return {
+      reply: `${jiOpen}! *${live.name}* (${live.roomId}) ke verified caretaker *${live.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(live.caretaker?.phone)}.\nCheck-in, keys ya madad ke liye direct call kar sakte hain.`,
+      action: 'none',
+      roomId: live.roomId,
+      funnelMeta: { pendingIntent: null }
+    };
+  }
+
+  return null;
+}
+
 // ─── 🧠 THE UNIQUE HAVEN HOMES HUMAN-STYLE CONCIERGE (GEMINI + SMART FALLBACK) ───
 async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx = null, chat = {}) {
+  const verifiedCaretaker = resolveVerifiedCaretakerReply(userText, crmCtx, chat);
+  if (verifiedCaretaker) {
+    return verifiedCaretaker;
+  }
+
   const geminiKey = getGeminiApiKey();
   const liveRooms = crmCtx?.allRooms || STATIC_PROPERTIES;
   const ragContext = getRelevantContext(userText, liveRooms);
@@ -880,8 +988,14 @@ Rules:
 4. LOCATION / MAP FLOW:
    - If the guest asks for location/address/Google Map/directions of a specific property OR they mention a property name in their message OR have a booked/last discussed property: set action="send_location" and roomId="<exact roomId>". Also include Caretaker name/phone in "reply" if they asked for caretaker along with map!
    - If unclear which property's location they want, set action="ask_location_property", roomId=null, and ask which property they booked/want.
-5. CARETAKER & WI-FI FLOW:
-   - If the guest mentions ANY property (e.g. "meri Nawabi Stay ki booking hai caretaker ka number do") OR has a CRM booking, ALWAYS share that exact property's Caretaker name & phone / Wi-Fi SSID & password from the tables below. Never refuse just because their phone number isn't in CRM.
+5. CARETAKER & WI-FI FLOW (STRICT ANTI-HALLUCINATION — ZERO GUESSING):
+   - NEVER guess, invent, or recall ANY caretaker name or mobile number from memory!
+   - Use ONLY these exact verified Cluster Caretakers when sharing numbers:
+     • Chinhat / Vikalp Khand / Blossom Skyline (Flat 402 & GOM-101..GOM-502): Arman Commandar (+91 84670 80284) & Shuaib (+91 89577 25081)
+     • Vishesh Khand 3 (VIL-103 Pink House, VIL-104 Green House, VIL-105 Yellow House) & Gomti Grand Villa (VIL-101): Aniket (+91 92142 46820)
+     • Madhav Kunj, Golf City, Luxe Haven & Celebrity Garden (VIL-106, VIL-107, VIL-108, LUL-101, LUL-402): Shrwan / Sarvan (+91 88580 34382)
+     • Royal White House (VIL-102): Kanchan (+91 73980 04157 / +91 73072 98408)
+   - If the guest mentions ANY property OR asks for caretaker of a cluster/area OR has a CRM booking, ALWAYS share ONLY that exact verified Caretaker name & phone / Wi-Fi SSID & password from the tables below. Never refuse just because their phone number isn't in CRM.
 6. AVAILABILITY / RATES (STRICTLY USE LIVE CRM TARIFFS): ALWAYS quote ONLY the exact ₹/night rate shown for each room in === ALL PROPERTIES === below (which comes directly from Supabase CRM). NEVER invent, remember, or use older hardcoded prices. NEVER mention or offer any "15-20% discount", "15-20% off", or "cheaper/sasta" pricing. Right now it is peak wedding (lagan) season in India — quote our live CRM standard rates politely and firmly (only add that direct booking has zero extra Airbnb platform fees if relevant). If guest insists on a discount, politely clarify that rates are fixed due to high seasonal demand, or share Mr. Firoz Khan (+91 82996 00709) / Praveen Singh (+91 9194109911).
 7. FUNNEL FLOW (WHEN A NEW GUEST GREETS OR SAYS NO BOOKING):
    - Greet warmly & offer quick natural options using the live CRM rate ranges from === ALL PROPERTIES === below (NO 1-5 numbers!): Luxury Flats, Independent Villas, or 1BHK Studio near Lulu Mall.
@@ -937,6 +1051,9 @@ ${ragContext}`;
           try {
             const parsed = JSON.parse(cleaned);
             if (parsed && typeof parsed.reply === 'string' && parsed.reply.trim()) {
+              if (!assertVerifiedPhonesInReply(parsed.reply, crmCtx)) {
+                return buildSmartHumanFallback(userText, crmCtx, chat);
+              }
               return enforceRichMediaDecision({
                 reply: parsed.reply.trim(),
                 action: parsed.action || 'none',
@@ -945,7 +1062,12 @@ ${ragContext}`;
               }, userText, crmCtx, chat);
             }
           } catch {
-            if (cleaned) return enforceRichMediaDecision({ reply: cleaned, action: 'none', roomId: null, engine: model }, userText, crmCtx, chat);
+            if (cleaned) {
+              if (!assertVerifiedPhonesInReply(cleaned, crmCtx)) {
+                return buildSmartHumanFallback(userText, crmCtx, chat);
+              }
+              return enforceRichMediaDecision({ reply: cleaned, action: 'none', roomId: null, engine: model }, userText, crmCtx, chat);
+            }
           }
           break;
         } else {
@@ -1348,16 +1470,18 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
 
   // 4B. Caretaker request
   if (wantsCaretaker) {
+    const clusterMatch = resolveVerifiedCaretakerReply(userText, crmCtx, chat);
+    if (clusterMatch) return clusterMatch;
     if (propForHelp) {
       return {
-        reply: `${jiOpen}, *${propForHelp.name}* (${propForHelp.roomId}) ke caretaker *${propForHelp.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(propForHelp.caretaker?.phone)}.\nCheck-in, keys ya kisi bhi madad ke liye aap inhe direct call kar sakte hain 😊`,
+        reply: `${jiOpen}, *${propForHelp.name}* (${propForHelp.roomId}) ke caretaker *${propForHelp.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(propForHelp.caretaker?.phone)}.\nCheck-in, keys ya kisi bhi madad ke liye aap inhe direct call kar sakte hain.`,
         action: 'none',
         roomId: propForHelp.roomId,
         funnelMeta: { pendingIntent: null }
       };
     }
     return {
-      reply: `Zaroor ${jiName}! Aapki kaunsi property ki booking hai? Bas flat/villa ka naam bata dijiye (e.g. Black Beauty, Nawabi Stay, Yellow House, Luxe Haven), main turant caretaker ka number share kar deta hoon.`,
+      reply: `Zaroor ${jiName}! Aapki kaunsi property ya area (Chinhat / Vikalp Khand, Vishesh Khand, ya Lulu Mall / Madhav Kunj) ki booking hai? Bas naam bata dijiye, main turant verified caretaker ka number share kar deta hoon.`,
       action: 'ask_caretaker_property',
       roomId: null
     };

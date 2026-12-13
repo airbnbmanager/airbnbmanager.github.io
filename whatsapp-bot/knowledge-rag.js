@@ -285,7 +285,7 @@ const STATIC_PROPERTIES = [
     rent: 13800,
     maxGuests: 18,
     wifi: { ssid: 'UniqueHaven_RoyalWhite', pass: 'Airbnb.in1' },
-    caretaker: { name: 'Kanchan', phone: '9194109911' },
+    caretaker: { name: 'Kanchan', phone: '7398004157 / 7307298408' },
     ...MAP_CLUSTERS.ROYAL_WHITE,
     pdfFile: 'VIL-102.pdf',
     pdfTitle: 'Royal White House - 6BHK Presidential Villa (TUHH).pdf',
@@ -463,7 +463,7 @@ const FLOOR_MAP = {
 function getPropertyDirectoryText(liveRooms = null) {
   const list = (Array.isArray(liveRooms) && liveRooms.length > 0) ? liveRooms : STATIC_PROPERTIES;
   return list.map(p =>
-    `${p.roomId} | ${p.name} | ${p.type} | Floor: ${p.floor || FLOOR_MAP[p.roomId] || 'Standard'} | ${p.area} | ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night | Max ${p.maxGuests || 6} guests | PDF: ${p.pdfFile}`
+    `${p.roomId} | ${p.name} | ${p.type} | Floor: ${p.floor || FLOOR_MAP[p.roomId] || 'Standard'} | ${p.area} | ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night | Max ${p.maxGuests || 6} guests | Caretaker: ${p.caretaker?.name || 'Host Desk'} (${p.caretaker?.phone || '9194109911'}) | Wi-Fi: ${p.wifi?.ssid || 'UniqueHaven'} / ${p.wifi?.pass || 'Airbnb.in1'} | PDF: ${p.pdfFile}`
   ).join('\n');
 }
 
@@ -488,9 +488,13 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
       `• Caretaker: ${matchedProp.caretaker.name} (${matchedProp.caretaker.phone})\n` +
       `• Highlights: ${matchedProp.features}`
     );
-  } else if (/madhav\s*kunj|friends\s*colony/.test(q)) {
-    const mk = pool.filter(p => ['VIL-106', 'VIL-107', 'VIL-108'].includes(p.roomId));
-    contextChunks.push(`[CLUSTER: MADHAV KUNJ (Near Lulu Mall & Medanta)]\n` + mk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n'));
+  } else if (/madhav\s*kunj|friends\s*colony|lulu|medanta|golf\s*city|ekana|celebrity/.test(q)) {
+    const mk = pool.filter(p => p.cluster === 'lulu' && p.roomId !== 'VIL-102');
+    contextChunks.push(
+      `[CLUSTER: MADHAV KUNJ / LULU MALL / GOLF CITY]\n` +
+      mk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n') +
+      `\n• Verified Caretaker: Shrwan / Sarvan (+91 88580 34382)`
+    );
   } else if (/2\s*bhk|2bhk|white\s*house|pink\s*3\s*bhk|two\s*bhk/i.test(q)) {
     contextChunks.push(
       `[2BHK / SPLIT FLOOR OPTION IN VISHESH KHAND 3, GOMTI NAGAR]:\n` +
@@ -498,18 +502,33 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
       `  1) Whitehouse 2 BHK (3rd Floor part of The Pink House, VIL-103)\n` +
       `  2) Pink 3 BHK (2nd Floor part of The Pink House, VIL-103)\n` +
       `  (Or full 5BR Duplex when booked together @ ₹10,350/night).\n` +
-      `• Share direct contact / rate check warmly (+91 94500 55554 / +91 82996 00709 / +91 9194109911) or offer The Pink House (VIL-103) PDF.`
+      `• Verified Caretaker: Aniket (+91 92142 46820). Share direct booking helpline (+91 94500 55554 / +91 82996 00709 / +91 9194109911) or offer The Pink House (VIL-103) PDF.`
     );
-  } else if (/vishesh\s*khand/.test(q)) {
+  } else if (/vishesh\s*khand|visheshkhand/.test(q)) {
     const vk = pool.filter(p => p.cluster === 'vishesh');
     contextChunks.push(
       `[CLUSTER: VISHESH KHAND 3, GOMTI NAGAR]:\n` +
       vk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n') +
-      `\n• Split Option Note: VIL-103 The Pink House also offers an offline 2BHK unit ("Whitehouse 2 BHK" — 3rd Floor) and a "Pink 3 BHK" (2nd Floor).`
+      `\n• Verified Caretaker: Aniket (+91 92142 46820)\n` +
+      `• Split Option Note: VIL-103 The Pink House also offers an offline 2BHK unit ("Whitehouse 2 BHK" — 3rd Floor) and a "Pink 3 BHK" (2nd Floor).`
     );
-  } else if (/vikalp\s*khand|blossom/.test(q)) {
+  } else if (/vikalp\s*khand|blossom|chinhat/.test(q)) {
     const bk = pool.filter(p => p.cluster === 'vikalp');
-    contextChunks.push(`[CLUSTER: VIKALP KHAND / BLOSSOM SKYLINE, GOMTI NAGAR]\n` + bk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n'));
+    contextChunks.push(
+      `[CLUSTER: CHINHAT / VIKALP KHAND / BLOSSOM SKYLINE, GOMTI NAGAR]:\n` +
+      bk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n') +
+      `\n• Verified Caretakers: Arman Commandar (+91 84670 80284) & Shuaib (+91 89577 25081)`
+    );
+  }
+
+  if (/\b(caretaker|care\s*taker|guard|chabi|keeper|staff|bhaiya)\b/i.test(q)) {
+    contextChunks.push(
+      `[VERIFIED CLUSTER CARETAKERS]:\n` +
+      `• Chinhat / Vikalp Khand / Blossom Skyline (Flat 402, GOM-101..GOM-502): Arman Commandar (+91 84670 80284) & Shuaib (+91 89577 25081)\n` +
+      `• Vishesh Khand 3 (Pink House, Green House, Yellow House) & Gomti Grand Villa (VIL-101): Aniket (+91 92142 46820)\n` +
+      `• Madhav Kunj, Golf City, Luxe Haven & Celebrity Garden (VIL-106, VIL-107, VIL-108, LUL-101, LUL-402): Shrwan / Sarvan (+91 88580 34382)\n` +
+      `• Royal White House (VIL-102): Kanchan (+91 73980 04157 / +91 73072 98408)`
+    );
   }
 
   for (const faq of GLOBAL_FAQS) {
