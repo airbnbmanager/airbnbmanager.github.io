@@ -581,7 +581,7 @@ let crmRoomsCache = { ts: 0, rooms: [], pdfGuides: {} };
 
 async function getCachedRoomsAndGuides() {
   const now = Date.now();
-  if (crmRoomsCache.rooms.length > 0 && (now - crmRoomsCache.ts) < 120000) {
+  if (crmRoomsCache.rooms.length > 0 && (now - crmRoomsCache.ts) < 15000) {
     return crmRoomsCache;
   }
   try {
@@ -835,9 +835,10 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
 // ─── 🧠 THE UNIQUE HAVEN HOMES HUMAN-STYLE CONCIERGE (GEMINI + SMART FALLBACK) ───
 async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx = null, chat = {}) {
   const geminiKey = getGeminiApiKey();
-  const ragContext = getRelevantContext(userText);
+  const liveRooms = crmCtx?.allRooms || STATIC_PROPERTIES;
+  const ragContext = getRelevantContext(userText, liveRooms);
   const crmSummary = crmCtx ? buildCrmContextPrompt(crmCtx, chat) : '';
-  const propDir = getPropertyDirectoryText();
+  const propDir = getPropertyDirectoryText(liveRooms);
 
   if (geminiKey) {
     try {
@@ -864,9 +865,9 @@ Rules:
    - If unclear which property's location they want, set action="ask_location_property", roomId=null, and ask which property they booked/want.
 5. CARETAKER & WI-FI FLOW:
    - If the guest mentions ANY property (e.g. "meri Nawabi Stay ki booking hai caretaker ka number do") OR has a CRM booking, ALWAYS share that exact property's Caretaker name & phone / Wi-Fi SSID & password from the tables below. Never refuse just because their phone number isn't in CRM.
-6. AVAILABILITY / RATES (PEAK SEASON POLICY): Use ONLY the live availability & rates below. NEVER mention or offer any "15-20% discount", "15-20% off", or "cheaper/sasta" pricing. Right now it is peak wedding (lagan) season in India — quote our standard direct tariff rates politely and firmly (only add that direct booking has zero extra Airbnb platform fees if relevant). If guest insists on a discount, politely clarify that rates are fixed due to high seasonal demand, or share Mr. Firoz Khan (+91 82996 00709) / Praveen Singh (+91 9194109911).
+6. AVAILABILITY / RATES (STRICTLY USE LIVE CRM TARIFFS): ALWAYS quote ONLY the exact ₹/night rate shown for each room in === ALL PROPERTIES === below (which comes directly from Supabase CRM). NEVER invent, remember, or use older hardcoded prices. NEVER mention or offer any "15-20% discount", "15-20% off", or "cheaper/sasta" pricing. Right now it is peak wedding (lagan) season in India — quote our live CRM standard rates politely and firmly (only add that direct booking has zero extra Airbnb platform fees if relevant). If guest insists on a discount, politely clarify that rates are fixed due to high seasonal demand, or share Mr. Firoz Khan (+91 82996 00709) / Praveen Singh (+91 9194109911).
 7. FUNNEL FLOW (WHEN A NEW GUEST GREETS OR SAYS NO BOOKING):
-   - Greet warmly & offer quick natural options (NO 1-5 numbers!): *Luxury Flats (3BHK/Penthouse ₹5,200+)*, *Independent Villas (₹6,300–₹13,800)*, *1BHK Studio Near Lulu Mall (₹2,650)*.
+   - Greet warmly & offer quick natural options using the live CRM rate ranges from === ALL PROPERTIES === below (NO 1-5 numbers!): Luxury Flats, Independent Villas, or 1BHK Studio near Lulu Mall.
    - Once they choose category (Flats/Villas), ask preferred location (*Gomti Nagar* vs *Lulu Mall / Medanta / Ekana*).
    - Once they choose location, list 3–4 matching options from live data below with rates, and offer *full details + PDF photos* or *Site Visit / Booking Date & Time*.
    - Once they pick a property or ask details, set action="send_pdf" and roomId, and ask if they'd like to schedule a Visit / Booking Date & Time.
@@ -1005,7 +1006,8 @@ function extractTimeFromText(text = '') {
 
 function formatFilteredPropertyList(category, location, crmCtx, jiName) {
   const availTodaySet = new Set((crmCtx?.availableToday || []).map(r => r.roomId));
-  let pool = [...STATIC_PROPERTIES];
+  const sourcePool = (crmCtx?.allRooms && crmCtx.allRooms.length > 0) ? crmCtx.allRooms : STATIC_PROPERTIES;
+  let pool = [...sourcePool];
   if (category === '1bhk') {
     pool = pool.filter(p => p.roomId === 'LUL-101');
   } else if (category === 'villa') {
@@ -1154,11 +1156,25 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   const isGreeting = /^(hi+|he+y+|he+l+o+|hlo|namaste|namaskar|good morning|good afternoon|good evening|salaam|assalam|hy+|sup)\b[!.\s]*$/i.test(lower);
   const isNewInquiryNoBooking = /\b(booking nahi|no booking|abhi nahi|naya dekhna|new stay|stay dekhna)\b/.test(lower);
 
-  const explicitProp = findPropertyMatch(userText);
-  const targetProp = resolvePropFromContext(userText, crmCtx, chat);
-  const rememberedProp = chat?.lastPropertyId ? STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId) : null;
+  const liveRooms = (crmCtx?.allRooms && crmCtx.allRooms.length > 0) ? crmCtx.allRooms : STATIC_PROPERTIES;
+  const toLiveProp = (p) => p ? (liveRooms.find(r => String(r.roomId).toLowerCase() === String(p.roomId).toLowerCase()) || p) : null;
+
+  const explicitProp = toLiveProp(findPropertyMatch(userText));
+  const targetProp = toLiveProp(resolvePropFromContext(userText, crmCtx, chat));
+  const rememberedProp = chat?.lastPropertyId ? toLiveProp({ roomId: chat.lastPropertyId }) : null;
   const propForHelp = explicitProp || targetProp;
   const propForVisit = explicitProp || rememberedProp || targetProp;
+
+  // Dynamic live CRM rate ranges (computed strictly from Supabase CRM rooms!)
+  const flatRents = liveRooms.filter(r => r.roomId.startsWith('GOM-') || r.roomId === 'Flat 402').map(r => Number(r.rent || 0)).filter(n => n > 0);
+  const villaRents = liveRooms.filter(r => r.roomId.startsWith('VIL-') || r.roomId === 'LUL-402').map(r => Number(r.rent || 0)).filter(n => n > 0);
+  const studioRoom = liveRooms.find(r => r.roomId === 'LUL-101');
+  const flatMin = flatRents.length ? Math.min(...flatRents) : 5200;
+  const flatMax = flatRents.length ? Math.max(...flatRents) : 6900;
+  const villaMin = villaRents.length ? Math.min(...villaRents) : 5200;
+  const villaMax = villaRents.length ? Math.max(...villaRents) : 13800;
+  const studioRate = studioRoom ? Number(studioRoom.rent || 2650) : 2650;
+  const fmtR = (n) => '₹' + Number(n).toLocaleString('en-IN');
   const catPref = detectCategoryPreference(userText);
   const locPref = detectLocationPreference(userText);
   const extractedDate = extractDateFromText(userText);
@@ -1279,14 +1295,14 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     }
     if (past) {
       return {
-        reply: `Namaste *${past.guest_name}* ji! Dobara connect karne ke liye shukriya 😊 Bataiye is baar kya dekhna chahenge?\n• *3BHK Luxury Flats* (₹5,200/night)\n• *Independent Luxury Villas* (₹6,300 – ₹13,800/night)\n• *1BHK Studio* (₹2,650/night)`,
+        reply: `Namaste *${past.guest_name}* ji! Dobara connect karne ke liye shukriya 😊 Bataiye is baar kya dekhna chahenge?\n• *3BHK Luxury Flats* (${fmtR(flatMin)} – ${fmtR(flatMax)}/night)\n• *Independent Luxury Villas* (${fmtR(villaMin)} – ${fmtR(villaMax)}/night)\n• *1BHK Studio* (${fmtR(studioRate)}/night)`,
         action: 'none',
         roomId: null,
         funnelMeta: { pendingIntent: 'reel_ask_category', leadStage: 'new' }
       };
     }
     return {
-      reply: `Namaste ${guestFirstName ? guestFirstName + ' ji' : 'ji'}! The Unique Haven Homes, Lucknow me aapka swagat hai 😊\nBataiye aap kya dekhna chahenge?\n• *Luxury Flats (3BHK / Penthouse)* — ₹5,200/night se\n• *Independent Villas (3BHK–6BHK)* — ₹6,300/night se\n• *1BHK Studio Near Lulu Mall* — ₹2,650/night\n\n_(Agar aapki pehle se booking hai toh bas property ka naam likh dein for Map / Caretaker!)_`,
+      reply: `Namaste ${guestFirstName ? guestFirstName + ' ji' : 'ji'}! The Unique Haven Homes, Lucknow me aapka swagat hai 😊\nBataiye aap kya dekhna chahenge?\n• *Luxury Flats (3BHK / Penthouse)* — ${fmtR(flatMin)}/night se\n• *Independent Villas (3BHK–6BHK)* — ${fmtR(villaMin)}/night se\n• *1BHK Studio Near Lulu Mall* — ${fmtR(studioRate)}/night\n\n_(Agar aapki pehle se booking hai toh bas property ka naam likh dein for Map / Caretaker!)_`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: 'reel_ask_category', leadStage: 'new' }
@@ -1459,7 +1475,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }
   if (catPref) {
     if (catPref === '1bhk') {
-      const luxe = STATIC_PROPERTIES.find(p => p.roomId === 'LUL-101');
+      const luxe = toLiveProp(STATIC_PROPERTIES.find(p => p.roomId === 'LUL-101'));
       return {
         reply: `Bilkul ${jiName}! Hamare paas Lulu Mall & Medanta Hospital ke paas best 1BHK hai:\n• *${luxe.name}* (Golf City) — ₹${luxe.rent.toLocaleString('en-IN')}/night (Max 3 guests, modular kitchen, Wi-Fi)\n\n🌐 *Website:* https://uniquehavenhomesstay.com\nAgar iska **PDF photos + full details** chahiye toh *"details / PDF bhejo"* likh dein, ya visit/booking ke liye **date** bata dein 😊`,
         action: 'none',
@@ -1497,14 +1513,14 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   // 11. Pricing / FAQ / Policy general
   if (wantsRate) {
     return {
-      reply: `${jiOpen}, hamare standard fixed tariff rates yeh hain (zero extra Airbnb fee):\n• *1BHK Flat (Near Lulu Mall):* ₹2,650/night\n• *3BHK Luxury Flats (Gomti Nagar / Lulu Side):* ₹5,200/night\n• *4BHK Penthouse / 3BHK Villas:* ₹6,300 – ₹6,900/night\n• *Grand 4BHK–6BHK Villas:* ₹9,200 – ₹13,800/night\n\nPeak season ke kaaran fixed rates par hi advance se room lock hota hai. Bataiye kaunsi category (Flat / Villa) aur area me options bhejoon? 😊`,
+      reply: `${jiOpen}, hamare live CRM standard fixed tariffs yeh hain (zero extra Airbnb fee):\n• *1BHK Flat (Near Lulu Mall):* ${fmtR(studioRate)}/night\n• *Luxury Flats & Penthouse:* ${fmtR(flatMin)} – ${fmtR(flatMax)}/night\n• *Villas & Private Estates:* ${fmtR(villaMin)} – ${fmtR(villaMax)}/night\n\nPeak season ke kaaran fixed rates par hi advance se room lock hota hai. Bataiye kaunsi category (Flat / Villa) aur area me options bhejoon? 😊`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: 'reel_ask_category', leadStage: 'browsing' }
     };
   }
 
-  const ragAnswer = getRelevantContext(userText);
+  const ragAnswer = getRelevantContext(userText, liveRooms);
   if (ragAnswer && !ragAnswer.startsWith('[GENERAL OVERVIEW]')) {
     return {
       reply: `${jiOpen} — ${ragAnswer.replace(/\[[^\]]+\]:?\s*/g, '')}\n\nKuch aur poochna ho ya kisi property ka PDF/location chahiye toh zaroor batayein 🙏`,
@@ -3621,8 +3637,9 @@ function normalizePhoneDigits10(rawPhone) {
 async function build6PmVehiclePlan(targetDate, cfg) {
   const ist = getHotelISTParts();
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
+  // Check-in Date ONLY (never repeat daily for multi-day stays)
   const [activeRaw, roomsRaw] = await Promise.all([
-    fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}`),
+    fetchSupabaseJson(`guest_register?select=*&check_in=eq.${dateStr}&check_out=gt.${dateStr}`),
     fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`)
   ]);
   const roomMap = {};
@@ -3630,17 +3647,19 @@ async function build6PmVehiclePlan(targetDate, cfg) {
 
   const ledger = loadDailyLedger();
   const sentTodayPhones = new Set(ledger[dateStr]?.vehicles || []);
+  const askedLifetimeIds = new Set(ledger._askedVehicleIds || []);
 
   const byPhone = new Map();
   for (const b of (activeRaw || [])) {
     if (!isValidDispatchBooking(b)) continue;
+    if (String(b.check_in || '').slice(0, 10) !== dateStr) continue;
     const digits = normalizePhoneDigits10(b.phone);
     if (!digits) continue;
     const room = roomMap[b.room_id] || {};
     const propName = buildDailyPropDisplay(room, b.room_id);
     const hasVehAlready = !!(b.vehicle_number && String(b.vehicle_number).trim());
-    // Ask daily at 6 PM unless already asked today OR vehicle number already recorded in CRM
-    const alreadyAsked = sentTodayPhones.has(digits) || hasVehAlready;
+    // Send ONLY on Check-in Date unless already sent for this booking/phone or vehicle already recorded in CRM
+    const alreadyAsked = sentTodayPhones.has(digits) || askedLifetimeIds.has(b.booking_id) || hasVehAlready;
 
     if (!byPhone.has(digits)) {
       byPhone.set(digits, {
@@ -3678,8 +3697,9 @@ _The Unique Haven Homes_`;
 async function build7PmGuestContactsPlan(targetDate, cfg) {
   const ist = getHotelISTParts();
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
+  // Check-in Date ONLY (never repeat daily for multi-day stays)
   const [activeRaw, roomsRaw] = await Promise.all([
-    fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}`),
+    fetchSupabaseJson(`guest_register?select=*&check_in=eq.${dateStr}&check_out=gt.${dateStr}`),
     fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`)
   ]);
   const roomMap = {};
@@ -3687,17 +3707,20 @@ async function build7PmGuestContactsPlan(targetDate, cfg) {
 
   const ledger = loadDailyLedger();
   const sentTodayKeys = new Set(ledger[dateStr]?.guestContacts7pm || []);
+  const sentLifetimeContactIds = new Set(ledger._sentGuestContactsIds || []);
 
   // Group by phone + clusterKey so guests with multiple flats in same cluster receive 1 clean combined message
   const grouped = new Map();
   for (const b of (activeRaw || [])) {
     if (!isValidDispatchBooking(b)) continue;
+    if (String(b.check_in || '').slice(0, 10) !== dateStr) continue;
     const digits = normalizePhoneDigits10(b.phone);
     if (!digits) continue;
     const room = roomMap[b.room_id] || {};
     const cluster = resolveClusterContacts(b.room_id, room, cfg);
     const propName = buildDailyPropDisplay(room, b.room_id);
     const key = `${digits}::${cluster.clusterKey}`;
+    const bookingAlreadySent = sentTodayKeys.has(key) || sentTodayKeys.has(b.booking_id) || sentLifetimeContactIds.has(b.booking_id);
 
     if (!grouped.has(key)) {
       grouped.set(key, {
@@ -3707,13 +3730,13 @@ async function build7PmGuestContactsPlan(targetDate, cfg) {
         cluster,
         booking_ids: [b.booking_id],
         properties: [propName],
-        alreadySent: sentTodayKeys.has(key) || sentTodayKeys.has(b.booking_id)
+        alreadySent: bookingAlreadySent
       });
     } else {
       const cur = grouped.get(key);
       cur.booking_ids.push(b.booking_id);
       if (!cur.properties.includes(propName)) cur.properties.push(propName);
-      if (!sentTodayKeys.has(key) && !sentTodayKeys.has(b.booking_id)) cur.alreadySent = false;
+      if (!bookingAlreadySent) cur.alreadySent = false;
     }
   }
 
@@ -3823,6 +3846,7 @@ async function runDaily7PmGuestDetailsDispatch({ force = false, triggerSource = 
     const ledger = loadDailyLedger();
     if (!ledger[plan.dateStr]) ledger[plan.dateStr] = { guests: [], investors: [], investorStatus: {}, vehicles: [], guestContacts7pm: [] };
     if (!Array.isArray(ledger[plan.dateStr].guestContacts7pm)) ledger[plan.dateStr].guestContacts7pm = [];
+    if (!Array.isArray(ledger._sentGuestContactsIds)) ledger._sentGuestContactsIds = [];
 
     for (const item of plan.items) {
       if (!force && item.alreadySent) { skippedCount++; continue; }
@@ -3832,7 +3856,9 @@ async function runDaily7PmGuestDetailsDispatch({ force = false, triggerSource = 
         if (!ledger[plan.dateStr].guestContacts7pm.includes(item.key)) ledger[plan.dateStr].guestContacts7pm.push(item.key);
         item.booking_ids.forEach(bid => {
           if (!ledger[plan.dateStr].guestContacts7pm.includes(bid)) ledger[plan.dateStr].guestContacts7pm.push(bid);
+          if (!ledger._sentGuestContactsIds.includes(bid)) ledger._sentGuestContactsIds.push(bid);
         });
+        if (ledger._sentGuestContactsIds.length > 500) ledger._sentGuestContactsIds = ledger._sentGuestContactsIds.slice(-500);
         saveDailyLedger(ledger);
         recordAuditLog({
           id: sent?.key?.id,
@@ -4100,11 +4126,12 @@ async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm', 
     const activeToday = (todayActiveRaw || []).filter(isValidDispatchBooking);
     const arrivalsToday = activeToday.filter(b => String(b.check_in || '').slice(0, 10) === today);
 
-    // ─── PART A: 1:00 PM SHORT CHECK-IN MESSAGE (CARETAKER + MAPS) — STRICTLY OPT-IN ───
+    // ─── PART A: 1:00 PM SHORT CHECK-IN MESSAGE (CARETAKER + MAPS) — CHECK-IN DAY ONLY ───
     const sendGuestsEnabled = !investorsOnly && (force || cfg.send_daily_1pm_checkin === true);
     if (sendGuestsEnabled) {
+      if (!Array.isArray(ledger._sentGuestCheckinIds)) ledger._sentGuestCheckinIds = [];
       for (const b of arrivalsToday) {
-        if (!force && ledger[today].guests.includes(b.booking_id)) {
+        if (!force && (ledger[today].guests.includes(b.booking_id) || ledger._sentGuestCheckinIds.includes(b.booking_id))) {
           summary.guestsSkipped++;
           continue;
         }
@@ -4143,6 +4170,8 @@ _The Unique Haven Homes_`;
           const sent = await sock.sendMessage(jid, { text: shortGuestMsg });
           rememberSentMessage(sent);
           ledger[today].guests.push(b.booking_id);
+          if (!ledger._sentGuestCheckinIds.includes(b.booking_id)) ledger._sentGuestCheckinIds.push(b.booking_id);
+          if (ledger._sentGuestCheckinIds.length > 500) ledger._sentGuestCheckinIds = ledger._sentGuestCheckinIds.slice(-500);
           saveDailyLedger(ledger);
           recordAuditLog({
             id: sent?.key?.id,
@@ -4253,6 +4282,123 @@ CRM me *"Send to Investors"* kholein ya preview dekhein:
   return summary;
 }
 
+let _isRunningMotor3h = false;
+async function runMotorReminder3hDispatch({ force = false, triggerSource = 'auto_3h_ist' } = {}) {
+  if (_isRunningMotor3h) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  const cfg = loadPersistentConfig() || {};
+  if (!force && cfg.auto_send_enabled === false) return { ok: false, reason: 'master_automation_paused' };
+  if (!force && cfg.motor_reminder_3h_enabled === false) return { ok: false, reason: 'motor_reminder_disabled' };
+
+  const targetGroup = String(cfg.booking_group_id || '120363425834560086@g.us').trim();
+  if (!targetGroup || !targetGroup.endsWith('@g.us')) return { ok: false, reason: 'invalid_booking_group_id' };
+
+  const ist = getISTParts();
+  const slot = Math.floor(ist.hour / 3); // 0, 1, 2, 3, 4, 5, 6, 7 (00, 03, 06, 09, 12, 15, 18, 21 IST)
+  const ledger = loadDailyLedger();
+  if (!ledger[ist.dateStr]) ledger[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+  if (!Array.isArray(ledger[ist.dateStr].motorSlots)) ledger[ist.dateStr].motorSlots = [];
+
+  if (!force) {
+    if (ledger[ist.dateStr].motorSlots.includes(slot)) return { ok: true, skipped: true, reason: 'slot_already_sent', slot };
+    const elapsedMs = Date.now() - Number(ledger._lastMotorSentTs || 0);
+    if (elapsedMs < 150 * 60 * 1000) return { ok: true, skipped: true, reason: 'cooldown_150m', elapsedMin: Math.round(elapsedMs / 60000) };
+  }
+
+  _isRunningMotor3h = true;
+  try {
+    const motorMsg = `🚿 *Paani / Motor Reminder*\nMotor on kar do jiski bhi duty hai! Agar pehle se motor on hai toh bata dein ki paani bhara hai ya nahi 🙏`;
+    const sent = await sock.sendMessage(targetGroup, { text: motorMsg });
+    rememberSentMessage(sent);
+    if (!ledger[ist.dateStr].motorSlots.includes(slot)) ledger[ist.dateStr].motorSlots.push(slot);
+    ledger._lastMotorSentTs = Date.now();
+    saveDailyLedger(ledger);
+    recordAuditLog({
+      id: sent?.key?.id,
+      to: targetGroup,
+      isGroup: true,
+      text: motorMsg,
+      type: 'motor_reminder_3h',
+      guestName: 'Staff Motor Duty Group',
+      propertyName: '📒Booking Data',
+      status: 'sent',
+      gateway: `3-Hourly Motor Reminder (${triggerSource})`
+    });
+    return { ok: true, dateStr: ist.dateStr, slot, targetGroup, messageId: sent?.key?.id || null };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    _isRunningMotor3h = false;
+  }
+}
+
+let _isRunningAuto1159PmInvestors = false;
+async function runAuto1159PmPendingInvestorsDispatch({ force = false, triggerSource = 'auto_1159pm_ist' } = {}) {
+  if (_isRunningAuto1159PmInvestors) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  const cfg = loadPersistentConfig() || {};
+  if (!force && cfg.auto_send_enabled === false) return { ok: false, reason: 'master_automation_paused' };
+  if (!force && cfg.auto_1159pm_investor_enabled === false) return { ok: false, reason: 'auto_1159pm_investor_disabled' };
+
+  const hotelIst = getHotelISTParts();
+  const dateStr = hotelIst.dateStr;
+  const ledger = loadDailyLedger();
+  if (!ledger[dateStr]) ledger[dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+
+  _isRunningAuto1159PmInvestors = true;
+  let sentCount = 0;
+  let skippedSent = 0;
+  let skippedZero = 0;
+  const errors = [];
+  try {
+    const plan = await buildInvestorDispatchPlan(dateStr, cfg);
+    for (const item of (plan.items || [])) {
+      if (item.alreadySent) { skippedSent++; continue; }
+      if (!item.isKhali && item.isZeroAmount) { skippedZero++; continue; }
+      try {
+        const sent = await sock.sendMessage(item.targetGroup, { text: item.message });
+        rememberSentMessage(sent);
+        if (!ledger[dateStr].investors.includes(item.invKey)) ledger[dateStr].investors.push(item.invKey);
+        if (!ledger[dateStr].investorStatus) ledger[dateStr].investorStatus = {};
+        const stKey = item.stateMapKey || `${item.room_id}_${item.targetGroup}`;
+        ledger[dateStr].investorStatus[stKey] = item.statusKey || (item.isKhali ? 'khali' : `booked:${item.booking_id || ''}`);
+        saveDailyLedger(ledger);
+        recordAuditLog({
+          id: sent?.key?.id,
+          to: item.targetGroup,
+          isGroup: true,
+          text: item.message,
+          type: 'auto_1159pm_investor',
+          bookingId: item.booking_id || null,
+          guestName: `Investor (${item.property})`,
+          propertyName: item.property,
+          status: 'sent',
+          gateway: `Auto 11:59 PM Pending Investor Dispatch (${triggerSource})`
+        });
+        sentCount++;
+        await new Promise(r => setTimeout(r, 1200));
+      } catch (err) {
+        errors.push(`${item.property}: ${err.message}`);
+      }
+    }
+    ledger[dateStr].auto1159pmInvestorDone = true;
+    saveDailyLedger(ledger);
+
+    if (skippedZero > 0) {
+      const phones = String(cfg.reminder_phones || '919454470872').split(',').map(s => s.replace(/\D/g, '')).filter(s => s.length >= 10);
+      const warnTxt = `⚠️ *11:59 PM Auto Investor Summary (${plan.dateLabel}):*\n✅ Sent Pending: *${sentCount}*\n⏭️ Already Sent: *${skippedSent}*\n⚠️ Skipped (₹0 Amount): *${skippedZero}* — Kripya CRM me amount update karke send karein.`;
+      for (const ph of phones) {
+        try { await sock.sendMessage(formatJid(ph), { text: warnTxt }); } catch (e) {}
+      }
+    }
+    return { ok: true, dateStr, sentCount, skippedSent, skippedZero, errors };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    _isRunningAuto1159PmInvestors = false;
+  }
+}
+
 async function runDailySchedulerTick() {
   if (connectionStatus !== 'connected' || !sock) return;
   const cfg = loadPersistentConfig() || {};
@@ -4261,7 +4407,12 @@ async function runDailySchedulerTick() {
   const ist = getISTParts();
   const ledger = loadDailyLedger();
   if (!ledger[ist.dateStr]) {
-    ledger[ist.dateStr] = { guests: [], investors: [], reminded1230: false };
+    ledger[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+  }
+
+  // 0) Every 3 Hours Hindi Motor Duty Reminder in 📒Booking Data Group (00, 03, 06, 09, 12, 15, 18, 21 IST)
+  if (cfg.motor_reminder_3h_enabled !== false) {
+    await runMotorReminder3hDispatch({ force: false, triggerSource: 'auto_3h_ist' });
   }
 
   // 1) 12:30 PM Reminder ONLY if 1:00 PM auto guest check-in pass is enabled
@@ -4353,6 +4504,12 @@ CRM me *"Send to Investors"* kholein ya preview dekhein:
         console.warn('11 PM Investor reminder check error:', e.message);
       }
     }
+  }
+
+  // 5b) 11:59 PM IST Auto-Send Any Unsent / Pending Investor Updates (with 00:00–00:05 catch-up using hotel date)
+  const is1159Window = (ist.hour === 23 && ist.minute >= 59) || (ist.hour === 0 && ist.minute <= 5);
+  if (is1159Window && cfg.auto_1159pm_investor_enabled !== false && !ledger[hotelIst.dateStr].auto1159pmInvestorDone) {
+    await runAuto1159PmPendingInvestorsDispatch({ force: false, triggerSource: 'auto_1159pm_ist' });
   }
 
   // 6) 10:00 AM Next-Morning Catch-up Check (Before 11:00 AM Hotel Rollover — Catches Late-Night / Midnight Guests)
@@ -4737,9 +4894,12 @@ app.post('/api/send-approved-7pm-guest-details', async (req, res) => {
       const sent = await sock.sendMessage(formatJid(item.phone), { text: item.message });
       rememberSentMessage(sent);
       if (item.key && !ledger[dateStr].guestContacts7pm.includes(item.key)) ledger[dateStr].guestContacts7pm.push(item.key);
+      if (!Array.isArray(ledger._sentGuestContactsIds)) ledger._sentGuestContactsIds = [];
       (item.booking_ids || []).forEach(bid => {
         if (!ledger[dateStr].guestContacts7pm.includes(bid)) ledger[dateStr].guestContacts7pm.push(bid);
+        if (!ledger._sentGuestContactsIds.includes(bid)) ledger._sentGuestContactsIds.push(bid);
       });
+      if (ledger._sentGuestContactsIds.length > 500) ledger._sentGuestContactsIds = ledger._sentGuestContactsIds.slice(-500);
       saveDailyLedger(ledger);
       recordAuditLog({
         id: sent?.key?.id,
@@ -4762,6 +4922,28 @@ app.post('/api/send-approved-7pm-guest-details', async (req, res) => {
     }
   }
   res.json({ ok: true, sentCount, results });
+});
+
+app.post('/api/run-motor-reminder', async (req, res) => {
+  const force = req.body?.force !== false;
+  const result = await runMotorReminder3hDispatch({ force, triggerSource: 'manual_trigger' });
+  res.json(result);
+});
+
+app.post('/api/run-auto-1159pm-investors', async (req, res) => {
+  const force = !!req.body?.force;
+  const result = await runAuto1159PmPendingInvestorsDispatch({ force, triggerSource: 'manual_trigger' });
+  res.json(result);
+});
+
+app.post('/api/cache/refresh-rooms', async (req, res) => {
+  try {
+    crmRoomsCache = { ts: 0, text: '', rooms: [], allRooms: [] };
+    const ctx = await loadCrmLiveContext();
+    res.json({ ok: true, count: (ctx?.allRooms || []).length });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 app.get('/api/booking-watcher-status', (req, res) => {

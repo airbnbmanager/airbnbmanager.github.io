@@ -401,7 +401,7 @@ const GLOBAL_FAQS = [
   {
     topic: 'Direct Booking & Rates',
     keywords: ['discount', 'less', 'kam', 'save', 'rate', 'price', 'kitna', 'charge', 'rent', 'advance', 'payment', 'direct', 'airbnb', 'book'],
-    answer: 'Peak wedding (lagan) season ke kaaran rooms standard fixed tariff par hi book hote hain (koi discount nahi hai, bas direct booking par extra Airbnb platform fee nahi lagti): 1BHK ₹2,650/night, 3BHK Luxury Flats ₹5,200/night, Penthouse ₹6,900/night, Villas ₹6,300–₹13,800/night. 30%–50% UPI advance se booking lock hoti hai.'
+    answer: 'Peak wedding (lagan) season ke kaaran sabhi properties CRM ke standard fixed tariff par hi book hoti hain (koi discount nahi hai, bas direct booking par extra Airbnb platform fee nahi lagti). 30%–50% UPI advance se booking lock hoti hai.'
   },
   {
     topic: 'Locations & Distance',
@@ -460,17 +460,22 @@ const FLOOR_MAP = {
   'VIL-108': '3rd Floor'
 };
 
-function getPropertyDirectoryText() {
-  return STATIC_PROPERTIES.map(p =>
-    `${p.roomId} | ${p.name} | ${p.type} | Floor: ${p.floor || FLOOR_MAP[p.roomId] || 'Standard'} | ${p.area} | ₹${p.rent}/night | Max ${p.maxGuests} guests | PDF: ${p.pdfFile}`
+function getPropertyDirectoryText(liveRooms = null) {
+  const list = (Array.isArray(liveRooms) && liveRooms.length > 0) ? liveRooms : STATIC_PROPERTIES;
+  return list.map(p =>
+    `${p.roomId} | ${p.name} | ${p.type} | Floor: ${p.floor || FLOOR_MAP[p.roomId] || 'Standard'} | ${p.area} | ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night | Max ${p.maxGuests || 6} guests | PDF: ${p.pdfFile}`
   ).join('\n');
 }
 
-function getRelevantContext(userQuery = '') {
+function getRelevantContext(userQuery = '', liveRooms = null) {
   const q = String(userQuery || '').toLowerCase().trim();
   const contextChunks = [];
+  const pool = (Array.isArray(liveRooms) && liveRooms.length > 0) ? liveRooms : STATIC_PROPERTIES;
 
-  const matchedProp = findPropertyMatch(q);
+  const baseMatch = findPropertyMatch(q);
+  const matchedProp = baseMatch
+    ? (pool.find(p => String(p.roomId).toLowerCase() === String(baseMatch.roomId).toLowerCase()) || baseMatch)
+    : null;
   if (matchedProp) {
     const fl = matchedProp.floor || FLOOR_MAP[matchedProp.roomId] || 'Standard';
     contextChunks.push(
@@ -478,20 +483,20 @@ function getRelevantContext(userQuery = '') {
       `• Type: ${matchedProp.type} | Floor: ${fl} | Max Capacity: ${matchedProp.maxGuests} guests\n` +
       `• Address: ${matchedProp.address}\n` +
       `• Map Link: ${matchedProp.map} (Lat: ${matchedProp.lat}, Lng: ${matchedProp.lng})\n` +
-      `• Standard Tariff: ₹${matchedProp.rent}/night (Fixed rate, no extra platform fee)\n` +
+      `• Standard CRM Tariff: ₹${Number(matchedProp.rent || 0).toLocaleString('en-IN')}/night (Fixed rate, no extra platform fee)\n` +
       `• Wi-Fi: "${matchedProp.wifi.ssid}" | Password: "${matchedProp.wifi.pass}"\n` +
       `• Caretaker: ${matchedProp.caretaker.name} (${matchedProp.caretaker.phone})\n` +
       `• Highlights: ${matchedProp.features}`
     );
   } else if (/madhav\s*kunj|friends\s*colony/.test(q)) {
-    const mk = STATIC_PROPERTIES.filter(p => ['VIL-106', 'VIL-107', 'VIL-108'].includes(p.roomId));
-    contextChunks.push(`[CLUSTER: MADHAV KUNJ (Near Lulu Mall & Medanta)]\n` + mk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${p.rent}/night`).join('\n'));
+    const mk = pool.filter(p => ['VIL-106', 'VIL-107', 'VIL-108'].includes(p.roomId));
+    contextChunks.push(`[CLUSTER: MADHAV KUNJ (Near Lulu Mall & Medanta)]\n` + mk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n'));
   } else if (/vishesh\s*khand/.test(q)) {
-    const vk = STATIC_PROPERTIES.filter(p => p.cluster === 'vishesh');
-    contextChunks.push(`[CLUSTER: VISHESH KHAND 3, GOMTI NAGAR]\n` + vk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${p.rent}/night`).join('\n'));
+    const vk = pool.filter(p => p.cluster === 'vishesh');
+    contextChunks.push(`[CLUSTER: VISHESH KHAND 3, GOMTI NAGAR]\n` + vk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n'));
   } else if (/vikalp\s*khand|blossom/.test(q)) {
-    const bk = STATIC_PROPERTIES.filter(p => p.cluster === 'vikalp');
-    contextChunks.push(`[CLUSTER: VIKALP KHAND / BLOSSOM SKYLINE, GOMTI NAGAR]\n` + bk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${p.rent}/night`).join('\n'));
+    const bk = pool.filter(p => p.cluster === 'vikalp');
+    contextChunks.push(`[CLUSTER: VIKALP KHAND / BLOSSOM SKYLINE, GOMTI NAGAR]\n` + bk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n'));
   }
 
   for (const faq of GLOBAL_FAQS) {

@@ -163,6 +163,91 @@ window.openOdDecOpeningBalanceModal = function() {
     document.getElementById('odDecBalInput')?.focus();
 };
 
+window.openCalibrateOdBalanceModal = async function(defaultTarget = 474) {
+    document.getElementById('odCalibrateModalOverlay')?.remove();
+    const client = window.sb || window.supabaseClient || window.supabase;
+    let currentNet = Number(window._tuhhNetBalance || 0);
+    let currentOpening = Number(window._tuhhDecOpeningBalance ?? DEFAULT_DEC_OD_OPENING_BALANCE);
+    if (client && window.UHHSODManager?.getLedgerData) {
+        try {
+            const res = await getLedgerData(client, '2026-12-01', null, currentOpening);
+            currentNet = Number(res.netBalance || 0);
+            currentOpening = Number(res.openingBalance ?? currentOpening);
+        } catch (e) {}
+    }
+    const presetVal = (defaultTarget !== undefined && defaultTarget !== null) ? Number(defaultTarget) : currentNet;
+    const txDelta = currentNet - currentOpening; // rawInflow - rawOutflow since 1-Dec
+    const computedNewOpening = Math.round((presetVal - txDelta) * 100) / 100;
+
+    const modal = document.createElement('div');
+    modal.id = 'odCalibrateModalOverlay';
+    modal.className = 'modal-overlay';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.7);display:flex;align-items:center;justify-content:center;z-index:95000;padding:16px;backdrop-filter:blur(2px);';
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:14px;width:100%;max-width:460px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.3);" onclick="event.stopPropagation()">
+        <div style="padding:14px 18px;background:#0F766E;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+          <h3 style="margin:0;font-size:15px;font-weight:800;">🎯 Sync / Verify TUHH-OD Bank Balance</h3>
+          <button type="button" onclick="document.getElementById('odCalibrateModalOverlay')?.remove()" style="background:rgba(255,255,255,0.2);border:none;color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;font-weight:800;">✕</button>
+        </div>
+        <div style="padding:16px 18px;font-size:13px;color:#1E293B;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+            <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:10px;">
+              <div style="font-size:10.5px;color:#64748B;font-weight:700;">CRM LIVE BALANCE</div>
+              <div style="font-size:18px;font-weight:900;color:${currentNet < 0 ? '#DC2626' : '#0F766E'};">${currentNet < 0 ? '-₹' : '₹'}${Math.abs(currentNet).toLocaleString('en-IN')}</div>
+            </div>
+            <div style="background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;padding:10px;">
+              <div style="font-size:10.5px;color:#166534;font-weight:700;">DEC-1 OPENING BAL</div>
+              <div style="font-size:18px;font-weight:900;color:#15803D;">₹${currentOpening.toLocaleString('en-IN')}</div>
+            </div>
+          </div>
+          <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">Actual TUHH-OD Passbook / Bank Balance (₹)</label>
+          <input type="number" step="0.01" id="odCalibrateTargetInput" value="${presetVal}"
+            oninput="const t=parseFloat(this.value||0);const op=Math.round((t-(${txDelta}))*100)/100;const el=document.getElementById('odCalibratePreviewOp');if(el)el.textContent='₹'+op.toLocaleString('en-IN');"
+            style="width:100%;padding:10px 12px;border:1.5px solid #0F766E;border-radius:8px;font-size:16px;font-weight:800;margin-bottom:10px;box-sizing:border-box;">
+          <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:10px;font-size:11.5px;color:#92400E;margin-bottom:12px;">
+            Isse koi entry delete nahi hogi — sirf <strong>1-Dec Opening Balance</strong> auto-adjust hokar <strong id="odCalibratePreviewOp">₹${computedNewOpening.toLocaleString('en-IN')}</strong> par set ho jayega taaki live balance passbook ke barabar dikhe.
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" onclick="document.getElementById('odCalibrateModalOverlay')?.remove()" style="padding:8px 14px;background:#F1F5F9;border:1px solid #CBD5E1;border-radius:8px;font-weight:700;cursor:pointer;">Cancel</button>
+            <button type="button" onclick="window.applyCalibrateOdBalance(${txDelta})" style="padding:8px 16px;background:#0F766E;color:#fff;border:none;border-radius:8px;font-weight:800;cursor:pointer;">✅ Save & Match Balance</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+};
+
+window.applyCalibrateOdBalance = async function(txDelta) {
+    const targetVal = parseFloat(document.getElementById('odCalibrateTargetInput')?.value || 0);
+    if (isNaN(targetVal)) return alert('Valid target amount daalein');
+    const newOpening = Math.round((targetVal - Number(txDelta || 0)) * 100) / 100;
+    const client = window.sb || window.supabaseClient || window.supabase;
+
+    window._tuhhDecOpeningBalance = newOpening;
+    window._tuhhDecOpeningNote = `Calibrated to match Passbook Bal ₹${targetVal.toLocaleString('en-IN')}`;
+    const configPayload = {
+        openingDate: '2026-12-01',
+        openingBalance: window._tuhhDecOpeningBalance,
+        companyOpeningBalance: Number(window._tuhhCompanyDecOpeningBalance ?? 0),
+        openingNote: window._tuhhDecOpeningNote,
+        updated_at: new Date().toISOString()
+    };
+    try { localStorage.setItem(OD_DEC_LOCAL_KEY, JSON.stringify(configPayload)); } catch (e) {}
+    if (client) {
+        try {
+            await client.from('app_settings').upsert({
+                key: 'tuhh_od_dec_config',
+                value: JSON.stringify(configPayload)
+            }, { onConflict: 'key' });
+        } catch (e) { console.warn('Error saving calibrated OD balance:', e); }
+    }
+    document.getElementById('odCalibrateModalOverlay')?.remove();
+    if (window.fsn?.success) fsn.success('Synced', `✅ TUHH-OD live balance synced to ₹${targetVal.toLocaleString('en-IN')}`);
+    if (window.UHHSODManager?.calculateBalance) await window.UHHSODManager.calculateBalance(client);
+    if (typeof window.renderClaims === 'function') window.renderClaims();
+};
+
 window.saveOdDecOpeningBalance = async function() {
     const balVal = parseFloat(document.getElementById('odDecBalInput')?.value || 0);
     const compBalVal = parseFloat(document.getElementById('companyDecBalInput')?.value || 0);
@@ -799,11 +884,34 @@ async function getLedgerData(supabaseClient, customStartDate, customEndDate, cus
 
     txns.sort((a, b) => new Date(b.date) - new Date(a.date));
 
-    const totalInflow = txns.filter(t => t.isDep && !t.isOpening).reduce((s, t) => s + t.amount, 0);
-    const totalOutflow = txns.filter(t => !t.isDep && !t.isOpening).reduce((s, t) => s + t.amount, 0);
-    const netBalance = openingBalance + totalInflow - totalOutflow;
+    // Bank-level raw inflows & outflows (includes security deposit inflows/refunds sitting in bank)
+    const rawInflow = txns.filter(t => t.isDep && !t.isOpening).reduce((s, t) => s + t.amount, 0);
+    const rawOutflow = txns.filter(t => !t.isDep && !t.isOpening).reduce((s, t) => s + t.amount, 0);
+    const netBalance = openingBalance + rawInflow - rawOutflow;
 
-    return { txns, totalInflow, totalOutflow, netBalance, openingBalance };
+    // Security deposits are NEUTRAL Custody Records (NOT Income and NOT Expense)
+    const secCollected = txns.filter(t => t.isSecurityDeposit && !t.isOpening).reduce((s, t) => s + t.amount, 0);
+    const secRefunded = txns.filter(t => t.isSecurityRefund && !t.isOpening).reduce((s, t) => s + t.amount, 0);
+    const secHeldNet = secCollected - secRefunded;
+
+    // Operational Inflow (Paisa Mila) & Outflow (Expenses / Returns) strictly EXCLUDE Security Deposits & Refunds
+    const operationalInflow = txns.filter(t => t.isDep && !t.isOpening && !t.isSecurityDeposit).reduce((s, t) => s + t.amount, 0);
+    const operationalOutflow = txns.filter(t => !t.isDep && !t.isOpening && !t.isSecurityRefund).reduce((s, t) => s + t.amount, 0);
+
+    return {
+        txns,
+        totalInflow: operationalInflow,
+        totalOutflow: operationalOutflow,
+        operationalInflow,
+        operationalOutflow,
+        rawInflow,
+        rawOutflow,
+        secCollected,
+        secRefunded,
+        secHeldNet,
+        netBalance,
+        openingBalance
+    };
 }
 
 // 3.5. Smart Daily / Period Closing Statement Renderer (Supports TUHH-OD & Company)
@@ -822,12 +930,19 @@ window.computeAccountPeriodSummary = function(accountKey, startD, endD) {
     const openingBalance = baseOpeningBal + priorIn - priorOut;
 
     const periodTxns = txns.filter(t => !t.isOpening && t.date && String(t.date).slice(0, 10) >= startD && String(t.date).slice(0, 10) <= endD);
-    const periodInflows = periodTxns.filter(t => t.isDep);
-    const periodOutflows = periodTxns.filter(t => !t.isDep);
+    const rawPeriodInflows = periodTxns.filter(t => t.isDep);
+    const rawPeriodOutflows = periodTxns.filter(t => !t.isDep);
 
+    const periodInflows = rawPeriodInflows.filter(t => !t.isSecurityDeposit);
+    const periodOutflows = rawPeriodOutflows.filter(t => !t.isSecurityRefund);
+    const secCollected = periodTxns.filter(t => t.isSecurityDeposit).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const secRefunded = periodTxns.filter(t => t.isSecurityRefund).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+
+    const rawCreditAmt = rawPeriodInflows.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const rawDebitAmt = rawPeriodOutflows.reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const creditAmt = periodInflows.reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const debitAmt = periodOutflows.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const closingBalance = openingBalance + creditAmt - debitAmt;
+    const closingBalance = openingBalance + rawCreditAmt - rawDebitAmt;
 
     return {
         account: isCompany ? 'company' : 'od',
@@ -837,6 +952,11 @@ window.computeAccountPeriodSummary = function(accountKey, startD, endD) {
         creditCount: periodInflows.length,
         debitAmt,
         debitCount: periodOutflows.length,
+        rawCreditAmt,
+        rawDebitAmt,
+        secCollected,
+        secRefunded,
+        secHeldNet: secCollected - secRefunded,
         netDelta: creditAmt - debitAmt,
         closingBalance,
         periodTxns
@@ -1364,18 +1484,29 @@ async function calculateLiveODBalance(supabaseClient) {
         const endDate = isDecCycle ? null : (new Date() >= new Date('2026-12-01') ? "2026-11-30" : null);
 
         // 🏦 CRITICAL RULE: Calculates based on selected active cycle (or defaults to 1-Dec when reached)
-        const { txns, totalInflow, totalOutflow, netBalance } = await getLedgerData(
+        const ledgerRes = await getLedgerData(
             client, 
             startDate, 
             endDate, 
             isDecCycle ? Number(window._tuhhDecOpeningBalance ?? DEFAULT_DEC_OD_OPENING_BALANCE) : null
         );
+        const { txns, totalInflow, totalOutflow, netBalance, secCollected = 0, secRefunded = 0 } = ledgerRes;
 
-        // Update Claims Manager Inflow / Outflow Sub-elements if present
+        // Update Claims Manager Inflow / Outflow Sub-elements if present (Operational Only — Security Deposit is Record Only)
         const inEl = document.getElementById('claims-od-inflow');
         if (inEl) inEl.innerText = `₹${totalInflow.toLocaleString('en-IN')}`;
         const outEl = document.getElementById('claims-od-outflow');
         if (outEl) outEl.innerText = `₹${totalOutflow.toLocaleString('en-IN')}`;
+        const secEl = document.getElementById('claims-od-sec-note');
+        if (secEl) {
+            if (secCollected > 0 || secRefunded > 0) {
+                const secNet = secCollected - secRefunded;
+                secEl.style.display = 'block';
+                secEl.innerHTML = `🛡️ <strong>Security Deposit Custody (Record Only — Not Income / Not Expense):</strong> Collected ₹${secCollected.toLocaleString('en-IN')} · Refunded ₹${secRefunded.toLocaleString('en-IN')} · Held in OD: ₹${secNet.toLocaleString('en-IN')}`;
+            } else {
+                secEl.style.display = 'none';
+            }
+        }
 
         // Update banner titles & subtitles if present
         const titleEl = document.getElementById('claims-od-banner-title');

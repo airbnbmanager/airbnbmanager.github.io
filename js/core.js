@@ -6620,8 +6620,11 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
             height: auto !important;
             display: block !important;
           }
-          .no-print, .uhh-print-topbar, .uhh-mobile-bottom-bar, .modal-overlay:not(#uhhPrintOverlay) {
+          .no-print, .uhh-print-topbar, .uhh-mobile-bottom-bar, .modal-overlay:not(#uhhPrintOverlay),
+          #pwa-bottom-nav, body:not(.auth-logged-out) #pwa-bottom-nav, body:not(.auth-logged-out) #pwa-bottom-nav:not(.auth-nav-hidden),
+          .pwa-bottom-nav, .pwa-more-sheet, #pwa-more-sheet, .mobile-header, .mobile-topbar, .topbar, .sidebar, .sidebar-overlay, nav {
             display: none !important;
+            visibility: hidden !important;
           }
           .uhh-print-body {
             padding: 0 !important;

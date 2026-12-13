@@ -103,24 +103,72 @@ async function renderExpenses() {
     return { staffName: r.paid_by || '-', empId: r.created_by || null };
   }
 
+  // Helper: Identify Investor / System auto-generated entries (shown inside Investors page, hidden from Operational Expenses tab)
+  function isInvestorSystemExpenseRow(e) {
+    const cat = String(e.expense_categories?.category_name || '').trim().toLowerCase();
+    const notes = String(e.notes || '').trim().toLowerCase();
+    const catNotes = String(e.expense_categories?.notes || '').trim().toLowerCase();
+    if (
+      notes.includes('monthly bulk entry') ||
+      notes.includes('[investor') ||
+      notes.includes('system entry') ||
+      notes.includes('auto-generated') ||
+      notes.includes('auto generated') ||
+      notes.includes('investor settlement') ||
+      notes.includes('owner payout') ||
+      notes.includes('papa ammi') ||
+      catNotes.includes('papa ammi')
+    ) return true;
+    // Monthly fixed owner allocations (Rent, Co-host, Review Booking, fixed Maid) belong in Investors reports
+    if (cat === 'rent' || cat === 'co-host' || cat === 'cohost' || cat === 'review booking') return true;
+    return false;
+  }
+
+  // Helper: Granular 7-category operational classifier (Electricity, Staff, Petrol, Laundry, Wi-Fi, Maintenance, General)
+  function classifySpendBucket(rawCat = '', title = '', notes = '', baseChannel = 'general') {
+    const hay = `${rawCat} ${title} ${notes}`.toLowerCase();
+    if (baseChannel === 'laundry' || /\b(laundry|bedsheet|linen|dhobi|towel|pressing)\b/.test(hay)) return 'laundry';
+    if (/\b(wi-?fi|broadband|internet|jio\s*fiber|airtel\s*xstream|recharge\b.*net)\b/.test(hay)) return 'wifi';
+    if (/\b(electric|electricity|bijli|uppcl|mcb|inverter|power\s*bill|meter\s*recharge)\b/.test(hay)) return 'electricity';
+    if (/\b(petrol|diesel|fuel|cng|rapido|uber|ola|cab|bike|conveyance|transport|travel)\b/.test(hay)) return 'petrol';
+    if (baseChannel === 'advance' || baseChannel === 'staff_spend' || /\b(staff|salary|advance|maid|caretaker|chai|tea|snack|allowance|emp)\b/.test(hay)) return 'staff';
+    if (baseChannel === 'maintenance' || /\b(repair|maint|plumb|ac|geyser|ro\s*service|carpenter|lock|paint|hardware|electrician)\b/.test(hay)) return 'maintenance';
+    return 'general';
+  }
+
   // Build Master Unified Expenses Collection
   const masterList = [];
+  let hiddenInvestorSystemCount = 0;
 
-  // 1. General Expenses & Wi-Fi & Legacy Travel
+  // 1. General Expenses & Electricity & Wi-Fi & Travel
   (exps || []).forEach(e => {
-    const isWifi = (e.expense_categories?.category_name || '').toLowerCase().includes('wi-fi') || (e.notes || '').toLowerCase().includes('wifi');
-    const isTravel = (e.notes || '').includes('[Staff Travel:') || (e.expense_categories?.category_name || '').toLowerCase().includes('travel') || (e.notes || '').toLowerCase().includes('rapido');
+    const isSysInv = isInvestorSystemExpenseRow(e);
+    const catName = e.expense_categories?.category_name || 'General';
+    const isTravel = (e.notes || '').includes('[Staff Travel:') || catName.toLowerCase().includes('travel') || (e.notes || '').toLowerCase().includes('rapido') || (e.notes || '').toLowerCase().includes('petrol');
     const travelEmpMatch = String(e.notes || '').match(/\[Staff Travel:\s*([^•\]]+)/i);
     const resolvedStaff = e.paid_to || (travelEmpMatch ? travelEmpMatch[1].trim() : '-');
     const expSrc = normSource(e.payment_source || e.paid_by);
+    const spendBucket = classifySpendBucket(catName, e.notes || catName, e.notes || '', isTravel ? 'staff_spend' : 'general');
+    const bucketLabels = {
+      electricity: '⚡ Electricity',
+      wifi: '📶 Internet & Wi-Fi',
+      petrol: '⛽ Petrol / Travel',
+      laundry: '🧺 Laundry',
+      staff: '👷 Staff Spend',
+      maintenance: '🔧 Maintenance',
+      general: '🧾 General Expense'
+    };
+    if (isSysInv) hiddenInvestorSystemCount++;
     masterList.push({
       uniqId: 'exp_' + e.id,
       id: e.id,
-      channel: isTravel ? 'staff_spend' : (isWifi ? 'maintenance' : 'general'),
-      channelLabel: isTravel ? '🛵 Staff Spend / Rapido' : (isWifi ? '📶 Wi-Fi / Broadband' : '🧾 General Expense'),
-      channelBadge: isTravel ? 'badge-neutral' : (isWifi ? 'badge-info' : 'badge-neutral'),
-      title: e.notes || e.expense_categories?.category_name || 'Expense',
-      category: e.expense_categories?.category_name || 'General',
+      channel: isTravel ? 'staff_spend' : (spendBucket === 'wifi' || spendBucket === 'maintenance' ? 'maintenance' : spendBucket === 'laundry' ? 'laundry' : 'general'),
+      spendBucket,
+      isSystemInvestorEntry: isSysInv,
+      channelLabel: bucketLabels[spendBucket] || '🧾 General Expense',
+      channelBadge: spendBucket === 'electricity' ? 'badge-warning' : (spendBucket === 'wifi' ? 'badge-info' : 'badge-neutral'),
+      title: e.notes || catName || 'Expense',
+      category: catName,
       amount: Number(e.amount || 0),
       date: e.entry_date || (e.created_at || '').slice(0, 10),
       month: e.month || (e.entry_date ? `${monthNames[parseInt(e.entry_date.slice(5,7),10)-1]}-${e.entry_date.slice(0,4)}` : ml),
@@ -147,7 +195,9 @@ async function renderExpenses() {
       uniqId: 'laundry_' + lp.id,
       id: lp.id,
       channel: 'laundry',
-      channelLabel: '🧺 Laundry Bill',
+      spendBucket: 'laundry',
+      isSystemInvestorEntry: false,
+      channelLabel: '🧺 Laundry',
       channelBadge: 'badge-info',
       title: `Linen Wash: ${vName}`,
       category: 'Laundry & Linen',
@@ -167,18 +217,22 @@ async function renderExpenses() {
     });
   });
 
-  // 3. Maintenance & Property Repairs
+  // 3. Maintenance & Property Repairs (reclassify Electricity / WiFi if logged via maintenance)
   (maint || []).forEach(m => {
     const dStr = m.reported_date || (m.created_at || '').slice(0, 10);
     const mYm = dStr.slice(0, 7);
     const mLabel = dStr ? `${monthNames[parseInt(dStr.slice(5,7),10)-1]}-${dStr.slice(0,4)}` : ml;
     const staffObj = empMap[m.assigned_to];
     const staffName = staffObj?.name || m.assigned_to || m.vendor_name || '-';
+    const spendBucket = classifySpendBucket(m.issue_type || '', m.description || '', m.notes || '', 'maintenance');
+    const bucketLabel = spendBucket === 'electricity' ? '⚡ Electricity' : (spendBucket === 'wifi' ? '📶 Internet & Wi-Fi' : '🔧 Maintenance');
     masterList.push({
       uniqId: 'maint_' + m.id,
       id: m.id,
       channel: 'maintenance',
-      channelLabel: '🔧 Maintenance',
+      spendBucket,
+      isSystemInvestorEntry: false,
+      channelLabel: bucketLabel,
       channelBadge: 'badge-warning',
       title: `${m.issue_type || 'Repair'}: ${(m.description || '').slice(0, 60)}`,
       category: 'Maintenance & Repairs',
@@ -211,13 +265,16 @@ async function renderExpenses() {
     const isDeductibleRapido = reasonUpper.includes('[RAPIDO-DEDUCTIBLE]');
     const advSrc = normSource(adv.paid_by);
     const srcStatus = advSrc === 'UHHS-OD' ? 'TUHH-OD Paid' : 'Company Paid';
+    const spendBucket = (reasonUpper.includes('[PETROL]') || reasonUpper.includes('[RAPIDO]') || reasonUpper.includes('PETROL') || reasonUpper.includes('FUEL')) ? 'petrol' : 'staff';
     masterList.push({
       uniqId: 'adv_' + adv.id,
       id: adv.id,
       channel: isNonDeductible ? 'staff_spend' : 'advance',
-      channelLabel: isNonDeductible
-        ? ((reasonUpper.includes('[RAPIDO]') || reasonUpper.includes('[PETROL]')) ? '🛵 Staff Spend / Rapido' : '🎁 Staff Allowance')
-        : (isDeductibleRapido ? '🛵 Rapido (Deductible)' : '🎁 Staff Advance'),
+      spendBucket,
+      isSystemInvestorEntry: false,
+      channelLabel: spendBucket === 'petrol'
+        ? '⛽ Petrol / Travel'
+        : (isDeductibleRapido ? '🛵 Rapido (Deductible)' : (isNonDeductible ? '👷 Staff Allowance' : '👷 Staff Advance')),
       channelBadge: isNonDeductible ? 'badge-neutral' : 'badge-primary',
       title: isNonDeductible ? `${staffName}: ${reasonRaw}` : `Advance to ${staffName} (${reasonRaw || 'Personal / General'})`,
       category: isNonDeductible ? 'Travel & Allowances' : (isDeductibleRapido ? 'Rapido (Salary Deductible)' : 'Staff Advance'),
@@ -238,18 +295,30 @@ async function renderExpenses() {
     });
   });
 
-  // 5. Staff Other Spends (Rapido, Mobile recharge, Grocery, Delivery)
+  // 5. Staff Other Spends (Electricity, Petrol, Wi-Fi, Rapido, Grocery, Delivery)
   (reimbs || []).forEach(r => {
     const dStr = r.expense_date || (r.created_at || '').slice(0, 10);
     const mYm = dStr.slice(0, 7);
     const mLabel = dStr ? `${monthNames[parseInt(dStr.slice(5,7),10)-1]}-${dStr.slice(0,4)}` : ml;
     const resolved = resolveReimbStaff(r);
     const reimbSrc = normSource(r.payment_source || r.paid_by);
+    const spendBucket = classifySpendBucket(r.category || '', r.description || '', r.notes || '', 'staff_spend');
+    const bucketLabels = {
+      electricity: '⚡ Electricity',
+      wifi: '📶 Internet & Wi-Fi',
+      petrol: '⛽ Petrol / Travel',
+      laundry: '🧺 Laundry',
+      staff: '👷 Staff Spend',
+      maintenance: '🔧 Maintenance',
+      general: '🧾 Operational Spend'
+    };
     masterList.push({
       uniqId: 'reimb_' + r.id,
       id: r.id,
       channel: 'staff_spend',
-      channelLabel: '🛵 Staff Spend / Rapido',
+      spendBucket,
+      isSystemInvestorEntry: false,
+      channelLabel: bucketLabels[spendBucket] || '👷 Staff Spend',
       channelBadge: 'badge-neutral',
       title: r.description || r.notes || r.category || 'Staff Spend',
       category: r.category || 'Reimbursements',
@@ -272,25 +341,30 @@ async function renderExpenses() {
   // Sort latest first
   masterList.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
-  // Calculate Running Month Totals
-  const thisMonthList = masterList.filter(item => item.monthYm === cm);
+  // Operational list excludes Investor/System allocation entries by default (kept cleanly inside Investors page)
+  const operationalMasterList = masterList.filter(item => !item.isSystemInvestorEntry);
+
+  // Calculate Running Month Totals (strictly Operational Expenses)
+  const thisMonthList = operationalMasterList.filter(item => item.monthYm === cm);
   const thisMonthExps = thisMonthList;
   const totalMonthExp = thisMonthList.reduce((s, x) => s + x.amount, 0);
   const totalOdExp = thisMonthList.filter(x => x.paidBy === 'UHHS-OD').reduce((s, x) => s + x.amount, 0);
   const totalCompanyExp = thisMonthList.filter(x => x.paidBy !== 'UHHS-OD').reduce((s, x) => s + x.amount, 0);
-  const pendingStaffAdvs = masterList.filter(x => x.channel === 'advance' && x.isSalaryDeductible && !x.raw?.is_deducted).reduce((s, x) => s + x.amount, 0);
+  const pendingStaffAdvs = operationalMasterList.filter(x => x.channel === 'advance' && x.isSalaryDeductible && !x.raw?.is_deducted).reduce((s, x) => s + x.amount, 0);
   const pendingStaffAdvances = pendingStaffAdvs;
 
+  // Store globally for filtering & exports
+  window._expCats = cats || [];
+  window._expRooms = rooms || [];
+  window._masterExpensesList = operationalMasterList;
+  window._allExpensesIncludingInvestor = masterList;
+  window._hiddenInvestorSystemCount = hiddenInvestorSystemCount;
   // Income for this month from bookings (safe chunked query for this month only)
   const thisMonthBookings = (gs || []).filter(g => g.check_in?.startsWith(cm));
   const pm = await getPaidMap(thisMonthBookings.map(g => g.booking_id));
   const inc = thisMonthBookings.reduce((s, g) => s + (pm[g.booking_id] || 0), 0);
   const profit = inc - totalMonthExp;
 
-  // Store globally for filtering & exports
-  window._expCats = cats || [];
-  window._expRooms = rooms || [];
-  window._masterExpensesList = masterList;
   window._currentML = ml;
   window._currentMonthYm = cm;
 
@@ -310,7 +384,7 @@ async function renderExpenses() {
     };
   });
 
-  masterList.forEach(item => {
+  operationalMasterList.forEach(item => {
     let matchedEmpId = item.empId;
     if (!matchedEmpId && item.staffName) {
       const match = (emps || []).find(e => (e.name || '').toLowerCase().trim() === String(item.staffName || '').toLowerCase().trim());
@@ -367,7 +441,7 @@ async function renderExpenses() {
           📊 Financial Health &amp; Operational P&amp;L (${ml})
         </span>
         <span style="font-size:11.5px;color:#64748B;">
-          ${thisMonthExps.length} company outflow records
+          ${thisMonthExps.length} operational records${hiddenInvestorSystemCount > 0 ? ` · <a href="#" onclick="event.preventDefault();navigate('investors')" style="color:#4F46E5;font-weight:700;text-decoration:none;" title="Auto/Monthly Investor allocations sirf Investors page me dikhte hain">${hiddenInvestorSystemCount} Investor system entries in Investors tab →</a>` : ''}
         </span>
       </div>
 
@@ -423,23 +497,27 @@ async function renderExpenses() {
 
       <div class="uh-chip-strip" id="expQuickCategoryChips" style="margin-bottom:10px;">
         <button type="button" class="uh-chip-btn active" data-ch="all" onclick="window.setExpenseChannelChip('all')">All</button>
+        <button type="button" class="uh-chip-btn" data-ch="electricity" onclick="window.setExpenseChannelChip('electricity')">⚡ Electricity</button>
+        <button type="button" class="uh-chip-btn" data-ch="staff" onclick="window.setExpenseChannelChip('staff')">👷 Staff</button>
+        <button type="button" class="uh-chip-btn" data-ch="petrol" onclick="window.setExpenseChannelChip('petrol')">⛽ Petrol</button>
         <button type="button" class="uh-chip-btn" data-ch="laundry" onclick="window.setExpenseChannelChip('laundry')">🧺 Laundry</button>
-        <button type="button" class="uh-chip-btn" data-ch="maintenance" onclick="window.setExpenseChannelChip('maintenance')">🔧 Maint &amp; Wi-Fi</button>
-        <button type="button" class="uh-chip-btn" data-ch="advance" onclick="window.setExpenseChannelChip('advance')">🎁 Advances</button>
-        <button type="button" class="uh-chip-btn" data-ch="staff_spend" onclick="window.setExpenseChannelChip('staff_spend')">🛵 Travel</button>
+        <button type="button" class="uh-chip-btn" data-ch="wifi" onclick="window.setExpenseChannelChip('wifi')">📶 Internet &amp; Wi-Fi</button>
+        <button type="button" class="uh-chip-btn" data-ch="maintenance" onclick="window.setExpenseChannelChip('maintenance')">🔧 Maintenance</button>
         <button type="button" class="uh-chip-btn" data-ch="general" onclick="window.setExpenseChannelChip('general')">🧾 General</button>
       </div>
 
       <div class="exp-dropdowns-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:8px;">
         <div>
-          <label style="display:block;font-size:11px;font-weight:700;color:#64748B;margin-bottom:3px;">Category / Channel</label>
+          <label style="display:block;font-size:11px;font-weight:700;color:#64748B;margin-bottom:3px;">Category / Spend Type</label>
           <select id="expChannelFilter" onchange="applyExpenseFilters()" style="width:100%;box-sizing:border-box;padding:7px 8px;font-size:12px;border:1px solid #CBD5E1;border-radius:8px;">
             <option value="all">All Categories</option>
+            <option value="electricity">⚡ Electricity</option>
+            <option value="staff">👷 Staff &amp; Advances</option>
+            <option value="petrol">⛽ Petrol &amp; Travel</option>
             <option value="laundry">🧺 Laundry</option>
-            <option value="maintenance">🔧 Maintenance &amp; Wi-Fi</option>
-            <option value="advance">🎁 Staff Advances</option>
-            <option value="staff_spend">🛵 Staff Spends (Rapido)</option>
-            <option value="general">🧾 General Spends</option>
+            <option value="wifi">📶 Internet &amp; Wi-Fi Recharge</option>
+            <option value="maintenance">🔧 Maintenance &amp; Repairs</option>
+            <option value="general">🧾 General Supplies</option>
           </select>
         </div>
 
@@ -509,7 +587,7 @@ function applyExpenseFilters() {
     list = list.filter(e => (e.date || '').startsWith(monthVal) || e.monthYm === monthVal);
   }
   if (channelVal !== 'all') {
-    list = list.filter(e => e.channel === channelVal);
+    list = list.filter(e => e.spendBucket === channelVal || e.channel === channelVal);
   }
   if (sourceVal !== 'all') {
     list = list.filter(e => {
@@ -544,17 +622,19 @@ function applyExpenseFilters() {
     btn.classList.toggle('active', btn.getAttribute('data-ch') === channelVal);
   });
 
-  // Build Category Breakdown Visual Summary (like modern spend trackers)
+  // Build Category Breakdown Visual Summary (All 7 key operational buckets)
   const catTotals = {};
   const catMeta = {
+    electricity: { label: '⚡ Electricity', color: '#EAB308' },
+    staff: { label: '👷 Staff & Advances', color: '#7C3AED' },
+    petrol: { label: '⛽ Petrol & Travel', color: '#0F172A' },
     laundry: { label: '🧺 Laundry', color: '#0284C7' },
-    maintenance: { label: '🔧 Maintenance & Wi-Fi', color: '#D97706' },
-    advance: { label: '🎁 Staff Advances', color: '#7C3AED' },
-    staff_spend: { label: '🛵 Travel / Rapido', color: '#0F172A' },
-    general: { label: '🧾 General Expenses', color: '#DC2626' }
+    wifi: { label: '📶 Internet & Wi-Fi', color: '#2563EB' },
+    maintenance: { label: '🔧 Maintenance', color: '#D97706' },
+    general: { label: '🧾 General Supplies', color: '#DC2626' }
   };
   list.forEach(item => {
-    const k = item.channel || 'general';
+    const k = item.spendBucket || item.channel || 'general';
     catTotals[k] = (catTotals[k] || 0) + (item.amount || 0);
   });
   const breakdownRows = Object.entries(catTotals)
@@ -2768,7 +2848,7 @@ async function saveMonthlyExpenses() {
           amount,
     payment_source: expSource,
           entry_date: new Date().toISOString().slice(0, 10),
-          notes: `Monthly bulk entry`,
+          notes: `[Investor Entry] Monthly bulk entry`,
           created_by: SESSION.userId
         });
         saved++;

@@ -1537,8 +1537,11 @@ async function renderInvestorReport(investorId, roomId, month) {
           print-color-adjust: exact !important;
           color-adjust: exact !important;
         }
-        .no-print, .mobile-action-bar, .crm-header, .crm-sidebar, .card:not(.report-doc), .btn-row, #app > div:not(.report-doc) {
+        .no-print, .mobile-action-bar, .crm-header, .crm-sidebar, .card:not(.report-doc), .btn-row, #app > div:not(.report-doc),
+        #pwa-bottom-nav, body:not(.auth-logged-out) #pwa-bottom-nav, body:not(.auth-logged-out) #pwa-bottom-nav:not(.auth-nav-hidden),
+        .pwa-bottom-nav, .pwa-more-sheet, #pwa-more-sheet, .mobile-header, .mobile-topbar, .topbar, .sidebar, .sidebar-overlay, nav {
           display: none !important;
+          visibility: hidden !important;
         }
         .card.report-doc {
           max-width: 100% !important;
@@ -2294,7 +2297,9 @@ async function renderFriendsReport(investorId, roomId, month) {
       @media print {
         @page { size: A4; margin: 0; }
         body { padding: 10mm 12mm !important; margin: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .sidebar, .no-print, button, .bottom-nav, #bottomNav, .top-bar, #topBar, .drawer, #drawer, nav[class*="bottom"] { display: none !important; }
+        .sidebar, #sidebar, .sidebar-overlay, .no-print, button, .bottom-nav, #bottomNav, .top-bar, #topBar, .topbar, .mobile-header, .mobile-topbar, .drawer, #drawer,
+        nav[class*="bottom"], nav, #pwa-bottom-nav, body:not(.auth-logged-out) #pwa-bottom-nav, body:not(.auth-logged-out) #pwa-bottom-nav:not(.auth-nav-hidden),
+        .pwa-bottom-nav, .pwa-more-sheet, #pwa-more-sheet { display: none !important; visibility: hidden !important; }
         .app-container { display: block !important; }
         .main-content { margin: 0 !important; padding: 0 !important; }
         .card { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
@@ -2696,7 +2701,8 @@ async function editShareInline(investorId, roomId, currentShare) {
 window.saveInlineInvestorExpense = async function(investorId, roomId, selMonth, monthShort) {
   const cat = document.getElementById('inlineExpCat')?.value || 'Other';
   const amt = parseFloat(document.getElementById('inlineExpAmount')?.value);
-  const notes = document.getElementById('inlineExpNotes')?.value?.trim() || cat;
+  const rawNotes = document.getElementById('inlineExpNotes')?.value?.trim() || cat;
+  const notes = rawNotes.startsWith('[Investor') ? rawNotes : `[Investor Entry] ${rawNotes}`;
 
   if (!amt || isNaN(amt) || amt <= 0) {
     if (window.fsn) fsn.error('Amount Required', 'Please enter a valid expense amount.');

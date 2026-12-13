@@ -109,9 +109,14 @@ window.renderClaims = async function () {
           </button>
         </div>
         ${isDec ? `
-          <button type="button" onclick="window.openOdDecOpeningBalanceModal()" style="padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;display:inline-flex;align-items:center;gap:4px;">
-            <span>⚙️</span> Opening Bal
-          </button>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button type="button" onclick="window.openCalibrateOdBalanceModal(474)" style="padding:4px 10px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;background:#ECFEFF;color:#0F766E;border:1px solid #99F6E4;display:inline-flex;align-items:center;gap:4px;" title="Sync / Verify OD Balance against Passbook (₹474)">
+              <span>🎯</span> Sync ₹474 Bal
+            </button>
+            <button type="button" onclick="window.openOdDecOpeningBalanceModal()" style="padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;display:inline-flex;align-items:center;gap:4px;">
+              <span>⚙️</span> Opening Bal
+            </button>
+          </div>
         ` : ''}
       </div>
 
@@ -132,15 +137,15 @@ window.renderClaims = async function () {
         </div>
         <div class="claims-od-stats-row" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
           <div class="claims-od-stat-box" style="text-align:right;">
-            <div style="font-size:11px;color:#64748B;font-weight:700;">📥 TOTAL DEPOSITED</div>
+            <div style="font-size:11px;color:#64748B;font-weight:700;" title="Excludes Security Deposits (Record Only)">📥 PAISA MILA (EXCL. SEC)</div>
             <div style="font-size:18px;font-weight:800;color:#059669;" id="claims-od-inflow">₹0</div>
           </div>
           <div class="claims-od-stat-box" style="text-align:right;">
-            <div style="font-size:11px;color:#64748B;font-weight:700;">📤 TOTAL SPENT</div>
+            <div style="font-size:11px;color:#64748B;font-weight:700;" title="Excludes Security Refunds (Record Only)">📤 EXPENSES HUA (EXCL. SEC)</div>
             <div style="font-size:18px;font-weight:800;color:#DC2626;" id="claims-od-outflow">₹0</div>
           </div>
           <div class="claims-od-stat-box claims-od-bal-box" style="text-align:right;padding-left:14px;border-left:1.5px solid #CBD5E1;">
-            <div style="font-size:11px;color:#64748B;font-weight:700;">NET RUNNING BALANCE</div>
+            <div style="font-size:11px;color:#64748B;font-weight:700;">LIVE TUHH-OD BALANCE</div>
             <div style="font-size:24px;font-weight:900;" id="claims-od-banner-bal" class="claims-od-bal-value">₹0</div>
           </div>
           <button onclick="openUhhsDepositModal()" style="padding:8px 14px;background:#10B981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(16,185,129,0.3);">
@@ -151,6 +156,7 @@ window.renderClaims = async function () {
           </button>
         </div>
       </div>
+      <div id="claims-od-sec-note" style="display:none;margin-top:10px;padding:7px 10px;background:rgba(14,116,144,0.08);border:1px solid rgba(14,116,144,0.25);border-radius:8px;font-size:11.5px;color:#0E7490;"></div>
     </div>
     `;
     })()}
@@ -1088,8 +1094,9 @@ window.showUhhsStatementModal = async function () {
     const { fromDate, toDate } = window._claimsState || {};
     const isDec = (window._tuhhOdCycle === 'dec2026') || (!window._tuhhOdCycle && new Date() >= new Date('2026-12-01'));
     const defaultStart = isDec ? '2026-12-01' : '2026-09-17';
+    const todayIso = new Date().toISOString().slice(0, 10);
     const fDate = fromDate || defaultStart;
-    const tDate = toDate || new Date().toISOString().slice(0, 10);
+    const tDate = toDate || todayIso;
 
     let ledger = null;
     if (window.UHHSODManager && window.UHHSODManager.getLedgerData) {
@@ -1097,23 +1104,42 @@ window.showUhhsStatementModal = async function () {
     }
 
     const txns = ledger ? (ledger.txns || []) : [];
-    const totalInflow = ledger ? Number(ledger.totalInflow || 0) : 0;
-    const totalOutflow = ledger ? Number(ledger.totalOutflow || 0) : 0;
+    const totalInflow = ledger ? Number(ledger.operationalInflow ?? ledger.totalInflow ?? 0) : 0;
+    const totalOutflow = ledger ? Number(ledger.operationalOutflow ?? ledger.totalOutflow ?? 0) : 0;
+    const secCollected = ledger ? Number(ledger.secCollected || 0) : 0;
+    const secRefunded = ledger ? Number(ledger.secRefunded || 0) : 0;
+    const secHeldNet = ledger ? Number(ledger.secHeldNet ?? (secCollected - secRefunded)) : 0;
+    const periodNetHisab = totalInflow - totalOutflow;
     const netBalance = ledger ? Number(ledger.netBalance || 0) : 0;
     const openingBalance = ledger ? Number(ledger.openingBalance || 0) : 0;
 
-    // Immediately synchronize Claims Manager Top Banner with exact same numbers
-    const bEl = document.getElementById('claims-od-banner-bal');
-    if (bEl) {
-      const prefix = netBalance < 0 ? '-₹' : '₹';
-      const absVal = Math.abs(netBalance).toLocaleString('en-IN');
-      bEl.innerText = `${prefix}${absVal}`;
-      bEl.style.color = netBalance >= 0 ? '#15803D' : '#DC2626';
+    // Synchronize Claims Manager Top Banner when viewing unrestricted full cycle
+    if (!fromDate && !toDate) {
+      const bEl = document.getElementById('claims-od-banner-bal');
+      if (bEl) {
+        const prefix = netBalance < 0 ? '-₹' : '₹';
+        const absVal = Math.abs(netBalance).toLocaleString('en-IN');
+        bEl.innerText = `${prefix}${absVal}`;
+        bEl.style.color = netBalance >= 0 ? '#15803D' : '#DC2626';
+      }
+      const inEl = document.getElementById('claims-od-inflow');
+      if (inEl) inEl.innerText = `₹${totalInflow.toLocaleString('en-IN')}`;
+      const outEl = document.getElementById('claims-od-outflow');
+      if (outEl) outEl.innerText = `₹${totalOutflow.toLocaleString('en-IN')}`;
     }
-    const inEl = document.getElementById('claims-od-inflow');
-    if (inEl) inEl.innerText = `₹${totalInflow.toLocaleString('en-IN')}`;
-    const outEl = document.getElementById('claims-od-outflow');
-    if (outEl) outEl.innerText = `₹${totalOutflow.toLocaleString('en-IN')}`;
+
+    // Build month quick-select options dynamically from cycle start up to current month
+    const monthOpts = [];
+    let curM = new Date(Date.UTC(2026, isDec ? 11 : 8, 1));
+    const endM = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
+    while (curM <= endM) {
+      const ym = curM.toISOString().slice(0, 7);
+      const lastD = new Date(Date.UTC(curM.getUTCFullYear(), curM.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+      const label = curM.toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+      const selected = (fDate === `${ym}-01` && tDate === lastD) ? 'selected' : '';
+      monthOpts.push(`<option value="${ym}-01|${lastD}" ${selected}>📅 ${label}</option>`);
+      curM.setUTCMonth(curM.getUTCMonth() + 1);
+    }
 
     // Remove any existing instance
     window.closeUhhsStatementModal();
@@ -1124,51 +1150,78 @@ window.showUhhsStatementModal = async function () {
     modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;z-index:80000;padding:12px;box-sizing:border-box;backdrop-filter:blur(2px);';
     modal.onclick = e => { if (e.target === modal) window.closeUhhsStatementModal(); };
 
-    window._currentUhhsStatementData = { fDate, tDate, totalInflow, totalOutflow, netBalance, txns };
+    window._currentUhhsStatementData = { fDate, tDate, totalInflow, totalOutflow, secCollected, secRefunded, secHeldNet, netBalance, txns };
 
     modal.innerHTML = `
-      <div class="modal-box" style="background:#fff;border-radius:14px;width:100%;max-width:880px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 35px rgba(0,0,0,0.35);margin:auto;position:relative;" onclick="event.stopPropagation()">
+      <div class="modal-box" style="background:#fff;border-radius:14px;width:100%;max-width:920px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 35px rgba(0,0,0,0.35);margin:auto;position:relative;" onclick="event.stopPropagation()">
         <!-- STICKY HEADER -->
         <div style="padding:12px 16px;border-bottom:1.5px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#F8FAFC;">
           <div style="min-width:0;flex:1;">
             <h2 style="margin:0;color:#0F766E;font-size:16px;font-weight:800;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-              📜 TUHH-OD Statement / Ledger
+              📜 TUHH-OD Account Hisab & Ledger
             </h2>
             <div style="font-size:11px;color:#64748B;margin-top:2px;">
-              Period: <strong>${fDate}</strong> → <strong>${tDate}</strong> · Txns: <strong>${txns.length}</strong>
+              Period: <strong>${fDate}</strong> → <strong>${tDate}</strong> · Entries: <strong>${txns.length}</strong>
             </div>
           </div>
           <button type="button" class="modal-close" onclick="window.closeUhhsStatementModal()" title="Close Ledger (ESC)" aria-label="Close" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;width:32px;height:32px;border-radius:50%;font-weight:800;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.15s ease;">✕</button>
         </div>
 
-        <!-- ACTION TOOLBAR -->
-        <div style="padding:8px 16px;background:#FFFFFF;border-bottom:1px solid #F1F5F9;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <button onclick="openUhhsDepositModal()" style="padding:6px 12px;background:#10B981;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">📥 + Add Deposit</button>
-          <button onclick="openUhhsReturnModal()" style="padding:6px 12px;background:#EF4444;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">💸 Return to Company</button>
-          <button onclick="window.exportUhhsLedgerPDF()" style="padding:6px 12px;background:#0F172A;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">📄 Export PDF</button>
+        <!-- ACTION TOOLBAR + MONTH / DATE RANGE FILTER -->
+        <div style="padding:8px 16px;background:#FFFFFF;border-bottom:1px solid #E2E8F0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button onclick="openUhhsDepositModal()" style="padding:6px 11px;background:#10B981;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">📥 + Add Deposit</button>
+            <button onclick="openUhhsReturnModal()" style="padding:6px 11px;background:#EF4444;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">💸 Return</button>
+            <button onclick="window.openCalibrateOdBalanceModal(474)" style="padding:6px 11px;background:#0F766E;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">🎯 Sync Bal</button>
+            <button onclick="window.exportUhhsLedgerPDF()" style="padding:6px 11px;background:#0F172A;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">📄 PDF</button>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;background:#F8FAFC;padding:4px 8px;border-radius:8px;border:1px solid #E2E8F0;">
+            <select id="odFilterMonthSel" onchange="if(this.value){const [s,e]=this.value.split('|');document.getElementById('odFilterFromDate').value=s;document.getElementById('odFilterToDate').value=e;window.showUhhsStatementModal(s,e);}" style="padding:4px 6px;border:1px solid #CBD5E1;border-radius:6px;font-size:11px;font-weight:700;background:#fff;color:#0F172A;">
+              <option value="${defaultStart}|${todayIso}">📆 All Period</option>
+              ${monthOpts.join('')}
+            </select>
+            <input type="date" id="odFilterFromDate" value="${fDate}" style="padding:3px 6px;border:1px solid #CBD5E1;border-radius:6px;font-size:11px;">
+            <span style="font-size:11px;color:#64748B;">→</span>
+            <input type="date" id="odFilterToDate" value="${tDate}" style="padding:3px 6px;border:1px solid #CBD5E1;border-radius:6px;font-size:11px;">
+            <button type="button" onclick="window.showUhhsStatementModal(document.getElementById('odFilterFromDate').value, document.getElementById('odFilterToDate').value)" style="padding:4px 9px;background:#2563EB;color:#fff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">Filter</button>
+          </div>
         </div>
 
         <!-- SCROLLABLE BODY -->
         <div style="padding:12px 16px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;flex:1;">
-          <!-- KPI SUMMARY ROW (Transparent Opening Bal + Inflow - Outflow = Net Balance) -->
-          <div class="uhhs-od-kpi-row" style="display:flex;flex-direction:row;gap:6px;margin-bottom:12px;width:100%;flex-wrap:wrap;">
+          <!-- KPI SUMMARY ROW (Operational Paisa Mila vs Expenses Hua + Live Bank Bal) -->
+          <div class="uhhs-od-kpi-row" style="display:flex;flex-direction:row;gap:6px;margin-bottom:8px;width:100%;flex-wrap:wrap;">
             ${openingBalance !== 0 ? `
-              <div class="uhhs-od-kpi-card" style="flex:1 1 120px;min-width:0;padding:8px 6px;background:${openingBalance >= 0 ? '#EFF6FF' : '#FFF1F2'};border:1px solid ${openingBalance >= 0 ? '#BFDBFE' : '#FECDD3'};border-radius:8px;text-align:center;">
-                <div class="kpi-label" style="font-size:9.5px;color:${openingBalance >= 0 ? '#1D4ED8' : '#991B1B'};font-weight:700;">OPENING BAL (B/F)</div>
-                <div class="kpi-val" style="font-size:14.5px;font-weight:800;color:${openingBalance >= 0 ? '#2563EB' : '#DC2626'};margin-top:2px;">${openingBalance < 0 ? '-₹' : '₹'}${Math.abs(openingBalance).toLocaleString('en-IN')}</div>
+              <div class="uhhs-od-kpi-card" style="flex:1 1 115px;min-width:0;padding:8px 6px;background:${openingBalance >= 0 ? '#EFF6FF' : '#FFF1F2'};border:1px solid ${openingBalance >= 0 ? '#BFDBFE' : '#FECDD3'};border-radius:8px;text-align:center;">
+                <div class="kpi-label" style="font-size:9px;color:${openingBalance >= 0 ? '#1D4ED8' : '#991B1B'};font-weight:700;">OPENING BAL (B/F)</div>
+                <div class="kpi-val" style="font-size:14px;font-weight:800;color:${openingBalance >= 0 ? '#2563EB' : '#DC2626'};margin-top:2px;">${openingBalance < 0 ? '-₹' : '₹'}${Math.abs(openingBalance).toLocaleString('en-IN')}</div>
               </div>
             ` : ''}
-            <div class="uhhs-od-kpi-card" style="flex:1 1 120px;min-width:0;padding:8px 6px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;text-align:center;">
-              <div class="kpi-label" style="font-size:9.5px;color:#166534;font-weight:700;">TOTAL DEPOSITED (+)</div>
+            <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;text-align:center;">
+              <div class="kpi-label" style="font-size:9px;color:#166534;font-weight:700;">📥 PAISA MILA (EXCL. SEC)</div>
               <div class="kpi-val" style="font-size:14.5px;font-weight:800;color:#059669;margin-top:2px;">₹${totalInflow.toLocaleString('en-IN')}</div>
             </div>
-            <div class="uhhs-od-kpi-card" style="flex:1 1 120px;min-width:0;padding:8px 6px;background:#FEF2F2;border:1px solid #FECDD3;border-radius:8px;text-align:center;">
-              <div class="kpi-label" style="font-size:9.5px;color:#991B1B;font-weight:700;">TOTAL SPENT (-)</div>
+            <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:#FEF2F2;border:1px solid #FECDD3;border-radius:8px;text-align:center;">
+              <div class="kpi-label" style="font-size:9px;color:#991B1B;font-weight:700;">📤 EXPENSES HUA (EXCL. SEC)</div>
               <div class="kpi-val" style="font-size:14.5px;font-weight:800;color:#DC2626;margin-top:2px;">₹${totalOutflow.toLocaleString('en-IN')}</div>
             </div>
-            <div class="uhhs-od-kpi-card" style="flex:1 1 120px;min-width:0;padding:8px 6px;background:${netBalance >= 0 ? '#ECFDF5' : '#FFF1F2'};border:1.5px solid ${netBalance >= 0 ? '#10B981' : '#EF4444'};border-radius:8px;text-align:center;">
-              <div class="kpi-label" style="font-size:9.5px;color:${netBalance >= 0 ? '#065F46' : '#9F1239'};font-weight:800;">NET RUNNING BAL</div>
+            <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;text-align:center;">
+              <div class="kpi-label" style="font-size:9px;color:#334155;font-weight:700;">⚖️ PERIOD HISAB (MILA − KHARCH)</div>
+              <div class="kpi-val" style="font-size:14px;font-weight:800;color:${periodNetHisab >= 0 ? '#0F766E' : '#B91C1C'};margin-top:2px;">${periodNetHisab < 0 ? '-₹' : '+₹'}${Math.abs(periodNetHisab).toLocaleString('en-IN')}</div>
+            </div>
+            <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:${netBalance >= 0 ? '#ECFDF5' : '#FFF1F2'};border:1.5px solid ${netBalance >= 0 ? '#10B981' : '#EF4444'};border-radius:8px;text-align:center;">
+              <div class="kpi-label" style="font-size:9px;color:${netBalance >= 0 ? '#065F46' : '#9F1239'};font-weight:800;">🏦 OD BANK BALANCE</div>
               <div class="kpi-val" style="font-size:15px;font-weight:900;color:${netBalance >= 0 ? '#059669' : '#DC2626'};margin-top:2px;">${netBalance < 0 ? '-₹' : '₹'}${Math.abs(netBalance).toLocaleString('en-IN')}</div>
+            </div>
+          </div>
+
+          <!-- NEUTRAL SECURITY DEPOSIT CUSTODY BAR (Record Only — Not Income / Not Expense) -->
+          <div style="padding:7px 12px;margin-bottom:10px;border-radius:8px;background:#ECFEFF;border:1px solid #A5F3FC;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:11.5px;color:#0E7490;">
+            <div><strong>🛡️ Security Deposit (Record Only — Na Income, Na Expense):</strong></div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;font-weight:700;">
+              <span>Collected: ₹${secCollected.toLocaleString('en-IN')}</span>
+              <span>Refunded: ₹${secRefunded.toLocaleString('en-IN')}</span>
+              <span>Held in OD: ₹${secHeldNet.toLocaleString('en-IN')}</span>
             </div>
           </div>
 
@@ -1178,7 +1231,7 @@ window.showUhhsStatementModal = async function () {
               <thead>
                 <tr style="background:#F1F5F9;text-align:left;border-bottom:1.5px solid #CBD5E1;">
                   <th style="padding:8px 10px;width:90px;min-width:90px;white-space:nowrap;font-weight:700;color:#334155;">Date</th>
-                  <th style="padding:8px 10px;width:95px;min-width:95px;white-space:nowrap;font-weight:700;color:#334155;">Type</th>
+                  <th style="padding:8px 10px;width:125px;min-width:125px;white-space:nowrap;font-weight:700;color:#334155;">Type</th>
                   <th style="padding:8px 10px;min-width:240px;font-weight:700;color:#334155;">Description</th>
                   <th style="padding:8px 10px;width:115px;min-width:115px;text-align:right;white-space:nowrap;font-weight:700;color:#334155;">Amount (₹)</th>
                   <th style="padding:8px 10px;width:135px;min-width:135px;text-align:center;white-space:nowrap;font-weight:700;color:#334155;">Actions</th>
@@ -1186,12 +1239,19 @@ window.showUhhsStatementModal = async function () {
               </thead>
               <tbody>
                 ${txns.length === 0 ? '<tr><td colspan="5" style="padding:24px;text-align:center;color:#94A3B8;">No transactions found in selected period</td></tr>' : ''}
-                ${txns.map(t => `
-                  <tr style="border-bottom:1px solid #E2E8F0;">
+                ${txns.map(t => {
+                  const isSec = !!(t.isSecurityDeposit || t.isSecurityRefund);
+                  const badgeBg = t.isOpening ? '#EFF6FF' : (isSec ? '#ECFEFF' : (t.isDep ? '#DCFCE7' : '#FEE2E2'));
+                  const badgeClr = t.isOpening ? '#1D4ED8' : (isSec ? '#0E7490' : (t.isDep ? '#15803D' : '#B91C1C'));
+                  const badgeTxt = t.isOpening
+                    ? '💼 OPENING BAL'
+                    : (t.isSecurityDeposit ? '🛡️ SEC DEP (RECORD)' : (t.isSecurityRefund ? '🛡️ SEC REFUND (RECORD)' : (t.isDep ? '📥 MILA / DEP' : '📤 EXPENSE')));
+                  return `
+                  <tr style="border-bottom:1px solid #E2E8F0;${isSec ? 'background:#F8FAFC;' : ''}">
                     <td style="padding:8px 10px;white-space:nowrap;color:#475569;font-weight:600;">${t.date || '-'}</td>
-                    <td style="padding:8px 10px;white-space:nowrap;"><span style="padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;background:${t.isOpening ? '#EFF6FF' : (t.isDep ? '#DCFCE7' : '#FEE2E2')};color:${t.isOpening ? '#1D4ED8' : (t.isDep ? '#15803D' : '#B91C1C')};">${t.isOpening ? '💼 OPENING BAL' : (t.isDep ? '📥 DEPOSIT' : '📤 EXPENSE')}</span></td>
+                    <td style="padding:8px 10px;white-space:nowrap;"><span style="padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;background:${badgeBg};color:${badgeClr};">${badgeTxt}</span></td>
                     <td style="padding:8px 10px;min-width:240px;max-width:none !important;white-space:normal !important;word-break:break-word !important;color:#1E293B;line-height:1.35;">${t.desc}</td>
-                    <td style="padding:8px 10px;text-align:right;font-weight:700;color:${t.isDep ? '#15803D' : '#B91C1C'};white-space:nowrap;min-width:115px;">${t.isDep ? '+' : '-'}₹${t.amount.toLocaleString('en-IN')}</td>
+                    <td style="padding:8px 10px;text-align:right;font-weight:700;color:${isSec ? '#0E7490' : (t.isDep ? '#15803D' : '#B91C1C')};white-space:nowrap;min-width:115px;">${t.isDep ? '+' : '-'}₹${t.amount.toLocaleString('en-IN')}</td>
                     <td style="padding:8px 10px;text-align:center;white-space:nowrap;min-width:135px;">
                       ${(t.isSecurityDeposit || t.isSecurityRefund) && t.booking_id ? `
                         <button onclick="window.showSecurityDepositModal('${t.booking_id}')" class="btn-sm" style="background:#0284C7;color:#fff;padding:4px 9px;font-size:10.5px;font-weight:600;border:none;border-radius:4px;cursor:pointer;" title="Manage Security Deposit">🛡️ Manage</button>
@@ -1203,8 +1263,8 @@ window.showUhhsStatementModal = async function () {
                         <button onclick="window.deleteReimbursementFromLedger('${t.id}')" class="btn-sm" style="background:#DC2626;color:#fff;padding:4px 8px;font-size:10.5px;font-weight:600;border:none;border-radius:4px;cursor:pointer;" title="Delete Daily Expense">🗑️ Delete</button>
                       ` : '<span style="color:#94A3B8;font-size:11px;">Auto</span>'))}
                     </td>
-                  </tr>
-                `).join('')}
+                  </tr>`;
+                }).join('')}
               </tbody>
             </table>
           </div>

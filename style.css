@@ -12491,8 +12491,27 @@ textarea:focus {
   .no-print,
   .uhh-print-topbar,
   .uhh-mobile-bottom-bar,
-  .mobile-action-bar {
+  .mobile-action-bar,
+  #pwa-bottom-nav,
+  body:not(.auth-logged-out) #pwa-bottom-nav,
+  body:not(.auth-logged-out) #pwa-bottom-nav:not(.auth-nav-hidden),
+  .pwa-bottom-nav,
+  .pwa-more-sheet,
+  #pwa-more-sheet,
+  .mobile-header,
+  .mobile-topbar,
+  .topbar,
+  #topBar,
+  .top-bar,
+  .sidebar,
+  #sidebar,
+  .sidebar-overlay,
+  .crm-sidebar,
+  .crm-header,
+  nav[class*="bottom"],
+  nav.pwa-bottom-nav {
     display: none !important;
+    visibility: hidden !important;
   }
 
   .inv-report-kpi-grid {
