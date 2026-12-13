@@ -752,7 +752,7 @@ window.BOOKING_RECEIPT_ENGINE = (function() {
 
     return `🏨 *THE UNIQUE HAVEN HOMES*
 *BOOKING CONFIRMATION & ADVANCE RECEIPT*
-Namaste *${booking.guest_name || 'Guest'}* ji 🙏
+Namaste *${booking.guest_name || 'Guest'}* ji,
 
 Thank you for choosing *The Unique Haven Homes*. Your direct reservation has been confirmed:
 
@@ -2781,7 +2781,7 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
 
     return `🏨 *THE UNIQUE HAVEN HOMES*
 *CONSOLIDATED MULTI-PROPERTY BOOKING CONFIRMATION & ADVANCE RECEIPT*
-Namaste *${guestName || 'Guest'}* ji 🙏
+Namaste *${guestName || 'Guest'}* ji,
 
 Thank you for choosing *The Unique Haven Homes*. Your multi-property reservation for *${bookings.length} homestays* has been confirmed:
 

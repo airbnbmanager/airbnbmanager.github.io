@@ -478,10 +478,16 @@ async function startWhatsApp() {
           } catch(e) {}
           setTimeout(() => startWhatsApp(), 1500);
         } else {
-          // Reconnect with safe backoff
-          const delay = (statusCode === 515 || statusCode === 408) ? 3000 : 5000;
-          console.log(`🔄 Reconnecting WhatsApp in ${delay}ms...`);
-          setTimeout(() => startWhatsApp(), delay);
+          // Reconnect with safe backoff (on Reason 440 Stream Replaced, wait 60s so two instances don't thrash)
+          const isReplaced = (statusCode === 440);
+          const delay = isReplaced ? 60000 : ((statusCode === 515 || statusCode === 408) ? 3000 : 5000);
+          if (isReplaced) {
+            console.warn('⚠️ [WhatsApp Session Conflict Reason 440] Another bot instance is using this session! Waiting 60s before retry — stop duplicate instance to prevent double messages.');
+          } else {
+            console.log(`🔄 Reconnecting WhatsApp in ${delay}ms...`);
+          }
+          if (global._waReconnectTimer) clearTimeout(global._waReconnectTimer);
+          global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, delay);
         }
       } else if (connection === 'open') {
         connectionStatus = 'connected';
@@ -1130,14 +1136,14 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   // 1. Human Handover / Call request OR Billing/Refund/Complaint escalation -> Firoz & Shahanshah
   if (lower.includes('human') || lower.includes('agent') || lower.includes('manager') || lower.includes('praveen') || lower.includes('firoz') || lower.includes('shahanshah') || lower.includes('shanshah') || lower.includes('call back') || lower.includes('callback') || lower === '5') {
     return {
-      reply: `Bilkul ${jiName}! Direct help ke liye aap hamare team se baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Property Manager Praveen Singh:* +91 9194109911\n\nAap apna message yahan bhi likh sakte hain, hamari team turant connect karegi 🙏`,
+      reply: `Bilkul ${jiName}! Direct help ke liye aap hamare team se baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Property Manager Praveen Singh:* +91 9194109911\n\nAap apna message yahan bhi likh sakte hain, hamari team turant connect karegi 😊`,
       action: 'human_handover',
       roomId: null
     };
   }
   if (/\b(refund|complaint|problem|issue|gst|invoice|cancel|cancellation|dispute|damaged|damage)\b/.test(lower)) {
     return {
-      reply: `${jiOpen}, is matter me best help ke liye aap seedhe hamare owners se baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Manager Praveen Singh:* +91 9194109911\n\nHamari team turant solve kar degi 🙏`,
+      reply: `${jiOpen}, is matter me best help ke liye aap seedhe hamare owners se baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Manager Praveen Singh:* +91 9194109911\n\nHamari team turant solve kar degi.`,
       action: 'none',
       roomId: null,
       funnelMeta: { leadStage: 'follow_up_needed' }
@@ -1200,7 +1206,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     const pName = prop ? `*${prop.name}* (${prop.roomId})` : 'aapki pasand ki property';
     const ctInfo = prop ? `\n👷 *Caretaker:* ${prop.caretaker?.name || 'Staff'} (${fmtCaretakerPhone(prop.caretaker?.phone)})` : '';
     return {
-      reply: `Done ${jiName}! ✅ ${pName} ke liye aapki schedule request note kar li gayi hai:\n📅 *Date:* ${dateChosen}\n⏰ *Time:* ${timeChosen}${ctInfo}\n\nHamari team (${prop ? 'location pin neeche bhej raha hoon 📍' : 'Mr. Firoz: +91 82996 00709 / Praveen: +91 9194109911'}) aapko confirm karne ke liye turant call/message karegi 🙏`,
+      reply: `Done ${jiName}! ✅ ${pName} ke liye aapki schedule request note kar li gayi hai:\n📅 *Date:* ${dateChosen}\n⏰ *Time:* ${timeChosen}${ctInfo}\n\nHamari team (${prop ? 'location pin neeche bhej raha hoon 📍' : 'Mr. Firoz: +91 82996 00709 / Praveen: +91 9194109911'}) aapko confirm karne ke liye turant call/message karegi 😊`,
       action: prop ? 'send_location' : 'none',
       roomId: prop ? prop.roomId : null,
       funnelMeta: {
@@ -1219,7 +1225,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     if (extractedTime) {
       const pName = prop ? `*${prop.name}* (${prop.roomId})` : 'aapki pasand ki property';
       return {
-        reply: `Done ${jiName}! ✅ ${pName} ke liye aapki request confirm note ho gayi hai:\n📅 *Date:* ${dateChosen}\n⏰ *Time:* ${extractedTime}\n\n${prop ? '📍 Location pin saath me bhej raha hoon — ' : ''}Hamari team (+91 9194109911 / +91 82996 00709) aapko turant call/message karegi 🙏`,
+        reply: `Done ${jiName}! ✅ ${pName} ke liye aapki request confirm note ho gayi hai:\n📅 *Date:* ${dateChosen}\n⏰ *Time:* ${extractedTime}\n\n${prop ? '📍 Location pin saath me bhej raha hoon — ' : ''}Hamari team (+91 9194109911 / +91 82996 00709) aapko turant call/message karegi 😊`,
         action: prop ? 'send_location' : 'none',
         roomId: prop ? prop.roomId : null,
         funnelMeta: {
@@ -1256,7 +1262,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }
   if (chat?.pendingIntent === 'ask_caretaker_property' && explicitProp) {
     return {
-      reply: `${jiOpen}, *${explicitProp.name}* (${explicitProp.roomId}) ke caretaker *${explicitProp.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(explicitProp.caretaker?.phone)}. Check-in ya kisi bhi help ke liye inhe call kar sakte hain 🙏`,
+      reply: `${jiOpen}, *${explicitProp.name}* (${explicitProp.roomId}) ke caretaker *${explicitProp.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(explicitProp.caretaker?.phone)}. Check-in ya kisi bhi help ke liye inhe call kar sakte hain.`,
       action: 'none',
       roomId: explicitProp.roomId,
       funnelMeta: { pendingIntent: null }
@@ -1320,7 +1326,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
       };
     }
     return {
-      reply: `Zaroor ${jiName}! Aapki kaunsi property ki booking hai? Property ka naam bata dijiye, main turant caretaker number aur Google Map location bhej deta hoon 🙏`,
+      reply: `Zaroor ${jiName}! Aapki kaunsi property ki booking hai? Property ka naam bata dijiye, main turant caretaker number aur Google Map location bhej deta hoon.`,
       action: 'ask_location_property',
       roomId: null
     };
@@ -1337,7 +1343,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
       };
     }
     return {
-      reply: `Zaroor ${jiName}! Aapki kaunsi property ki booking hai? Bas flat/villa ka naam bata dijiye (e.g. Black Beauty, Nawabi Stay, Yellow House, Luxe Haven), main turant caretaker ka number share kar deta hoon 🙏`,
+      reply: `Zaroor ${jiName}! Aapki kaunsi property ki booking hai? Bas flat/villa ka naam bata dijiye (e.g. Black Beauty, Nawabi Stay, Yellow House, Luxe Haven), main turant caretaker ka number share kar deta hoon.`,
       action: 'ask_caretaker_property',
       roomId: null
     };
@@ -1429,7 +1435,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     const visitProp = explicitProp || (chat?.lastPropertyId ? STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId) : null) || null;
     if (extractedDate && extractedTime && visitProp) {
       return {
-        reply: `Done ${jiName}! ✅ *${visitProp.name}* ke liye aapki schedule request note ho gayi hai:\n📅 *Date:* ${extractedDate}\n⏰ *Time:* ${extractedTime}\n\n📍 Location pin saath me bhej raha hoon — hamari team (**Praveen: +91 9194109911 / Mr. Firoz: +91 82996 00709**) aapko confirm karne ke liye turant connect karegi 🙏`,
+        reply: `Done ${jiName}! ✅ *${visitProp.name}* ke liye aapki schedule request note ho gayi hai:\n📅 *Date:* ${extractedDate}\n⏰ *Time:* ${extractedTime}\n\n📍 Location pin saath me bhej raha hoon — hamari team (**Praveen: +91 9194109911 / Mr. Firoz: +91 82996 00709**) aapko confirm karne ke liye turant connect karegi.`,
         action: 'send_location',
         roomId: visitProp.roomId,
         funnelMeta: { pendingIntent: null, pendingDate: extractedDate, pendingTime: extractedTime, leadStage: 'visit_or_booking_requested' }
@@ -1523,14 +1529,14 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   const ragAnswer = getRelevantContext(userText, liveRooms);
   if (ragAnswer && !ragAnswer.startsWith('[GENERAL OVERVIEW]')) {
     return {
-      reply: `${jiOpen} — ${ragAnswer.replace(/\[[^\]]+\]:?\s*/g, '')}\n\nKuch aur poochna ho ya kisi property ka PDF/location chahiye toh zaroor batayein 🙏`,
+      reply: `${jiOpen} — ${ragAnswer.replace(/\[[^\]]+\]:?\s*/g, '')}\n\nKuch aur poochna ho ya kisi property ka PDF/location chahiye toh zaroor batayein 😊`,
       action: 'none',
       roomId: null
     };
   }
 
   return {
-    reply: `Maaf kijiye ${jiName}, main aapki baat poori tarah samajh nahi paya 🙏\nDirect help ke liye aap hamare owners / team se abhi baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Manager Praveen Singh:* +91 9194109911\n\nYa fir likh dein: *Flats*, *Villas*, property ka naam, ya *Google Map / Caretaker* 😊`,
+    reply: `Maaf kijiye ${jiName}, main aapki baat poori tarah samajh nahi paya.\nDirect help ke liye aap hamare owners / team se abhi baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Manager Praveen Singh:* +91 9194109911\n\nYa fir likh dein: *Flats*, *Villas*, property ka naam, ya *Google Map / Caretaker* 😊`,
     action: 'none',
     roomId: null,
     funnelMeta: { leadStage: 'follow_up_needed' }
@@ -1574,7 +1580,7 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
           document: fs.readFileSync(pdfPath),
           mimetype: 'application/pdf',
           fileName: prop.pdfTitle || `${prop.name} - TUHH.pdf`,
-          caption: `📄 *${prop.name}* (${prop.area})\nIs PDF me saare rooms ki photos, amenities & details hain ji 🙏`
+          caption: `📄 *${prop.name}* (${prop.area})\nIs PDF me saare rooms ki photos, amenities & details hain ji.`
         });
         console.log(`📄 Sent Property PDF (${prop.roomId}) to ${phone}`);
       } else if (prop.driveUrl) {
@@ -2822,7 +2828,7 @@ app.post('/api/leads/followup', async (req, res) => {
           document: fs.readFileSync(pdfPath),
           mimetype: 'application/pdf',
           fileName: prop.pdfTitle || `${prop.name} - TUHH.pdf`,
-          caption: `📄 *${prop.name}* (${prop.area}) — Photos & Details 🙏`
+          caption: `📄 *${prop.name}* (${prop.area}) — Photos & Details`
         });
       }
     }
@@ -3001,14 +3007,24 @@ function loadDailyLedger() {
 function saveDailyLedger(ledger) {
   try {
     if (!fs.existsSync(AUTH_FOLDER)) fs.mkdirSync(AUTH_FOLDER, { recursive: true });
-    // Keep only last 14 days
-    const keys = Object.keys(ledger).sort().slice(-14);
+    // Always preserve all '_' metadata keys + latest 14 date keys
+    const metaKeys = Object.keys(ledger).filter(k => k.startsWith('_'));
+    const dateKeys = Object.keys(ledger).filter(k => !k.startsWith('_')).sort().slice(-14);
     const trimmed = {};
-    keys.forEach(k => { trimmed[k] = ledger[k]; });
+    dateKeys.forEach(k => { trimmed[k] = ledger[k]; });
+    metaKeys.forEach(k => { trimmed[k] = ledger[k]; });
     fs.writeFileSync(DAILY_DISPATCH_FILE, JSON.stringify(trimmed, null, 2), 'utf8');
   } catch (e) {
     console.warn('⚠️ Could not save daily_1pm_sent.json:', e.message);
   }
+}
+
+// Atomic read-modify-write so concurrent or chained dispatches NEVER overwrite each other's flags
+function updateDailyLedger(mutatorFn) {
+  const fresh = loadDailyLedger();
+  mutatorFn(fresh);
+  saveDailyLedger(fresh);
+  return fresh;
 }
 
 // ─── VPS AUTONOMOUS NEW-BOOKING WATCHER & UNIFIED DEDUPLICATION ───
@@ -3236,7 +3252,7 @@ function buildVpsGuestConfirmationText(b, room, cfg) {
 
   return (
     `🏨 *THE UNIQUE HAVEN HOMES*\n` +
-    `Namaste *${guest}* ji 🙏\n` +
+    `Namaste *${guest}* ji,\n` +
     `Thank you for booking with us!\n\n` +
     `🏠 *Property:* ${propName}\n` +
     `🚪 *Flat:* ${flatNo}${floorStr}\n` +
@@ -3722,7 +3738,7 @@ async function build6PmVehiclePlan(targetDate, cfg) {
     const message =
 `🚗 *Parking Arrangement — The Unique Haven Homes*
 
-Namaste *${entry.guest_name}* ji 🙏
+Namaste *${entry.guest_name}* ji,
 Aapke *${propList}* stay ke liye proper parking arrange karne hetu, kripya apne *sabhi vehicles ka Car Model aur Registration Number* isi message par reply karein (jaise: _Swift Dzire - UP32 XX 1234_).
 
 Agar koi vehicle nahi hai to *"No Vehicle"* reply kar dein. Dhanyavaad! 😊
@@ -3785,7 +3801,7 @@ async function build7PmGuestContactsPlan(targetDate, cfg) {
     const ctLines = entry.cluster.caretakers.map(c => `• ${c.name}: ${c.phone}`).join('\n');
     const ownLines = entry.cluster.owners.map(o => `• ${o.name}: ${o.phone}`).join('\n');
     const message =
-`Namaste *${entry.guest_name}* ji 🙏
+`Namaste *${entry.guest_name}* ji,
 *${propList}* me aapka swagat hai
 
 Stay ke dauran kisi bhi help ke liye contact karein:
@@ -4434,14 +4450,25 @@ async function runDailyCheckoutListDispatch({ force = false, triggerSource = 'au
   try {
     const plan = await buildDailyCheckoutListPlan(ist.dateStr, cfg);
     if (!force && plan.count === 0) {
-      ledger[ist.dateStr].checkoutListSent = true;
-      saveDailyLedger(ledger);
+      updateDailyLedger(l => {
+        if (!l[ist.dateStr]) l[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+        l[ist.dateStr].checkoutListSent = true;
+      });
       return { ok: true, skipped: true, reason: 'no_checkouts_today', dateStr: plan.dateStr };
+    }
+    // Claim lock synchronously BEFORE send to guarantee no double-send
+    if (!force) {
+      updateDailyLedger(l => {
+        if (!l[ist.dateStr]) l[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+        l[ist.dateStr].checkoutListSent = true;
+      });
     }
     const sent = await sock.sendMessage(targetGroup, { text: plan.message });
     rememberSentMessage(sent);
-    ledger[ist.dateStr].checkoutListSent = true;
-    saveDailyLedger(ledger);
+    updateDailyLedger(l => {
+      if (!l[ist.dateStr]) l[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+      l[ist.dateStr].checkoutListSent = true;
+    });
     recordAuditLog({
       id: sent?.key?.id,
       to: targetGroup,
@@ -4534,7 +4561,7 @@ async function build8PmPendingPayIdPlan(targetDate, cfg) {
       if (x.hasIdPending) tags.push(`🪪 ID Pending`);
       return `${idx + 1}. 🏠 *${x.property}* — ${x.guest_name} (${x.phone})\n   ⚠️ ${tags.join(' | ')}`;
     });
-    message = `⚠️ *8:00 PM Pending Payment & ID Update (${dateLabel})*\n\n*Jis guest ka payment aur ID pending hai ja ke le lo aur group me update karo:* 🙏\n\n${lines.join('\n')}`;
+    message = `⚠️ *8:00 PM Pending Payment & ID Update (${dateLabel})*\n\n*Jis guest ka payment aur ID pending hai ja ke le lo aur group me update karo.*\n\n${lines.join('\n')}`;
   } else {
     message = `✅ *8:00 PM Pending Check (${dateLabel}):* Sabhi active guests ka payment aur ID clear hai! 👍`;
   }
@@ -4564,14 +4591,24 @@ async function run8PmPendingPayIdDispatch({ force = false, triggerSource = 'auto
   try {
     const plan = await build8PmPendingPayIdPlan(hotelIst.dateStr, cfg);
     if (!force && plan.count === 0) {
-      ledger[hotelIst.dateStr].pendingPayId8pmSent = true;
-      saveDailyLedger(ledger);
+      updateDailyLedger(l => {
+        if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+        l[hotelIst.dateStr].pendingPayId8pmSent = true;
+      });
       return { ok: true, skipped: true, reason: 'no_pending_pay_or_id', dateStr: plan.dateStr };
+    }
+    if (!force) {
+      updateDailyLedger(l => {
+        if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+        l[hotelIst.dateStr].pendingPayId8pmSent = true;
+      });
     }
     const sent = await sock.sendMessage(targetGroup, { text: plan.message });
     rememberSentMessage(sent);
-    ledger[hotelIst.dateStr].pendingPayId8pmSent = true;
-    saveDailyLedger(ledger);
+    updateDailyLedger(l => {
+      if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+      l[hotelIst.dateStr].pendingPayId8pmSent = true;
+    });
     recordAuditLog({
       id: sent?.key?.id,
       to: targetGroup,
@@ -4629,13 +4666,21 @@ async function run10PmCarPhotoReminderDispatch({ force = false, triggerSource = 
     const carMsg =
 `🚗 *10:00 PM Daily Car Photo Reminder*
 
-*Aniket, Shuaib & Arman* — Sabhi guest ke car ki photo group me daal dijiye 🙏` +
+*Aniket, Shuaib & Arman* — Sabhi guest ke car ki photo group me daal dijiye.` +
       (activeLines.length ? `\n\n📋 *Active Properties (${activeLines.length}):*\n${activeLines.join('\n')}` : '');
 
+    if (!force) {
+      updateDailyLedger(l => {
+        if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+        l[hotelIst.dateStr].carPhoto10pmSent = true;
+      });
+    }
     const sent = await sock.sendMessage(targetGroup, { text: carMsg });
     rememberSentMessage(sent);
-    ledger[hotelIst.dateStr].carPhoto10pmSent = true;
-    saveDailyLedger(ledger);
+    updateDailyLedger(l => {
+      if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+      l[hotelIst.dateStr].carPhoto10pmSent = true;
+    });
     recordAuditLog({
       id: sent?.key?.id,
       to: targetGroup,
@@ -4680,12 +4725,17 @@ async function runMotorReminder3hDispatch({ force = false, triggerSource = 'auto
 
   _isRunningMotor3h = true;
   try {
-    const motorMsg = `🚿 *Paani / Motor Reminder*\nMotor on kar do jiski bhi duty hai! Agar pehle se motor on hai toh bata dein ki paani bhara hai ya nahi 🙏`;
+    const motorMsg = `🚿 *Paani / Motor Reminder*\nMotor on kar do jiski bhi duty hai! Agar pehle se motor on hai toh bata dein ki paani bhara hai ya nahi.`;
+    // Claim motor slot + timestamp SYNCHRONOUSLY BEFORE awaiting sendMessage so concurrent/subsequent ticks NEVER re-fire
+    const claimedTs = Date.now();
+    updateDailyLedger(l => {
+      if (!l[ist.dateStr]) l[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+      if (!Array.isArray(l[ist.dateStr].motorSlots)) l[ist.dateStr].motorSlots = [];
+      if (!l[ist.dateStr].motorSlots.includes(slot)) l[ist.dateStr].motorSlots.push(slot);
+      l._lastMotorSentTs = claimedTs;
+    });
     const sent = await sock.sendMessage(targetGroup, { text: motorMsg });
     rememberSentMessage(sent);
-    if (!ledger[ist.dateStr].motorSlots.includes(slot)) ledger[ist.dateStr].motorSlots.push(slot);
-    ledger._lastMotorSentTs = Date.now();
-    saveDailyLedger(ledger);
     recordAuditLog({
       id: sent?.key?.id,
       to: targetGroup,
@@ -4772,177 +4822,187 @@ async function runAuto1159PmPendingInvestorsDispatch({ force = false, triggerSou
   }
 }
 
+let _isRunningDailySchedulerTick = false;
 async function runDailySchedulerTick() {
+  if (_isRunningDailySchedulerTick) return;
   if (connectionStatus !== 'connected' || !sock) return;
   const cfg = loadPersistentConfig() || {};
   if (cfg.auto_send_enabled === false) return;
 
-  const ist = getISTParts();
-  const ledger = loadDailyLedger();
-  if (!ledger[ist.dateStr]) {
-    ledger[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
-  }
+  _isRunningDailySchedulerTick = true;
+  try {
+    const ist = getISTParts();
+    const hotelIst = getHotelISTParts();
+    updateDailyLedger(l => {
+      if (!l[ist.dateStr]) l[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+      if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false, motorSlots: [] };
+    });
 
-  // 0) Every 3 Hours Hindi Motor Duty Reminder in 📒Booking Data Group (00, 03, 06, 09, 12, 15, 18, 21 IST)
-  if (cfg.motor_reminder_3h_enabled !== false) {
-    await runMotorReminder3hDispatch({ force: false, triggerSource: 'auto_3h_ist' });
-  }
+    // 0) Every 3 Hours Hindi Motor Duty Reminder in 📒Booking Data Group (00, 03, 06, 09, 12, 15, 18, 21 IST)
+    if (cfg.motor_reminder_3h_enabled !== false) {
+      await runMotorReminder3hDispatch({ force: false, triggerSource: 'auto_3h_ist' });
+    }
 
-  // 0b) 9:30 AM IST Daily "Aaj Checkout Hai" List in 📒Booking Data Group (Before 11:00 AM Checkouts)
-  const isCheckoutMorningWindow = (ist.hour === 9 && ist.minute >= 30) || ist.hour === 10;
-  if (isCheckoutMorningWindow && cfg.send_daily_checkout_list !== false && !ledger[ist.dateStr].checkoutListSent) {
-    await runDailyCheckoutListDispatch({ force: false, triggerSource: 'auto_930am_ist' });
-  }
+    // 0b) 9:30 AM IST Daily "Aaj Checkout Hai" List in 📒Booking Data Group (Before 11:00 AM Checkouts)
+    const isCheckoutMorningWindow = (ist.hour === 9 && ist.minute >= 30) || ist.hour === 10;
+    if (isCheckoutMorningWindow && cfg.send_daily_checkout_list !== false && !loadDailyLedger()[ist.dateStr]?.checkoutListSent) {
+      await runDailyCheckoutListDispatch({ force: false, triggerSource: 'auto_930am_ist' });
+    }
 
-  // 1) 12:30 PM Reminder ONLY if 1:00 PM auto guest check-in pass is enabled
-  if (cfg.send_daily_1pm_checkin === true && cfg.laptop_reminder_1230_enabled !== false && ist.hour === 12 && ist.minute >= 30 && !ledger[ist.dateStr].reminded1230) {
-    const phones = String(cfg.reminder_phones || '919454470872')
-      .split(',')
-      .map(s => s.replace(/\D/g, ''))
-      .filter(s => s.length >= 10);
-    if (phones.length) {
-      const remText = `💻 *TUHH Reminder (12:30 PM):* 30 mins me (1:00 PM) aaj ke Guests ko Caretaker & Maps auto-send honge. Kripya Laptop & WhatsApp Gateway ON rakhein!`;
-      for (const ph of phones) {
-        try {
-          const sent = await sock.sendMessage(formatJid(ph), { text: remText });
-          recordAuditLog({
-            id: sent?.key?.id,
-            to: ph,
-            isGroup: false,
-            text: remText,
-            type: 'laptop_reminder_1230',
-            guestName: 'Admin 12:30 Reminder',
-            status: 'sent',
-            gateway: 'Auto 12:30 PM Scheduler (+91 9194109911)'
-          });
-        } catch (e) {}
+    // 1) 12:30 PM Reminder ONLY if 1:00 PM auto guest check-in pass is enabled
+    if (cfg.send_daily_1pm_checkin === true && cfg.laptop_reminder_1230_enabled !== false && ist.hour === 12 && ist.minute >= 30 && !loadDailyLedger()[ist.dateStr]?.reminded1230) {
+      updateDailyLedger(l => {
+        if (!l[ist.dateStr]) l[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+        l[ist.dateStr].reminded1230 = true;
+      });
+      const phones = String(cfg.reminder_phones || '919454470872')
+        .split(',')
+        .map(s => s.replace(/\D/g, ''))
+        .filter(s => s.length >= 10);
+      if (phones.length) {
+        const remText = `💻 *TUHH Reminder (12:30 PM):* 30 mins me (1:00 PM) aaj ke Guests ko Caretaker & Maps auto-send honge. Kripya Laptop & WhatsApp Gateway ON rakhein!`;
+        for (const ph of phones) {
+          try {
+            const sent = await sock.sendMessage(formatJid(ph), { text: remText });
+            recordAuditLog({
+              id: sent?.key?.id,
+              to: ph,
+              isGroup: false,
+              text: remText,
+              type: 'laptop_reminder_1230',
+              guestName: 'Admin 12:30 Reminder',
+              status: 'sent',
+              gateway: 'Auto 12:30 PM Scheduler (+91 9194109911)'
+            });
+          } catch (e) {}
+        }
       }
     }
-    ledger[ist.dateStr].reminded1230 = true;
-    saveDailyLedger(ledger);
-  }
 
-  // 2) 1:00 PM Daily Guest Check-in Pass (Strictly opt-in: only if send_daily_1pm_checkin === true)
-  if (cfg.send_daily_1pm_checkin === true && ist.hour >= 13 && ist.hour < 16) {
-    await runDaily1PmDispatch({ force: false, triggerSource: 'auto_1pm_ist', guestsOnly: true });
-  }
+    // 2) 1:00 PM Daily Guest Check-in Pass (Strictly opt-in: only if send_daily_1pm_checkin === true)
+    if (cfg.send_daily_1pm_checkin === true && ist.hour >= 13 && ist.hour < 16) {
+      await runDaily1PmDispatch({ force: false, triggerSource: 'auto_1pm_ist', guestsOnly: true });
+    }
 
-  // 3) 6:00 PM Vehicle Collection (Car Model + Reg No) to Active Guests (18:00-18:59 IST)
-  if (cfg.send_daily_6pm_vehicle !== false && ist.hour === 18) {
-    await runDaily6PmVehicleDispatch({ force: false, triggerSource: 'auto_6pm_ist' });
-  }
+    // 3) 6:00 PM Vehicle Collection (Car Model + Reg No) to Active Guests (18:00-18:59 IST)
+    if (cfg.send_daily_6pm_vehicle !== false && ist.hour === 18) {
+      await runDaily6PmVehicleDispatch({ force: false, triggerSource: 'auto_6pm_ist' });
+    }
 
-  // 4) 2:00 PM Daily Caretaker + Owners Contacts to All Active Guests (14:00-14:59 IST)
-  if (cfg.send_daily_7pm_guest_details !== false && ist.hour === 14) {
-    await runDaily7PmGuestDetailsDispatch({ force: false, triggerSource: 'auto_2pm_ist' });
-  }
+    // 4) 2:00 PM Daily Caretaker + Owners Contacts to All Active Guests (14:00-14:59 IST)
+    if (cfg.send_daily_7pm_guest_details !== false && ist.hour === 14) {
+      await runDaily7PmGuestDetailsDispatch({ force: false, triggerSource: 'auto_2pm_ist' });
+    }
 
-  // 4b) 8:00 PM IST Daily Pending Payment & ID Collection Alert in 📒Booking Data Group
-  if (ist.hour === 20 && cfg.pending_pay_id_8pm_enabled !== false && !ledger[getHotelISTParts().dateStr]?.pendingPayId8pmSent) {
-    await run8PmPendingPayIdDispatch({ force: false, triggerSource: 'auto_8pm_ist' });
-  }
+    // 4b) 8:00 PM IST Daily Pending Payment & ID Collection Alert in 📒Booking Data Group
+    if (ist.hour === 20 && cfg.pending_pay_id_8pm_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.pendingPayId8pmSent) {
+      await run8PmPendingPayIdDispatch({ force: false, triggerSource: 'auto_8pm_ist' });
+    }
 
-  // 4c) 10:00 PM IST Daily Car Photo Reminder (Aniket, Shuaib & Arman) in 📒Booking Data Group
-  if (ist.hour === 22 && cfg.car_photo_10pm_enabled !== false && !ledger[getHotelISTParts().dateStr]?.carPhoto10pmSent) {
-    await run10PmCarPhotoReminderDispatch({ force: false, triggerSource: 'auto_10pm_ist' });
-  }
+    // 4c) 10:00 PM IST Daily Car Photo Reminder (Aniket, Shuaib & Arman) in 📒Booking Data Group
+    if (ist.hour === 22 && cfg.car_photo_10pm_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.carPhoto10pmSent) {
+      await run10PmCarPhotoReminderDispatch({ force: false, triggerSource: 'auto_10pm_ist' });
+    }
 
-  // 5) 11:00 PM Daily Investor Report Reminder & Dispatch (STRICTLY 11:00 PM IST — NEVER 7:00 PM)
-  const hotelIst = getHotelISTParts();
-  if (!ledger[hotelIst.dateStr]) {
-    ledger[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
-  }
-  if (ist.hour === 23) {
-    if (cfg.send_investor_booking === true && cfg.require_investor_preview === false) {
-      await runDaily1PmDispatch({ force: false, triggerSource: 'auto_23h_investor', investorsOnly: true });
-    } else if (cfg.investor_reminder_11pm_enabled !== false && !ledger[hotelIst.dateStr].reminded11pmInvestor) {
-      try {
-        const plan = await buildInvestorDispatchPlan(hotelIst.dateStr, cfg);
-        const unsentItems = (plan.items || []).filter(x => !x.alreadySent);
-        if (unsentItems.length > 0) {
-          const phones = String(cfg.reminder_phones || '919454470872')
-            .split(',')
-            .map(s => s.replace(/\D/g, ''))
-            .filter(s => s.length >= 10);
-          const gwPublic = (cfg.gateway_url && !cfg.gateway_url.includes('localhost') && !cfg.gateway_url.includes('onrender.com') ? cfg.gateway_url : 'https://wa.uniquehavenhomesstay.com').replace(/\/+$/, '');
-          const remText =
+    // 5) 11:00 PM Daily Investor Report Reminder & Dispatch (STRICTLY 11:00 PM IST — NEVER 7:00 PM)
+    if (ist.hour === 23) {
+      if (cfg.send_investor_booking === true && cfg.require_investor_preview === false) {
+        await runDaily1PmDispatch({ force: false, triggerSource: 'auto_23h_investor', investorsOnly: true });
+      } else if (cfg.investor_reminder_11pm_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.reminded11pmInvestor) {
+        updateDailyLedger(l => {
+          if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+          l[hotelIst.dateStr].reminded11pmInvestor = true;
+        });
+        try {
+          const plan = await buildInvestorDispatchPlan(hotelIst.dateStr, cfg);
+          const unsentItems = (plan.items || []).filter(x => !x.alreadySent);
+          if (unsentItems.length > 0) {
+            const phones = String(cfg.reminder_phones || '919454470872')
+              .split(',')
+              .map(s => s.replace(/\D/g, ''))
+              .filter(s => s.length >= 10);
+            const gwPublic = (cfg.gateway_url && !cfg.gateway_url.includes('localhost') && !cfg.gateway_url.includes('onrender.com') ? cfg.gateway_url : 'https://wa.uniquehavenhomesstay.com').replace(/\/+$/, '');
+            const remText =
 `⏰ *TUHH 11:00 PM Investor Reminder (${plan.dateLabel})*
 Raat ke 11:00 PM ho gaye hain — aaj ke *${unsentItems.length}* Investor/Owner groups (Booked + Khali) share karna baaki hai.
 *(Late-night guests ke liye kal subah 10:00 AM par bhi final catch-up reminder milega.)*
 CRM me *"Send to Investors"* kholein ya preview dekhein:
 🔗 ${gwPublic}/preview`;
-          for (const ph of phones) {
-            try {
-              const sent = await sock.sendMessage(formatJid(ph), { text: remText });
-              recordAuditLog({
-                id: sent?.key?.id,
-                to: ph,
-                isGroup: false,
-                text: remText,
-                type: 'investor_reminder_11pm',
-                guestName: 'Admin 11:00 PM Investor Reminder',
-                status: 'sent',
-                gateway: 'Auto 11:00 PM Scheduler (+91 9194109911)'
-              });
-            } catch (e) {}
+            for (const ph of phones) {
+              try {
+                const sent = await sock.sendMessage(formatJid(ph), { text: remText });
+                recordAuditLog({
+                  id: sent?.key?.id,
+                  to: ph,
+                  isGroup: false,
+                  text: remText,
+                  type: 'investor_reminder_11pm',
+                  guestName: 'Admin 11:00 PM Investor Reminder',
+                  status: 'sent',
+                  gateway: 'Auto 11:00 PM Scheduler (+91 9194109911)'
+                });
+              } catch (e) {}
+            }
           }
+        } catch (e) {
+          console.warn('11 PM Investor reminder check error:', e.message);
         }
-        ledger[hotelIst.dateStr].reminded11pmInvestor = true;
-        saveDailyLedger(ledger);
-      } catch (e) {
-        console.warn('11 PM Investor reminder check error:', e.message);
       }
     }
-  }
 
-  // 5b) 11:59 PM IST Auto-Send Any Unsent / Pending Investor Updates (with 00:00–00:05 catch-up using hotel date)
-  const is1159Window = (ist.hour === 23 && ist.minute >= 59) || (ist.hour === 0 && ist.minute <= 5);
-  if (is1159Window && cfg.auto_1159pm_investor_enabled !== false && !ledger[hotelIst.dateStr].auto1159pmInvestorDone) {
-    await runAuto1159PmPendingInvestorsDispatch({ force: false, triggerSource: 'auto_1159pm_ist' });
-  }
+    // 5b) 11:59 PM IST Auto-Send Any Unsent / Pending Investor Updates (with 00:00–00:05 catch-up using hotel date)
+    const is1159Window = (ist.hour === 23 && ist.minute >= 59) || (ist.hour === 0 && ist.minute <= 5);
+    if (is1159Window && cfg.auto_1159pm_investor_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.auto1159pmInvestorDone) {
+      await runAuto1159PmPendingInvestorsDispatch({ force: false, triggerSource: 'auto_1159pm_ist' });
+    }
 
-  // 6) 10:00 AM Next-Morning Catch-up Check (Before 11:00 AM Hotel Rollover — Catches Late-Night / Midnight Guests)
-  if (ist.hour === 10) {
-    if (cfg.send_investor_booking === true && cfg.require_investor_preview === false) {
-      await runDaily1PmDispatch({ force: false, triggerSource: 'auto_10am_investor', investorsOnly: true });
-    } else if (cfg.investor_reminder_11pm_enabled !== false && !ledger[hotelIst.dateStr].reminded10amInvestor) {
-      try {
-        const plan = await buildInvestorDispatchPlan(hotelIst.dateStr, cfg);
-        const unsentItems = (plan.items || []).filter(x => !x.alreadySent);
-        const upgradedCount = unsentItems.filter(x => x.upgradedFromKhali).length;
-        if (unsentItems.length > 0) {
-          const phones = String(cfg.reminder_phones || '919454470872')
-            .split(',')
-            .map(s => s.replace(/\D/g, ''))
-            .filter(s => s.length >= 10);
-          const gwPublic = (cfg.gateway_url && !cfg.gateway_url.includes('localhost') && !cfg.gateway_url.includes('onrender.com') ? cfg.gateway_url : 'https://wa.uniquehavenhomesstay.com').replace(/\/+$/, '');
-          const remText =
+    // 6) 10:00 AM Next-Morning Catch-up Check (Before 11:00 AM Hotel Rollover — Catches Late-Night / Midnight Guests)
+    if (ist.hour === 10) {
+      if (cfg.send_investor_booking === true && cfg.require_investor_preview === false) {
+        await runDaily1PmDispatch({ force: false, triggerSource: 'auto_10am_investor', investorsOnly: true });
+      } else if (cfg.investor_reminder_11pm_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.reminded10amInvestor) {
+        updateDailyLedger(l => {
+          if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+          l[hotelIst.dateStr].reminded10amInvestor = true;
+        });
+        try {
+          const plan = await buildInvestorDispatchPlan(hotelIst.dateStr, cfg);
+          const unsentItems = (plan.items || []).filter(x => !x.alreadySent);
+          const upgradedCount = unsentItems.filter(x => x.upgradedFromKhali).length;
+          if (unsentItems.length > 0) {
+            const phones = String(cfg.reminder_phones || '919454470872')
+              .split(',')
+              .map(s => s.replace(/\D/g, ''))
+              .filter(s => s.length >= 10);
+            const gwPublic = (cfg.gateway_url && !cfg.gateway_url.includes('localhost') && !cfg.gateway_url.includes('onrender.com') ? cfg.gateway_url : 'https://wa.uniquehavenhomesstay.com').replace(/\/+$/, '');
+            const remText =
 `☀️ *TUHH 10:00 AM Morning Investor Check (${plan.dateLabel})*
 Kal raat (11 PM ke baad) ke late-night / pending *${unsentItems.length}* Investor updates${upgradedCount ? ` (*${upgradedCount}* Pehle Khali → Ab Booked)` : ''} share karne ke liye ready hain!
 *(11:00 AM se pehle same hotel date ${plan.dateLabel} active hai · Manual Preview Mode)*
 🔗 ${gwPublic}/preview`;
-          for (const ph of phones) {
-            try {
-              const sent = await sock.sendMessage(formatJid(ph), { text: remText });
-              recordAuditLog({
-                id: sent?.key?.id,
-                to: ph,
-                isGroup: false,
-                text: remText,
-                type: 'investor_reminder_10am',
-                guestName: 'Admin 10:00 AM Morning Investor Check',
-                status: 'sent',
-                gateway: 'Auto 10:00 AM Morning Scheduler (+91 9194109911)'
-              });
-            } catch (e) {}
+            for (const ph of phones) {
+              try {
+                const sent = await sock.sendMessage(formatJid(ph), { text: remText });
+                recordAuditLog({
+                  id: sent?.key?.id,
+                  to: ph,
+                  isGroup: false,
+                  text: remText,
+                  type: 'investor_reminder_10am',
+                  guestName: 'Admin 10:00 AM Morning Investor Check',
+                  status: 'sent',
+                  gateway: 'Auto 10:00 AM Morning Scheduler (+91 9194109911)'
+                });
+              } catch (e) {}
+            }
           }
+        } catch (e) {
+          console.warn('10 AM Investor catch-up check error:', e.message);
         }
-        ledger[hotelIst.dateStr].reminded10amInvestor = true;
-        saveDailyLedger(ledger);
-      } catch (e) {
-        console.warn('10 AM Investor catch-up check error:', e.message);
       }
     }
+  } finally {
+    _isRunningDailySchedulerTick = false;
   }
 }
 

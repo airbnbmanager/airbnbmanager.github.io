@@ -400,7 +400,7 @@
     const waMsg = encodeURIComponent(`Namaste Shahanshah ji! I am interested in booking ${prop.name} (${prop.type}) in ${prop.area}. Direct rate: ₹${prop.price.toLocaleString('en-IN')}/night. Please share availability.`);
     const waUrl = `https://wa.me/${ADMIN_WA}?text=${waMsg}`;
     return {
-      text: `Namaste ji! 🙏 **${prop.name}** (${prop.type}) ke baare mein complete details:\n\n` +
+      text: `Namaste ji! **${prop.name}** (${prop.type}) ke baare mein complete details:\n\n` +
             `💰 **Direct Rate:** **₹${prop.price.toLocaleString('en-IN')} / night** <small style="color:#8696a0">(Airbnb: ₹${prop.originalPrice.toLocaleString('en-IN')} — Save 15%)</small>\n` +
             `📍 **Location:** ${prop.area}\n` +
             `⭐ **Rating:** ${prop.rating}★ (${prop.reviews} verified reviews)\n\n` +
@@ -558,7 +558,7 @@
       const datesText = _leadData.dates ? ` (${_leadData.dates})` : '';
       const waMsg = encodeURIComponent(`Namaste Shahanshah ji! I'm ${guestName} (${phoneClean}). I want to book a stay${propText}${datesText} at Unique Haven Homes. Please share confirmation.`);
       return {
-        text: `✅ **Bahut shukriya ${guestName} ji!** 🙏\n\nHamaare host **Mr. Shahanshah (+91 94500 55554)** aapko WhatsApp number **${phoneClean}** par abhi live details aur confirmation voucher bhej rahe hain.\n\nAap chahein to turant WhatsApp par bhi connect kar sakte hain:`,
+        text: `✅ **Bahut shukriya ${guestName} ji!**\n\nHamaare host **Mr. Shahanshah (+91 94500 55554)** aapko WhatsApp number **${phoneClean}** par abhi live details aur confirmation voucher bhej rahe hain.\n\nAap chahein to turant WhatsApp par bhi connect kar sakte hain:`,
         actions: [{ label: '📲 Message Shahanshah on WhatsApp', url: `https://wa.me/${ADMIN_WA}?text=${waMsg}` }],
         quickReplies: ['Check-in time kya hai?', 'Advance policy?', 'Other options dikhao']
       };
@@ -568,7 +568,7 @@
     if (parsed.name) {
       _leadData.name = parsed.name;
       return {
-        text: `Namaste **${parsed.name} ji**! 🙏 Unique Haven Homes me aapka swaagat hai.\n\nAap aane ki **Dates** aur **Kitne Log** hain bata dijiye, ya property select karein:`,
+        text: `Namaste **${parsed.name} ji**! Unique Haven Homes me aapka swaagat hai.\n\nAap aane ki **Dates** aur **Kitne Log** hain bata dijiye, ya property select karein:`,
         quickReplies: ['Gomti Grand Villa ₹8k', 'Royal White House ₹12k', '3BHK Flat ₹4.5k', 'Advance policy']
       };
     }
@@ -1169,7 +1169,7 @@
       _leadData.name = raw;
       _step = 'ask_phone';
       return {
-        text: `Bahut achha ${_leadData.name} ji! 🙏\n\nBas aapka **10-digit WhatsApp Number** dijiye taaki hamaare manager aapko photos, live location pin aur booking voucher bhej sakein:`,
+        text: `Bahut achha ${_leadData.name} ji!\n\nBas aapka **10-digit WhatsApp Number** dijiye taaki hamaare manager aapko photos, live location pin aur booking voucher bhej sakein:`,
         quickReplies: ['Seedha WhatsApp karo', 'Gomti Grand Villa ₹8k', '3BHK Flat ₹4.5k']
       };
     }
@@ -1177,7 +1177,7 @@
     // 32. GREETINGS
     if (/^(hi|hello|hii|hey|helo|namaste|namaskar|pranam|good morning|good evening|kya haal)\b/i.test(msg) || raw.length < 3) {
       return {
-        text: `Namaste! 🙏 Welcome to **The Unique Haven Homes, Lucknow**.\n\n` +
+        text: `Namaste! Welcome to **The Unique Haven Homes, Lucknow**.\n\n` +
               `Aapki turant sahayata ke liye:\n` +
               `• 🏡 **Gomti Grand Villa (₹8,000)** & Royal White House (₹12,000)\n` +
               `• 🏢 **3BHK Luxury Flats (₹4,500/night)** in Gomti Nagar\n` +
@@ -2145,7 +2145,7 @@
     // Send greeting after short delay
     setTimeout(() => {
       addBotMessage({
-        text: 'Namaste! 🙏 Welcome to **The Unique Haven Homes**.\n\nLucknow mein luxury homestays, private pool villas, live availability ya **15% direct discount** ke liye batayein — kaise madad karein?',
+        text: 'Namaste! Welcome to **The Unique Haven Homes**.\n\nLucknow mein luxury homestays, private pool villas, live availability ya **15% direct discount** ke liye batayein — kaise madad karein?',
         quickReplies: [
           '💰 Rates & Pricing',
           '🏢 3BHK Luxury Flats',

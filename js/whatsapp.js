@@ -270,7 +270,7 @@ function tplConfirmation(d) {
   const lockStr = d.lockType ? ` (${String(d.lockType).includes('Lock') ? d.lockType : d.lockType + ' Lock'})` : '';
 
   return `🏨 *THE UNIQUE HAVEN HOMES*
-Namaste *${d.guestName}* ji 🙏
+Namaste *${d.guestName}* ji,
 Thank you for booking with us!
 
 🏠 *Property:* ${d.propertyName}
@@ -318,7 +318,7 @@ function tplBookingReceipt(d) {
 
   return `🏨 *THE UNIQUE HAVEN HOMES*
 *BOOKING CONFIRMATION & ADVANCE RECEIPT*
-Namaste *${d.guestName}* ji 🙏
+Namaste *${d.guestName}* ji,
 
 Thank you for choosing *The Unique Haven Homes*. Your direct reservation has been confirmed:
 
@@ -392,7 +392,7 @@ Hi *${d.guestName}*,
 As per Govt hotel regulations, kindly share photo of Govt ID (Aadhar / DL / Passport) for all staying guests here on WhatsApp.
 
 Takes just 1 minute & ensures quick contactless check-in.
-Thank you! 🙏`;
+Thank you!`;
 }
 
 // ═══ 5. CHECKOUT REMINDER ═══
@@ -409,7 +409,7 @@ ${d.caretakerBlock}
 📞 Mr. Firoz Khan: 8299600709
 
 Need an extension? Reply here to check availability.
-Thank you for staying with us! 🙏`;
+Thank you for staying with us!`;
 }
 
 // ═══ 6a. GOOGLE REVIEW REQUEST ═══
@@ -417,7 +417,7 @@ function tplGoogleReview(d) {
   const reviewLink = d.googleReview || d.companyReviewPortal || 'https://uniquehavenhomesstay.com/review.html';
   return `Hi *${d.guestName}*,
 
-Thank you for choosing *The Unique Haven Homes* for your stay at *${d.propertyName}*! 🙏
+Thank you for choosing *The Unique Haven Homes* for your stay at *${d.propertyName}*!
 
 We hope you had a pleasant, comfortable, and memorable experience with us.
 

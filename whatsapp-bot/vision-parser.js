@@ -15,7 +15,7 @@ async function parseImageWithGemini(base64Image, mimeType = 'image/jpeg', apiKey
     return {
       category: 'GENERAL',
       raw: 'No Gemini API Key configured in environment',
-      auto_reply_message: '🙏 Dhanyawad! Aapki photo receive ho gayi hai. Hamare property manager ise jaldi review kar lenge.'
+      auto_reply_message: 'Dhanyawad! Aapki photo receive ho gayi hai. Hamare property manager ise jaldi review kar lenge.'
     };
   }
 
@@ -103,7 +103,7 @@ Return ONLY raw JSON without markdown formatting or codeblocks:
 🏦 *UTR / Ref No:* ${utr}
 📊 *Status:* ${result.payment.status || 'Verified'}
 
-Dhanyawad ji! Aapka payment acknowledgment register ho gaya hai. Hamari reservation team dates lock karke booking confirmation receipt turant share kar rahi hai. 🙏`;
+Dhanyawad ji! Aapka payment acknowledgment register ho gaya hai. Hamari reservation team dates lock karke booking confirmation receipt turant share kar rahi hai.`;
       } else if (result.category === 'GOVT_ID' && result.govt_id?.name) {
         result.auto_reply_message =
 `🪪 *ID Verification Received!*
@@ -125,7 +125,7 @@ Aapka government ID proof safely record ho gaya hai. Digital check-in formalitie
   // Fallback response
   return {
     category: 'GENERAL',
-    auto_reply_message: '🙏 Dhanyawad ji! Aapka photo document receive ho gaya hai. Team ise turant check kar rahi hai.'
+    auto_reply_message: 'Dhanyawad ji! Aapka photo document receive ho gaya hai. Team ise turant check kar rahi hai.'
   };
 }
 

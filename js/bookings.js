@@ -10555,7 +10555,7 @@ window.openCustomPaymentQRModal = async function(prefill = {}) {
       `📷 *QR Code Link:*${NL}` +
       `${qrUrl}${NL}${NL}` +
       `Aap direct apne PhonePe / GPay / Paytm me mobile number \`${cleanDigits}\` ya UPI ID \`${payee.upiId}\` daal kar payment kar sakte hain, ya upar link se QR scan kar sakte hain.${NL}${NL}` +
-      `Payment ke baad screenshot yahan zaroor share kar dijiye. Dhanyawad! 🙏`;
+      `Payment ke baad screenshot yahan zaroor share kar dijiye. Dhanyawad!`;
 
     // Mobile Web Share with Branded Card Image
     if (navigator.canShare && navigator.userAgent.match(/Android|iPhone|iPad/i)) {

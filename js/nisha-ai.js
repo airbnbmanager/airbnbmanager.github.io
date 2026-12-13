@@ -218,7 +218,7 @@
           `🏠 *Interested Property:* ${propName}\n` +
           `📅 *Dates:* ${dates || 'Pending confirmation'}\n` +
           `👥 *Guests:* ${guests || 'Not specified'}\n\n` +
-          `Action: Kindly confirm availability & advance token ASAP! 🙏`
+          `Action: Kindly confirm availability & advance token ASAP!`
         );
         const waUrl = `https://wa.me/${HOST_SHAHANSHAH}?text=${adminMsg}`;
 
@@ -243,7 +243,7 @@
           phone: phone,
           notes: userText
         });
-        return `Dhanyawad ji! 🙏 Aapka number (${phone}) maine note kar liya hai. Hamare co-founder Mr. Shahanshah (+91 94500 55554) aapko 5 minute ke andar WhatsApp par best direct discount aur available flats ki photos bhej rahe hain!`;
+        return `Dhanyawad ji! Aapka number (${phone}) maine note kar liya hai. Hamare co-founder Mr. Shahanshah (+91 94500 55554) aapko 5 minute ke andar WhatsApp par best direct discount aur available flats ki photos bhej rahe hain!`;
       }
 
       // 0. SPECIFIC PROPERTY LOOKUP (Matches by exact/partial/phonetic property names)
@@ -405,7 +405,7 @@
 
       for (const p of propMatches) {
         if (p.keys.test(q)) {
-          return `Haanji bilkul! 🙏 **${p.name}** ke baare mein poori jankari:\n\n` +
+          return `Haanji bilkul! **${p.name}** ke baare mein poori jankari:\n\n` +
             `🏡 **Property:** ${p.name} (${p.bhk})\n` +
             `📍 **Location:** ${p.area}\n` +
             `💰 **Direct Rate:** **${p.price}** (Airbnb se 15% discount)\n\n` +
@@ -418,7 +418,7 @@
       if (/(kal|aaj|parso|tomorrow|today|कल|आज|परसों)/i.test(q) && /(available|khali|milega|mil jayega|chahiye|खाली|मिलेगा|चाहिए|उपलब्ध|booking|बुक)/i.test(q)) {
         const isKal = /(kal|tomorrow|कल)/i.test(q);
         const dayLabel = isKal ? 'Kal' : (/(parso|परसों)/i.test(q) ? 'Parso' : 'Aaj');
-        return `Haanji bilkul! 🙏 ${dayLabel} ke liye Gomti Nagar (Vikalp & Vishesh Khand) me hamare luxury fully furnished 3BHK flats available hain (jise aap 2BHK ya 3BHK dono requirements ke liye book kar sakte hain):\n\n` +
+        return `Haanji bilkul! ${dayLabel} ke liye Gomti Nagar (Vikalp & Vishesh Khand) me hamare luxury fully furnished 3BHK flats available hain (jise aap 2BHK ya 3BHK dono requirements ke liye book kar sakte hain):\n\n` +
           `1️⃣ **Black Beauty** (3BHK Luxury Flat, Gomti Nagar) — ₹3,499/night\n` +
           `   👉 https://uniquehavenhomesstay.com/black-beauty.html\n\n` +
           `2️⃣ **The Dark Blue** (3BHK Flat, Gomti Nagar) — ₹3,499/night\n` +
@@ -531,7 +531,7 @@
 
       // 10. Greetings
       if (/^(hi|hello|hey|namaste|pranam|good morning|good evening|kaise ho|नमस्ते|हेलो|हाय|प्रणाम|कैसी हो|सुप्रभात)/i.test(q)) {
-        return `Namaste ji! 🙏 Main Nisha hoon — The Unique Haven Homes Lucknow ki AI Concierge. Lucknow me best 3BHK flat ya luxury villa booking ke baare me aap mujhse kuch bhi pooch sakte hain! Aaj main aapki kya madad kar sakti hoon?`;
+        return `Namaste ji! Main Nisha hoon — The Unique Haven Homes Lucknow ki AI Concierge. Lucknow me best 3BHK flat ya luxury villa booking ke baare me aap mujhse kuch bhi pooch sakte hain! Aaj main aapki kya madad kar sakti hoon?`;
       }
 
       // Default warm fallback

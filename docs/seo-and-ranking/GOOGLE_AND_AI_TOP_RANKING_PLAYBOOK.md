@@ -84,7 +84,7 @@ Reviews are the single biggest ranking factor for the Google 3-Pack. We need at 
 At **11:30 AM** on the morning of check-out, the CRM / WhatsApp Bot sends this message:
 
 ```text
-Namaste [Guest Name] ji 🙏,
+Namaste [Guest Name] ji,
 
 Thank you for choosing The Unique Haven Homes for your stay in Lucknow! It was a pleasure hosting you at [Property Name].
 

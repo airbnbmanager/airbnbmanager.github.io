@@ -1322,7 +1322,7 @@ _The Unique Haven Homes_`;
 
       text =
         `🏨 *THE UNIQUE HAVEN HOMES*\n` +
-        `Namaste *${guest}* ji 🙏\n` +
+        `Namaste *${guest}* ji,\n` +
         `Thank you for booking with us!\n\n` +
         `🏠 *Property:* ${propName}\n` +
         `🚪 *Flat:* ${flatNo}${floorStr}\n` +

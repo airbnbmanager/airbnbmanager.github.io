@@ -203,11 +203,11 @@ Remember: Your goal is to make guests fall in love with Unique Haven Homes and g
       `🏠 *Interested in:* ${interested_property || 'General inquiry'}\n` +
       `🤖 *Source:* Voice AI Concierge\n` +
       `🕐 *Time:* ${new Date().toLocaleString('en-IN')}\n\n` +
-      `Please follow up ASAP! 🙏`
+      `Please follow up ASAP!`
     );
 
     const guestMsg = encodeURIComponent(
-      `Namaste ${name || ''}! 🙏\n\n` +
+      `Namaste ${name || ''}!\n\n` +
       `Thank you for your interest in *The Unique Haven Homes* Lucknow.\n\n` +
       `You enquired about: *${interested_property || 'our properties'}*\n\n` +
       `Our team will share more details and check availability for you shortly.\n\n` +

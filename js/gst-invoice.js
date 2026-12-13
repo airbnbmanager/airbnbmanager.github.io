@@ -598,7 +598,7 @@ window.GST_ENGINE = (function() {
       `*Status:* ✅ FULLY PAID%0A` +
       `──────────────────────────%0A` +
       (isGST ? `*GSTIN:* ${CO.gstin}%0A*SAC:* ${CO.sac}%0A` : '') +
-      `Thank you for choosing The Unique Haven Homes! 🙏`;
+      `Thank you for choosing The Unique Haven Homes!`;
 
     const url = cleanPhone
       ? `https://wa.me/${cleanPhone}?text=${text}`
@@ -1434,7 +1434,7 @@ Generated automatically via TUHH Management Portal.`;
 
       const shortMsg = `🧾 *THE UNIQUE HAVEN HOMES PVT. LTD.*
 ${isGST ? '*OFFICIAL GST TAX INVOICE*' : '*ACCOMMODATION INVOICE (WITHOUT GST)*'}
-Namaste *${state.guest_name || 'Guest'}* ji 🙏
+Namaste *${state.guest_name || 'Guest'}* ji,
 
 📄 *Invoice No:* ${state.invoice_no}
 📅 *Date:* ${state.invoice_date}

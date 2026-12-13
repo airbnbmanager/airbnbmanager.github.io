@@ -2476,7 +2476,7 @@ async function _originalQuickWhatsAppInvestor(investorId) {
     const NL = String.fromCharCode(10);
     const message = 
       '🏨 *THE UNIQUE HAVEN HOMES PRIVATE LIMITED*' + NL + NL +
-      'Namaste ' + inv.name + ' ji 🙏' + NL + NL +
+      'Namaste ' + inv.name + ' ji,' + NL + NL +
       'Umeed hai aap kushal honge.' + NL + NL +
       '📅 *' + monthName + '* ki monthly report attached hai (PDF).' + NL + NL +
       '🏠 *Property:* ' + propNames + NL +

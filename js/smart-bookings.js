@@ -4743,7 +4743,7 @@ window.openGuestPassModal = function(bookingId, phone, guestName) {
   const origin = window.location.origin;
   const passUrl = `${origin}/guest.html?id=${encodeURIComponent(bookingId)}`;
   const cleanPhone = String(phone || '').replace(/[^0-9]/g, '').slice(-10);
-  const waMsg = encodeURIComponent(`Namaste ${guestName || 'Guest'}! 🙏\n\nHere is your Digital Stay Pass for Unique Haven Homes:\n👉 ${passUrl}\n\n• High-Speed WiFi credentials\n• Live Google Maps navigation\n• 1-Tap Housekeeping concierge\n• Digital Aadhaar / ID check-in\n\nLooking forward to hosting you!`);
+  const waMsg = encodeURIComponent(`Namaste ${guestName || 'Guest'}!\n\nHere is your Digital Stay Pass for Unique Haven Homes:\n👉 ${passUrl}\n\n• High-Speed WiFi credentials\n• Live Google Maps navigation\n• 1-Tap Housekeeping concierge\n• Digital Aadhaar / ID check-in\n\nLooking forward to hosting you!`);
   const waLink = cleanPhone ? `https://wa.me/91${cleanPhone}?text=${waMsg}` : '';
 
   let overlay = document.getElementById('guestPassModalOverlay');
