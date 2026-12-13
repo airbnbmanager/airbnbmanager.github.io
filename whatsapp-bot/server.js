@@ -580,6 +580,35 @@ async function startWhatsApp() {
       }
     });
 
+    // ─── Night Missed Call Listener (11:00 PM – 10:00 AM IST -> 2-Min Grace -> Caretaker / Firoz / Shahanshah) ───
+    sock.ev.on('call', async (calls) => {
+      if (!Array.isArray(calls)) return;
+      for (const call of calls) {
+        if (!call || call.isGroup) continue;
+        const callJid = call.chatId || call.from;
+        if (!callJid || callJid.endsWith('@g.us') || callJid === 'status@broadcast') continue;
+
+        let callerPhone = String(callJid).replace(/[^0-9]/g, '');
+        if (callJid.endsWith('@lid')) {
+          try {
+            const pn = await sock?.signalRepository?.lidMapping?.getPNForLID?.(callJid);
+            if (pn) callerPhone = String(pn).replace(/[^0-9]/g, '');
+          } catch {}
+        }
+
+        if (call.status === 'accept') {
+          markOwnerReplied(callerPhone);
+          continue;
+        }
+        if (call.status !== 'timeout') continue;
+
+        const callTs = call.date ? Math.floor(new Date(call.date).getTime() / 1000) : Math.floor(Date.now() / 1000);
+        if (botBootTimestamp && callTs < (botBootTimestamp - 10)) continue;
+
+        handleNightMissedCall(callJid, callerPhone, call.id, call.isVideo === true);
+      }
+    });
+
   } catch (err) {
     console.error('❌ startWhatsApp error:', err);
     setTimeout(() => startWhatsApp(), 5000);
@@ -1943,6 +1972,86 @@ function scheduleNightSleepFallback(fromJid, phone, name, text, channel = 'baile
 
   pendingNightTimers.set(key, { timer, triggeredAt, targetStage });
   console.log(`🌙 [Night Sleep Window] Scheduled 3-min fallback (${targetStage}) for ${phone} if Praveen does not reply.`);
+  return true;
+}
+
+const handledNightCallIds = new Set();
+const nightCallCooldown = new Map();
+const NIGHT_CALL_GRACE_MS = 2 * 60 * 1000; // Wait 2 mins in case Praveen wakes up and calls/messages back
+const NIGHT_CALL_COOLDOWN_MS = 15 * 60 * 1000; // Do not spam if guest rings multiple times in 15 mins
+
+function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
+  if (!isNightSleepWindowIST()) return false;
+  if (callId) {
+    if (handledNightCallIds.has(callId)) return false;
+    handledNightCallIds.add(callId);
+    if (handledNightCallIds.size > 300) {
+      const first = handledNightCallIds.values().next().value;
+      if (first) handledNightCallIds.delete(first);
+    }
+  }
+
+  const key = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
+  const now = Date.now();
+  const prevAt = nightCallCooldown.get(key) || 0;
+  if (now - prevAt < NIGHT_CALL_COOLDOWN_MS) return false;
+  nightCallCooldown.set(key, now);
+
+  const triggeredAt = now;
+  const callKind = isVideo ? 'video call' : 'call';
+  console.log(`📞 [Night Missed Call] Detected missed ${callKind} from ${phone} — waiting 2 mins for Praveen reply...`);
+
+  const existing = pendingNightTimers.get(key);
+  if (existing) clearTimeout(existing.timer);
+
+  const timer = setTimeout(async () => {
+    pendingNightTimers.delete(key);
+    const manualTs = lastOwnerReplyAt.get(key) || 0;
+    if (manualTs >= triggeredAt) return;
+
+    let crmCtx = null;
+    try { crmCtx = await fetchGuestCrmContext(phone); } catch {}
+    const booking = crmCtx?.primaryBooking || null;
+    const guestFirst = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : '';
+    const jiOpen = guestFirst ? `${guestFirst} ji` : 'ji';
+
+    let msgText;
+    if (booking) {
+      const pName = booking.property?.name || booking.room_id || 'TUHH Stay';
+      const ct = booking.property?.caretaker || {};
+      const ctLine = ct.phone
+        ? `• 🛡️ *Caretaker (${ct.name || 'Property Staff'}):* ${fmtCaretakerPhone(ct.phone)}\n`
+        : '';
+      msgText = `Namaste ${jiOpen}! Praveen ji abhi late night hone ke kaaran aapki WhatsApp ${callKind} pick nahi kar paye.\n\nAapki *${pName}* stay se judi turant help ke liye inpar call kar sakte hain:\n${ctLine}• 📞 *Mr. Firoz Khan (Night Support):* +91 82996 00709\n\nAgar wahan bhi issue solve na ho toh yahin likh dein, main *Mr. Shahanshah ji* ka number share kar dunga.`;
+    } else {
+      const prevEsc = nightEscalationState.get(key);
+      if (prevEsc && prevEsc.stage === 'firoz') {
+        msgText = `Maaf kijiye ji! Agar Mr. Firoz ji se connect nahi ho paya toh please seedhe **Mr. Shahanshah (Owner)** se call ya WhatsApp par baat kar lein:\n\n📞 *Mr. Shahanshah:* +91 94500 55554`;
+        nightEscalationState.set(key, { stage: 'shahanshah', lastSentAt: Date.now() });
+      } else {
+        msgText = `Namaste ji! Praveen ji abhi late night (11 PM – 10 AM) hone ke kaaran aapki WhatsApp ${callKind} attend nahi kar paye. Urgent help ke liye please **Mr. Firoz Khan** (+91 82996 00709) se baat kar lein — aur agar wahan bhi solve na ho toh yahan bata dein, main **Mr. Shahanshah ji** (+91 94500 55554) se connect kara dunga.`;
+        nightEscalationState.set(key, { stage: 'firoz', lastSentAt: Date.now() });
+      }
+    }
+
+    try {
+      if (sock) {
+        const sent = await sock.sendMessage(fromJid, { text: msgText });
+        recordBotSentId(sent?.key?.id);
+      }
+      const chat = chatsStore.get(phone);
+      if (chat) {
+        chat.history.push({ id: 'nightcall_' + Date.now(), fromMe: true, text: msgText, time: new Date().toISOString() });
+        if (chat.history.length > 50) chat.history.shift();
+        saveChatsStore();
+      }
+      console.log(`📞🌙 [Night Missed Call Auto-Reply Sent] to ${phone}`);
+    } catch (err) {
+      console.warn(`⚠️ Failed to send Night Missed Call reply to ${phone}:`, err.message);
+    }
+  }, NIGHT_CALL_GRACE_MS);
+
+  pendingNightTimers.set(key, { timer, triggeredAt, targetStage: 'missed_call' });
   return true;
 }
 
