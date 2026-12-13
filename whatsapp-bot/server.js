@@ -800,7 +800,7 @@ function buildCrmContextPrompt(crmCtx, chat = {}) {
 function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   if (!decision || typeof decision !== 'object') return decision;
   const replyLower = String(decision.reply || '').toLowerCase();
-  const userLower = String(userText || '').toLowerCase();
+  const userLower = String(userText || '').toLowerCase().trim();
   const bookingRoomId = crmCtx?.primaryBooking?.room_id || null;
 
   // Never override explicit ask_* clarification or human_handover
@@ -808,25 +808,35 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
     return decision;
   }
 
+  // Never auto-send PDF/location on simple acknowledgements ("ji", "ok", "haan") unless user explicitly asked for it
+  const isBareAck = /^(ji|haan|han|ok|okay|hmm|hm|hello|hi|hey|namaste|thk|theek)\.?$/i.test(userLower);
+  if (isBareAck && decision.action === 'none') {
+    return decision;
+  }
+
+  const replyIsMenuQuestion = /\?/.test(decision.reply || '') && /(inme se|kis\b|kaun|jaise|or\b|ya\b)/i.test(replyLower);
+
   const resolveSingleRoomId = () => {
     if (decision.roomId && STATIC_PROPERTIES.some(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase())) {
       return STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase()).roomId;
     }
     const fromUser = findPropertyMatch(userText);
     if (fromUser) return fromUser.roomId;
-    const fromReply = findPropertyMatch(decision.reply || '');
-    if (fromReply) return fromReply.roomId;
-    if (chat?.lastPropertyId) return chat.lastPropertyId;
+    if (!replyIsMenuQuestion) {
+      const fromReply = findPropertyMatch(decision.reply || '');
+      if (fromReply) return fromReply.roomId;
+    }
+    if (chat?.lastPropertyId && !replyIsMenuQuestion) return chat.lastPropertyId;
     if (bookingRoomId) return bookingRoomId;
     return null;
   };
 
   const clusterQuery = !findPropertyMatch(userText) && Boolean(detectLocationPreference(userText));
 
-  const replyPromisesPdf = /\b(pdf|brochure)\b/.test(replyLower) && /(bhej raha|bhej deta|aa raha|check kij|neeche|send kar)/.test(replyLower);
+  const replyPromisesPdf = !replyIsMenuQuestion && /\b(pdf|brochure)\b/.test(replyLower) && /(bhej raha|bhej deta|aa raha|check kij|neeche|send kar)/.test(replyLower);
   const userAskedPdf = /\b(pdf|photo|photos|pic|pics|aaya nahi|nahi aaya|dobara bhej)\b/.test(userLower) && !clusterQuery;
 
-  const replyPromisesLocation = /maps\.app\.goo\.gl|google\.com\/maps/.test(replyLower) || (/\b(location|map|pin)\b/.test(replyLower) && /(ye rahi|bhej raha|bhej deta|pin neeche)/.test(replyLower));
+  const replyPromisesLocation = /maps\.app\.goo\.gl|google\.com\/maps/.test(replyLower) || (!replyIsMenuQuestion && /\b(location|map|pin)\b/.test(replyLower) && /(ye rahi|bhej raha|bhej deta|pin neeche)/.test(replyLower));
   const userAskedLocation = /\b(location|map|maps|pin|direction|rasta)\b/.test(userLower) && !clusterQuery;
 
   if (decision.action === 'send_pdf' || (decision.action === 'none' && (replyPromisesPdf || userAskedPdf))) {
@@ -848,6 +858,37 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   }
 
   return decision;
+}
+
+function extractReplyTextSafely(rawText) {
+  const s = String(rawText || '').trim();
+  if (!s) return null;
+  if (!s.startsWith('{') && !/"reply"\s*:/.test(s)) return s;
+  try {
+    const parsed = JSON.parse(s);
+    if (parsed && typeof parsed.reply === 'string' && parsed.reply.trim()) {
+      return { reply: parsed.reply.trim(), action: parsed.action || 'none', roomId: parsed.roomId || null };
+    }
+  } catch {
+    const m = s.match(/"reply"\s*:\s*"((?:\\.|[^"\\])*)"?/);
+    if (m && m[1]) {
+      const recovered = m[1]
+        .replace(/\\n/g, '\n')
+        .replace(/\\"/g, '"')
+        .replace(/\\\\/g, '\\')
+        .trim();
+      const actM = s.match(/"action"\s*:\s*"([^"]*)"/);
+      const ridM = s.match(/"roomId"\s*:\s*"([^"]*)"/);
+      if (recovered && !recovered.startsWith('{')) {
+        return {
+          reply: recovered,
+          action: (actM && actM[1] && ['none', 'send_pdf', 'send_location', 'ask_pdf_property', 'ask_location_property', 'ask_caretaker_property', 'ask_wifi_property', 'human_handover'].includes(actM[1])) ? actM[1] : 'none',
+          roomId: (ridM && ridM[1]) ? ridM[1] : null
+        };
+      }
+    }
+  }
+  return null;
 }
 
 // ─── DETERMINISTIC VERIFIED CARETAKER DESK & ANTI-HALLUCINATION GUARD ───
@@ -953,6 +994,38 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
 
 // ─── 🧠 THE UNIQUE HAVEN HOMES HUMAN-STYLE CONCIERGE (GEMINI + SMART FALLBACK) ───
 async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx = null, chat = {}) {
+  const lowerTrim = String(userText || '').toLowerCase().trim();
+  const booking = crmCtx?.primaryBooking || null;
+
+  // Guard 0: Bare greeting / acknowledgement ("ji", "ok", "haan") never triggers random PDF/property lookup
+  if (/^(ji|haan|han|ok|okay|hmm|hm|hi|hello|hey|namaste)\.?$/i.test(lowerTrim) && !['ask_pdf_property', 'ask_location_property', 'ask_caretaker_property', 'ask_wifi_property'].includes(chat?.pendingIntent || '')) {
+    const first = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : '';
+    const greetName = first ? `${first} ji` : 'ji';
+    if (booking) {
+      const pName = booking.property?.name || booking.room_id;
+      return {
+        reply: `Ji ${greetName}! Aapki *${pName}* ki booking (${booking.check_in} se ${booking.check_out}) confirmed hai. Batayein location, Wi-Fi, caretaker number ya kisi aur cheez me madad chahiye?`,
+        action: 'none',
+        roomId: booking.room_id
+      };
+    }
+    return {
+      reply: `Ji namaste! The Unique Haven Homes, Lucknow me aapka swagat hai. Batayein aapko kis area (Gomti Nagar / Lulu Mall) ya kis property ki details, photos ya rate chahiye?`,
+      action: 'none',
+      roomId: null
+    };
+  }
+
+  // Guard 1: Standalone "2 BHK / 2BHK" query -> deterministically confirm Whitehouse 2 BHK (VIL-103 3rd Floor in Vishesh Khand 3)
+  if (/\b(2\s*bhk|2bhk|two\s*bhk)\b/i.test(lowerTrim) && !/\b(3\s*bhk|4\s*bhk|1\s*bhk)\b/i.test(lowerTrim)) {
+    return {
+      reply: `Haan bilkul ji! Hamare paas *Vishesh Khand 3, Gomti Nagar* mein *The Pink House (VIL-103)* ka 3rd Floor part *Whitehouse 2 BHK* ke roop mein 2BHK luxury unit available hai (direct/offline booking par).\n\nIske alawa *Pink 3 BHK* (2nd Floor) aur Gomti Nagar / Lulu Mall side spacious 3BHK Flats (₹5,200/night se) bhi hain. Batayein main iska photos/PDF bhejoon ya apni **check-in date** batayein?`,
+      action: 'none',
+      roomId: 'VIL-103',
+      funnelMeta: { pendingIntent: 'reel_choose_property', preferredCategory: '2bhk', preferredLocation: 'vishesh', leadStage: 'browsing' }
+    };
+  }
+
   const verifiedCaretaker = resolveVerifiedCaretakerReply(userText, crmCtx, chat);
   if (verifiedCaretaker) {
     return verifiedCaretaker;
@@ -1031,7 +1104,7 @@ ${ragContext}`;
         contents,
         generationConfig: {
           temperature: 0.35,
-          maxOutputTokens: 1024,
+          maxOutputTokens: 2048,
           responseMimeType: 'application/json'
         }
       });
@@ -1048,28 +1121,26 @@ ${ragContext}`;
           const parts = data.candidates?.[0]?.content?.parts || [];
           const raw = parts.filter(p => !p.thought).map(p => p.text || '').join('').trim();
           const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
-          try {
-            const parsed = JSON.parse(cleaned);
-            if (parsed && typeof parsed.reply === 'string' && parsed.reply.trim()) {
-              if (!assertVerifiedPhonesInReply(parsed.reply, crmCtx)) {
-                return buildSmartHumanFallback(userText, crmCtx, chat);
-              }
-              return enforceRichMediaDecision({
-                reply: parsed.reply.trim(),
-                action: parsed.action || 'none',
-                roomId: parsed.roomId || null,
-                engine: model
-              }, userText, crmCtx, chat);
+          const extracted = extractReplyTextSafely(cleaned);
+          if (extracted && typeof extracted === 'object' && extracted.reply) {
+            if (!assertVerifiedPhonesInReply(extracted.reply, crmCtx)) {
+              return buildSmartHumanFallback(userText, crmCtx, chat);
             }
-          } catch {
-            if (cleaned) {
-              if (!assertVerifiedPhonesInReply(cleaned, crmCtx)) {
-                return buildSmartHumanFallback(userText, crmCtx, chat);
-              }
-              return enforceRichMediaDecision({ reply: cleaned, action: 'none', roomId: null, engine: model }, userText, crmCtx, chat);
-            }
+            return enforceRichMediaDecision({
+              reply: extracted.reply,
+              action: extracted.action || 'none',
+              roomId: extracted.roomId || null,
+              engine: model
+            }, userText, crmCtx, chat);
           }
-          break;
+          if (typeof extracted === 'string' && extracted && !extracted.startsWith('{') && !/"action"\s*:/.test(extracted)) {
+            if (!assertVerifiedPhonesInReply(extracted, crmCtx)) {
+              return buildSmartHumanFallback(userText, crmCtx, chat);
+            }
+            return enforceRichMediaDecision({ reply: extracted, action: 'none', roomId: null, engine: model }, userText, crmCtx, chat);
+          }
+          console.warn(`⚠️ Rejected malformed/truncated Gemini JSON output from ${model}`);
+          return buildSmartHumanFallback(userText, crmCtx, chat);
         } else {
           console.warn(`⚠️ Gemini ${model} HTTP ${resp.status}`);
         }
