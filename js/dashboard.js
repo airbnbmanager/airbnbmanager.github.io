@@ -1736,6 +1736,10 @@ async function renderDashboard() {
 
         <!-- 4-Tile Quick Service Actions -->
         <div class="ac-quick-grid">
+          <button type="button" class="ac-quick-tile" onclick="window.openOHSMQuotationModal ? window.openOHSMQuotationModal() : navigate('bookings')">
+            <span class="ac-quick-icon" style="background:#FDF2F6;color:#5E1138;"><i class="ti ti-file-text"></i></span>
+            <span class="ac-quick-label">Rate Quote PDF</span>
+          </button>
           <button type="button" class="ac-quick-tile" onclick="navigate('bookings')">
             <span class="ac-quick-icon" style="background:#EFF6FF;color:#0284C7;"><i class="ti ti-calendar-check"></i></span>
             <span class="ac-quick-label">Bookings</span>
@@ -1744,13 +1748,9 @@ async function renderDashboard() {
             <span class="ac-quick-icon" style="background:#FFF1F2;color:#E13C2D;"><i class="ti ti-receipt-2"></i></span>
             <span class="ac-quick-label">Expenses</span>
           </button>
-          <button type="button" class="ac-quick-tile" onclick="navigate('whatsapp-hub')">
-            <span class="ac-quick-icon" style="background:#ECFDF5;color:#059669;"><i class="ti ti-brand-whatsapp"></i></span>
-            <span class="ac-quick-label">WA Hub</span>
-          </button>
           <button type="button" class="ac-quick-tile" onclick="navigate('analytics')">
             <span class="ac-quick-icon" style="background:#F3F4F6;color:#18202B;"><i class="ti ti-wallet"></i></span>
-            <span class="ac-quick-label">Finances</span>
+            <span class="ac-quick-label">Finances &amp; GST</span>
           </button>
         </div>
 

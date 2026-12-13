@@ -57,6 +57,7 @@
 <link href="css/property-luxe.css?v=210" rel="stylesheet"/>
 <link href="css/mobile-fixes.css?v=210" rel="stylesheet"/>
 <link href="css/vesper-hero.css?v=30" rel="stylesheet"/>
+<link href="css/ohsm-website.css?v=603" rel="stylesheet"/>
 
 <!-- Supabase Client & Config (Deferred to prevent render blocking) -->
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -277,14 +278,12 @@
     </a>
     <nav class="vesper-nav-links">
       <a class="vesper-nav-link" href="#collection">The Collection</a>
-      <a class="vesper-nav-link" href="#spaces">Suites &amp; Spaces</a>
+      <a class="vesper-nav-link" href="#ohsm-direct-flow">Direct Benefits</a>
       <a class="vesper-nav-link" href="properties.html#map">Locations</a>
       <a class="vesper-nav-link" href="#reviews">Guest Reviews</a>
       <a class="vesper-nav-link" href="#hosts">Leadership</a>
-      <a class="vesper-nav-link" href="#contact">Contact Us</a>
-      <a class="vesper-nav-link" href="https://wa.me/c/919194109911" target="_blank" rel="noopener" style="color:#22C55E;font-weight:700;" title="Browse our Live WhatsApp Business Catalog">🛍️ WhatsApp Catalog</a>
-      <a class="vesper-nav-link" href="https://drive.google.com/drive/folders/1DxckJITuNECeSN-SRSj4auwMsL_FOF_K?usp=sharing" target="_blank" rel="noopener" style="color:#D4AF37;font-weight:700;" title="Download all high-res property PDFs from Google Drive">📑 Property PDFs</a>
-      <a class="vesper-nav-link" href="guest.html" title="Check your booking status, voucher &amp; WiFi pass" style="color:#38BDF8;font-weight:700;">🔍 My Stay Pass</a>
+      <a class="vesper-nav-link" href="#contact">Contact</a>
+      <a class="vesper-nav-link" href="guest.html" title="Check your booking status, voucher &amp; WiFi pass" style="color:#86EFAC;font-weight:700;">🔍 My Stay Pass</a>
       <a class="vesper-btn-book" href="book.html">Reserve Direct (-15%)</a>
     </nav>
   </header>
@@ -368,6 +367,142 @@
     <span class="vesper-scroll-arrow">↓</span>
   </a>
 </section>
+
+<!-- ─── OHSM-INSPIRED DIRECT STAY FLOW & 1-MINUTE RATE QUOTATION ─── -->
+<section class="ohsm-flow-section" id="ohsm-direct-flow">
+  <div class="ohsm-flow-container">
+    <div>
+      <span class="ohsm-eyebrow">⚡ OHSM-GRADE DIRECT HOSPITALITY EXPERIENCE</span>
+      <h2 class="ohsm-heading">Booking se GST Invoice tak, <span>ek seamless flow.</span></h2>
+      <p class="ohsm-subcopy">
+        Skip OTA commissions. Receive a custom Rate Quotation PDF on WhatsApp within 1 minute, unlock Digital Stay Pass &amp; WiFi check-in, and download official MCA-verified GST Tax Invoices automatically.
+      </p>
+
+      <div class="ohsm-steps-grid" id="ohsmStepsGrid">
+        <button type="button" class="ohsm-step-pill active" onclick="window.ohsmSelectFlowStep(0, this)">
+          <span class="ohsm-step-num">Step 01</span>
+          <span class="ohsm-step-title">1-Min Rate Quote PDF</span>
+          <span class="ohsm-step-desc">Pick stay &amp; dates &mdash; instant direct price with 15% OTA fee saved.</span>
+        </button>
+        <button type="button" class="ohsm-step-pill" onclick="window.ohsmSelectFlowStep(1, this)">
+          <span class="ohsm-step-num">Step 02</span>
+          <span class="ohsm-step-title">Fast Check-in &amp; Stay Pass</span>
+          <span class="ohsm-step-desc">Digital voucher, Google Maps pin, caretaker contact &amp; WiFi in 1 tap.</span>
+        </button>
+        <button type="button" class="ohsm-step-pill" onclick="window.ohsmSelectFlowStep(2, this)">
+          <span class="ohsm-step-num">Step 03</span>
+          <span class="ohsm-step-title">Official GST Tax Invoice</span>
+          <span class="ohsm-step-desc">B2B &amp; Corporate Input Tax Credit ready (GSTIN: 09AAMCT8448C1ZX).</span>
+        </button>
+        <button type="button" class="ohsm-step-pill" onclick="window.ohsmSelectFlowStep(3, this)">
+          <span class="ohsm-step-num">Step 04</span>
+          <span class="ohsm-step-title">24/7 Caretaker &amp; Concierge</span>
+          <span class="ohsm-step-desc">On-ground villa team, bonfire, extra bedding &amp; direct owner helpline.</span>
+        </button>
+      </div>
+
+      <div class="ohsm-trust-row">
+        <a href="https://drive.google.com/drive/folders/1DxckJITuNECeSN-SRSj4auwMsL_FOF_K?usp=sharing" target="_blank" rel="noopener" class="ohsm-trust-badge" style="text-decoration:none;">📑 Download All Property PDFs</a>
+        <a href="https://wa.me/c/919194109911" target="_blank" rel="noopener" class="ohsm-trust-badge" style="text-decoration:none;">🛍️ Live WhatsApp Catalog</a>
+        <a href="guest.html" class="ohsm-trust-badge" style="text-decoration:none;border-color:rgba(22,163,74,0.3);color:#15803D;">🔍 Open My Stay Pass</a>
+      </div>
+    </div>
+
+    <div class="ohsm-quote-card">
+      <div class="ohsm-quote-card-head">
+        <small id="ohsmQuoteCardBadge">INSTANT WHATSAPP QUOTATION &middot; 0% COMMISSION</small>
+        <h3 id="ohsmQuoteCardHeading">Request Your Best Direct Rate</h3>
+      </div>
+      <form class="ohsm-quote-form" onsubmit="return window.ohsmSendPublicQuote(event)">
+        <div>
+          <label class="ohsm-label" for="pubQtProp">Choose Property / Category</label>
+          <select id="pubQtProp" class="ohsm-input">
+            <option value="Any Best Matching Property">✨ Recommend Best Stay for My Group</option>
+            <option value="Royal White House (4BHK Villa)">🏰 Royal White House &mdash; 4BHK Villa</option>
+            <option value="Gomti Grand Villa (4BHK Estate)">🏡 Gomti Grand Villa &mdash; 4BHK Estate</option>
+            <option value="Starlight Blue Penthouse (4BHK)">🌌 Starlight Blue Penthouse &mdash; 4BHK</option>
+            <option value="Celebrity Garden (5BR Farmhouse)">🌿 Celebrity Garden &mdash; Farmhouse &amp; Lawn</option>
+            <option value="Black Beauty / Velvet / Yellow House (3BHK)">🏢 Gomti Nagar 3BHK Luxury Flats</option>
+            <option value="The Luxe Haven (1BHK Studio near Lulu Mall)">🛋️ Near Lulu Mall &amp; Medanta 1BHK/3BHK</option>
+          </select>
+        </div>
+        <div class="ohsm-field-grid">
+          <div>
+            <label class="ohsm-label" for="pubQtCheckin">Check-in Date</label>
+            <input type="date" id="pubQtCheckin" class="ohsm-input" required/>
+          </div>
+          <div>
+            <label class="ohsm-label" for="pubQtGuests">Guests / Type</label>
+            <select id="pubQtGuests" class="ohsm-input">
+              <option value="2-4 Guests (Family / Corporate)">2&ndash;4 Guests</option>
+              <option value="5-8 Guests (Family Group)">5&ndash;8 Guests</option>
+              <option value="9-15+ Guests (Villa Event / Family)">9&ndash;15+ Guests</option>
+            </select>
+          </div>
+        </div>
+        <div class="ohsm-field-grid">
+          <div>
+            <label class="ohsm-label" for="pubQtName">Your Name</label>
+            <input type="text" id="pubQtName" class="ohsm-input" placeholder="e.g. Ankit Sharma" required/>
+          </div>
+          <div>
+            <label class="ohsm-label" for="pubQtGst">Billing Type</label>
+            <select id="pubQtGst" class="ohsm-input">
+              <option value="Direct Stay Quote (Best Net Rate)">Direct Best Rate</option>
+              <option value="Official Corporate GST Tax Invoice Required">Need Corporate GST Invoice</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="ohsm-quote-submit">
+          <span>💬 Get Instant Quote on WhatsApp</span>
+          <span>&rarr;</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  const ciInp = document.getElementById('pubQtCheckin');
+  if (ciInp && !ciInp.value) {
+    ciInp.value = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  }
+  const stepCopy = [
+    { badge: 'STEP 01 · RATE QUOTATION PDF', title: 'Request Your Best Direct Rate' },
+    { badge: 'STEP 02 · DIGITAL CHECK-IN PASS', title: 'Lock Dates & Unlock Stay Pass' },
+    { badge: 'STEP 03 · GSTIN 09AAMCT8448C1ZX READY', title: 'Request Corporate GST Stay Quote' },
+    { badge: 'STEP 04 · 24/7 CONCIERGE DESK', title: 'Connect Directly With Hosts' }
+  ];
+  window.ohsmSelectFlowStep = function(idx, btn) {
+    document.querySelectorAll('#ohsmStepsGrid .ohsm-step-pill').forEach(el => el.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const c = stepCopy[idx] || stepCopy[0];
+    const bEl = document.getElementById('ohsmQuoteCardBadge');
+    const hEl = document.getElementById('ohsmQuoteCardHeading');
+    if (bEl) bEl.textContent = c.badge;
+    if (hEl) hEl.textContent = c.title;
+  };
+  window.ohsmSendPublicQuote = function(e) {
+    e.preventDefault();
+    const prop = document.getElementById('pubQtProp')?.value || '';
+    const ci = document.getElementById('pubQtCheckin')?.value || '';
+    const guests = document.getElementById('pubQtGuests')?.value || '';
+    const name = document.getElementById('pubQtName')?.value || '';
+    const gst = document.getElementById('pubQtGst')?.value || '';
+    const msg = [
+      'Namaste! Please share a Rate Quotation PDF for Direct Booking:',
+      '• Guest Name: ' + name,
+      '• Stay: ' + prop,
+      '• Check-in Date: ' + ci,
+      '• Group Size: ' + guests,
+      '• Billing: ' + gst
+    ].join('\n');
+    window.open('https://wa.me/919450055554?text=' + encodeURIComponent(msg), '_blank');
+    return false;
+  };
+})();
+</script>
 
 <!-- ─── THE 20 STAYS PORTFOLIO: HIGH-CONVERSION 2-MINUTE BOOKING SHOWCASE ─── -->
 <section class="vesper-collection-section" id="collection">
@@ -1461,59 +1596,57 @@
     </div>
 
     <!-- Official Registered Head Office & Gate Board Spotlight (Contact Section) -->
-    <div id="contact" style="scroll-margin-top:90px; margin-top:36px; background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%) !important; border:2px solid #EAB308 !important; border-radius:18px; padding:28px 24px; color:#FFFFFF !important; box-shadow:0 12px 36px rgba(0,0,0,0.35);">
+    <div id="contact" class="ohsm-contact-card">
       <div style="display:flex; flex-wrap:wrap; gap:24px; align-items:center;">
-        <div style="flex:1 1 300px; max-width:460px; border-radius:12px; overflow:hidden; border:2px solid #334155; box-shadow:0 6px 20px rgba(0,0,0,0.4);">
+        <div style="flex:1 1 300px; max-width:460px; border-radius:14px; overflow:hidden; border:1px solid rgba(255,255,255,0.16); box-shadow:0 10px 28px rgba(0,0,0,0.35);">
           <img src="assets/tuhh-office-board-contact.jpg" alt="The Unique Haven Homes Gate Signboard - Contact Owner Shahanshah 9450055554" style="width:100%; height:auto; display:block; object-fit:cover;" loading="lazy" />
         </div>
         <div style="flex:1 1 320px;">
-          <div style="display:inline-block; background:rgba(234,179,8,0.2) !important; border:1px solid #EAB308 !important; color:#FDE047 !important; padding:4px 12px; border-radius:20px; font-size:11px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; margin-bottom:10px;">
-            ✓ Official 24/7 Guest Relations &amp; Direct Concierge
+          <div style="display:inline-block; background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); color:#FDE68A; padding:5px 12px; border-radius:999px; font-size:11px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; margin-bottom:10px;">
+            ✓ Official 24/7 Direct Hospitality Desk
           </div>
-          <h3 style="font-size:22px !important; color:#FFFFFF !important; font-weight:900 !important; margin:0 0 8px 0 !important; letter-spacing:0.4px;">
+          <h3 style="font-size:22px; color:#FFFFFF; font-weight:800; margin:0 0 8px 0; letter-spacing:-0.01em;">
             CONTACT &bull; THE UNIQUE HAVEN HOMES
           </h3>
-          <div style="font-size:12.5px; color:#E2E8F0 !important; line-height:1.6; margin-bottom:16px;">
-            <strong style="color:#FDE047 !important;">GSTIN:</strong> <span style="color:#FDE047 !important; font-weight:700;">09AAMCT8448C1ZX</span> &bull; <strong style="color:#FFFFFF !important;">CIN:</strong> <span style="color:#FFFFFF !important;">U55101UP2026PTC244637</span><br/>
-            <strong style="color:#FFFFFF !important;">Corporate Head Office:</strong> <span style="color:#E2E8F0 !important;">Plot No.: 39 &amp; 40, Radhikapuri Colony, Takrohi, Indira Nagar, Lucknow - 226016</span><br/>
-            <strong style="color:#FFFFFF !important;">Managed Stays:</strong> <span style="color:#E2E8F0 !important;">Blossom Skyline, Royal White House, Celebrity Garden, Starlight Blue &amp; 20 Luxury Stays.</span>
+          <div style="font-size:13px; color:rgba(255,255,255,0.86); line-height:1.65; margin-bottom:16px;">
+            <strong>GSTIN:</strong> <span style="color:#86EFAC; font-weight:800;">09AAMCT8448C1ZX</span> &bull; <strong>CIN:</strong> <span>U55101UP2026PTC244637</span><br/>
+            <strong>Corporate Head Office:</strong> Plot No.: 39 &amp; 40, Radhikapuri Colony, Takrohi, Indira Nagar, Lucknow - 226016<br/>
+            <strong>Portfolio:</strong> Blossom Skyline, Royal White House, Gomti Grand Villa, Starlight Blue &amp; 20 Curated Stays.
           </div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
-            <a href="mailto:hello@uniquehavenhomes.com" style="background:linear-gradient(135deg, #7C3AED, #6D28D9) !important; color:#fff !important; text-decoration:none; padding:11px 16px; border-radius:10px; font-weight:800; font-size:13px; display:flex; align-items:center; gap:10px; border:1px solid rgba(196,181,253,0.4); box-shadow:0 4px 14px rgba(124,58,237,0.35);">
-              <span style="font-size:18px;">✉️</span>
+            <a href="https://wa.me/919450055554?text=Namaste!%20I%20am%20inquiring%20about%20booking%20with%20The%20Unique%20Haven%20Homes." target="_blank" class="ohsm-contact-btn primary" rel="noopener">
+              <span style="font-size:18px;">💬</span>
               <div>
-                <div style="font-size:10px; opacity:0.9; color:#DDD6FE !important; letter-spacing:0.5px; text-transform:uppercase;">Official Email</div>
-                <strong style="color:#fff !important; font-size:13px;">hello@uniquehavenhomes.com</strong>
+                <div style="font-size:10px; opacity:0.9; text-transform:uppercase; letter-spacing:0.05em;">WhatsApp 24/7 Desk</div>
+                <strong>Direct Host Chat</strong>
               </div>
             </a>
-            <a href="tel:+919450055554" style="background:#2563EB !important; color:#fff !important; text-decoration:none; padding:11px 16px; border-radius:10px; font-weight:800; font-size:13px; display:flex; align-items:center; gap:8px;">
-              <span>📞</span>
+            <a href="tel:+919450055554" class="ohsm-contact-btn">
+              <span style="font-size:17px;">📞</span>
               <div>
-                <div style="font-size:10px; opacity:0.85; color:#fff !important;">Prop. Shahenshah (Owner)</div>
-                <strong style="color:#fff !important;">9450055554</strong>
+                <div style="font-size:10px; opacity:0.8;">Prop. Shahenshah (Owner)</div>
+                <strong>+91 94500 55554</strong>
               </div>
             </a>
-
-            <a href="tel:+918299600709" style="background:#059669 !important; color:#fff !important; text-decoration:none; padding:11px 16px; border-radius:10px; font-weight:800; font-size:13px; display:flex; align-items:center; gap:8px;">
-              <span>📞</span>
+            <a href="tel:+918299600709" class="ohsm-contact-btn">
+              <span style="font-size:17px;">📞</span>
               <div>
-                <div style="font-size:10px; opacity:0.85; color:#fff !important;">Prop. Firoz Ahmad (Owner)</div>
-                <strong style="color:#fff !important;">8299600709</strong>
+                <div style="font-size:10px; opacity:0.8;">Prop. Firoz Ahmad (Owner)</div>
+                <strong>+91 82996 00709</strong>
               </div>
             </a>
-
-            <a href="tel:+919194109911" style="background:#1E293B !important; border:1px solid #475569; color:#fff !important; text-decoration:none; padding:11px 16px; border-radius:10px; font-weight:800; font-size:13px; display:flex; align-items:center; gap:8px;">
-              <span>📞</span>
+            <a href="tel:+919194109911" class="ohsm-contact-btn">
+              <span style="font-size:17px;">📞</span>
               <div>
-                <div style="font-size:10px; opacity:0.85; color:#fff !important;">Support &amp; Alt Line</div>
-                <strong style="color:#fff !important;">91941 09911</strong>
+                <div style="font-size:10px; opacity:0.8;">Manager &amp; Support</div>
+                <strong>+91 91941 09911</strong>
               </div>
             </a>
-            <a href="https://wa.me/919450055554?text=Namaste!%20I%20am%20inquiring%20about%20booking%20with%20The%20Unique%20Haven%20Homes." target="_blank" style="background:#25D366 !important; color:#fff !important; text-decoration:none; padding:11px 16px; border-radius:10px; font-weight:800; font-size:13px; display:flex; align-items:center; gap:8px;">
-              <span>💬</span>
+            <a href="mailto:hello@uniquehavenhomes.com" class="ohsm-contact-btn">
+              <span style="font-size:17px;">✉️</span>
               <div>
-                <div style="font-size:10px; opacity:0.85; color:#fff !important;">WhatsApp 24/7 Concierge</div>
-                <strong style="color:#fff !important;">Direct Host Chat</strong>
+                <div style="font-size:10px; opacity:0.8; text-transform:uppercase;">Official Email</div>
+                <strong>hello@uniquehavenhomes.com</strong>
               </div>
             </a>
           </div>
