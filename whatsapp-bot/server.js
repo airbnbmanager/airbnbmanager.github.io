@@ -4073,8 +4073,17 @@ _The Unique Haven Homes_`;
       }
     } else {
       // Property is NOT booked for dateStr -> Khali message
+      const shiftedOutBookings = activeToday.filter(
+        sb => sb.source_room_id && String(sb.source_room_id).trim() === rid && String(sb.room_id || '').trim() !== rid
+      );
       let khaliNote = 'Khali (Abhi tak khali hai — Aaj koi booking nahi aayi / Vacant)';
-      if (rid === 'GOM-502' && (bksByRoom.get('Flat 402')?.length > 0)) {
+      if (shiftedOutBookings.length > 0) {
+        const destLabels = shiftedOutBookings.map(sb => {
+          const dRoom = roomMap[sb.room_id] || {};
+          return buildDailyPropDisplay(dRoom, sb.room_id);
+        });
+        khaliNote = `Khali (Abhi tak khali hai — Yahan ki booking ${destLabels.join(' & ')} shift hui hai, aaj yahan koi stay/revenue nahi hai)`;
+      } else if (rid === 'GOM-502' && (bksByRoom.get('Flat 402')?.length > 0)) {
         khaliNote = 'Khali (Abhi tak koi alag booking nahi — Same flat occupied via The Tehzeeb Nest)';
       } else if (rid === 'Flat 402' && (bksByRoom.get('GOM-502')?.length > 0)) {
         khaliNote = 'Khali (Abhi tak koi alag booking nahi — Same flat occupied via Sukoon Stay)';
@@ -4087,12 +4096,16 @@ _The Unique Haven Homes_`;
 
 _The Unique Haven Homes_`;
 
-      const statusKey = 'khali';
+      const shiftTag = shiftedOutBookings.length > 0
+        ? `khali_shifted:${shiftedOutBookings.map(x => x.booking_id).join(',')}`
+        : 'khali';
+      const statusKey = shiftTag;
       for (const targetGroup of joinedTargets) {
-        const invKey = `${rid}_KHALI_${dateStr}_${targetGroup}`;
+        const invKey = `${rid}_${shiftedOutBookings.length > 0 ? 'KHALI_SHIFTED' : 'KHALI'}_${dateStr}_${targetGroup}`;
         const stateMapKey = `${rid}_${targetGroup}`;
         const prevState = investorStatus[stateMapKey] || '';
-        const alreadySent = !!prevState || sentToday.has(invKey);
+        const needsShiftNotify = shiftedOutBookings.length > 0 && prevState !== shiftTag;
+        const alreadySent = !needsShiftNotify && (!!prevState || sentToday.has(invKey));
 
         items.push({
           invKey,
