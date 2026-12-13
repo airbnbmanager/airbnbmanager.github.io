@@ -36,7 +36,38 @@
 
 ---
 
-### Wave 2 & 3 — Queued for Step-by-Step Video Analysis Before Merging to `main`
+### Complete 24-Video Queue (Praveen's Saved Catalog — Ek-Ek Karke Deep Inspection)
+1. [ ] `4:35` — **Hotel Management Software Demo: Booking to Accounting in One App | OHSM (English)** — https://www.youtube.com/watch?v=OlkPZLLzm78
+2. [ ] `4:47` — **Hotel Management Software Demo (Hindi): Booking se Hisaab Tak, Ek App Mein | OHSM** — https://www.youtube.com/watch?v=mtcrZU7cUJo
+3. [ ] `1:56` — **Hotel Quotation Software: Guest Ko Rate PDF WhatsApp Pe Bhejiye | OHSM Training #7 (Hindi)** — https://www.youtube.com/watch?v=tq1i83pyshw
+4. [ ] `1:53` — **Hotel Accounting Software: Kharche, Profit & Excel Report | OHSM Training #6 (Hindi)** — https://www.youtube.com/watch?v=OG0JqGZcNu4
+5. [ ] `2:17` — **Hotel Billing Software: Guest Check-out + GST Invoice WhatsApp Pe | OHSM Training #5 (Hindi)** — https://www.youtube.com/watch?v=CGkLnhynVQE
+6. [ ] `2:39` — **Hotel Food Order & Billing Software: Room Service Fatafat | OHSM Training #4 (Hindi)** — https://www.youtube.com/watch?v=GzO_IRa2qjA
+7. [ ] `1:58` — **Hotel Check-in Software: Guest Check-in Kaise Karein (ID Proof + Room Assign) | OHSM Training #3** — https://www.youtube.com/watch?v=jx205qU-n9Y
+8. [ ] `2:43` — **Hotel Booking Software: Nayi Booking 1 Minute Mein | OHSM Training #2 (Hindi)** — https://www.youtube.com/watch?v=lth_NbpfhE0
+9. [ ] `1:33` — **#1 Hotel Management Software (Hindi): Room Availability 2 Tap Mein | OHSM Training** — https://www.youtube.com/watch?v=YYelqowsv5s
+10. [ ] `5:53` — **OHSM App Kaise kaam karta hai (Live Demo Video Tutorial)** — https://www.youtube.com/watch?v=biGt725Dlk4
+11. [ ] `1:58` — **GST Settings Setup in OHSM App | GST Details, Stay GST Option & Billing Impact** — https://www.youtube.com/watch?v=fL5IpxrSqyg
+12. [ ] `2:46` — **Invoice Settings Setup in OHSM App | UPI QR, Bank Details & GST Billing (Admin Only)** — https://www.youtube.com/watch?v=No1pq-MqbHc
+13. [ ] `2:22` — **Booking Voucher Setup, Cancellation Policy & House Rules & Links in OHSM App (Admin Only)** — https://www.youtube.com/watch?v=wztjRVe1mSU
+14. [ ] `4:13` — **QR Code Setup & Guest Ordering in OHSM App | Digital Menu & KOT Explained** — https://www.youtube.com/watch?v=j_fQNjQI9tU
+15. [ ] `2:21` — **Experience & Merchandise Listing in OHSM App | Activities, Add-Ons & Upselling Guide** — https://www.youtube.com/watch?v=SxGGScD7QOM
+16. [ ] `4:04` — **Food Menu Listing & QR Digital Menu Setup in OHSM App | Admin & Manager Guide** — https://www.youtube.com/watch?v=X-Haq-D4F5o
+17. [ ] `2:38` — **Unit-Only Stay Setup in OHSM App | Villa, Cottage & Farmhouse Listing (Admin & Manager)** — https://www.youtube.com/watch?v=lhmCvPGDXNg
+18. [ ] `3:03` — **Rooms + Custom Unit Setup in OHSM App | Kabhi Room, Kabhi Puri Property Sell Karni Hai?** — https://www.youtube.com/watch?v=t-ccb_-CvGM
+19. [ ] `1:53` — **Dorm Listing Setup in OHSM App | Beds & Meal Plans (Admin & Manager)** — https://www.youtube.com/watch?v=GiGoZme_DDc
+20. [ ] `4:52` — **Room Only Setup in OHSM App | Check-In Check-Out Time, Market Source (Admin & Manager)** — https://www.youtube.com/watch?v=0VFUEWaJinE
+21. [ ] `2:03` — **OHSM App Admin Settings Guide | Profile Edit, GST, Invoice & Booking Voucher Setup** — https://www.youtube.com/watch?v=aSGFbRr2PNM
+22. [ ] `4:48` — **OHSM App Roles, Permissions & Login | Hotel Staff & Manager Setup Guide** — https://www.youtube.com/watch?v=YJudFClPTtg
+23. [ ] `2:30` — **OHSM App Download & Account Setup | Step-by-Step Guide For Hotel Owners** — https://www.youtube.com/watch?v=137MSrwTUT4
+24. [ ] `9:23` — **Stay Billing, Food Ordering, Hotel Accounting Introduction | OHSM** — https://www.youtube.com/watch?v=UjSX4Hf4fAI
+
+### Design & Motion Craft Reference
+- **UI & Micro-Interactions:** `https://www.youtube.com/@shivamgupta-cq2yk` (Shivam Gupta / AppCrafting)
+
+---
+
+### Wave 2 & 3 — Queued Priority Summary Before Merging to `main`
 - [ ] **`biGt725Dlk4`** — Live Demo Walkthrough (5m 53s) — micro-interaction & edge-case polish
 - [ ] **`GzO_IRa2qjA`** — Room Service Fatafat (Food Order + Extras into Live Running Bill)
 - [ ] **`j_fQNjQI9tU` & `X-Haq-D4F5o`** — Guest QR Code Digital Menu & Ordering (`guest.html` Stay Pass integration!)
