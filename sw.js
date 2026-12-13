@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v605';
-const RUNTIME_CACHE = 'tuhh-runtime-v605';
+const CACHE_NAME = 'tuhh-live-v606';
+const RUNTIME_CACHE = 'tuhh-runtime-v606';
 
 const CORE_ASSETS = [
   '/admin.html',
@@ -53,6 +53,7 @@ const CORE_ASSETS = [
   '/js/whatsapp-hub.js',
   '/js/reconciliation.js',
   '/js/notifications.js',
+  '/js/live-location.js',
   '/js/claims.js',
   '/js/uhhs-od-manager.js',
   '/js/company-advances.js',
