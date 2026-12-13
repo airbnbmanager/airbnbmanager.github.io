@@ -1475,6 +1475,10 @@ async function showMultiBookingList(bookings, roomId, dateStr) {
   modal.className = 'modal-overlay';
   modal.onclick = e => { if (e.target === modal) modal.remove(); };
 
+  const hasPinkSplit = String(roomId || '').toUpperCase() === 'VIL-103';
+  const allSplitTagged = hasPinkSplit && bookings.length > 1 && bookings.every(b => typeof window.getPinkSplitPart === 'function' && window.getPinkSplitPart(b));
+  const noSplitConflict = allSplitTagged && bookings.every((bA, i) => bookings.every((bB, j) => i >= j || (typeof window.doPinkSplitsConflict === 'function' && !window.doPinkSplitsConflict(bA, bB))));
+
   const bookingCards = bookings.map((b, idx) => {
     const paid = paidMap[b.booking_id] || 0;
     const bal = (b.total_amount || 0) - paid;
@@ -1482,7 +1486,14 @@ async function showMultiBookingList(bookings, roomId, dateStr) {
     const modeIcon = b.booking_mode === 'Online-Airbnb' ? '🌐' : '🏠';
     const modeText = b.booking_mode === 'Online-Airbnb' ? 'Airbnb' : 'Direct';
     const secBadge = typeof getSecurityDepositBadge === 'function' ? getSecurityDepositBadge(b) : '';
-    const cleanNotes = typeof cleanNotesForDisplay === 'function' ? cleanNotesForDisplay(b.notes) : (b.notes || '');
+    const pinkPart = (String(b.room_id || roomId).toUpperCase() === 'VIL-103' && typeof window.getPinkSplitPart === 'function')
+      ? window.getPinkSplitPart(b)
+      : null;
+    const isWhiteSplit = !!(pinkPart && /white\s*house/i.test(pinkPart));
+    const pinkBadge = pinkPart
+      ? `<span style="background:${isWhiteSplit ? '#F1F5F9' : '#FCE7F3'};color:${isWhiteSplit ? '#1E293B' : '#9D174D'};border:1.5px solid ${isWhiteSplit ? '#94A3B8' : '#F472B6'};padding:2px 8px;border-radius:6px;font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:4px;">${isWhiteSplit ? '🤍 Whitehouse 2 BHK (3rd Flr)' : '🌸 Pink 3 BHK (2nd Flr)'}</span>`
+      : (hasPinkSplit ? `<span style="background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:700;">⚠️ Floor Not Tagged</span>` : '');
+    const cleanNotes = (typeof cleanNotesForDisplay === 'function' ? cleanNotesForDisplay(b.notes) : (b.notes || '')).replace(/\[PINK_UNIT:\s*[^\]]+\]/gi, '').replace(/^\s*\|\s*|\s*\|\s*$/g, '').trim();
     const statusBadges = [];
     let isRev = false;
     try {
@@ -1496,17 +1507,25 @@ async function showMultiBookingList(bookings, roomId, dateStr) {
     if (b.show_to_investor === false) statusBadges.push('<span style="background:#DC2626;color:#fff;padding:2px 6px;border-radius:4px;font-size:10px;">🚫 HIDDEN</span>');
     if (b.is_cancelled) statusBadges.push('<span style="background:#DC2626;color:#fff;padding:2px 6px;border-radius:4px;font-size:10px;">❌ CANCELLED</span>');
 
+    const cardBorderColor = pinkPart ? (isWhiteSplit ? '#64748B' : '#EC4899') : (idx === 0 ? '#3B82F6' : '#F59E0B');
+
     return `
-      <div style="background:#fff;border:2px solid ${idx === 0 ? '#3B82F6' : '#F59E0B'};border-radius:10px;padding:14px;margin-bottom:12px;">
+      <div style="background:#fff;border:2px solid ${cardBorderColor};border-radius:10px;padding:14px;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
           <div>
-            <div style="font-weight:700;font-size:15px;cursor:pointer;color:var(--primary);" onclick="this.closest('.modal-overlay').remove(); openBookingDetails('${b.booking_id}');" title="Click to open full booking details drawer">
-              ${idx + 1}. ${modeIcon} ${b.guest_name || 'Guest'}
-              ${statusBadges.join(' ')} ${secBadge}
+            <div style="font-weight:700;font-size:15px;cursor:pointer;color:var(--primary);display:flex;align-items:center;flex-wrap:wrap;gap:6px;" onclick="this.closest('.modal-overlay').remove(); openBookingDetails('${b.booking_id}');" title="Click to open full booking details drawer">
+              <span>${idx + 1}. ${modeIcon} ${b.guest_name || 'Guest'}</span>
+              ${pinkBadge} ${statusBadges.join(' ')} ${secBadge}
             </div>
-            <div style="font-size:11px;color:#666;margin-top:2px;">
+            <div style="font-size:11px;color:#666;margin-top:3px;">
               📞 ${b.phone || 'No phone'} &bull; ${modeText}
             </div>
+            ${hasPinkSplit && window.SESSION?.role !== 'caretaker' && b.booking_mode !== 'Online-Airbnb' ? `
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
+                <button type="button" onclick="window.quickSetPinkSplitPart('${b.booking_id}','Pink 3 BHK (2nd Floor)','${roomId}','${dateStr}',this)" style="padding:2px 8px;font-size:10.5px;font-weight:800;border-radius:5px;cursor:pointer;border:1px solid ${pinkPart === 'Pink 3 BHK (2nd Floor)' ? '#DB2777' : '#FBCFE8'};background:${pinkPart === 'Pink 3 BHK (2nd Floor)' ? '#DB2777' : '#FDF2F8'};color:${pinkPart === 'Pink 3 BHK (2nd Floor)' ? '#fff' : '#9D174D'};">🌸 Pink 3 BHK (2nd Flr)</button>
+                <button type="button" onclick="window.quickSetPinkSplitPart('${b.booking_id}','Whitehouse 2 BHK (3rd Floor)','${roomId}','${dateStr}',this)" style="padding:2px 8px;font-size:10.5px;font-weight:800;border-radius:5px;cursor:pointer;border:1px solid ${pinkPart === 'Whitehouse 2 BHK (3rd Floor)' ? '#334155' : '#CBD5E1'};background:${pinkPart === 'Whitehouse 2 BHK (3rd Floor)' ? '#334155' : '#F8FAFC'};color:${pinkPart === 'Whitehouse 2 BHK (3rd Floor)' ? '#fff' : '#334155'};">🤍 Whitehouse 2 BHK (3rd Flr)</button>
+              </div>
+            ` : ''}
           </div>
           <div style="text-align:right;">
             <div style="font-size:16px;font-weight:800;color:#333;">₹${(b.total_amount || 0).toLocaleString('en-IN')}</div>
@@ -1548,8 +1567,10 @@ async function showMultiBookingList(bookings, roomId, dateStr) {
         🏠 ${roomLabel} &bull; ${dateFmt}
       </div>
 
-      <div style="background:#FEF3C7;border-left:4px solid #F59E0B;padding:10px;border-radius:6px;margin-bottom:12px;font-size:12px;color:#92400E;">
-        ⚠️ <strong>${bookings.length} bookings detected on this date.</strong> You can view details, edit, or manage each booking below.
+      <div style="background:${noSplitConflict ? '#FDF2F8' : '#FEF3C7'};border-left:4px solid ${noSplitConflict ? '#EC4899' : '#F59E0B'};padding:10px;border-radius:6px;margin-bottom:12px;font-size:12px;color:${noSplitConflict ? '#9D174D' : '#92400E'};">
+        ${noSplitConflict
+          ? `🌸 <strong>2-Floor Offline Split Active (${bookings.length} Floors):</strong> Pink 3 BHK (2nd Floor) &amp; Whitehouse 2 BHK (3rd Floor) alag-alag parts hain.`
+          : `⚠️ <strong>${bookings.length} bookings detected on this date.</strong> You can view details, edit, or manage each booking below.`}
       </div>
 
       ${bookingCards}
@@ -1561,6 +1582,25 @@ async function showMultiBookingList(bookings, roomId, dateStr) {
 
   document.body.appendChild(modal);
 }
+
+window.quickSetPinkSplitPart = async function(bookingId, partLabel, roomId, dateStr, btnEl) {
+  if (!bookingId || !partLabel) return;
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const { data: row } = await sb.from('guest_register').select('notes').eq('booking_id', bookingId).single();
+    let n = String(row?.notes || '').replace(/\[PINK_UNIT:\s*[^\]]+\]/gi, '').replace(/\s*\|\s*$/, '').replace(/^\s*\|\s*/, '').trim();
+    n = n ? `${n} | [PINK_UNIT: ${partLabel}]` : `[PINK_UNIT: ${partLabel}]`;
+    const { error } = await sb.from('guest_register').update({ notes: n }).eq('booking_id', bookingId);
+    if (error) throw error;
+    if (window.fsn?.success) fsn.success('Floor Tagged', `✅ Marked as ${partLabel}`);
+    document.querySelectorAll('.modal-overlay').forEach(m => m.remove());
+    if (typeof window.showBookingPopup === 'function') await window.showBookingPopup(roomId, dateStr);
+    if (typeof window.renderCalendar === 'function') window.renderCalendar();
+  } catch (err) {
+    alert('Update failed: ' + err.message);
+    if (btnEl) btnEl.disabled = false;
+  }
+};
 
 // ═══════════════════════════════════════════════════════════
 // SINGLE BOOKING POPUP
@@ -1776,7 +1816,7 @@ window.openBookingDetails = async function(bId) {
       <div style="background:${isBlocked ? '#F1F5F9' : '#F8FAFC'};padding:14px;border-radius:12px;border:1px solid ${isBlocked ? '#CBD5E1' : 'var(--border)'};margin-bottom:14px;font-size:13px;line-height:1.8;">
         <div><strong>Guest Name:</strong> ${isBlocked ? '🔒 Blocked Slot' : (b.guest_name || '-')} ${!isBlocked && typeof getRatingBadge === 'function' ? getRatingBadge(b.client_rating) : ''} ${secBadge}</div>
         ${b.phone ? `<div><strong>Phone:</strong> <a href="tel:${b.phone}" style="color:var(--primary);text-decoration:none;">${b.phone}</a></div>` : ''}
-        <div><strong>Property:</strong> ${propLabel(b.rooms) || b.room_id}</div>
+        <div><strong>Property:</strong> ${propLabel(b.rooms) || b.room_id}${(String(b.room_id || '').toUpperCase() === 'VIL-103' && typeof window.getPinkSplitPart === 'function' && window.getPinkSplitPart(b)) ? ` · <strong>${escapeHtml(window.getPinkSplitPart(b))}</strong>` : ''}</div>
         <div><strong>Channel Mode:</strong> <span style="font-weight:700;color:${isBlocked ? '#475569' : (b.booking_mode==='Online-Airbnb'?'#2563EB':'#D97706')}">${isBlocked ? '🔒 Offline-Blocked' : b.booking_mode}</span></div>
         <div><strong>Dates:</strong> 🗓️ ${b.check_in} ➔ ${b.check_out} (<strong>${nights}</strong> Night${nights>1?'s':''})</div>
         ${!isBlocked ? `<div><strong>Total Amount:</strong> ₹${(b.total_amount||0).toLocaleString('en-IN')} | <strong>Paid:</strong> ₹${totalPaid.toLocaleString('en-IN')} | <strong style="color:${due>0?'#DC2626':'#059669'}">Due: ₹${due.toLocaleString('en-IN')}</strong></div>` : '<div style="color:var(--muted);font-size:12px;">This slot is blocked / unavailable on Airbnb. You can convert it to a real guest booking below.</div>'}

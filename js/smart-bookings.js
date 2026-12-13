@@ -1718,7 +1718,7 @@ window.openBookingDrawer = async function(bookingId) {
             <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
                 <div style="font-weight:800;font-size:13.5px;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                  🏠 ${escapeHtml(propLabel(b.rooms) || b.room_id)}
+                  🏠 ${escapeHtml(propLabel(b.rooms) || b.room_id)}${(String(b.room_id || '').toUpperCase() === 'VIL-103' && typeof window.getPinkSplitPart === 'function' && window.getPinkSplitPart(b)) ? ` · <span style="color:#BE185D;">${escapeHtml(window.getPinkSplitPart(b))}</span>` : ''}
                 </div>
                 <span class="channel-badge ${bSrc ? bSrc.badgeClass : (isOnline ? 'channel-airbnb' : 'channel-direct')}" style="font-size:10.5px;padding:2px 7px;">
                   ${bSrc ? bSrc.badge : (isOnline ? 'Airbnb' : 'Direct')}
