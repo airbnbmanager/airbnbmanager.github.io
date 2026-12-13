@@ -639,4 +639,189 @@
     document.body.appendChild(overlay);
     render();
   };
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 3. OHSM 2-TAP ROOM AVAILABILITY FINDER (Free Properties vs Booked Today)
+  // ═══════════════════════════════════════════════════════════════════════════
+  window.openOHSMAvailabilityModal = async function(targetDate) {
+    if ((!window._globalRoomsList || !window._globalRoomsList.length) && typeof window.loadGlobalRoomsCache === 'function') {
+      await window.loadGlobalRoomsCache();
+    }
+    const rooms = (window._globalRoomsList || []).filter(r => !r.is_hidden);
+    const bookings = window._allBookings || [];
+    const state = {
+      date: targetDate || todayStr(),
+      tab: 'free' // 'free' | 'booked'
+    };
+
+    const existingModal = document.getElementById('ohsmAvailModal');
+    if (existingModal) existingModal.remove();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.id = 'ohsmAvailModal';
+    overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+
+    function render() {
+      const d = state.date;
+      const activeOnDate = bookings.filter(b => {
+        if (!b || b.is_cancelled) return false;
+        const vs = String(b.verification_status || '').toLowerCase();
+        if (vs === 'rejected' || vs === 'pending') return false;
+        return b.check_in <= d && (b.check_out > d || (b.check_in === d && b.check_out === d));
+      });
+      const bookedMap = {};
+      activeOnDate.forEach(b => {
+        const rid = String(b.room_id || '').toUpperCase();
+        if (!bookedMap[rid]) bookedMap[rid] = [];
+        bookedMap[rid].push(b);
+      });
+
+      const freeRooms = rooms.filter(r => !bookedMap[String(r.room_id || '').toUpperCase()]);
+      const bookedRooms = rooms.filter(r => !!bookedMap[String(r.room_id || '').toUpperCase()]);
+
+      overlay.innerHTML = `
+        <div class="modal-box" style="max-width:740px;width:96%;padding:0;overflow:hidden;border-radius:22px;">
+          <div style="background:linear-gradient(135deg,#18202B 0%,#5E1138 100%);color:#fff;padding:18px 22px 14px;position:relative;">
+            <button type="button" onclick="this.closest('.modal-overlay').remove()" style="position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.14);color:#fff;font-weight:900;cursor:pointer;">✕</button>
+            <div style="font-size:10.5px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:rgba(255,255,255,0.75);">OHSM · 2-TAP ROOM AVAILABILITY</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:6px 0 12px;">
+              <h2 style="margin:0;color:#fff;font-size:18px;font-weight:800;">Khaali vs Booked Units &bull; ${fmtDateShort(d)}</h2>
+              <input type="date" value="${d}" onchange="window._avChangeDate(this.value)" style="padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.14);color:#fff;font-size:12.5px;font-weight:700;"/>
+            </div>
+            <div style="display:inline-flex;background:rgba(0,0,0,0.28);padding:3px;border-radius:999px;gap:4px;">
+              <button type="button" onclick="window._avSetTab('free')" style="border:none;border-radius:999px;padding:6px 15px;font-size:12px;font-weight:800;cursor:pointer;background:${state.tab==='free'?'#16A34A':'transparent'};color:#fff;">🟢 Free Units (${freeRooms.length})</button>
+              <button type="button" onclick="window._avSetTab('booked')" style="border:none;border-radius:999px;padding:6px 15px;font-size:12px;font-weight:800;cursor:pointer;background:${state.tab==='booked'?'#E13C2D':'transparent'};color:#fff;">🔒 Booked (${bookedRooms.length})</button>
+            </div>
+          </div>
+
+          <div style="padding:16px 20px;max-height:70vh;overflow-y:auto;">
+            ${state.tab === 'free' ? `
+              ${freeRooms.length === 0 ? `
+                <div style="text-align:center;padding:32px 16px;color:#64748B;font-weight:700;">All properties are sold out on ${fmtDateShort(d)}! 🎉</div>
+              ` : `
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;">
+                  ${freeRooms.map(r => `
+                    <div style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                      <div>
+                        <div style="font-size:14px;font-weight:800;color:#0F172A;">${esc(r.nickname || r.property_name || r.room_id)}</div>
+                        <div style="font-size:11.5px;color:#059669;font-weight:700;margin-top:2px;">Vacant &bull; ₹${Number(r.rent_per_night || 0).toLocaleString('en-IN')}/night</div>
+                      </div>
+                      <div style="display:flex;gap:6px;">
+                        <button type="button" onclick="window._avQuote('${esc(r.room_id)}')" style="padding:6px 10px;border-radius:8px;border:1px solid #E2E8F0;background:#FAF8F9;color:#5E1138;font-size:11.5px;font-weight:800;cursor:pointer;">Quote</button>
+                        <button type="button" onclick="window._avBook('${esc(r.room_id)}')" style="padding:6px 10px;border-radius:8px;border:none;background:#16A34A;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">+ Book</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            ` : `
+              <div style="display:flex;flex-direction:column;gap:9px;">
+                ${bookedRooms.map(r => {
+                  const list = bookedMap[String(r.room_id || '').toUpperCase()] || [];
+                  return list.map(b => `
+                    <div onclick="document.getElementById('ohsmAvailModal')?.remove(); window.openBookingDrawer && window.openBookingDrawer('${b.booking_id}')" style="background:#fff;border:1px solid #FECACA;border-radius:14px;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;">
+                      <div>
+                        <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${esc(r.nickname || r.room_id)} &bull; <span style="color:#5E1138;">${esc(b.guest_name || 'Blocked')}</span></div>
+                        <div style="font-size:11.5px;color:#64748B;">${fmtDateShort(b.check_in)} &rarr; ${fmtDateShort(b.check_out)} &bull; ${esc(b.booking_mode || 'Direct')}</div>
+                      </div>
+                      <span style="font-size:11px;font-weight:800;color:#DC2626;background:#FEF2F2;padding:4px 9px;border-radius:999px;">View &rarr;</span>
+                    </div>
+                  `).join('');
+                }).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    window._avSetTab = t => { state.tab = t; render(); };
+    window._avChangeDate = d => { if (d) { state.date = d; render(); } };
+    window._avQuote = rid => {
+      overlay.remove();
+      window.openOHSMQuotationModal({ room_id: rid, check_in: state.date, check_out: addDays(state.date, 1) });
+    };
+    window._avBook = rid => {
+      overlay.remove();
+      if (typeof window.renderAddBooking === 'function') {
+        window.renderAddBooking({ room_id: rid, check_in: state.date, check_out: addDays(state.date, 1) });
+      }
+    };
+
+    document.body.appendChild(overlay);
+    render();
+  };
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 4. OHSM PRE CHECK-IN CHECKLIST (ID Proof · Unit Split · OTA Block · Early Fee)
+  // ═══════════════════════════════════════════════════════════════════════════
+  window.openOHSMPreCheckinModal = function(bookingId) {
+    const b = (window._allBookings || []).find(x => String(x.booking_id) === String(bookingId));
+    if (!b) return alert('Booking not found.');
+
+    const propTitle = (b.rooms && (b.rooms.nickname || b.rooms.property_name)) || b.room_id || 'Stay';
+    const hasId = !!(b.id_proof_photo_paths || b.id_proof_photo_path || b.id_proof_front_paths);
+    const otaKey = 'uhh_pre_ota_' + b.booking_id;
+    const earlyKey = 'uhh_pre_early_' + b.booking_id;
+    const otaBlocked = localStorage.getItem(otaKey) === '1' || String(b.booking_mode || '').toLowerCase().includes('airbnb');
+    const earlyFee = Number(localStorage.getItem(earlyKey) || 0);
+
+    const existingModal = document.getElementById('ohsmPreCheckinModal');
+    if (existingModal) existingModal.remove();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.id = 'ohsmPreCheckinModal';
+    overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+
+    overlay.innerHTML = `
+      <div class="modal-box" style="max-width:520px;width:95%;padding:0;overflow:hidden;border-radius:22px;">
+        <div style="background:linear-gradient(135deg,#5E1138 0%,#18202B 100%);color:#fff;padding:18px 20px;position:relative;">
+          <button type="button" onclick="this.closest('.modal-overlay').remove()" style="position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.14);color:#fff;font-weight:900;cursor:pointer;">✕</button>
+          <div style="font-size:10px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:rgba(255,255,255,0.75);">OHSM PRE CHECK-IN FLOW</div>
+          <h2 style="margin:4px 0 0;color:#fff;font-size:17.5px;font-weight:800;">${esc(b.guest_name || 'Guest')} &bull; ${esc(propTitle)}</h2>
+        </div>
+        <div style="padding:18px 20px;display:flex;flex-direction:column;gap:11px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1.5px solid ${hasId ? '#BBF7D0' : '#FECACA'};background:${hasId ? '#F0FDF4' : '#FEF2F2'};border-radius:14px;">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;color:#0F172A;">1. Upload ID Proofs &amp; Guest Details *</div>
+              <div style="font-size:11.5px;color:${hasId ? '#15803D' : '#DC2626'};font-weight:700;">${hasId ? '✅ ID Attached' : '⚠️ ID Proof Pending'}</div>
+            </div>
+            <button type="button" onclick="document.getElementById('ohsmPreCheckinModal')?.remove(); if(window.openBookingDrawer) window.openBookingDrawer('${b.booking_id}');" style="padding:6px 12px;border-radius:8px;border:none;background:#18202B;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">Upload / View</button>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid #E2E8F0;background:#fff;border-radius:14px;">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;color:#0F172A;">2. Assigned Property / Split Unit *</div>
+              <div style="font-size:11.5px;color:#0284C7;font-weight:700;">${esc(propTitle)} (${esc(b.room_id || '')})</div>
+            </div>
+            <button type="button" onclick="document.getElementById('ohsmPreCheckinModal')?.remove(); if(window.openEditBookingModal) window.openEditBookingModal('${b.booking_id}');" style="padding:6px 12px;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;font-size:11.5px;font-weight:700;cursor:pointer;">Change</button>
+          </div>
+
+          <label style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid #E2E8F0;background:#fff;border-radius:14px;cursor:pointer;">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;color:#0F172A;">3. Blocked on Airbnb / OTA Channels?</div>
+              <div style="font-size:11.5px;color:#64748B;">Double booking prevention confirmation</div>
+            </div>
+            <input type="checkbox" ${otaBlocked ? 'checked' : ''} onchange="localStorage.setItem('${otaKey}', this.checked ? '1' : '0')" style="width:20px;height:20px;accent-color:#16A34A;cursor:pointer;"/>
+          </label>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid #E2E8F0;background:#fff;border-radius:14px;gap:10px;">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;color:#0F172A;">4. Early Check-in Charges (Optional)</div>
+              <div style="font-size:11.5px;color:#64748B;">Add directly in Folio Extras if applicable</div>
+            </div>
+            <input type="number" value="${earlyFee}" onchange="localStorage.setItem('${earlyKey}', this.value)" style="width:96px;padding:6px 8px;border:1.5px solid #E2E8F0;border-radius:8px;font-size:13px;font-weight:800;text-align:right;" placeholder="₹ 0"/>
+          </div>
+
+          <button type="button" onclick="document.getElementById('ohsmPreCheckinModal')?.remove(); window.openOHSMFolioModal('${b.booking_id}');" style="margin-top:4px;background:#16A34A;color:#fff;border:none;border-radius:12px;padding:12px;font-size:13.5px;font-weight:800;cursor:pointer;">
+            ✅ Proceed to Folio &amp; Collect Payment &rarr;
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+  };
 })();

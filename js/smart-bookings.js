@@ -1776,8 +1776,11 @@ window.openBookingDrawer = async function(bookingId) {
                 <button class="btn-sm" style="background:#B45309;color:#fff;padding:8px;font-weight:700;font-size:11.5px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;" onclick="window.openGSTInvoiceModal('${b.booking_id}')">
                   🧾 GST Tax Invoice
                 </button>
-                <button class="btn-sm" style="grid-column:1/-1;background:linear-gradient(135deg,#5E1138 0%,#7C1D4B 100%);color:#fff;padding:9px;font-weight:800;font-size:12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;" onclick="window.openOHSMFolioModal && window.openOHSMFolioModal('${b.booking_id}')">
-                  🛎️ Folio &amp; Check-Out (Extras · GST · UPI QR)
+                <button class="btn-sm" style="background:linear-gradient(135deg,#18202B 0%,#334155 100%);color:#fff;padding:9px;font-weight:800;font-size:12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;" onclick="window.openOHSMPreCheckinModal && window.openOHSMPreCheckinModal('${b.booking_id}')">
+                  🛂 Pre Check-In
+                </button>
+                <button class="btn-sm" style="background:linear-gradient(135deg,#5E1138 0%,#7C1D4B 100%);color:#fff;padding:9px;font-weight:800;font-size:12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;" onclick="window.openOHSMFolioModal && window.openOHSMFolioModal('${b.booking_id}')">
+                  🛎️ Folio &amp; Extras
                 </button>
               </div>
             </div>

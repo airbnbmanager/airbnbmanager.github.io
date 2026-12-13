@@ -1740,9 +1740,9 @@ async function renderDashboard() {
             <span class="ac-quick-icon" style="background:#FDF2F6;color:#5E1138;"><i class="ti ti-file-text"></i></span>
             <span class="ac-quick-label">Rate Quote PDF</span>
           </button>
-          <button type="button" class="ac-quick-tile" onclick="navigate('bookings')">
-            <span class="ac-quick-icon" style="background:#EFF6FF;color:#0284C7;"><i class="ti ti-calendar-check"></i></span>
-            <span class="ac-quick-label">Bookings</span>
+          <button type="button" class="ac-quick-tile" onclick="window.openOHSMAvailabilityModal ? window.openOHSMAvailabilityModal() : navigate('calendar')">
+            <span class="ac-quick-icon" style="background:#ECFDF5;color:#16A34A;"><i class="ti ti-door-enter"></i></span>
+            <span class="ac-quick-label">Free Units</span>
           </button>
           <button type="button" class="ac-quick-tile" onclick="navigate('expenses')">
             <span class="ac-quick-icon" style="background:#FFF1F2;color:#E13C2D;"><i class="ti ti-receipt-2"></i></span>
