@@ -4073,11 +4073,11 @@ _The Unique Haven Homes_`;
       }
     } else {
       // Property is NOT booked for dateStr -> Khali message
-      let khaliNote = 'Khali (Aaj koi booking nahi hai / Vacant)';
+      let khaliNote = 'Khali (Abhi tak khali hai — Aaj koi booking nahi aayi / Vacant)';
       if (rid === 'GOM-502' && (bksByRoom.get('Flat 402')?.length > 0)) {
-        khaliNote = 'Khali (No separate booking — Same flat occupied via The Tehzeeb Nest)';
+        khaliNote = 'Khali (Abhi tak koi alag booking nahi — Same flat occupied via The Tehzeeb Nest)';
       } else if (rid === 'Flat 402' && (bksByRoom.get('GOM-502')?.length > 0)) {
-        khaliNote = 'Khali (No separate booking — Same flat occupied via Sukoon Stay)';
+        khaliNote = 'Khali (Abhi tak koi alag booking nahi — Same flat occupied via Sukoon Stay)';
       }
 
       const message =
@@ -4769,6 +4769,12 @@ async function runAuto1159PmPendingInvestorsDispatch({ force = false, triggerSou
   if (!ledger[dateStr]) ledger[dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
 
   _isRunningAuto1159PmInvestors = true;
+  if (!force) {
+    updateDailyLedger(l => {
+      if (!l[dateStr]) l[dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+      l[dateStr].auto1159pmInvestorDone = true;
+    });
+  }
   let sentCount = 0;
   let skippedSent = 0;
   let skippedZero = 0;
@@ -4781,11 +4787,16 @@ async function runAuto1159PmPendingInvestorsDispatch({ force = false, triggerSou
       try {
         const sent = await sock.sendMessage(item.targetGroup, { text: item.message });
         rememberSentMessage(sent);
-        if (!ledger[dateStr].investors.includes(item.invKey)) ledger[dateStr].investors.push(item.invKey);
-        if (!ledger[dateStr].investorStatus) ledger[dateStr].investorStatus = {};
         const stKey = item.stateMapKey || `${item.room_id}_${item.targetGroup}`;
-        ledger[dateStr].investorStatus[stKey] = item.statusKey || (item.isKhali ? 'khali' : `booked:${item.booking_id || ''}`);
-        saveDailyLedger(ledger);
+        const newStatus = item.statusKey || (item.isKhali ? 'khali' : `booked:${item.booking_id || ''}`);
+        updateDailyLedger(l => {
+          if (!l[dateStr]) l[dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+          if (!Array.isArray(l[dateStr].investors)) l[dateStr].investors = [];
+          if (!l[dateStr].investors.includes(item.invKey)) l[dateStr].investors.push(item.invKey);
+          if (!l[dateStr].investorStatus) l[dateStr].investorStatus = {};
+          l[dateStr].investorStatus[stKey] = newStatus;
+          l[dateStr].auto1159pmInvestorDone = true;
+        });
         recordAuditLog({
           id: sent?.key?.id,
           to: item.targetGroup,
@@ -4804,8 +4815,10 @@ async function runAuto1159PmPendingInvestorsDispatch({ force = false, triggerSou
         errors.push(`${item.property}: ${err.message}`);
       }
     }
-    ledger[dateStr].auto1159pmInvestorDone = true;
-    saveDailyLedger(ledger);
+    updateDailyLedger(l => {
+      if (!l[dateStr]) l[dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+      l[dateStr].auto1159pmInvestorDone = true;
+    });
 
     if (skippedZero > 0) {
       const phones = String(cfg.reminder_phones || '919454470872').split(',').map(s => s.replace(/\D/g, '')).filter(s => s.length >= 10);
