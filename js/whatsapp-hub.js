@@ -46,6 +46,9 @@
     investor_reminder_11pm_enabled: true, // ⏰ Daily 11:00 PM & 10:00 AM Investor Update Reminder
     auto_1159pm_investor_enabled: true, // 🕚 11:59 PM Auto-Send Unsent / Pending Investor Updates
     motor_reminder_3h_enabled: true, // 🚿 Every 3 Hours Hindi Motor Duty Reminder in 📒Booking Data
+    send_daily_checkout_list: true, // 🚪 Daily 9:30 AM "Aaj Checkout Hai" Flat List in 📒Booking Data
+    pending_pay_id_8pm_enabled: true, // ⚠️ Daily 8:00 PM Pending Payment & ID Collection Alert
+    car_photo_10pm_enabled: true, // 🚗 Daily 10:00 PM Car Photo Reminder (Aniket, Shuaib & Arman)
     laptop_reminder_1230_enabled: false, // OFF on 24x7 Cloud VPS
     reminder_phones: '919454470872',
     send_housekeeping_checkout: false, // OFF
@@ -365,6 +368,9 @@
     if (HUB.config.investor_reminder_11pm_enabled === undefined) HUB.config.investor_reminder_11pm_enabled = true;
     if (HUB.config.auto_1159pm_investor_enabled === undefined) HUB.config.auto_1159pm_investor_enabled = true;
     if (HUB.config.motor_reminder_3h_enabled === undefined) HUB.config.motor_reminder_3h_enabled = true;
+    if (HUB.config.send_daily_checkout_list === undefined) HUB.config.send_daily_checkout_list = true;
+    if (HUB.config.pending_pay_id_8pm_enabled === undefined) HUB.config.pending_pay_id_8pm_enabled = true;
+    if (HUB.config.car_photo_10pm_enabled === undefined) HUB.config.car_photo_10pm_enabled = true;
     if (HUB.config.laptop_reminder_1230_enabled === undefined) HUB.config.laptop_reminder_1230_enabled = false;
     if (!HUB.config.reminder_phones) HUB.config.reminder_phones = '919454470872';
     HUB.config.investor_groups = { ...DEFAULT_WA_CONFIG.investor_groups, ...(HUB.config.investor_groups || {}) };
@@ -2648,6 +2654,9 @@ _The Unique Haven Homes_`;
     else if (id === 'cfgDaily7PmGuestDetails') HUB.config.send_daily_7pm_guest_details = isChecked;
     else if (id === 'cfgMotorReminder3h') HUB.config.motor_reminder_3h_enabled = isChecked;
     else if (id === 'cfgAuto1159PmInvestor') HUB.config.auto_1159pm_investor_enabled = isChecked;
+    else if (id === 'cfgDailyCheckoutList') HUB.config.send_daily_checkout_list = isChecked;
+    else if (id === 'cfgPendingPayId8Pm') HUB.config.pending_pay_id_8pm_enabled = isChecked;
+    else if (id === 'cfgCarPhoto10Pm') HUB.config.car_photo_10pm_enabled = isChecked;
     else if (id === 'cfgLaptopReminder1230') HUB.config.laptop_reminder_1230_enabled = isChecked;
     else if (id === 'cfgSendInvestor') HUB.config.send_investor_reports = isChecked;
     else if (id === 'cfgSendCheckout') HUB.config.send_checkout = isChecked;
@@ -2666,6 +2675,9 @@ _The Unique Haven Homes_`;
       cfgDaily7PmGuestDetails: '2:00 PM Caretaker & Owner Details (Check-in Day Only)',
       cfgMotorReminder3h: 'Every 3 Hours Motor Reminder (Booking Data)',
       cfgAuto1159PmInvestor: '11:59 PM Auto Pending Investor Updates',
+      cfgDailyCheckoutList: 'Daily 9:30 AM Aaj Checkout Hai List',
+      cfgPendingPayId8Pm: '8:00 PM Pending Payment & ID Alert',
+      cfgCarPhoto10Pm: '10:00 PM Car Photo Reminder (Aniket/Shuaib/Arman)',
       cfgLaptopReminder1230: '11:00 PM Investor Reminder',
       cfgSendInvestor: 'Investor Monthly Reports',
       cfgSendCheckout: 'Checkout Review Message'
@@ -2886,6 +2898,24 @@ _The Unique Haven Homes_`;
             checked: c.motor_reminder_3h_enabled !== false,
             title: '🚿 Every 3 Hours Motor Duty Reminder (📒Booking Data)',
             subtitle: 'Har 3 ghante me 📒Booking Data group me Hindi me message bhejta hai: "Motor on kar do jiski bhi duty hai! Agar pehle se motor on hai toh bata dein ki paani bhara hai ya nahi."'
+          })}
+          ${renderSwitchCard({
+            id: 'cfgDailyCheckoutList',
+            checked: c.send_daily_checkout_list !== false,
+            title: '🚪 Daily 9:30 AM "Aaj Checkout Hai" Flat List',
+            subtitle: 'Har roz subah 9:30 AM par Chinhat (101/201/...) aur Visheshkhand (Green/Yellow/Pink) checkouts ki clean list 📒Booking Data me bhejta hai.'
+          })}
+          ${renderSwitchCard({
+            id: 'cfgPendingPayId8Pm',
+            checked: c.pending_pay_id_8pm_enabled !== false,
+            title: '⚠️ 8:00 PM Pending Payment & ID Alert (📒Booking Data)',
+            subtitle: 'Har roz shaam 8:00 PM par jin guests ka Payment ya ID pending hai unki list 📒Booking Data group me bhejta hai taaki staff collect karke update kare.'
+          })}
+          ${renderSwitchCard({
+            id: 'cfgCarPhoto10Pm',
+            checked: c.car_photo_10pm_enabled !== false,
+            title: '🚗 10:00 PM Car Photo Reminder (Aniket, Shuaib & Arman)',
+            subtitle: 'Har roz raat 10:00 PM par Aniket, Shuaib aur Arman ko sabhi guests ke car ki photo group me dalne ka reminder bhejta hai.'
           })}
           ${renderSwitchCard({
             id: 'cfgAuto1159PmInvestor',
@@ -3232,6 +3262,9 @@ _The Unique Haven Homes_`;
       send_daily_6pm_vehicle: document.getElementById('cfgDaily6PmVehicle') ? document.getElementById('cfgDaily6PmVehicle').checked : (HUB.config.send_daily_6pm_vehicle !== false),
       send_daily_7pm_guest_details: document.getElementById('cfgDaily7PmGuestDetails') ? document.getElementById('cfgDaily7PmGuestDetails').checked : (HUB.config.send_daily_7pm_guest_details !== false),
       motor_reminder_3h_enabled: document.getElementById('cfgMotorReminder3h') ? document.getElementById('cfgMotorReminder3h').checked : (HUB.config.motor_reminder_3h_enabled !== false),
+      send_daily_checkout_list: document.getElementById('cfgDailyCheckoutList') ? document.getElementById('cfgDailyCheckoutList').checked : (HUB.config.send_daily_checkout_list !== false),
+      pending_pay_id_8pm_enabled: document.getElementById('cfgPendingPayId8Pm') ? document.getElementById('cfgPendingPayId8Pm').checked : (HUB.config.pending_pay_id_8pm_enabled !== false),
+      car_photo_10pm_enabled: document.getElementById('cfgCarPhoto10Pm') ? document.getElementById('cfgCarPhoto10Pm').checked : (HUB.config.car_photo_10pm_enabled !== false),
       auto_1159pm_investor_enabled: document.getElementById('cfgAuto1159PmInvestor') ? document.getElementById('cfgAuto1159PmInvestor').checked : (HUB.config.auto_1159pm_investor_enabled !== false),
       laptop_reminder_1230_enabled: document.getElementById('cfgLaptopReminder1230') ? document.getElementById('cfgLaptopReminder1230').checked : (HUB.config.laptop_reminder_1230_enabled !== false),
       reminder_phones: document.getElementById('cfgReminderPhones')?.value?.trim() || HUB.config.reminder_phones || '919454470872',

@@ -3121,13 +3121,47 @@ function appendOutgoingToChatStore(cleanPhone, guestName, msgId, text) {
   }
 }
 
+function extractPinkSplitPart(bOrNotes) {
+  const n = typeof bOrNotes === 'string' ? bOrNotes : (bOrNotes?.notes || '');
+  const m = String(n).match(/\[PINK_UNIT:\s*([^\]]+)\]/i);
+  if (!m) return null;
+  const raw = m[1].trim();
+  if (/white\s*house|2\s*bhk|3rd/i.test(raw)) return 'Whitehouse 2 BHK (3rd Floor)';
+  if (/pink|3\s*bhk|2nd/i.test(raw)) return 'Pink 3 BHK (2nd Floor)';
+  return raw;
+}
+
+function hasUploadedIdProof(b) {
+  if (!b) return false;
+  if (b.id_proof_photo_path && String(b.id_proof_photo_path).trim() && String(b.id_proof_photo_path).trim() !== 'null') return true;
+  const rawAll = String(b.id_proof_photo_paths || '').trim();
+  if (rawAll) {
+    try {
+      const arr = rawAll.startsWith('[') ? JSON.parse(rawAll) : rawAll.split(',');
+      if (Array.isArray(arr) && arr.some(x => x && String(x).trim() && String(x).trim() !== 'null')) return true;
+    } catch (e) {
+      if (rawAll !== '[]' && rawAll !== 'null') return true;
+    }
+  }
+  for (const col of [b.id_proof_front_paths, b.id_proof_back_paths]) {
+    const s = String(col || '').trim();
+    if (!s) continue;
+    try {
+      const arr = JSON.parse(s);
+      if (Array.isArray(arr) && arr.some(x => x && String(x).trim() && String(x).trim() !== 'null')) return true;
+    } catch (e) {}
+  }
+  return false;
+}
+
 function buildVpsBookingGroupAlertText(b, room, paidAmt) {
   const rawNick = String(room?.nickname || b.room_name || b.room_id || 'Apartment').replace(/\s*\(₹\s*[\d,]+\/night\)/gi, '').trim();
   const unit = String(room?.unit_no || '').trim();
-  const needsUnit = unit && !rawNick.toLowerCase().includes(unit.toLowerCase());
+  const pinkPart = (String(b?.room_id || '').toUpperCase() === 'VIL-103') ? extractPinkSplitPart(b) : null;
+  const needsUnit = !pinkPart && unit && !rawNick.toLowerCase().includes(unit.toLowerCase());
   const rentNum = Number(room?.rent_per_night || 0);
   const rateTag = rentNum > 0 ? ` (₹${rentNum}/night)` : '';
-  const roomName = `${rawNick}${needsUnit ? ' (' + unit + ')' : ''}${rateTag}`;
+  const roomName = `${rawNick}${pinkPart ? ' — ' + pinkPart : (needsUnit ? ' (' + unit + ')' : '')}${rateTag}`;
 
   const guest = (b.guest_name || 'Guest').trim();
   const phone = b.phone || '-';
@@ -3959,10 +3993,12 @@ async function buildInvestorDispatchPlan(targetDate, cfg) {
           : 1;
         const amtNum = Number(b.total_amount || 0);
         const amt = amtNum.toLocaleString('en-IN');
+        const pinkPartInv = (String(rid || '').toUpperCase() === 'VIL-103') ? extractPinkSplitPart(b) : null;
+        const bookingPropDisplay = pinkPartInv ? `${room?.nickname || 'The Pink House'} — ${pinkPartInv}` : propDisplay;
 
         const message =
 `📌 *Booking Update (${dateLabel})*
-🏠 *Property:* ${propDisplay}
+🏠 *Property:* ${bookingPropDisplay}
 👤 *Guest Name:* ${guestName}
 📅 *Check-in Date:* ${fmtShortDate(b.check_in)}
 📅 *Check-out Date:* ${fmtShortDate(b.check_out)} (${nights}N)
@@ -4282,6 +4318,332 @@ CRM me *"Send to Investors"* kholein ya preview dekhein:
   return summary;
 }
 
+// ─── DAILY CHECKOUT LIST ("Aaj Checkout Hai"), 8 PM PENDING PAY/ID, 10 PM CAR PHOTO REMINDER ───
+const CHECKOUT_SHORT_LABEL_MAP = {
+  'GOM-101': { cluster: 'Chinhat', label: '101', order: 101 },
+  'GOM-102': { cluster: 'Chinhat', label: '102', order: 102 },
+  'GOM-201': { cluster: 'Chinhat', label: '201', order: 201 },
+  'GOM-202': { cluster: 'Chinhat', label: '202', order: 202 },
+  'GOM-301': { cluster: 'Chinhat', label: '301', order: 301 },
+  'GOM-302': { cluster: 'Chinhat', label: '302', order: 302 },
+  'GOM-401': { cluster: 'Chinhat', label: '401', order: 401 },
+  'Flat 402': { cluster: 'Chinhat', label: '402 (Tehzeeb)', order: 402 },
+  'GOM-501': { cluster: 'Chinhat', label: '501', order: 501 },
+  'GOM-502': { cluster: 'Chinhat', label: '502', order: 502 },
+  'VIL-104': { cluster: 'Visheshkhand', label: 'Green', order: 1 },
+  'VIL-105': { cluster: 'Visheshkhand', label: 'Yellow', order: 2 },
+  'VIL-103': { cluster: 'Visheshkhand', label: 'Pink', order: 3 },
+  'VIL-101': { cluster: 'Villa & Whitehouse', label: 'Gomti Grand Villa', order: 1 },
+  'VIL-102': { cluster: 'Villa & Whitehouse', label: 'Royal White House', order: 2 },
+  'LUL-101': { cluster: 'Madhavkunj / Lulu', label: 'The Luxe Haven (101)', order: 1 },
+  'VIL-107': { cluster: 'Madhavkunj / Lulu', label: 'Velvet House (1st Floor)', order: 2 },
+  'VIL-106': { cluster: 'Madhavkunj / Lulu', label: 'Green Forest (2nd Floor)', order: 3 },
+  'VIL-108': { cluster: 'Madhavkunj / Lulu', label: 'Pink Paradise (3rd Floor)', order: 4 },
+  'LUL-402': { cluster: 'Madhavkunj / Lulu', label: 'Celebrity Garden (402)', order: 5 }
+};
+
+async function buildDailyCheckoutListPlan(targetDate, cfg) {
+  const ist = getISTParts();
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
+  const dateLabel = fmtShortDate(dateStr);
+
+  const [checkoutsRaw, roomsRaw] = await Promise.all([
+    fetchSupabaseJson(`guest_register?select=*&check_out=eq.${dateStr}`),
+    fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name`)
+  ]);
+  const roomMap = {};
+  (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+
+  const grouped = { Chinhat: [], Visheshkhand: [], 'Villa & Whitehouse': [], 'Madhavkunj / Lulu': [], Other: [] };
+  const items = [];
+
+  for (const b of (checkoutsRaw || [])) {
+    if (!isValidDispatchBooking(b)) continue;
+    if (String(b.check_out || '').slice(0, 10) !== dateStr) continue;
+    const rid = b.room_id;
+    const mapped = CHECKOUT_SHORT_LABEL_MAP[rid];
+    const room = roomMap[rid] || {};
+    const cluster = mapped ? mapped.cluster : 'Other';
+    let label = mapped ? mapped.label : buildDailyPropDisplay(room, rid);
+    if (String(rid || '').toUpperCase() === 'VIL-103') {
+      const pPart = extractPinkSplitPart(b);
+      if (pPart) {
+        const shortSplit = /white\s*house/i.test(pPart) ? 'Whitehouse 2 BHK' : 'Pink 3 BHK';
+        label = `Pink (${shortSplit})`;
+      }
+    }
+    const order = mapped ? mapped.order : 999;
+    grouped[cluster].push({ room_id: rid, label, order, guest_name: (b.guest_name || 'Guest').trim(), booking_id: b.booking_id });
+    items.push({ booking_id: b.booking_id, room_id: rid, cluster, label, guest_name: (b.guest_name || 'Guest').trim() });
+  }
+
+  const sectionOrder = ['Chinhat', 'Visheshkhand', 'Villa & Whitehouse', 'Madhavkunj / Lulu', 'Other'];
+  const sections = [];
+  for (const sec of sectionOrder) {
+    if (!grouped[sec].length) continue;
+    grouped[sec].sort((a, b) => a.order - b.order);
+    const uniqueLines = [];
+    const seen = new Set();
+    for (const x of grouped[sec]) {
+      const key = `${x.room_id}::${x.label}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueLines.push(x.label);
+      }
+    }
+    sections.push(`${sec}\n${uniqueLines.join('\n')}`);
+  }
+
+  const message = sections.length > 0
+    ? `*Aaj Checkout Hai* (${dateLabel})\n\n${sections.join('\n\n')}`
+    : `*Aaj Checkout Hai* (${dateLabel})\nAaj kisi flat/property ka checkout nahi hai.`;
+
+  return { dateStr, dateLabel, count: items.length, items, message };
+}
+
+let _isRunningDailyCheckoutList = false;
+async function runDailyCheckoutListDispatch({ force = false, triggerSource = 'auto_930am_ist' } = {}) {
+  if (_isRunningDailyCheckoutList) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  const cfg = loadPersistentConfig() || {};
+  if (!force && cfg.auto_send_enabled === false) return { ok: false, reason: 'master_automation_paused' };
+  if (!force && cfg.send_daily_checkout_list === false) return { ok: false, reason: 'daily_checkout_list_disabled' };
+
+  const targetGroup = String(cfg.booking_group_id || '120363425834560086@g.us').trim();
+  if (!targetGroup || !targetGroup.endsWith('@g.us')) return { ok: false, reason: 'invalid_booking_group_id' };
+
+  const ist = getISTParts();
+  const ledger = loadDailyLedger();
+  if (!ledger[ist.dateStr]) ledger[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+  if (!force && ledger[ist.dateStr].checkoutListSent) {
+    return { ok: true, skipped: true, reason: 'already_sent_today' };
+  }
+
+  _isRunningDailyCheckoutList = true;
+  try {
+    const plan = await buildDailyCheckoutListPlan(ist.dateStr, cfg);
+    if (!force && plan.count === 0) {
+      ledger[ist.dateStr].checkoutListSent = true;
+      saveDailyLedger(ledger);
+      return { ok: true, skipped: true, reason: 'no_checkouts_today', dateStr: plan.dateStr };
+    }
+    const sent = await sock.sendMessage(targetGroup, { text: plan.message });
+    rememberSentMessage(sent);
+    ledger[ist.dateStr].checkoutListSent = true;
+    saveDailyLedger(ledger);
+    recordAuditLog({
+      id: sent?.key?.id,
+      to: targetGroup,
+      isGroup: true,
+      text: plan.message,
+      type: 'daily_checkout_list',
+      guestName: `Aaj Checkout List (${plan.count})`,
+      propertyName: '📒Booking Data',
+      status: 'sent',
+      gateway: `Daily Checkout List (${triggerSource})`
+    });
+    return { ok: true, dateStr: plan.dateStr, count: plan.count, messageId: sent?.key?.id || null };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    _isRunningDailyCheckoutList = false;
+  }
+}
+
+async function build8PmPendingPayIdPlan(targetDate, cfg) {
+  const ist = getHotelISTParts();
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
+  const dateLabel = fmtShortDate(dateStr);
+
+  const [activeRaw, roomsRaw] = await Promise.all([
+    fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}`),
+    fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name`)
+  ]);
+  const roomMap = {};
+  (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+
+  const validBookings = (activeRaw || []).filter(isValidDispatchBooking);
+  const ids = validBookings.map(b => b.booking_id).filter(Boolean);
+  let payByBooking = {};
+  let payTableReadable = false;
+  if (ids.length > 0) {
+    try {
+      const pays = await fetchSupabaseJson(`payment_history?booking_id=in.(${ids.map(encodeURIComponent).join(',')})&verification_status=neq.rejected&select=booking_id,amount`);
+      if (Array.isArray(pays)) {
+        payTableReadable = true;
+        for (const p of pays) {
+          payByBooking[p.booking_id] = (payByBooking[p.booking_id] || 0) + Number(p.amount || 0);
+        }
+      }
+    } catch (e) {
+      payTableReadable = false;
+    }
+  }
+
+  const items = [];
+  for (const b of validBookings) {
+    const room = roomMap[b.room_id] || {};
+    const baseProp = buildDailyPropDisplay(room, b.room_id);
+    const pinkPart = (String(b.room_id || '').toUpperCase() === 'VIL-103') ? extractPinkSplitPart(b) : null;
+    const propName = pinkPart ? `${room.nickname || 'The Pink House'} — ${pinkPart}` : baseProp;
+
+    const totalAmt = Number(b.total_amount || 0);
+    const isOnlineOta = String(b.booking_mode || '').toLowerCase().includes('online') || !!b.airbnb_confirmation_code;
+    const isMarkedPaid = String(b.payment_status || '').toLowerCase() === 'paid';
+    const paidHist = payByBooking[b.booking_id] || 0;
+    const paidAmt = payTableReadable
+      ? (paidHist > 0 ? paidHist : (isMarkedPaid ? totalAmt : 0))
+      : (isMarkedPaid ? totalAmt : 0);
+
+    const pendingAmt = isOnlineOta ? 0 : Math.max(0, Math.round(totalAmt - paidAmt));
+    const hasPayPending = pendingAmt > 1 || (!isOnlineOta && !payTableReadable && ['unpaid', 'partial'].includes(String(b.payment_status || '').toLowerCase()));
+    const hasIdPending = !hasUploadedIdProof(b);
+
+    if (hasPayPending || hasIdPending) {
+      items.push({
+        booking_id: b.booking_id,
+        room_id: b.room_id,
+        property: propName,
+        guest_name: (b.guest_name || 'Guest').trim(),
+        phone: b.phone || '-',
+        total_amount: totalAmt,
+        paid_amount: paidAmt,
+        pending_amount: pendingAmt,
+        hasPayPending,
+        hasIdPending
+      });
+    }
+  }
+
+  let message = '';
+  if (items.length > 0) {
+    const lines = items.map((x, idx) => {
+      const tags = [];
+      if (x.hasPayPending) tags.push(x.pending_amount > 0 ? `💰 Payment Pending: ₹${x.pending_amount.toLocaleString('en-IN')}` : `💰 Payment Pending`);
+      if (x.hasIdPending) tags.push(`🪪 ID Pending`);
+      return `${idx + 1}. 🏠 *${x.property}* — ${x.guest_name} (${x.phone})\n   ⚠️ ${tags.join(' | ')}`;
+    });
+    message = `⚠️ *8:00 PM Pending Payment & ID Update (${dateLabel})*\n\n*Jis guest ka payment aur ID pending hai ja ke le lo aur group me update karo:* 🙏\n\n${lines.join('\n')}`;
+  } else {
+    message = `✅ *8:00 PM Pending Check (${dateLabel}):* Sabhi active guests ka payment aur ID clear hai! 👍`;
+  }
+
+  return { dateStr, dateLabel, count: items.length, items, message };
+}
+
+let _isRunning8PmPendingPayId = false;
+async function run8PmPendingPayIdDispatch({ force = false, triggerSource = 'auto_8pm_ist' } = {}) {
+  if (_isRunning8PmPendingPayId) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  const cfg = loadPersistentConfig() || {};
+  if (!force && cfg.auto_send_enabled === false) return { ok: false, reason: 'master_automation_paused' };
+  if (!force && cfg.pending_pay_id_8pm_enabled === false) return { ok: false, reason: 'pending_pay_id_8pm_disabled' };
+
+  const targetGroup = String(cfg.booking_group_id || '120363425834560086@g.us').trim();
+  if (!targetGroup || !targetGroup.endsWith('@g.us')) return { ok: false, reason: 'invalid_booking_group_id' };
+
+  const hotelIst = getHotelISTParts();
+  const ledger = loadDailyLedger();
+  if (!ledger[hotelIst.dateStr]) ledger[hotelIst.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+  if (!force && ledger[hotelIst.dateStr].pendingPayId8pmSent) {
+    return { ok: true, skipped: true, reason: 'already_sent_today' };
+  }
+
+  _isRunning8PmPendingPayId = true;
+  try {
+    const plan = await build8PmPendingPayIdPlan(hotelIst.dateStr, cfg);
+    if (!force && plan.count === 0) {
+      ledger[hotelIst.dateStr].pendingPayId8pmSent = true;
+      saveDailyLedger(ledger);
+      return { ok: true, skipped: true, reason: 'no_pending_pay_or_id', dateStr: plan.dateStr };
+    }
+    const sent = await sock.sendMessage(targetGroup, { text: plan.message });
+    rememberSentMessage(sent);
+    ledger[hotelIst.dateStr].pendingPayId8pmSent = true;
+    saveDailyLedger(ledger);
+    recordAuditLog({
+      id: sent?.key?.id,
+      to: targetGroup,
+      isGroup: true,
+      text: plan.message,
+      type: 'pending_pay_id_8pm',
+      guestName: `Pending Pay/ID (${plan.count})`,
+      propertyName: '📒Booking Data',
+      status: 'sent',
+      gateway: `8:00 PM Pending Pay & ID Alert (${triggerSource})`
+    });
+    return { ok: true, dateStr: plan.dateStr, count: plan.count, messageId: sent?.key?.id || null };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    _isRunning8PmPendingPayId = false;
+  }
+}
+
+let _isRunning10PmCarPhoto = false;
+async function run10PmCarPhotoReminderDispatch({ force = false, triggerSource = 'auto_10pm_ist' } = {}) {
+  if (_isRunning10PmCarPhoto) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  const cfg = loadPersistentConfig() || {};
+  if (!force && cfg.auto_send_enabled === false) return { ok: false, reason: 'master_automation_paused' };
+  if (!force && cfg.car_photo_10pm_enabled === false) return { ok: false, reason: 'car_photo_10pm_disabled' };
+
+  const targetGroup = String(cfg.booking_group_id || '120363425834560086@g.us').trim();
+  if (!targetGroup || !targetGroup.endsWith('@g.us')) return { ok: false, reason: 'invalid_booking_group_id' };
+
+  const hotelIst = getHotelISTParts();
+  const ledger = loadDailyLedger();
+  if (!ledger[hotelIst.dateStr]) ledger[hotelIst.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+  if (!force && ledger[hotelIst.dateStr].carPhoto10pmSent) {
+    return { ok: true, skipped: true, reason: 'already_sent_today' };
+  }
+
+  _isRunning10PmCarPhoto = true;
+  try {
+    const [activeRaw, roomsRaw] = await Promise.all([
+      fetchSupabaseJson(`guest_register?select=booking_id,room_id,guest_name,booking_mode,is_cancelled,verification_status,vehicle_number,vehicle_photo_path,notes&check_in=lte.${hotelIst.dateStr}&check_out=gt.${hotelIst.dateStr}`).catch(() => []),
+      fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name`).catch(() => [])
+    ]);
+    const roomMap = {};
+    (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+    const active = (activeRaw || []).filter(isValidDispatchBooking);
+    const activeLines = active.map(b => {
+      const room = roomMap[b.room_id] || {};
+      const pinkPart = (String(b.room_id || '').toUpperCase() === 'VIL-103') ? extractPinkSplitPart(b) : null;
+      const propName = pinkPart ? `${room.nickname || 'The Pink House'} — ${pinkPart}` : buildDailyPropDisplay(room, b.room_id);
+      const hasPhoto = !!(b.vehicle_photo_path && String(b.vehicle_photo_path).trim());
+      return `• ${propName} — ${(b.guest_name || 'Guest').trim()} ${hasPhoto ? '✅' : '📸'}`;
+    });
+
+    const carMsg =
+`🚗 *10:00 PM Daily Car Photo Reminder*
+
+*Aniket, Shuaib & Arman* — Sabhi guest ke car ki photo group me daal dijiye 🙏` +
+      (activeLines.length ? `\n\n📋 *Active Properties (${activeLines.length}):*\n${activeLines.join('\n')}` : '');
+
+    const sent = await sock.sendMessage(targetGroup, { text: carMsg });
+    rememberSentMessage(sent);
+    ledger[hotelIst.dateStr].carPhoto10pmSent = true;
+    saveDailyLedger(ledger);
+    recordAuditLog({
+      id: sent?.key?.id,
+      to: targetGroup,
+      isGroup: true,
+      text: carMsg,
+      type: 'car_photo_10pm',
+      guestName: 'Aniket, Shuaib & Arman (Car Photos)',
+      propertyName: '📒Booking Data',
+      status: 'sent',
+      gateway: `10:00 PM Car Photo Reminder (${triggerSource})`
+    });
+    return { ok: true, dateStr: hotelIst.dateStr, activeCount: activeLines.length, messageId: sent?.key?.id || null };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    _isRunning10PmCarPhoto = false;
+  }
+}
+
 let _isRunningMotor3h = false;
 async function runMotorReminder3hDispatch({ force = false, triggerSource = 'auto_3h_ist' } = {}) {
   if (_isRunningMotor3h) return { ok: false, reason: 'already_running' };
@@ -4415,6 +4777,12 @@ async function runDailySchedulerTick() {
     await runMotorReminder3hDispatch({ force: false, triggerSource: 'auto_3h_ist' });
   }
 
+  // 0b) 9:30 AM IST Daily "Aaj Checkout Hai" List in 📒Booking Data Group (Before 11:00 AM Checkouts)
+  const isCheckoutMorningWindow = (ist.hour === 9 && ist.minute >= 30) || ist.hour === 10;
+  if (isCheckoutMorningWindow && cfg.send_daily_checkout_list !== false && !ledger[ist.dateStr].checkoutListSent) {
+    await runDailyCheckoutListDispatch({ force: false, triggerSource: 'auto_930am_ist' });
+  }
+
   // 1) 12:30 PM Reminder ONLY if 1:00 PM auto guest check-in pass is enabled
   if (cfg.send_daily_1pm_checkin === true && cfg.laptop_reminder_1230_enabled !== false && ist.hour === 12 && ist.minute >= 30 && !ledger[ist.dateStr].reminded1230) {
     const phones = String(cfg.reminder_phones || '919454470872')
@@ -4456,6 +4824,16 @@ async function runDailySchedulerTick() {
   // 4) 2:00 PM Daily Caretaker + Owners Contacts to All Active Guests (14:00-14:59 IST)
   if (cfg.send_daily_7pm_guest_details !== false && ist.hour === 14) {
     await runDaily7PmGuestDetailsDispatch({ force: false, triggerSource: 'auto_2pm_ist' });
+  }
+
+  // 4b) 8:00 PM IST Daily Pending Payment & ID Collection Alert in 📒Booking Data Group
+  if (ist.hour === 20 && cfg.pending_pay_id_8pm_enabled !== false && !ledger[getHotelISTParts().dateStr]?.pendingPayId8pmSent) {
+    await run8PmPendingPayIdDispatch({ force: false, triggerSource: 'auto_8pm_ist' });
+  }
+
+  // 4c) 10:00 PM IST Daily Car Photo Reminder (Aniket, Shuaib & Arman) in 📒Booking Data Group
+  if (ist.hour === 22 && cfg.car_photo_10pm_enabled !== false && !ledger[getHotelISTParts().dateStr]?.carPhoto10pmSent) {
+    await run10PmCarPhotoReminderDispatch({ force: false, triggerSource: 'auto_10pm_ist' });
   }
 
   // 5) 11:00 PM Daily Investor Report Reminder & Dispatch (STRICTLY 11:00 PM IST — NEVER 7:00 PM)
@@ -4927,6 +5305,44 @@ app.post('/api/send-approved-7pm-guest-details', async (req, res) => {
 app.post('/api/run-motor-reminder', async (req, res) => {
   const force = req.body?.force !== false;
   const result = await runMotorReminder3hDispatch({ force, triggerSource: 'manual_trigger' });
+  res.json(result);
+});
+
+app.get('/api/preview-checkout-list', async (req, res) => {
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const plan = await buildDailyCheckoutListPlan(req.query?.date, cfg);
+    res.json({ ok: true, ...plan });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/run-daily-checkout-list', async (req, res) => {
+  const force = req.body?.force !== false;
+  const result = await runDailyCheckoutListDispatch({ force, triggerSource: 'manual_trigger' });
+  res.json(result);
+});
+
+app.get('/api/preview-8pm-pending-pay-id', async (req, res) => {
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const plan = await build8PmPendingPayIdPlan(req.query?.date, cfg);
+    res.json({ ok: true, ...plan });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/run-8pm-pending-pay-id', async (req, res) => {
+  const force = req.body?.force !== false;
+  const result = await run8PmPendingPayIdDispatch({ force, triggerSource: 'manual_trigger' });
+  res.json(result);
+});
+
+app.post('/api/run-10pm-car-photo', async (req, res) => {
+  const force = req.body?.force !== false;
+  const result = await run10PmCarPhotoReminderDispatch({ force, triggerSource: 'manual_trigger' });
   res.json(result);
 });
 

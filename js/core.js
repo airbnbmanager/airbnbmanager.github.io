@@ -7494,6 +7494,41 @@ window.filterAppMenuRows = function(query) {
   }
 };
 
+// ─── VIL-103 (The Pink House) 2-Floor Offline Split Helpers ───
+window.getPinkSplitPart = function(bOrNotes) {
+  const n = typeof bOrNotes === 'string' ? bOrNotes : (bOrNotes?.notes || '');
+  const m = String(n).match(/\[PINK_UNIT:\s*([^\]]+)\]/i);
+  if (!m) return null;
+  const raw = m[1].trim();
+  if (/white\s*house|2\s*bhk|3rd/i.test(raw)) return 'Whitehouse 2 BHK (3rd Floor)';
+  if (/pink|3\s*bhk|2nd/i.test(raw)) return 'Pink 3 BHK (2nd Floor)';
+  return raw;
+};
+
+window.doPinkSplitsConflict = function(bA, bB) {
+  const ridA = String(bA?.room_id || '').trim().toUpperCase();
+  const ridB = String(bB?.room_id || '').trim().toUpperCase();
+  if (ridA !== 'VIL-103' || ridB !== 'VIL-103') return true;
+  const pA = window.getPinkSplitPart(bA);
+  const pB = window.getPinkSplitPart(bB);
+  // Distinct split units (Pink 3 BHK 2nd Fl vs Whitehouse 2 BHK 3rd Fl) NEVER conflict
+  if (pA && pB && pA !== pB) return false;
+  return true;
+};
+
+window.syncPinkSplitSelectorVisibility = function() {
+  const wrap = document.getElementById('pinkSplitPartWrap');
+  const sel = document.getElementById('pinkSplitPart');
+  if (!wrap) return;
+  const rid = String(document.getElementById('roomId')?.value || '').trim().toUpperCase();
+  const modeEl = document.getElementById('bookingMode');
+  const isOnline = modeEl ? modeEl.value === 'Online-Airbnb' : false;
+  const show = (rid === 'VIL-103' && !isOnline);
+  wrap.style.display = show ? 'block' : 'none';
+  if (!show && sel) sel.value = '';
+};
+
+
 
 
 

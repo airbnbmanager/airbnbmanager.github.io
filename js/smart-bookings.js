@@ -769,12 +769,19 @@ function getAirbnbPropertySubtitle(b) {
   const nick = r?.nickname || '';
   const unit = r?.unit_no || '';
   const prop = r?.property_name || '';
-  
+  const pinkPart = (typeof window.getPinkSplitPart === 'function' && String(b?.room_id || '').toUpperCase() === 'VIL-103')
+    ? window.getPinkSplitPart(b)
+    : null;
+
   const parts = [];
   if (nick) parts.push(nick);
-  if (unit && !nick.includes(unit)) parts.push(unit);
-  if (prop && prop !== nick) parts.push(prop);
-  
+  if (pinkPart) {
+    parts.push(`Floor Split: ${pinkPart}`);
+  } else {
+    if (unit && !nick.includes(unit)) parts.push(unit);
+    if (prop && prop !== nick) parts.push(prop);
+  }
+
   return parts.length ? parts.join(' / ') : (b.room_id || 'Homestay');
 }
 
@@ -960,6 +967,13 @@ function renderSingleAirbnbResCard(b, paidMap, canM, today) {
               ⭐ Review Booking
             </span>
           ` : ''}
+
+          ${(() => {
+            const pPart = (typeof window.getPinkSplitPart === 'function' && String(b?.room_id || '').toUpperCase() === 'VIL-103') ? window.getPinkSplitPart(b) : null;
+            if (!pPart) return '';
+            const isWh = /white\s*house/i.test(pPart);
+            return `<span class="airbnb-chip" style="background:${isWh ? '#F8FAFC' : '#FDF2F8'};color:${isWh ? '#334155' : '#BE185D'};border:1.5px solid ${isWh ? '#CBD5E1' : '#FBCFE8'};font-weight:800;" title="Offline Split Unit (${escapeHtml(pPart)})">${isWh ? '🤍' : '🌸'} ${escapeHtml(pPart)}</span>`;
+          })()}
 
           ${(() => {
             const secAmt = b.security_deposit || (b.notes && b.notes.includes('SECURITY_DEPOSIT') ? (() => {
@@ -2692,7 +2706,7 @@ async function renderSmartAddBooking(prefillOpts) {
   // Load rooms and recent bookings for conflict checking (exclude unapproved/rejected website requests)
   const [{ data: rawRooms }, { data: rawExistingBookings }] = await Promise.all([
     sb.from('rooms').select('room_id, unit_no, nickname, property_name, rent_per_night, bookable').order('unit_no'),
-    sb.from('guest_register').select('booking_id, room_id, check_in, check_out, guest_name, is_cancelled, verification_status').gte('check_out', today).order('check_in', { ascending: true })
+    sb.from('guest_register').select('booking_id, room_id, check_in, check_out, guest_name, notes, is_cancelled, verification_status').gte('check_out', today).order('check_in', { ascending: true })
   ]);
   const existingBookings = (rawExistingBookings || []).filter(b => {
     const vst = String(b.verification_status || '').trim().toLowerCase();
@@ -2989,7 +3003,7 @@ async function renderSmartAddBooking(prefillOpts) {
           <div class="form-grid">
             <div class="form-group">
               <label style="font-weight:700;">Select Property *</label>
-              <select id="roomId" onchange="window.triggerLiveRadarCheck()" style="font-weight:700;font-size:14px;">
+              <select id="roomId" onchange="window.syncPinkSplitSelectorVisibility && window.syncPinkSplitSelectorVisibility();window.triggerLiveRadarCheck();" style="font-weight:700;font-size:14px;">
                 <option value="">-- Choose Homestay --</option>
                 ${(rooms || []).map(r => `
                   <option value="${r.room_id}" ${defaultRoom === r.room_id ? 'selected' : ''}>
@@ -3001,6 +3015,21 @@ async function renderSmartAddBooking(prefillOpts) {
             <div class="form-group">
               <label style="font-weight:700;">Number of Guests</label>
               <input id="guests" type="number" min="1" max="50" value="${pre.guests || 2}" onfocus="this.select()" onwheel="this.blur()" />
+            </div>
+          </div>
+
+          <!-- Offline 2-Floor Split Option for The Pink House (VIL-103) -->
+          <div id="pinkSplitPartWrap" style="display:${String(defaultRoom || '').toUpperCase() === 'VIL-103' ? 'block' : 'none'};background:#FDF2F8;border:1.5px solid #FBCFE8;border-radius:10px;padding:10px 12px;margin-bottom:12px;">
+            <label style="display:block;font-weight:800;font-size:12.5px;color:#9D174D;margin-bottom:5px;">
+              🌸 The Pink House — Offline Floor Split Option (2nd &amp; 3rd Floor)
+            </label>
+            <select id="pinkSplitPart" onchange="window.triggerLiveRadarCheck()" style="width:100%;font-weight:700;font-size:13.5px;border:1.5px solid #F472B6;border-radius:8px;padding:8px 10px;background:#fff;">
+              <option value="">🏠 Full Pink House (5BR Duplex — 2nd &amp; 3rd Floor Both)</option>
+              <option value="Pink 3 BHK (2nd Floor)" ${pre.pinkSplitPart === 'Pink 3 BHK (2nd Floor)' ? 'selected' : ''}>🌸 Pink 3 BHK (2nd Floor Only — Offline Split)</option>
+              <option value="Whitehouse 2 BHK (3rd Floor)" ${pre.pinkSplitPart === 'Whitehouse 2 BHK (3rd Floor)' ? 'selected' : ''}>🤍 Whitehouse 2 BHK (3rd Floor Only — Offline Split)</option>
+            </select>
+            <div style="font-size:11px;color:#BE185D;margin-top:4px;">
+              Note: Sirf Offline bookings me Pink House 2 parts (Pink 3 BHK + Whitehouse 2 BHK) me alag-alag book ho sakti hai bina clash ke.
             </div>
           </div>
 
@@ -3369,6 +3398,7 @@ async function renderSmartAddBooking(prefillOpts) {
 // 7. REAL-TIME RADAR & CLASH DETECTION (Zero-Error Guarantee)
 // =====================================================================
 window.triggerLiveRadarCheck = function() {
+  if (typeof window.syncPinkSplitSelectorVisibility === 'function') window.syncPinkSplitSelectorVisibility();
   const roomId = document.getElementById('roomId')?.value;
   const ci = document.getElementById('checkIn')?.value;
   const co = document.getElementById('checkOut')?.value;
@@ -3380,16 +3410,25 @@ window.triggerLiveRadarCheck = function() {
     return;
   }
 
+  const pinkPart = (roomId === 'VIL-103') ? (document.getElementById('pinkSplitPart')?.value || '') : '';
+  const draftBooking = { room_id: roomId, notes: pinkPart ? `[PINK_UNIT: ${pinkPart}]` : '' };
+
   const existing = (window._smartRecentBookings || []).filter(b => {
     const vst = String(b.verification_status || '').trim().toLowerCase();
     return vst !== 'rejected' && vst !== 'pending' && vst !== 'phone_verified';
   });
-  const clashes = existing.filter(b => 
+  const sameRoomOverlap = existing.filter(b =>
     b.room_id === roomId &&
     !b.is_cancelled &&
     b.check_in && b.check_out &&
     b.check_in < co && b.check_out > ci
   );
+  const clashes = sameRoomOverlap.filter(b => {
+    if (roomId === 'VIL-103' && typeof window.doPinkSplitsConflict === 'function') {
+      return window.doPinkSplitsConflict(draftBooking, b);
+    }
+    return true;
+  });
 
   if (clashes.length > 0) {
     // Find free rooms for the same dates
@@ -3418,6 +3457,16 @@ window.triggerLiveRadarCheck = function() {
             </div>
           </div>
         ` : '<div style="margin-top:4px;font-size:11.5px;">All homestays in this category are occupied for these dates.</div>'}
+      </div>
+    `;
+  } else if (roomId === 'VIL-103' && pinkPart && sameRoomOverlap.length > 0) {
+    const otherPart = sameRoomOverlap.map(b => `${escapeHtml(b.guest_name || 'Guest')} (${escapeHtml(window.getPinkSplitPart?.(b) || 'Other Floor')})`).join(', ');
+    banner.innerHTML = `
+      <div class="sbk-radar-box sbk-radar-available">
+        <span style="font-size:16px;">✅</span>
+        <div>
+          <strong>${escapeHtml(pinkPart)} Available!</strong> Other floor booked (${otherPart}) — Offline 2-part split ok.
+        </div>
       </div>
     `;
   } else {
@@ -3885,9 +3934,12 @@ window.saveSmartBooking = async function() {
     const isReview = (document.getElementById('isReviewBookingVal')?.value === 'yes') || (document.getElementById('isReviewBooking')?.checked || false);
     if (!isReview && window.sb) {
       const { data: exBookings, error: chkErr } = await sb.from('guest_register')
-        .select('booking_id, guest_name, phone, room_id, check_in, check_out, booking_mode, total_amount, is_cancelled, is_review_booking, verification_status')
+        .select('booking_id, guest_name, phone, room_id, check_in, check_out, booking_mode, total_amount, notes, is_cancelled, is_review_booking, verification_status')
         .eq('room_id', rid)
         .neq('is_cancelled', true);
+
+      const selPinkPart = (rid === 'VIL-103') ? (document.getElementById('pinkSplitPart')?.value || '') : '';
+      const draftSplitCheck = { room_id: rid, notes: selPinkPart ? `[PINK_UNIT: ${selPinkPart}]` : '' };
 
       if (!chkErr && exBookings && exBookings.length > 0) {
         const clashes = exBookings.filter(b => {
@@ -3896,7 +3948,11 @@ window.saveSmartBooking = async function() {
           if (vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') return false;
           const bIn = b.check_in;
           const bOut = b.check_out || b.check_in;
-          return bIn < co && bOut > ci;
+          if (!(bIn < co && bOut > ci)) return false;
+          if (rid === 'VIL-103' && typeof window.doPinkSplitsConflict === 'function') {
+            return window.doPinkSplitsConflict(draftSplitCheck, b);
+          }
+          return true;
         });
 
         if (clashes.length > 0) {
@@ -3982,6 +4038,11 @@ window.saveSmartBooking = async function() {
     const altPh = document.getElementById('guestAltPhone')?.value?.trim();
     if (altPh) {
       smartNotes = smartNotes ? `${smartNotes} | [ALT_PHONE: ${altPh}]` : `[ALT_PHONE: ${altPh}]`;
+    }
+
+    const pinkPartToSave = (!isOnline && rid === 'VIL-103') ? (document.getElementById('pinkSplitPart')?.value || '') : '';
+    if (pinkPartToSave) {
+      smartNotes = smartNotes ? `${smartNotes} | [PINK_UNIT: ${pinkPartToSave}]` : `[PINK_UNIT: ${pinkPartToSave}]`;
     }
 
     if (isReview) {
