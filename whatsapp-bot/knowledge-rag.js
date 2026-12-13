@@ -215,7 +215,7 @@ const STATIC_PROPERTIES = [
   {
     roomId: 'VIL-103',
     name: 'The Pink House',
-    type: '5BR Duplex Villa (2nd & 3rd Floor)',
+    type: '5BR Duplex Villa (2nd & 3rd Floor · Split option: Pink 3 BHK & Whitehouse 2 BHK)',
     area: '3/64 Vishesh Khand 3, Gomti Nagar',
     cluster: 'vishesh',
     rent: 10350,
@@ -225,8 +225,8 @@ const STATIC_PROPERTIES = [
     ...MAP_CLUSTERS.VISHESH_KHAND_3,
     pdfFile: 'VIL-103.pdf',
     pdfTitle: 'The Pink House - 5BHK Duplex Villa Vishesh Khand (TUHH).pdf',
-    features: '5 large AC bedrooms, 2 levels, private terrace, ideal for families & events',
-    aliases: ['pink house', 'vil-103', 'vil 103']
+    features: '5 large AC bedrooms across 2nd & 3rd floor, private terrace. Also bookable separately (direct/offline) in 2 parts: Whitehouse 2 BHK (3rd Floor) & Pink 3 BHK (2nd Floor)',
+    aliases: ['pink house', 'vil-103', 'vil 103', 'pink 3bhk', 'whitehouse 2bhk', 'white house 2bhk', 'vishesh khand 2bhk']
   },
   {
     roomId: 'VIL-104',
@@ -491,9 +491,22 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
   } else if (/madhav\s*kunj|friends\s*colony/.test(q)) {
     const mk = pool.filter(p => ['VIL-106', 'VIL-107', 'VIL-108'].includes(p.roomId));
     contextChunks.push(`[CLUSTER: MADHAV KUNJ (Near Lulu Mall & Medanta)]\n` + mk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n'));
+  } else if (/2\s*bhk|2bhk|white\s*house|pink\s*3\s*bhk|two\s*bhk/i.test(q)) {
+    contextChunks.push(
+      `[2BHK / SPLIT FLOOR OPTION IN VISHESH KHAND 3, GOMTI NAGAR]:\n` +
+      `• YES! At 3/64 Vishesh Khand 3, Gomti Nagar, "The Pink House (VIL-103)" spans 2 floors and can ALSO be booked directly (offline booking) as a 2BHK:\n` +
+      `  1) Whitehouse 2 BHK (3rd Floor part of The Pink House, VIL-103)\n` +
+      `  2) Pink 3 BHK (2nd Floor part of The Pink House, VIL-103)\n` +
+      `  (Or full 5BR Duplex when booked together @ ₹10,350/night).\n` +
+      `• Share direct contact / rate check warmly (+91 94500 55554 / +91 82996 00709 / +91 9194109911) or offer The Pink House (VIL-103) PDF.`
+    );
   } else if (/vishesh\s*khand/.test(q)) {
     const vk = pool.filter(p => p.cluster === 'vishesh');
-    contextChunks.push(`[CLUSTER: VISHESH KHAND 3, GOMTI NAGAR]\n` + vk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n'));
+    contextChunks.push(
+      `[CLUSTER: VISHESH KHAND 3, GOMTI NAGAR]:\n` +
+      vk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n') +
+      `\n• Split Option Note: VIL-103 The Pink House also offers an offline 2BHK unit ("Whitehouse 2 BHK" — 3rd Floor) and a "Pink 3 BHK" (2nd Floor).`
+    );
   } else if (/vikalp\s*khand|blossom/.test(q)) {
     const bk = pool.filter(p => p.cluster === 'vikalp');
     contextChunks.push(`[CLUSTER: VIKALP KHAND / BLOSSOM SKYLINE, GOMTI NAGAR]\n` + bk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n'));
