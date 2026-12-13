@@ -2265,6 +2265,11 @@ function renderShell(content, activePage = 'dashboard') {
                 <span class="topbar-new-booking-icon"><i class="ti ti-plus"></i></span> <span class="topbar-new-booking-text">New Booking</span>
               </button>
 
+              <!-- Live Staff & Guest Location Map Button (Non-caretaker only) -->
+              <button class="topbar-icon-btn" id="topbarLiveMapBtn" onclick="if(window.openLiveLocationsMapModal) openLiveLocationsMapModal();" title="Live Team, Caretaker & WhatsApp Location Map" aria-label="Live Location Map">
+                <span><i class="ti ti-map-pin" style="font-size:1.15rem;color:#E11D48;"></i></span>
+              </button>
+
               <!-- Help Center Button (Non-caretaker only) -->
               <button class="topbar-icon-btn" onclick="navigate('help')" title="Help & User Operating Guide (Press ? or F1)" aria-label="Help & Guide">
                 <span><i class="ti ti-help-circle" style="font-size:1.18rem;color:#0284C7;"></i></span>
@@ -2290,8 +2295,11 @@ function renderShell(content, activePage = 'dashboard') {
               <span class="avatar-caret" style="font-size:11px;color:#94A3B8;margin-left:2px;"><i class="ti ti-chevron-down"></i></span>
             </div>
 
-            <!-- Caretaker Direct 1-Click Logout Button in Topbar (Always Accessible) -->
+            <!-- Caretaker Direct 1-Click GPS Check-In + Logout Button in Topbar -->
             ${SESSION.role === 'caretaker' ? `
+              <button type="button" class="btn-sm" onclick="if(window.shareMyCurrentLocation) shareMyCurrentLocation({silent:false, label:'Caretaker Topbar GPS'}).then(r=>{if(r && window.showToast) showToast('📍 Location updated on Admin Map','success');});" style="display:inline-flex;align-items:center;gap:5px;background:#EFF6FF;color:#1D4ED8;border:1.5px solid #BFDBFE;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;" title="Share current location with Admin">
+                <i class="ti ti-map-pin" style="font-size:14px;"></i> Share GPS
+              </button>
               <button type="button" class="btn-sm" onclick="if(confirm('Aap sure hain logout karna chahte hain?')) logout();" style="display:inline-flex;align-items:center;gap:6px;background:#FEF2F2;color:#DC2626;border:1.5px solid #FECACA;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:0 2px 4px rgba(220,38,38,0.12);" title="Sign out from this device">
                 <i class="ti ti-logout" style="font-size:14px;"></i> <span>Logout</span>
               </button>

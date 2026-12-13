@@ -53,6 +53,8 @@ app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
+const BOT_VERSION = 'v606';
+const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_HOST_LABEL =
   os.platform() === 'darwin'
     ? 'Mac Local (+91 9194109911)'
@@ -564,19 +566,24 @@ async function startWhatsApp() {
           msg.message.documentWithCaptionMessage?.message ||
           msg.message;
 
-        const text = (
-          innerMsg?.conversation ||
-          innerMsg?.extendedTextMessage?.text ||
-          innerMsg?.imageMessage?.caption ||
-          innerMsg?.videoMessage?.caption ||
-          innerMsg?.buttonsResponseMessage?.selectedDisplayText ||
-          innerMsg?.listResponseMessage?.title ||
-          ''
-        ).trim();
+        const senderName = msg.pushName || ('Guest ' + senderPhone.slice(-4));
+
+        // 📍 Capture shared WhatsApp Location Pins / Live Location into Live Map Tracker
+        const locMsg = innerMsg?.locationMessage || innerMsg?.liveLocationMessage || null;
+        if (locMsg && Number.isFinite(Number(locMsg.degreesLatitude)) && Number.isFinite(Number(locMsg.degreesLongitude))) {
+          try {
+            const locRec = await handleIncomingWhatsAppLocationPin(from, senderPhone, senderName, locMsg, msgTime || nowSec);
+            if (locRec && !textFromInner(innerMsg)) {
+              continue;
+            }
+          } catch (locErr) {
+            console.warn('⚠️ Live location capture warning:', locErr.message);
+          }
+        }
+
+        const text = textFromInner(innerMsg);
 
         if (!text) continue;
-
-        const senderName = msg.pushName || ('Guest ' + senderPhone.slice(-4));
 
         await handleGuestMessage(from, senderPhone, senderName, text, msgTime || nowSec);
       }
@@ -598,11 +605,18 @@ async function startWhatsApp() {
           } catch {}
         }
 
+        if (call.status === 'offer' && call.id) {
+          activeIncomingCalls.set(call.id, { callJid, callerPhone, isVideo: call.isVideo === true, offeredAt: Date.now() });
+          continue;
+        }
         if (call.status === 'accept') {
+          if (call.id) activeIncomingCalls.delete(call.id);
           markOwnerReplied(callerPhone);
           continue;
         }
-        if (call.status !== 'timeout') continue;
+        // Trigger on timeout, terminate (missed/offline), or reject (declined/DND)
+        if (!['timeout', 'terminate', 'reject'].includes(call.status)) continue;
+        if (call.id) activeIncomingCalls.delete(call.id);
 
         const callTs = call.date ? Math.floor(new Date(call.date).getTime() / 1000) : Math.floor(Date.now() / 1000);
         if (botBootTimestamp && callTs < (botBootTimestamp - 10)) continue;
@@ -964,12 +978,30 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
   const guestFirst = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : '';
   const jiOpen = guestFirst ? `Ji ${guestFirst} ji` : 'Bilkul ji';
 
-  // 0. If guest says a caretaker is NOT picking up ("Aniket phone nahi utha raha"), escalate immediately to Owners & Manager
+  // 0a. If guest says a caretaker is NOT picking up ("Aniket phone nahi utha raha"), escalate immediately to Owners (NEVER echo Praveen's bot number)
   const mentionsStaffName = /\b(sarvan|sarwan|shrwan|shravan|aniket|arman|shuaib|shoaib|kanchan)\b/.test(lower);
-  const notPickingUp = /\b(nahi\s*utha|nhi\s*utha|not\s*(pick|ans|reach|connect)|busy|switch\s*off|kisko\s*call|unreachable)\b/.test(lower);
+  const notPickingUp = /\b(nahi\s*utha|nhi\s*utha|to\s*uthao|uthao|not\s*(pick|ans|reach|connect)|busy|switch\s*off|kisko\s*call|unreachable|missed\s*call)\b/.test(lower);
   if (mentionsStaffName && notPickingUp) {
     return {
-      reply: `Maaf kijiye ${guestFirst ? guestFirst + ' ji' : 'ji'}! Agar caretaker call nahi utha pa rahe hain, toh aap turant hamare Owners / Manager desk par call karein — woh abhi madad kar denge:\n\n• 📞 *Mr. Firoz Khan (Owner):* +91 82996 00709\n• 📞 *Mr. Shahanshah (Owner):* +91 94500 55554\n• 📞 *Manager Praveen Singh:* +91 9194109911`,
+      reply: `Maaf kijiye ${guestFirst ? guestFirst + ' ji' : 'ji'}! Agar caretaker call nahi utha pa rahe hain, toh aap turant hamare Owners desk par call karein — woh abhi madad kar denge:\n\n• 📞 *Mr. Firoz Khan (Owner):* +91 82996 00709\n• 📞 *Mr. Shahanshah (Owner):* +91 94500 55554`,
+      action: 'human_handover',
+      roomId: booking?.room_id || null,
+      funnelMeta: { leadStage: 'follow_up_needed' }
+    };
+  }
+
+  // 0b. Unanswered Call on Praveen's WhatsApp Business line ("Bhai phone to uthao", "call nahi utha rahe", "phone pick nahi hua") -> Share ONLY Firoz & Shahanshah (NEVER +91 9194109911 back!)
+  const mentionsCallPickIssue =
+    /\b(phone|call|fon)\b/.test(lower) &&
+    /\b(uthao|utha|pick|receive|answer|attend|missed|uthaya|uthaye|uthate|uthaiye|connect|lag)\b/.test(lower) &&
+    !mentionsStaffName;
+  if (mentionsCallPickIssue) {
+    const recentHist = Array.isArray(chat?.history) ? chat.history.slice(-4).map(h => h.text || '').join(' ') : '';
+    const alreadyGaveFiroz = recentHist.includes('82996') || /\b(firoz|firoj)\b/i.test(lower);
+    return {
+      reply: alreadyGaveFiroz
+        ? `Maaf kijiye ${guestFirst ? guestFirst + ' ji' : 'ji'}! Agar Mr. Firoz ji se connect nahi ho paya toh please turant **Mr. Shahanshah (Owner)** ko call karein:\n\n• 📞 *Mr. Shahanshah:* +91 94500 55554`
+        : `Maaf kijiye ${guestFirst ? guestFirst + ' ji' : 'ji'}, call abhi attend nahi ho payi! Urgent madad ke liye please hamare Owners se seedhe baat kar lein:\n\n• 📞 *Mr. Firoz Khan:* +91 82996 00709\n• 📞 *Mr. Shahanshah:* +91 94500 55554`,
       action: 'human_handover',
       roomId: booking?.room_id || null,
       funnelMeta: { leadStage: 'follow_up_needed' }
@@ -1138,7 +1170,7 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
         parts: [{ text: h.text || '' }]
       }));
 
-      const systemPrompt = `You are a warm, smart, real-human WhatsApp Reservation Concierge at "The Unique Haven Homes" (TUHH) in Lucknow (+91 9194109911).
+      const systemPrompt = `You are a warm, smart, real-human WhatsApp Reservation Concierge at "The Unique Haven Homes" (TUHH) in Lucknow.
 Talk EXACTLY like an attentive Indian hospitality manager chatting on WhatsApp — NEVER like an IVR menu!
 Rules:
 1. NEVER send "Reply 1, 2, 3, 4, 5" menus! Write natural, warm, concise Hinglish/English (1–4 short sentences max, polite phrases like "Namaste ji", "Bilkul ji", "Zaroor").
@@ -1163,19 +1195,19 @@ Rules:
      • Madhav Kunj, Golf City, Luxe Haven & Celebrity Garden (VIL-106, VIL-107, VIL-108, LUL-101, LUL-402): Shrwan / Sarvan (+91 88580 34382)
      • Royal White House (VIL-102): Kanchan (+91 73980 04157 / +91 73072 98408)
    - If the guest mentions ANY property OR asks for caretaker of a cluster/area OR has a CRM booking, ALWAYS share ONLY that exact verified Caretaker name & phone / Wi-Fi SSID & password from the tables below. Never refuse just because their phone number isn't in CRM.
-6. AVAILABILITY / RATES (STRICTLY USE LIVE CRM TARIFFS): ALWAYS quote ONLY the exact ₹/night rate shown for each room in === ALL PROPERTIES === below (which comes directly from Supabase CRM). NEVER invent, remember, or use older hardcoded prices. NEVER mention or offer any "15-20% discount", "15-20% off", or "cheaper/sasta" pricing. Right now it is peak wedding (lagan) season in India — quote our live CRM standard rates politely and firmly (only add that direct booking has zero extra Airbnb platform fees if relevant). If guest insists on a discount, politely clarify that rates are fixed due to high seasonal demand, or share Mr. Firoz Khan (+91 82996 00709) / Praveen Singh (+91 9194109911).
+6. AVAILABILITY / RATES (STRICTLY USE LIVE CRM TARIFFS): ALWAYS quote ONLY the exact ₹/night rate shown for each room in === ALL PROPERTIES === below (which comes directly from Supabase CRM). NEVER invent, remember, or use older hardcoded prices. NEVER mention or offer any "15-20% discount", "15-20% off", or "cheaper/sasta" pricing. Right now it is peak wedding (lagan) season in India — quote our live CRM standard rates politely and firmly (only add that direct booking has zero extra Airbnb platform fees if relevant). If guest insists on a discount, politely clarify that rates are fixed due to high seasonal demand, or share Mr. Firoz Khan (+91 82996 00709) / Mr. Shahanshah (+91 94500 55554).
 7. FUNNEL FLOW (WHEN A NEW GUEST GREETS OR SAYS NO BOOKING):
    - Greet warmly & offer quick natural options using the live CRM rate ranges from === ALL PROPERTIES === below (NO 1-5 numbers!): Luxury Flats, Independent Villas, or 1BHK Studio near Lulu Mall.
    - Once they choose category (Flats/Villas), ask preferred location (*Gomti Nagar* vs *Lulu Mall / Medanta / Ekana*).
    - Once they choose location, list 3–4 matching options from live data below with rates, and offer *full details + PDF photos* or *Site Visit / Booking Date & Time*.
    - Once they pick a property or ask details, set action="send_pdf" and roomId, and ask if they'd like to schedule a Visit / Booking Date & Time.
    - Once they give Visit/Booking Date & Time, confirm warmly & set action="send_location" if property is known.
-8. UNKNOWN QUERY / ESCALATION / HUMAN HANDOVER:
-   - If you do not clearly understand the guest's request OR they ask for something outside your verified info OR ask for a manager/owner, politely share our Owners' & Manager's direct numbers:
+8. UNKNOWN QUERY / ESCALATION / CALL NOT PICKED / HUMAN HANDOVER:
+   - CRITICAL: Guests are ALREADY messaging Praveen's WhatsApp Business line (+91 9194109911). NEVER tell a guest to call +91 9194109911 or Praveen when they say calls weren't picked up or ask for human help!
+   - Instead, share ONLY our Owners' direct numbers (Firoz first, Shahanshah second):
      • Mr. Firoz Khan: +91 82996 00709
      • Mr. Shahanshah: +91 94500 55554
-     • Manager Praveen Singh: +91 9194109911
-   - If they explicitly asked to talk to a human/manager/owner, set action="human_handover".
+   - If they explicitly asked to talk to a human/manager/owner or complained call was not picked up, set action="human_handover".
 9. Always respond ONLY with valid JSON (no markdown code fence):
 {"reply":"...","action":"none|send_pdf|send_location|ask_pdf_property|ask_location_property|ask_caretaker_property|ask_wifi_property|human_handover","roomId":null or "GOM-102"}
 
@@ -1438,17 +1470,17 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   const jiOpen = guestFirstName ? `Ji ${guestFirstName} ji` : 'Ji';
   const haanjiOpen = guestFirstName ? `Haanji ${guestFirstName} ji!` : 'Haanji!';
 
-  // 1. Human Handover / Call request OR Billing/Refund/Complaint escalation -> Firoz & Shahanshah
+  // 1. Human Handover / Call request OR Billing/Refund/Complaint escalation -> Firoz & Shahanshah ONLY (never echo +91 9194109911)
   if (lower.includes('human') || lower.includes('agent') || lower.includes('manager') || lower.includes('praveen') || lower.includes('firoz') || lower.includes('shahanshah') || lower.includes('shanshah') || lower.includes('call back') || lower.includes('callback') || lower === '5') {
     return {
-      reply: `Bilkul ${jiName}! Direct help ke liye aap hamare team se baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Property Manager Praveen Singh:* +91 9194109911\n\nAap apna message yahan bhi likh sakte hain, hamari team turant connect karegi 😊`,
+      reply: `Bilkul ${jiName}! Direct help ke liye aap hamare Owners se seedhe baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n\nAap apna message yahan bhi likh sakte hain, hamari team turant connect karegi.`,
       action: 'human_handover',
       roomId: null
     };
   }
   if (/\b(refund|complaint|problem|issue|gst|invoice|cancel|cancellation|dispute|damaged|damage)\b/.test(lower)) {
     return {
-      reply: `${jiOpen}, is matter me best help ke liye aap seedhe hamare owners se baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Manager Praveen Singh:* +91 9194109911\n\nHamari team turant solve kar degi.`,
+      reply: `${jiOpen}, is matter me best help ke liye aap seedhe hamare owners se baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n\nHamari team turant solve kar degi.`,
       action: 'none',
       roomId: null,
       funnelMeta: { leadStage: 'follow_up_needed' }
@@ -1511,7 +1543,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     const pName = prop ? `*${prop.name}* (${prop.roomId})` : 'aapki pasand ki property';
     const ctInfo = prop ? `\n👷 *Caretaker:* ${prop.caretaker?.name || 'Staff'} (${fmtCaretakerPhone(prop.caretaker?.phone)})` : '';
     return {
-      reply: `Done ${jiName}! ✅ ${pName} ke liye aapki schedule request note kar li gayi hai:\n📅 *Date:* ${dateChosen}\n⏰ *Time:* ${timeChosen}${ctInfo}\n\nHamari team (${prop ? 'location pin neeche bhej raha hoon 📍' : 'Mr. Firoz: +91 82996 00709 / Praveen: +91 9194109911'}) aapko confirm karne ke liye turant call/message karegi 😊`,
+      reply: `Done ${jiName}! ✅ ${pName} ke liye aapki schedule request note kar li gayi hai:\n📅 *Date:* ${dateChosen}\n⏰ *Time:* ${timeChosen}${ctInfo}\n\nHamari team (${prop ? 'location pin neeche bhej raha hoon 📍' : 'Mr. Firoz: +91 82996 00709 / Mr. Shahanshah: +91 94500 55554'}) aapko confirm karne ke liye turant call/message karegi.`,
       action: prop ? 'send_location' : 'none',
       roomId: prop ? prop.roomId : null,
       funnelMeta: {
@@ -1530,7 +1562,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     if (extractedTime) {
       const pName = prop ? `*${prop.name}* (${prop.roomId})` : 'aapki pasand ki property';
       return {
-        reply: `Done ${jiName}! ✅ ${pName} ke liye aapki request confirm note ho gayi hai:\n📅 *Date:* ${dateChosen}\n⏰ *Time:* ${extractedTime}\n\n${prop ? '📍 Location pin saath me bhej raha hoon — ' : ''}Hamari team (+91 9194109911 / +91 82996 00709) aapko turant call/message karegi 😊`,
+        reply: `Done ${jiName}! ✅ ${pName} ke liye aapki request confirm note ho gayi hai:\n📅 *Date:* ${dateChosen}\n⏰ *Time:* ${extractedTime}\n\n${prop ? '📍 Location pin saath me bhej raha hoon — ' : ''}Hamari team (Mr. Firoz: +91 82996 00709 / Mr. Shahanshah: +91 94500 55554) aapko turant call/message karegi.`,
         action: prop ? 'send_location' : 'none',
         roomId: prop ? prop.roomId : null,
         funnelMeta: {
@@ -1742,7 +1774,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     const visitProp = explicitProp || (chat?.lastPropertyId ? STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId) : null) || null;
     if (extractedDate && extractedTime && visitProp) {
       return {
-        reply: `Done ${jiName}! ✅ *${visitProp.name}* ke liye aapki schedule request note ho gayi hai:\n📅 *Date:* ${extractedDate}\n⏰ *Time:* ${extractedTime}\n\n📍 Location pin saath me bhej raha hoon — hamari team (**Praveen: +91 9194109911 / Mr. Firoz: +91 82996 00709**) aapko confirm karne ke liye turant connect karegi.`,
+        reply: `Done ${jiName}! ✅ *${visitProp.name}* ke liye aapki schedule request note ho gayi hai:\n📅 *Date:* ${extractedDate}\n⏰ *Time:* ${extractedTime}\n\n📍 Location pin saath me bhej raha hoon — hamari team (**Mr. Firoz: +91 82996 00709 / Mr. Shahanshah: +91 94500 55554**) aapko confirm karne ke liye turant connect karegi.`,
         action: 'send_location',
         roomId: visitProp.roomId,
         funnelMeta: { pendingIntent: null, pendingDate: extractedDate, pendingTime: extractedTime, leadStage: 'visit_or_booking_requested' }
@@ -1789,7 +1821,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   if (catPref) {
     if (catPref === '2bhk') {
       return {
-        reply: `Haan bilkul ${jiName}! Vishesh Khand 3, Gomti Nagar mein *The Pink House (VIL-103)* ka 3rd Floor part *Whitehouse 2 BHK* ke roop mein 2BHK unit available hai (direct/offline booking par) 😊\n\nAgar aapko iska PDF & photos dekhna hai ya date & exact rate confirm karna hai, toh please apni **check-in date** bata dein ya direct baat karein:\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Manager Praveen Singh:* +91 9194109911`,
+        reply: `Haan bilkul ${jiName}! Vishesh Khand 3, Gomti Nagar mein *The Pink House (VIL-103)* ka 3rd Floor part *Whitehouse 2 BHK* ke roop mein 2BHK unit available hai (direct/offline booking par).\n\nAgar aapko iska PDF & photos dekhna hai ya date & exact rate confirm karna hai, toh please apni **check-in date** bata dein ya direct baat karein:\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554`,
         action: 'none',
         roomId: 'VIL-103',
         funnelMeta: { pendingIntent: 'reel_choose_property', preferredCategory: '2bhk', preferredLocation: 'vishesh', leadStage: 'browsing' }
@@ -1851,7 +1883,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }
 
   return {
-    reply: `Maaf kijiye ${jiName}, main aapki baat poori tarah samajh nahi paya.\nDirect help ke liye aap hamare owners / team se abhi baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n• *Manager Praveen Singh:* +91 9194109911\n\nYa fir likh dein: *Flats*, *Villas*, property ka naam, ya *Google Map / Caretaker* 😊`,
+    reply: `Maaf kijiye ${jiName}, main aapki baat poori tarah samajh nahi paya.\nDirect help ke liye aap hamare owners se abhi baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n\nYa fir likh dein: *Flats*, *Villas*, property ka naam, ya *Google Map / Caretaker*`,
     action: 'none',
     roomId: null,
     funnelMeta: { leadStage: 'follow_up_needed' }
@@ -2303,6 +2335,7 @@ function formatJid(target) {
 app.get('/', (req, res) => {
   res.json({
     name: 'TUHH WhatsApp AI & Automation Gateway (Dual: Meta Cloud API + Baileys)',
+    botVersion: BOT_VERSION,
     status: connectionStatus,
     connected: connectionStatus === 'connected',
     metaConfigured: !!(META_ACCESS_TOKEN && META_PHONE_NUMBER_ID),
@@ -2313,6 +2346,170 @@ app.get('/', (req, res) => {
     time: new Date().toISOString()
   });
 });
+
+// ─── 📍 LIVE USER / STAFF / WHATSAPP LOCATION TRACKING ENGINE ───
+const activeIncomingCalls = new Map();
+
+function textFromInner(innerMsg) {
+  return (
+    innerMsg?.conversation ||
+    innerMsg?.extendedTextMessage?.text ||
+    innerMsg?.imageMessage?.caption ||
+    innerMsg?.videoMessage?.caption ||
+    innerMsg?.buttonsResponseMessage?.selectedDisplayText ||
+    innerMsg?.listResponseMessage?.title ||
+    ''
+  ).trim();
+}
+
+function loadLiveLocationsStore() {
+  try {
+    if (fs.existsSync(LIVE_LOCATIONS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(LIVE_LOCATIONS_FILE, 'utf8'));
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {}
+  return {};
+}
+
+function saveLiveLocationsStore(store) {
+  try {
+    if (!fs.existsSync(AUTH_FOLDER)) fs.mkdirSync(AUTH_FOLDER, { recursive: true });
+    fs.writeFileSync(LIVE_LOCATIONS_FILE, JSON.stringify(store || {}, null, 2));
+  } catch (e) {}
+}
+
+function listLiveLocations() {
+  const store = loadLiveLocationsStore();
+  return Object.values(store)
+    .filter(x => x && Number.isFinite(Number(x.lat)) && Number.isFinite(Number(x.lng)))
+    .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+}
+
+async function syncLiveLocationsToSupabase(list) {
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/app_settings?on_conflict=key`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify([{ key: 'tuhh_live_locations', value: JSON.stringify((list || []).slice(0, 60)) }])
+    });
+  } catch (e) {}
+}
+
+function upsertLiveLocation(entry = {}) {
+  const lat = Number(entry.lat);
+  const lng = Number(entry.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const store = loadLiveLocationsStore();
+  const cleanId = String(entry.id || entry.userId || entry.phone || `loc_${Date.now()}`).trim();
+  const prev = store[cleanId] || {};
+  const record = {
+    id: cleanId,
+    kind: entry.kind || prev.kind || 'staff',
+    name: String(entry.name || prev.name || 'User').trim(),
+    role: String(entry.role || prev.role || 'staff').trim(),
+    phone: String(entry.phone || prev.phone || '').trim(),
+    email: String(entry.email || prev.email || '').trim(),
+    propertyName: String(entry.propertyName || prev.propertyName || '').trim(),
+    label: String(entry.label || entry.address || prev.label || '').trim(),
+    lat: Math.round(lat * 1e6) / 1e6,
+    lng: Math.round(lng * 1e6) / 1e6,
+    accuracy: Number.isFinite(Number(entry.accuracy)) ? Math.round(Number(entry.accuracy)) : null,
+    isLive: !!entry.isLive,
+    source: String(entry.source || prev.source || 'crm_gps').trim(),
+    mapsUrl: `https://maps.google.com/?q=${lat},${lng}`,
+    updatedAt: entry.updatedAt || new Date().toISOString()
+  };
+  store[cleanId] = record;
+  // Cap store at 60 latest markers
+  const all = Object.values(store).sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)).slice(0, 60);
+  const trimmed = {};
+  for (const x of all) trimmed[x.id] = x;
+  saveLiveLocationsStore(trimmed);
+  syncLiveLocationsToSupabase(all).catch(() => {});
+  return record;
+}
+
+function identifyKnownStaffByPhone(phone) {
+  const p10 = String(phone || '').replace(/\D/g, '').slice(-10);
+  const cfg = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
+  const saved = cfg.cluster_caretakers || {};
+  const staffRoster = [
+    { name: 'Arman Commandar', role: 'caretaker', propertyName: 'Vikalp Khand / Blossom Skyline', phone: String(saved.arman || '8467080284').replace(/\D/g, '').slice(-10) },
+    { name: 'Shuaib', role: 'caretaker', propertyName: 'Vikalp Khand / Blossom Skyline', phone: String(saved.shuaib || '8957725081').replace(/\D/g, '').slice(-10) },
+    { name: 'Aniket', role: 'caretaker', propertyName: 'Vishesh Khand 3 & Gomti Grand', phone: String(saved.aniket || '9214246820').replace(/\D/g, '').slice(-10) },
+    { name: 'Sarvan / Shrwan', role: 'caretaker', propertyName: 'Madhavkunj & Celebrity Garden', phone: String(saved.sarvan || '8858034382').replace(/\D/g, '').slice(-10) },
+    { name: 'Kanchan', role: 'caretaker', propertyName: 'Royal White House (VIL-102)', phone: String(saved.kanchan || '7398004157').replace(/\D/g, '').slice(-10) },
+    { name: 'Kanchan (Alt)', role: 'caretaker', propertyName: 'Royal White House (VIL-102)', phone: '7307298408' },
+    { name: 'Mr. Firoz Khan', role: 'owner', propertyName: 'TUHH Owner Desk', phone: String(saved.owner_firoz || '8299600709').replace(/\D/g, '').slice(-10) },
+    { name: 'Mr. Shahanshah', role: 'owner', propertyName: 'TUHH Owner Desk', phone: String(saved.owner_shahanshah || '9450055554').replace(/\D/g, '').slice(-10) },
+    { name: 'Praveen Singh', role: 'admin', propertyName: 'TUHH Manager', phone: '9454470872' }
+  ];
+  return staffRoster.find(s => s.phone === p10) || null;
+}
+
+async function handleIncomingWhatsAppLocationPin(fromJid, senderPhone, senderName, locMsg, msgTs) {
+  const lat = Number(locMsg?.degreesLatitude);
+  const lng = Number(locMsg?.degreesLongitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+  const p10 = String(senderPhone || '').replace(/\D/g, '').slice(-10);
+  const staffMatch = identifyKnownStaffByPhone(p10);
+  let booking = null;
+  if (!staffMatch) {
+    try {
+      const ctx = await fetchGuestCrmContext(senderPhone);
+      booking = ctx?.primaryBooking || ctx?.pastBooking || null;
+    } catch (e) {}
+  }
+  const kind = staffMatch ? (staffMatch.role === 'caretaker' ? 'caretaker' : 'staff') : 'guest';
+  const displayName = staffMatch?.name || booking?.guest_name || senderName || `WhatsApp ${p10.slice(-4)}`;
+  const propLabel = staffMatch?.propertyName || booking?.property?.name || booking?.room_id || '';
+  const locText = [locMsg?.name, locMsg?.address].filter(Boolean).join(' — ');
+  const isLive = !!locMsg?.isLive || !!locMsg?.sequenceNumber || !!(locMsg?.speedInMps !== undefined);
+
+  const rec = upsertLiveLocation({
+    id: `wa:${p10 || fromJid}`,
+    kind,
+    name: displayName,
+    role: staffMatch?.role || (booking ? 'guest' : 'inquiry'),
+    phone: p10,
+    propertyName: propLabel,
+    label: locText || (isLive ? 'WhatsApp Live Location' : 'WhatsApp Location Pin'),
+    lat,
+    lng,
+    accuracy: Number.isFinite(Number(locMsg?.accuracyInMeters)) ? Number(locMsg.accuracyInMeters) : null,
+    isLive,
+    source: isLive ? 'whatsapp_live_location' : 'whatsapp_pin',
+    updatedAt: msgTs ? new Date(msgTs * 1000).toISOString() : new Date().toISOString()
+  });
+
+  if (rec) {
+    console.log(`📍 [Live Location Captured] ${rec.name} (${rec.kind}) -> ${rec.lat}, ${rec.lng} (${rec.source})`);
+    sendBackgroundWebPush({
+      title: `📍 Location Shared: ${rec.name}`,
+      body: `${propLabel ? propLabel + ' · ' : ''}${locText || `${rec.lat}, ${rec.lng}`}`,
+      tag: `loc-${p10}`,
+      url: '#whatsapp-hub'
+    }).catch(() => {});
+
+    // Send brief acknowledgment when guest/caretaker sends a standalone pin without caption text
+    const replyText = `📍 Dhanyawad *${displayName}*! Aapki location pin CRM Live Map par update ho gayi hai${propLabel ? ` (${propLabel})` : ''}.`;
+    try {
+      if (sock) {
+        const sent = await sock.sendMessage(fromJid, { text: replyText });
+        recordBotSentId(sent?.key?.id);
+        appendOutgoingToChatStore(senderPhone, displayName, sent?.key?.id, replyText);
+      }
+    } catch (e) {}
+  }
+  return rec;
+}
 
 // ─── 24x7 BACKGROUND WEB PUSH ENGINE (App-Closed Push Notifications via VAPID) ───
 const VAPID_FILE = path.join(__dirname, 'auth_session', 'vapid_keys.json');
@@ -2441,6 +2638,7 @@ app.get('/health', (req, res) => {
 // 1. Connection Status
 app.get('/status', (req, res) => {
   res.json({
+    botVersion: BOT_VERSION,
     status: connectionStatus,
     connected: connectionStatus === 'connected',
     user: sock?.user || null,
@@ -5540,6 +5738,291 @@ async function runAuto1159PmPendingInvestorsDispatch({ force = false, triggerSou
   }
 }
 
+// ─── 👷 AUTOMATED PROPERTY-WISE CARETAKER NOTIFICATIONS (CHECKOUT + CHECK-IN KIOSK + NIGHT PAYMENT DUE) ───
+function addDaysDateStr(dateStr, days = 1) {
+  const m = String(dateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return dateStr;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + Number(days)));
+  return d.toISOString().slice(0, 10);
+}
+
+async function buildCaretakerAlertsPlan(slot = 'kiosk_checkin', targetDate = null, cfg = {}) {
+  const validSlot = ['morning_checkout', 'kiosk_checkin', 'night_due'].includes(slot) ? slot : 'kiosk_checkin';
+  const ist = getISTParts();
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
+  const tomorrowStr = addDaysDateStr(dateStr, 1);
+  const dateLabel = fmtShortDate(dateStr);
+  const tomorrowLabel = fmtShortDate(tomorrowStr);
+
+  const [bookingsRaw, roomsRaw] = await Promise.all([
+    fetchSupabaseJson(`guest_register?select=*&check_in=lte.${tomorrowStr}&check_out=gte.${dateStr}`),
+    fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`)
+  ]);
+
+  const roomMap = {};
+  (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+
+  const validBookings = (bookingsRaw || []).filter(isValidDispatchBooking);
+  const ids = validBookings.map(b => b.booking_id).filter(Boolean);
+  const payByBooking = {};
+  let payTableReadable = false;
+  if (ids.length > 0) {
+    try {
+      const pays = await fetchSupabaseJson(`payment_history?booking_id=in.(${ids.map(encodeURIComponent).join(',')})&verification_status=neq.rejected&select=booking_id,amount`);
+      if (Array.isArray(pays)) {
+        payTableReadable = true;
+        for (const p of pays) {
+          payByBooking[p.booking_id] = (payByBooking[p.booking_id] || 0) + Number(p.amount || 0);
+        }
+      }
+    } catch (e) {
+      payTableReadable = false;
+    }
+  }
+
+  const byCaretaker = new Map();
+
+  for (const b of validBookings) {
+    const ci = String(b.check_in || '').slice(0, 10);
+    const co = String(b.check_out || '').slice(0, 10);
+    const room = roomMap[b.room_id] || {};
+    const baseProp = buildDailyPropDisplay(room, b.room_id);
+    const pinkPart = (String(b.room_id || '').toUpperCase() === 'VIL-103') ? extractPinkSplitPart(b) : null;
+    const propName = pinkPart ? `${room.nickname || 'The Pink House'} — ${pinkPart}` : baseProp;
+
+    const totalAmt = Number(b.total_amount || 0);
+    const isOnlineOta = String(b.booking_mode || '').toLowerCase().includes('online') || !!b.airbnb_confirmation_code;
+    const isMarkedPaid = String(b.payment_status || '').toLowerCase() === 'paid';
+    const paidHist = payByBooking[b.booking_id] || 0;
+    const paidAmt = payTableReadable
+      ? (paidHist > 0 ? paidHist : (isMarkedPaid ? totalAmt : 0))
+      : (isMarkedPaid ? totalAmt : 0);
+    const pendingAmt = isOnlineOta ? 0 : Math.max(0, Math.round(totalAmt - paidAmt));
+    const hasPayPending = pendingAmt > 1 || (!isOnlineOta && !payTableReadable && ['unpaid', 'partial'].includes(String(b.payment_status || '').toLowerCase()));
+    const hasIdPending = !hasUploadedIdProof(b);
+    const guestsCount = Number(b.guests_count || b.total_guests || 1);
+
+    const cluster = resolveClusterContacts(b.room_id, room, cfg);
+    const caretakers = (cluster?.caretakers || []).filter(c => c && c.phone);
+    if (!caretakers.length) continue;
+
+    const isCheckingOutToday = co === dateStr;
+    const isCheckingInToday = ci === dateStr;
+    const isAlreadyInHouseMorning = ci < dateStr && co > dateStr;
+    const isActiveTonight = ci <= dateStr && co > dateStr;
+    const isCheckingOutTomorrow = co === tomorrowStr;
+
+    let bucket = null;
+    if (validSlot === 'morning_checkout') {
+      if (isCheckingOutToday) bucket = 'checkout_today';
+      else if (isAlreadyInHouseMorning && hasPayPending) bucket = 'inhouse_due';
+    } else if (validSlot === 'kiosk_checkin') {
+      if (isCheckingInToday) bucket = 'checkin_today';
+    } else if (validSlot === 'night_due') {
+      if (isActiveTonight && (hasPayPending || hasIdPending)) bucket = 'due_tonight';
+      else if (isCheckingOutTomorrow) bucket = 'checkout_tomorrow';
+    }
+    if (!bucket) continue;
+
+    const itemObj = {
+      bucket,
+      booking_id: b.booking_id,
+      room_id: b.room_id,
+      property: propName,
+      clusterLabel: cluster.clusterLabel || '',
+      guest_name: (b.guest_name || 'Guest').trim(),
+      phone: b.phone || '-',
+      guestsCount,
+      check_in: ci,
+      check_out: co,
+      isOnlineOta,
+      total_amount: totalAmt,
+      paid_amount: paidAmt,
+      pending_amount: pendingAmt,
+      hasPayPending,
+      hasIdPending
+    };
+
+    for (const ct of caretakers) {
+      const p10 = String(ct.phone).split('/')[0].replace(/\D/g, '').slice(-10);
+      if (p10.length !== 10) continue;
+      if (!byCaretaker.has(p10)) {
+        byCaretaker.set(p10, {
+          caretakerName: ct.name,
+          phone: p10,
+          clusterLabel: cluster.clusterLabel || '',
+          items: []
+        });
+      }
+      byCaretaker.get(p10).items.push(itemObj);
+    }
+  }
+
+  const slotTitles = {
+    morning_checkout: { title: `9:00 AM Checkout & Payment Due Alert (${dateLabel})`, icon: '☀️' },
+    kiosk_checkin: { title: `12:30 PM Check-In Kiosk Alert (${dateLabel})`, icon: '🛎️' },
+    night_due: { title: `9:00 PM Night Payment Due & Tomorrow Prep (${dateLabel})`, icon: '🌙' }
+  };
+  const meta = slotTitles[validSlot];
+
+  const dispatches = [];
+  for (const entry of byCaretaker.values()) {
+    const seenKeys = new Set();
+    const uniqueItems = entry.items.filter(x => {
+      const k = `${x.bucket}:${x.booking_id}`;
+      if (seenKeys.has(k)) return false;
+      seenKeys.add(k);
+      return true;
+    });
+    if (!uniqueItems.length) continue;
+
+    const blocks = [];
+    if (validSlot === 'morning_checkout') {
+      const checkouts = uniqueItems.filter(x => x.bucket === 'checkout_today');
+      const dues = uniqueItems.filter(x => x.bucket === 'inhouse_due');
+      if (checkouts.length) {
+        blocks.push(`*🚪 Aaj 11:00 AM Checkout Hai:*`);
+        checkouts.forEach((x, i) => {
+          const payStr = x.hasPayPending ? `💰 *Pending Due: ₹${x.pending_amount.toLocaleString('en-IN')}* (Checkout se pehle le lein)` : `✅ Payment Clear`;
+          blocks.push(`${i + 1}. 🏠 *${x.property}*\n   👤 Guest: ${x.guest_name} (${x.guestsCount} Guests)\n   ${payStr}`);
+        });
+      }
+      if (dues.length) {
+        blocks.push(`*💰 Active Flats Payment Pending:*`);
+        dues.forEach((x, i) => {
+          blocks.push(`${i + 1}. 🏠 *${x.property}* — ${x.guest_name}\n   💰 Pending: *₹${x.pending_amount.toLocaleString('en-IN')}*`);
+        });
+      }
+    } else if (validSlot === 'kiosk_checkin') {
+      blocks.push(`*📋 Aaj 2:00 PM Check-In Kiosk Properties (${uniqueItems.length}):*`);
+      uniqueItems.forEach((x, i) => {
+        const payStr = x.isOnlineOta
+          ? '💳 Online Prepaid'
+          : (x.hasPayPending ? `💰 *Payment Due: ₹${x.pending_amount.toLocaleString('en-IN')}*` : '✅ Paid');
+        const idStr = x.hasIdPending ? ' | 🪪 *ID Pending (Aadhaar zaroor lein)*' : ' | 🪪 ID Uploaded';
+        blocks.push(`${i + 1}. 🏠 *${x.property}*\n   👤 Guest: ${x.guest_name} (${x.guestsCount} Guests)\n   📅 Stay: ${fmtShortDate(x.check_in)} → ${fmtShortDate(x.check_out)}\n   ${payStr}${idStr}`);
+      });
+    } else if (validSlot === 'night_due') {
+      const nightDues = uniqueItems.filter(x => x.bucket === 'due_tonight');
+      const tomCheckouts = uniqueItems.filter(x => x.bucket === 'checkout_tomorrow');
+      if (nightDues.length) {
+        blocks.push(`*⚠️ Aaj Raat Payment / ID Collect Karein:*`);
+        nightDues.forEach((x, i) => {
+          const tags = [];
+          if (x.hasPayPending) tags.push(`💰 *Due: ₹${x.pending_amount.toLocaleString('en-IN')}*`);
+          if (x.hasIdPending) tags.push(`🪪 *ID Pending*`);
+          blocks.push(`${i + 1}. 🏠 *${x.property}* — ${x.guest_name}\n   ${tags.join(' | ')}`);
+        });
+      }
+      if (tomCheckouts.length) {
+        blocks.push(`*⏰ Kal Subah (${tomorrowLabel}) 11:00 AM Checkout Prep:*`);
+        tomCheckouts.forEach((x, i) => {
+          const payStr = x.hasPayPending ? `💰 *Pending: ₹${x.pending_amount.toLocaleString('en-IN')}*` : `✅ Clear`;
+          blocks.push(`${i + 1}. 🏠 *${x.property}* — ${x.guest_name} (${payStr})`);
+        });
+      }
+    }
+
+    const message = `${meta.icon} *${meta.title}*\n*Hi ${entry.caretakerName} (${entry.clusterLabel}):*\n\n${blocks.join('\n\n')}\n\n_Kripya checkout / check-in ke time flat condition aur balance verify karke Booking Data group me update karein._`;
+
+    dispatches.push({
+      caretakerName: entry.caretakerName,
+      phone: entry.phone,
+      clusterLabel: entry.clusterLabel,
+      count: uniqueItems.length,
+      items: uniqueItems,
+      message
+    });
+  }
+
+  return { ok: true, slot: validSlot, dateStr, dateLabel, count: dispatches.length, dispatches };
+}
+
+let _isRunningCaretakerAlerts = false;
+async function runCaretakerAlertsDispatch({ slot = 'kiosk_checkin', force = false, triggerSource = 'auto_scheduler' } = {}) {
+  if (_isRunningCaretakerAlerts) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  const cfg = loadPersistentConfig() || {};
+  if (!force && cfg.auto_send_enabled === false) return { ok: false, reason: 'master_automation_paused' };
+  if (!force && cfg.caretaker_alerts_enabled === false) return { ok: false, reason: 'caretaker_alerts_disabled' };
+
+  const validSlot = ['morning_checkout', 'kiosk_checkin', 'night_due'].includes(slot) ? slot : 'kiosk_checkin';
+  const ledgerKey = validSlot === 'morning_checkout'
+    ? 'caretakerMorningSent'
+    : (validSlot === 'kiosk_checkin' ? 'caretakerKioskSent' : 'caretakerNightSent');
+
+  const ist = getISTParts();
+  const dateStr = ist.dateStr;
+  if (!force && loadDailyLedger()[dateStr]?.[ledgerKey]) {
+    return { ok: true, skipped: true, reason: `already_sent_${validSlot}`, dateStr };
+  }
+
+  _isRunningCaretakerAlerts = true;
+  if (!force) {
+    updateDailyLedger(l => {
+      if (!l[dateStr]) l[dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+      l[dateStr][ledgerKey] = true;
+    });
+  }
+
+  try {
+    const plan = await buildCaretakerAlertsPlan(validSlot, dateStr, cfg);
+    let sentCount = 0;
+    const sentNames = [];
+    const errors = [];
+
+    for (const d of (plan.dispatches || [])) {
+      try {
+        const sent = await sock.sendMessage(formatJid(d.phone), { text: d.message });
+        rememberSentMessage(sent);
+        recordBotSentId(sent?.key?.id);
+        appendOutgoingToChatStore(d.phone, d.caretakerName, sent?.key?.id, d.message);
+        recordAuditLog({
+          id: sent?.key?.id,
+          to: d.phone,
+          isGroup: false,
+          text: d.message,
+          type: `caretaker_${validSlot}`,
+          guestName: `Caretaker ${d.caretakerName}`,
+          propertyName: d.clusterLabel,
+          status: 'sent',
+          gateway: `Caretaker Alert ${validSlot} (${triggerSource})`
+        });
+        sentCount++;
+        sentNames.push(`${d.caretakerName} (${d.count})`);
+        await new Promise(r => setTimeout(r, 900));
+      } catch (err) {
+        errors.push(`${d.caretakerName}: ${err.message}`);
+      }
+    }
+
+    updateDailyLedger(l => {
+      if (!l[dateStr]) l[dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+      l[dateStr][ledgerKey] = true;
+    });
+
+    if (sentCount > 0) {
+      const slotNames = {
+        morning_checkout: '9:00 AM Checkout + Due',
+        kiosk_checkin: '12:30 PM Check-In Kiosk',
+        night_due: '9:00 PM Night Due + Prep'
+      };
+      sendBackgroundWebPush({
+        title: `👷 Caretaker Alerts Sent (${slotNames[validSlot]})`,
+        body: `Notified: ${sentNames.join(', ')}`,
+        tag: `caretaker-${validSlot}-${dateStr}`,
+        url: '#whatsapp-hub'
+      }).catch(() => {});
+    }
+
+    return { ok: true, slot: validSlot, dateStr, sentCount, sentNames, errors };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    _isRunningCaretakerAlerts = false;
+  }
+}
+
 let _isRunningDailySchedulerTick = false;
 async function runDailySchedulerTick() {
   if (_isRunningDailySchedulerTick) return;
@@ -5565,6 +6048,19 @@ async function runDailySchedulerTick() {
     const isCheckoutMorningWindow = (ist.hour === 9 && ist.minute >= 30) || ist.hour === 10;
     if (isCheckoutMorningWindow && cfg.send_daily_checkout_list !== false && !loadDailyLedger()[ist.dateStr]?.checkoutListSent) {
       await runDailyCheckoutListDispatch({ force: false, triggerSource: 'auto_930am_ist' });
+    }
+
+    // 0c) Property-Wise Individual Caretaker Notifications (9:00 AM Checkout+Due, 12:30 PM Check-In Kiosk, 9:00 PM Night Due+Prep)
+    if (cfg.caretaker_alerts_enabled !== false) {
+      if ((ist.hour === 9 || (ist.hour === 10 && ist.minute < 45)) && !loadDailyLedger()[ist.dateStr]?.caretakerMorningSent) {
+        await runCaretakerAlertsDispatch({ slot: 'morning_checkout', force: false, triggerSource: 'auto_9am_ist' });
+      }
+      if (((ist.hour === 12 && ist.minute >= 30) || ist.hour === 13) && !loadDailyLedger()[ist.dateStr]?.caretakerKioskSent) {
+        await runCaretakerAlertsDispatch({ slot: 'kiosk_checkin', force: false, triggerSource: 'auto_1230pm_ist' });
+      }
+      if (ist.hour === 21 && !loadDailyLedger()[ist.dateStr]?.caretakerNightSent) {
+        await runCaretakerAlertsDispatch({ slot: 'night_due', force: false, triggerSource: 'auto_9pm_ist' });
+      }
     }
 
     // 1) 12:30 PM Reminder ONLY if 1:00 PM auto guest check-in pass is enabled
@@ -6152,7 +6648,63 @@ app.post('/api/cache/refresh-rooms', async (req, res) => {
 });
 
 app.get('/api/booking-watcher-status', (req, res) => {
-  res.json({ ok: true, ..._bookingWatcherState });
+  res.json({ ok: true, botVersion: BOT_VERSION, ..._bookingWatcherState });
+});
+
+app.get('/api/live-locations', (req, res) => {
+  res.json({ ok: true, botVersion: BOT_VERSION, locations: listLiveLocations() });
+});
+
+app.post('/api/staff-location', (req, res) => {
+  try {
+    const body = req.body || {};
+    const lat = Number(body.lat);
+    const lng = Number(body.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(400).json({ ok: false, error: 'Valid lat & lng required' });
+    }
+    const staffId = String(body.userId || body.email || body.phone || body.name || 'user').trim().toLowerCase();
+    const item = upsertLiveLocation({
+      id: `staff:${staffId}`,
+      kind: body.kind || (String(body.role || '').toLowerCase().includes('care') ? 'caretaker' : 'staff'),
+      name: body.name || 'CRM User',
+      role: body.role || 'staff',
+      phone: body.phone || '',
+      email: body.email || '',
+      propertyName: body.propertyName || '',
+      label: body.label || 'CRM Browser GPS',
+      lat,
+      lng,
+      accuracy: body.accuracy,
+      isLive: true,
+      source: body.source || 'crm_gps'
+    });
+    res.json({ ok: true, item, total: listLiveLocations().length });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/preview-caretaker-alerts', async (req, res) => {
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const slot = String(req.query?.slot || 'kiosk_checkin');
+    const plan = await buildCaretakerAlertsPlan(slot, req.query?.date, cfg);
+    res.json(plan);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/run-caretaker-alerts', async (req, res) => {
+  try {
+    const slot = String(req.body?.slot || 'kiosk_checkin');
+    const force = req.body?.force !== false;
+    const result = await runCaretakerAlertsDispatch({ slot, force, triggerSource: 'manual_trigger' });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 setInterval(() => {
