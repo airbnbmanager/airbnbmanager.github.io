@@ -12,6 +12,8 @@ const pino = require('pino');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+let webpush = null;
+try { webpush = require('web-push'); } catch (e) { console.warn('web-push not installed yet (run npm install inside whatsapp-bot):', e.message); }
 const {
   getRelevantContext,
   STATIC_PROPERTIES,
@@ -2046,6 +2048,12 @@ function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
         saveChatsStore();
       }
       console.log(`📞🌙 [Night Missed Call Auto-Reply Sent] to ${phone}`);
+      sendBackgroundWebPush({
+        title: `📞 Missed Night Call · ${guestFirst || phone}`,
+        body: booking ? `${booking.property?.name || booking.room_id} • Caretaker & Firoz shared` : `Shared Firoz / Shahanshah night helpline`,
+        page: 'whatsapp-hub',
+        tag: `nightcall-${key}`
+      }).catch(() => {});
     } catch (err) {
       console.warn(`⚠️ Failed to send Night Missed Call reply to ${phone}:`, err.message);
     }
@@ -2255,6 +2263,14 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   try {
     await sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, channel, chat);
     console.log(`🤖 Human Concierge replied to ${phone} [${action}${targetProp ? ':' + targetProp.roomId : ''}] via ${channel.toUpperCase()}`);
+    if (action === 'human_handover' || decision?.funnelMeta?.leadStage === 'visit_or_booking_requested') {
+      sendBackgroundWebPush({
+        title: `💬 WhatsApp Hot Lead · ${chat.name || phone}`,
+        body: String(text || '').slice(0, 120),
+        page: 'whatsapp-hub',
+        tag: `lead-${phone}`
+      }).catch(() => {});
+    }
     if (isNightSleepWindowIST() && (action === 'human_handover' || /82996\s*00709/.test(replyText))) {
       const nightKey = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
       const hasSh = /94500\s*55554/.test(replyText);
@@ -2296,6 +2312,126 @@ app.get('/', (req, res) => {
     bootTime: new Date(botBootTimestamp * 1000).toISOString(),
     time: new Date().toISOString()
   });
+});
+
+// ─── 24x7 BACKGROUND WEB PUSH ENGINE (App-Closed Push Notifications via VAPID) ───
+const VAPID_FILE = path.join(__dirname, 'auth_session', 'vapid_keys.json');
+const PUSH_SUBS_FILE = path.join(__dirname, 'auth_session', 'push_subscriptions.json');
+let _vapidConfigured = false;
+let _vapidKeysCache = null;
+
+function ensureVapidKeys() {
+  if (!webpush) return null;
+  if (_vapidKeysCache) return _vapidKeysCache;
+  try {
+    if (fs.existsSync(VAPID_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(VAPID_FILE, 'utf8'));
+      if (parsed && parsed.publicKey && parsed.privateKey) {
+        _vapidKeysCache = parsed;
+      }
+    }
+  } catch {}
+  if (!_vapidKeysCache) {
+    _vapidKeysCache = webpush.generateVAPIDKeys();
+    try {
+      fs.mkdirSync(path.dirname(VAPID_FILE), { recursive: true });
+      fs.writeFileSync(VAPID_FILE, JSON.stringify(_vapidKeysCache, null, 2));
+    } catch (e) { console.warn('Could not persist VAPID keys:', e.message); }
+  }
+  if (!_vapidConfigured && _vapidKeysCache) {
+    try {
+      webpush.setVapidDetails('mailto:hello@uniquehavenhomes.com', _vapidKeysCache.publicKey, _vapidKeysCache.privateKey);
+      _vapidConfigured = true;
+    } catch (e) { console.warn('VAPID setup error:', e.message); }
+  }
+  return _vapidKeysCache;
+}
+
+function loadPushSubscriptions() {
+  try {
+    if (fs.existsSync(PUSH_SUBS_FILE)) {
+      const list = JSON.parse(fs.readFileSync(PUSH_SUBS_FILE, 'utf8'));
+      if (Array.isArray(list)) return list;
+    }
+  } catch {}
+  return [];
+}
+
+function savePushSubscriptions(list) {
+  try {
+    fs.mkdirSync(path.dirname(PUSH_SUBS_FILE), { recursive: true });
+    fs.writeFileSync(PUSH_SUBS_FILE, JSON.stringify(list, null, 2));
+  } catch (e) { console.warn('Could not persist push subscriptions:', e.message); }
+}
+
+async function sendBackgroundWebPush(payload = {}) {
+  const keys = ensureVapidKeys();
+  if (!webpush || !keys) return { sent: 0, total: 0, reason: 'webpush_unavailable' };
+  const subs = loadPushSubscriptions();
+  if (!subs.length) return { sent: 0, total: 0, reason: 'no_subscribers' };
+
+  const bodyStr = JSON.stringify({
+    title: payload.title || 'The Unique Haven Homes',
+    body: payload.body || payload.message || 'New CRM Alert',
+    icon: payload.icon || '/assets/icon-192.png',
+    page: payload.page || 'bookings',
+    entityId: payload.entityId || null,
+    entityType: payload.entityType || 'booking',
+    tag: payload.tag || ('tuhh-bg-' + Date.now())
+  });
+
+  const keep = [];
+  let sentCount = 0;
+  for (const item of subs) {
+    if (!item || !item.subscription || !item.subscription.endpoint) continue;
+    try {
+      await webpush.sendNotification(item.subscription, bodyStr);
+      keep.push(item);
+      sentCount++;
+    } catch (err) {
+      const code = Number(err?.statusCode || 0);
+      if (code === 404 || code === 410) {
+        console.log('🧹 Pruning expired Web Push subscription:', item.subscription.endpoint.slice(0, 48));
+      } else {
+        keep.push(item);
+        console.warn('Web Push send error:', err.message);
+      }
+    }
+  }
+  if (keep.length !== subs.length) savePushSubscriptions(keep);
+  return { sent: sentCount, total: keep.length };
+}
+
+app.get('/api/push/vapid-key', (req, res) => {
+  const keys = ensureVapidKeys();
+  if (!keys) return res.status(503).json({ ok: false, error: 'web-push not installed on server yet' });
+  res.json({ ok: true, publicKey: keys.publicKey, subscribers: loadPushSubscriptions().length });
+});
+
+app.post('/api/push/subscribe', (req, res) => {
+  const sub = req.body?.subscription;
+  if (!sub || !sub.endpoint) {
+    return res.status(400).json({ ok: false, error: 'Missing push subscription object' });
+  }
+  ensureVapidKeys();
+  const list = loadPushSubscriptions().filter(x => x?.subscription?.endpoint !== sub.endpoint);
+  list.push({
+    subscription: sub,
+    deviceLabel: req.body?.deviceLabel || 'TUHH Device',
+    updatedAt: new Date().toISOString()
+  });
+  savePushSubscriptions(list.slice(-30));
+  res.json({ ok: true, totalSubscribers: Math.min(30, list.length) });
+});
+
+app.post('/api/push/test', async (req, res) => {
+  const result = await sendBackgroundWebPush({
+    title: '🔔 TUHH Background Push Active!',
+    body: 'Ab app band hone par bhi naye bookings, missed calls aur alerts milenge.',
+    page: 'bookings',
+    tag: 'tuhh-push-test'
+  });
+  res.json({ ok: true, ...result });
 });
 
 app.get('/health', (req, res) => {
@@ -3998,6 +4134,14 @@ async function runNewBookingWatcherTick() {
         if (!knownSet.has(bid) && !pendingSet.has(bid)) {
           pendingSet.add(bid);
           storeDirty = true;
+          sendBackgroundWebPush({
+            title: '🌐 Website Booking Approval Needed!',
+            body: `${b.guest_name || 'Guest'} · ${b.room_id || 'Stay'} (${b.check_in || ''})`,
+            page: 'bookings',
+            entityId: b.booking_id,
+            entityType: 'booking',
+            tag: `pending-${bid}`
+          }).catch(() => {});
         }
         continue;
       }
@@ -4035,6 +4179,14 @@ async function runNewBookingWatcherTick() {
       storeDirty = false;
 
       await dispatchNewBookingAutoMessages(b, cfg);
+      sendBackgroundWebPush({
+        title: `🏠 New Booking · ${b.guest_name || 'Guest'}`,
+        body: `${b.room_id || 'Unit'} · ${b.check_in || ''} to ${b.check_out || ''} · ₹${Number(b.total_amount || 0).toLocaleString('en-IN')}`,
+        page: 'bookings',
+        entityId: b.booking_id,
+        entityType: 'booking',
+        tag: `booking-${bid}`
+      }).catch(() => {});
     }
 
     if (storeDirty) {

@@ -483,17 +483,89 @@
     }
   }
 
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  }
+
+  function getPushGatewayUrl() {
+    const raw = (window.WHATSAPP_HUB && window.WHATSAPP_HUB.config && window.WHATSAPP_HUB.config.gateway_url)
+      || localStorage.getItem('uhh_wa_gateway_url')
+      || 'https://wa.uniquehavenhomesstay.com';
+    return String(raw).replace(/\/+$/, '');
+  }
+
+  async function syncWebPushSubscription(showAlertOnFail = false) {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
+      if (Notification.permission !== 'granted') return false;
+      const gw = getPushGatewayUrl();
+      const vkRes = await fetch(`${gw}/api/push/vapid-key`);
+      const vkData = await vkRes.json();
+      if (!vkData || !vkData.ok || !vkData.publicKey) {
+        if (showAlertOnFail && window.fsn) fsn.info('Gateway Notice', 'VPS Push service abhi ready nahi hai (web-push install check karein).');
+        return false;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vkData.publicKey)
+        });
+      }
+      await fetch(`${gw}/api/push/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscription: sub.toJSON(),
+          deviceLabel: navigator.platform || navigator.userAgent.slice(0, 40)
+        })
+      });
+      localStorage.setItem('uh_bg_push_synced', '1');
+      return true;
+    } catch (e) {
+      console.warn('Background Web Push sync notice:', e.message);
+      return false;
+    }
+  }
+
+  async function testBackgroundWebPush() {
+    const ok = await syncWebPushSubscription(true);
+    if (!ok) {
+      if (window.fsn) fsn.info('Enable Push First', 'Pehle "📲 Push Alerts" dabakar permission Allow karein (iPhone par Home Screen PWA me open karein).');
+      return;
+    }
+    try {
+      const gw = getPushGatewayUrl();
+      const res = await fetch(`${gw}/api/push/test`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const data = await res.json();
+      if (window.fsn) fsn.success('Background Push Sent', `📲 ${data.sent || 1} device(s) par app-closed test push bhej diya gaya!`);
+    } catch (e) {
+      console.warn('Test push error:', e.message);
+    }
+  }
+
   async function requestPushPermission() {
     if (!('Notification' in window)) {
       if (window.fsn) fsn.info('Notice', 'Web Push notifications are not supported in this browser.');
       return false;
     }
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    if (isIOS && !isStandalone) {
+      if (window.fsn) fsn.info('iPhone Tip', 'iPhone par app band hone ke baad notifications ke liye Share -> "Add to Home Screen" par tap karke app wahan se open karein.');
+    }
     if (Notification.permission === 'granted') {
-      if (window.fsn) fsn.success('Push Active', '🔔 Mobile push notifications are already enabled!');
-      // Show test notification
+      const synced = await syncWebPushSubscription(true);
+      if (window.fsn) fsn.success('Push Active', synced ? '🔔 Background Push (even when app is closed) active hai!' : '🔔 Browser notifications active hain!');
       showNativeNotification({
         title: '🔔 TUHH Notifications Active',
-        message: 'You will receive real-time alerts for New Bookings, Check-ins & Low Stock!',
+        message: synced ? 'App band hone par bhi New Bookings, Missed Calls aur Leads ke alerts milenge!' : 'You will receive real-time alerts for New Bookings & Check-ins!',
         page: 'bookings'
       });
       return true;
@@ -501,10 +573,11 @@
     try {
       const perm = await Notification.requestPermission();
       if (perm === 'granted') {
-        if (window.fsn) fsn.success('Enabled', '✅ Push notifications enabled for TUHH!');
+        const synced = await syncWebPushSubscription(true);
+        if (window.fsn) fsn.success('Enabled', synced ? '✅ Background Push Notifications active for closed-app alerts!' : '✅ Push notifications enabled for TUHH!');
         showNativeNotification({
-          title: '🔔 TUHH Mobile Alerts Enabled',
-          message: 'Real-time alerts will now pop up on your device screen.',
+          title: '🔔 TUHH Background Alerts Enabled',
+          message: 'App band hone par bhi real-time alerts ab aapke phone par aayenge.',
           page: 'bookings'
         });
         return true;
@@ -666,8 +739,11 @@
             <button type="button" onclick="window.testNotificationSound('booking')" title="Test Chime Sound &amp; Notification Popup" style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;color:#059669;display:inline-flex;align-items:center;gap:4px;">
               🔔 Test Sound
             </button>
-            <button type="button" onclick="window.notifications.requestPushPermission()" title="Enable OS / Mobile Push Alerts" style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;color:#4F46E5;display:inline-flex;align-items:center;gap:4px;">
+            <button type="button" onclick="window.notifications.requestPushPermission()" title="Enable Background Push (Even When App Closed)" style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;color:#4F46E5;display:inline-flex;align-items:center;gap:4px;">
               📲 Push Alerts
+            </button>
+            <button type="button" onclick="window.notifications.testBgPush && window.notifications.testBgPush()" title="Test App-Closed Push Alert" style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;color:#B45309;display:inline-flex;align-items:center;gap:4px;">
+              ⚡ Test BG Push
             </button>
           </div>
           <button class="notif-panel-close">×</button>
@@ -1003,10 +1079,13 @@
     notify: notify,
     updateBadge: updateBadge,
     requestPushPermission: requestPushPermission,
+    testBgPush: testBackgroundWebPush,
+    syncWebPush: syncWebPushSubscription,
     checkLowInventory: checkLowInventoryAlert,
     testSound: testNotificationSound,
     history: () => NOTIF.history
   };
+  setTimeout(() => { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') syncWebPushSubscription(false); }, 3500);
   window.notify = notify;
   window.showToast = showToast;
   window.testNotificationSound = testNotificationSound;
