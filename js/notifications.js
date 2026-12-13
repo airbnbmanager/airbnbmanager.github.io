@@ -493,10 +493,16 @@
   }
 
   function getPushGatewayUrl() {
+    try {
+      const cfg = JSON.parse(localStorage.getItem('uhhs_wa_clean_v8') || '{}');
+      const cfgUrl = String(cfg?.gateway_url || '').trim();
+      if (cfgUrl && !cfgUrl.includes('wa.uniquehavenhomesstay.com')) return cfgUrl.replace(/\/+$/, '');
+    } catch (e) {}
     const raw = (window.WHATSAPP_HUB && window.WHATSAPP_HUB.config && window.WHATSAPP_HUB.config.gateway_url)
       || localStorage.getItem('uhh_wa_gateway_url')
-      || 'https://wa.uniquehavenhomesstay.com';
-    return String(raw).replace(/\/+$/, '');
+      || 'https://tuhh-gw.103-169-176-42.sslip.io';
+    const clean = String(raw).replace(/\/+$/, '');
+    return clean.includes('wa.uniquehavenhomesstay.com') ? 'https://tuhh-gw.103-169-176-42.sslip.io' : clean;
   }
 
   async function syncWebPushSubscription(showAlertOnFail = false) {
@@ -505,9 +511,13 @@
       if (Notification.permission !== 'granted') return false;
       const gw = getPushGatewayUrl();
       const vkRes = await fetch(`${gw}/api/push/vapid-key`);
-      const vkData = await vkRes.json();
+      const text = await vkRes.text();
+      let vkData = null;
+      try { vkData = JSON.parse(text); } catch (e) { vkData = null; }
       if (!vkData || !vkData.ok || !vkData.publicKey) {
-        if (showAlertOnFail && window.fsn) fsn.info('Gateway Notice', 'VPS Push service abhi ready nahi hai (web-push install check karein).');
+        if (showAlertOnFail && window.fsn) {
+          fsn.info('Gateway Restart Needed', 'VPS par `pm2 restart tuhh-whatsapp` chalayein taaki Push API v607 active ho jaye.');
+        }
         return false;
       }
       const reg = await navigator.serviceWorker.ready;
@@ -531,6 +541,20 @@
     } catch (e) {
       console.warn('Background Web Push sync notice:', e.message);
       return false;
+    }
+  }
+
+  async function sendEventPush(payload = {}) {
+    try {
+      const gw = getPushGatewayUrl();
+      const res = await fetch(`${gw}/api/push/event`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      return res.ok ? await res.json().catch(() => null) : null;
+    } catch (e) {
+      return null;
     }
   }
 
@@ -900,8 +924,11 @@
         async (payload) => {
           console.log('🔔 New booking event:', payload.new);
           const b = payload.new;
-          if (!b || b.is_cancelled || b.booking_mode === 'Offline-Blocked' || b.guest_name === '🔒 Blocked Slot' || String(b.booking_id || '').startsWith('BLK_') || Number(b.total_amount || 0) === 0) {
+          if (!b || b.is_cancelled || b.booking_mode === 'Offline-Blocked' || b.guest_name === '🔒 Blocked Slot' || String(b.booking_id || '').startsWith('BLK_')) {
             return; // Skip dummy block slots from spamming notifications or alerts
+          }
+          if (Number(b.total_amount || 0) === 0 && (!b.guest_name || /^(not available|reserved|blocked)$/i.test(String(b.guest_name).trim()))) {
+            return;
           }
           let roomName = b.room_id;
           try {
@@ -1001,12 +1028,12 @@
         })
       .subscribe((s) => console.log('🔔 Tasks channel:', s));
 
-    // 4. Booking UPDATE (checkin/checkout)
+    // 4. Booking UPDATE (checkin/checkout/cancelled)
     const c4 = sb.channel('rt-updates-' + Date.now())
       .on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'guest_register' },
         async (payload) => {
-          const o = payload.old, n = payload.new;
+          const o = payload.old || {}, n = payload.new || {};
           let rName = n.room_id || 'Homestay';
           try {
             const { data: r } = await sb.from('rooms').select('nickname, unit_no').eq('room_id', n.room_id).single();
@@ -1035,10 +1062,41 @@
               entityType: 'booking'
             });
           }
+          if (!o.is_cancelled && n.is_cancelled === true) {
+            notify({
+              type: 'booking', icon: '🚫',
+              title: `🚫 Booking Cancelled: ${n.guest_name || 'Guest'} (${rName})`,
+              message: `${n.guest_name || 'Guest'} — ${rName}`,
+              sub: `Dates: ${n.check_in || '-'} to ${n.check_out || '-'}`,
+              page: 'bookings', sound: 'booking',
+              entityId: n.booking_id,
+              entityType: 'booking'
+            });
+          }
         })
       .subscribe((s) => console.log('🔔 Updates channel:', s));
 
-    NOTIF.channels = [c1, c2, c3, c4];
+    // 5. Booking DELETE
+    const c5 = sb.channel('rt-deletes-' + Date.now())
+      .on('postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'guest_register' },
+        (payload) => {
+          const oldBk = payload.old || {};
+          if (!oldBk.booking_id || String(oldBk.booking_id).startsWith('BLK_')) return;
+          const gLabel = oldBk.guest_name || oldBk.booking_id;
+          notify({
+            type: 'booking', icon: '🗑️',
+            title: `🗑️ Booking Deleted: ${gLabel}`,
+            message: `${gLabel} — ${oldBk.room_id || 'Stay'}`,
+            sub: `${oldBk.check_in || '-'} removed from register`,
+            page: 'bookings', sound: 'booking',
+            entityId: `del_${oldBk.booking_id}`,
+            entityType: 'booking'
+          });
+        })
+      .subscribe((s) => console.log('🔔 Deletes channel:', s));
+
+    NOTIF.channels = [c1, c2, c3, c4, c5];
     NOTIF.started = true;
     console.log('🔔 Started', NOTIF.channels.length, 'channels');
     return true;
@@ -1081,6 +1139,7 @@
     requestPushPermission: requestPushPermission,
     testBgPush: testBackgroundWebPush,
     syncWebPush: syncWebPushSubscription,
+    sendEventPush: sendEventPush,
     checkLowInventory: checkLowInventoryAlert,
     testSound: testNotificationSound,
     history: () => NOTIF.history

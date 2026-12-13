@@ -4105,19 +4105,35 @@ window.saveSmartBooking = async function() {
     const { error: insErr } = window.safeDbInsert ? await window.safeDbInsert('guest_register', insertObj) : await sb.from('guest_register').insert(insertObj);
     if (insErr) throw insErr;
 
-    // 📋 Audit log for Developer
-    if (window.UserActionAudit && typeof window.UserActionAudit.recordAction === 'function') {
-      window.UserActionAudit.recordAction('booking_add', {
-        bookingId: bkId,
-        guestName: insertObj.guest_name,
-        roomId: insertObj.room_id,
-        checkIn: insertObj.check_in,
-        checkOut: insertObj.check_out,
-        totalAmount: insertObj.total_amount,
-        paymentStatus: insertObj.payment_status,
-        bookingMode: insertObj.booking_mode || 'Direct'
-      });
-    }
+      if (window.UserActionAudit && typeof window.UserActionAudit.recordAction === 'function') {
+        window.UserActionAudit.recordAction('booking_add', {
+          bookingId: bkId,
+          guestName: insertObj.guest_name,
+          roomId: insertObj.room_id,
+          checkIn: insertObj.check_in,
+          checkOut: insertObj.check_out,
+          totalAmount: insertObj.total_amount,
+          paymentStatus: insertObj.payment_status,
+          bookingMode: insertObj.booking_mode || 'Direct'
+        });
+      }
+
+      if (window.notifications) {
+        const amtFmt = Number(insertObj.total_amount || 0).toLocaleString('en-IN');
+        window.notifications.notify?.({
+          type: 'booking', icon: '📅',
+          title: `📅 New Booking: ${insertObj.room_id} (₹${amtFmt})`,
+          message: `${insertObj.guest_name || 'Guest'} — ${insertObj.room_id}`,
+          sub: `Check-in: ${insertObj.check_in || '-'} • ₹${amtFmt}`,
+          page: 'bookings', sound: 'booking',
+          entityId: bkId, entityType: 'booking'
+        });
+        window.notifications.sendEventPush?.({
+          title: `📅 New Booking: ${insertObj.guest_name || 'Guest'}`,
+          body: `${insertObj.room_id} · Check-in ${insertObj.check_in || '-'} to ${insertObj.check_out || '-'} · ₹${amtFmt}`,
+          page: 'bookings', entityId: bkId, entityType: 'booking', tag: `bk-add-${bkId}`
+        });
+      }
 
     // Record payment if advance > 0
     if (adv > 0) {
@@ -4552,6 +4568,24 @@ window.saveMultiSmartBooking = async function() {
           paymentStatus: r.payment_status,
           bookingMode: r.booking_mode || 'Direct'
         });
+      });
+    }
+
+    if (window.notifications && roomInserts.length > 0) {
+      const r0 = roomInserts[0];
+      const totalMulti = roomInserts.reduce((s, r) => s + Number(r.total_amount || 0), 0).toLocaleString('en-IN');
+      window.notifications.notify?.({
+        type: 'booking', icon: '📅',
+        title: `📅 New Multi-Unit Booking (${roomInserts.length}): ₹${totalMulti}`,
+        message: `${r0.guest_name || 'Guest'} — ${roomInserts.map(r => r.room_id).join(', ')}`,
+        sub: `Check-in: ${r0.check_in || '-'} • ₹${totalMulti}`,
+        page: 'bookings', sound: 'booking',
+        entityId: r0.booking_id, entityType: 'booking'
+      });
+      window.notifications.sendEventPush?.({
+        title: `📅 New Booking: ${r0.guest_name || 'Guest'} (${roomInserts.length} Units)`,
+        body: `${roomInserts.map(r => r.room_id).join(', ')} · Check-in ${r0.check_in || '-'} · ₹${totalMulti}`,
+        page: 'bookings', entityId: r0.booking_id, entityType: 'booking', tag: `bk-add-${r0.booking_id}`
       });
     }
 
