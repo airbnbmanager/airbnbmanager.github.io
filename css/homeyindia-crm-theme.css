@@ -5,18 +5,18 @@
 
 /* --- 1. Custom CSS Variables (HomeyIndia CRM Design Tokens) --- */
 :root {
-  --crm-primary: #0EA5E9;
-  --crm-primary-dark: #0284C7;
-  --crm-primary-light: #38BDF8;
-  --crm-primary-lighter: #BAE6FD;
-  --crm-primary-bg: #F0F9FF;
-  --crm-secondary: #0F172A;
+  --crm-primary: #5E1438;
+  --crm-primary-dark: #3A071E;
+  --crm-primary-light: #B5892D;
+  --crm-primary-lighter: #FDE68A;
+  --crm-primary-bg: #FAF5EF;
+  --crm-secondary: #140B04;
   
   --crm-sidebar-bg: #FFFFFF;
-  --crm-sidebar-hover: #F1F5F9;
-  --crm-sidebar-border: #E2E8F0;
-  --crm-sidebar-text: #475569;
-  --crm-sidebar-text-active: #0284C7;
+  --crm-sidebar-hover: #FAF5EF;
+  --crm-sidebar-border: #EAE2D7;
+  --crm-sidebar-text: #5C4D42;
+  --crm-sidebar-text-active: #3A071E;
   
   --crm-bg-page: #F1F5F9;
   --crm-bg-card: #FFFFFF;
@@ -221,8 +221,9 @@ input[type="number"] {
   width: 36px !important;
   height: 36px !important;
   border-radius: 8px !important;
-  background: #E0F2FE !important;
-  color: #0284C7 !important;
+  background: #FAF5EF !important;
+  color: #3A071E !important;
+  border: 1px solid #D9CCBD !important;
   font-weight: 700 !important;
   font-size: 0.95rem !important;
   display: flex !important;
@@ -315,15 +316,16 @@ input[type="number"] {
 
 .sidebar-nav a.active,
 .sidebar-nav a.active-hub {
-  background: #E0F2FE !important;
-  color: #0284C7 !important;
-  font-weight: 600 !important;
-  box-shadow: none !important;
+  background: linear-gradient(145deg, #140B04 0%, #3A071E 100%) !important;
+  color: #FDE68A !important;
+  border: 1px solid #B5892D !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 12px rgba(20, 11, 4, 0.14) !important;
 }
 
 .sidebar-nav a.active i.nav-icon,
 .sidebar-nav a.active-hub i.nav-icon {
-  color: #0284C7 !important;
+  color: #FDE68A !important;
 }
 
 /* Sidebar Footer */
@@ -1345,8 +1347,8 @@ html, body {
     align-items: center !important;
     justify-content: center !important;
     flex-shrink: 0 !important;
-    background: var(--crm-primary, #0284C7) !important;
-    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.28) !important;
+    background: var(--crm-primary, #3A071E) !important;
+    box-shadow: 0 2px 6px rgba(58, 7, 30, 0.28) !important;
   }
   .topbar-new-booking-btn .topbar-new-booking-icon {
     margin: 0 !important;
@@ -2401,9 +2403,9 @@ html, body {
   transition: all 0.15s ease;
 }
 .hh-cal-nav-btn:hover {
-  background: #0284C7;
-  color: #FFFFFF;
-  border-color: #0284C7;
+  background: #3A071E;
+  color: #FDE68A;
+  border-color: #B5892D;
 }
 
 .hh-cal-range-label {
@@ -2439,13 +2441,14 @@ html, body {
 }
 .hh-cal-toggle-btn.active {
   background: #FFFFFF;
-  color: #0284C7;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  color: #3A071E;
+  box-shadow: 0 2px 6px rgba(20, 11, 4, 0.08);
 }
 
 .hh-btn-offline-booking {
-  background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);
-  color: #FFFFFF;
+  background: linear-gradient(145deg, #140B04 0%, #3A071E 100%);
+  color: #FDE68A;
+  border: 1px solid #B5892D;
   border: none;
   border-radius: 10px;
   padding: 8px 16px;
@@ -2762,10 +2765,10 @@ html, body {
   font-size: 9.5px;
   font-weight: 800;
   color: #FFFFFF;
-  background: #0284C7;
+  background: #3A071E;
   padding: 1px 6px;
   border-radius: 4px;
-  box-shadow: 0 2px 4px rgba(2, 132, 199, 0.3);
+  box-shadow: 0 2px 4px rgba(58, 7, 30, 0.3);
 }
 
 /* Reservation Gantt Bar - Professional Compact Height */
@@ -2795,8 +2798,8 @@ html, body {
 }
 
 .hh-gantt-bar.direct {
-  background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);
-  border: 1px solid #0284C7;
+  background: linear-gradient(145deg, #140B04 0%, #3A071E 100%);
+  border: 1px solid #B5892D;
 }
 
 .hh-gantt-bar.airbnb {
