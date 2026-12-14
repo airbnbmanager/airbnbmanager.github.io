@@ -204,9 +204,9 @@ button:active {
 
 /* ─── Refined Login Card ─── */
 .uhh-login-wrap {
-  background: radial-gradient(circle at 18% 12%, rgba(2, 132, 199, 0.06), transparent 44%),
-              radial-gradient(circle at 82% 88%, rgba(225, 60, 45, 0.06), transparent 44%),
-              var(--ac-canvas) !important;
+  background: radial-gradient(circle at 18% 12%, rgba(181, 137, 45, 0.11), transparent 46%),
+              radial-gradient(circle at 82% 88%, rgba(58, 7, 30, 0.06), transparent 46%),
+              #FAF5EF !important;
 }
 
 .uhh-card-inner {
@@ -221,13 +221,13 @@ button:active {
   box-shadow: 0 0 0 3px rgba(24, 32, 43, 0.12) !important;
 }
 
-/* ─── Minimal App Bar & Translucent Shell ─── */
+/* ─── Minimal Crisp Solid App Bar (Prevents iPadOS/iOS WebKit Backdrop-Blur Bug) ─── */
 .app-topbar {
-  background: rgba(255, 255, 255, 0.9) !important;
-  backdrop-filter: blur(18px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  background: #FFFFFF !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-bottom: 1px solid var(--ac-border) !important;
-  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.02) !important;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04) !important;
 }
 
 @media (min-width: 1200px) {
@@ -583,9 +583,9 @@ button:active {
   body:not(.auth-logged-out) .pwa-bottom-nav:not(.auth-nav-hidden) {
     height: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
     padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
-    background: rgba(255, 255, 255, 0.92) !important;
-    backdrop-filter: blur(22px) saturate(175%) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(175%) !important;
+    background: #FFFFFF !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
     box-shadow: 0 -8px 28px -8px rgba(15, 23, 42, 0.09) !important;
   }

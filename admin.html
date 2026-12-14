@@ -4,6 +4,36 @@
 <head>
   <meta name="robots" content="noindex, nofollow" />
   <meta charset="UTF-8" />
+  <script>
+    /* Build 628 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
+    (function () {
+      try {
+        var TARGET = '628';
+        if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
+          localStorage.setItem('tuhh_synced_build', TARGET);
+          var tasks = [];
+          if (window.caches && caches.keys) {
+            tasks.push(caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+            }));
+          }
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            tasks.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (r) { return r.unregister(); }));
+            }));
+          }
+          if (tasks.length) {
+            Promise.all(tasks).finally(function () {
+              if (!sessionStorage.getItem('tuhh_reloaded_' + TARGET)) {
+                sessionStorage.setItem('tuhh_reloaded_' + TARGET, '1');
+                window.location.reload();
+              }
+            });
+          }
+        }
+      } catch (e) { }
+    })();
+  </script>
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>The Unique Haven Homes</title>
@@ -24,11 +54,11 @@
     rel="stylesheet">
   <!-- Tabler Icons Webfont (HomeyIndia CRM Vector Icons) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-  <link rel="stylesheet" href="style.css?v=625" />
+  <link rel="stylesheet" href="style.css?v=628" />
   <!-- HomeyIndia CRM Design System Overhaul -->
-  <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=625" />
+  <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=628" />
   <!-- AppCrafting Native UI & Motion Layer -->
-  <link rel="stylesheet" href="css/appcrafting-ui.css?v=625" />
+  <link rel="stylesheet" href="css/appcrafting-ui.css?v=628" />
   <script>
     (function () {
       try {
@@ -71,7 +101,7 @@
   <script src="config.js"></script>
 
   <!-- App Modules — order matters -->
-  <script src="js/core.js?v=626"></script>
+  <script src="js/core.js?v=628"></script>
   <script src="js/user-audit.js?v=626"></script>
   <script src="js/notifications.js?v=626"></script>
   <script src="js/live-location.js?v=626"></script>
@@ -128,7 +158,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=627').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=628').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

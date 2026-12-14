@@ -509,7 +509,7 @@ window.COMPANY_LEGAL_NAME = COMPANY_LEGAL_NAME;
 window.COMPANY_CIN = COMPANY_CIN;
 window.COMPANY_ROC = COMPANY_ROC;
 window.COMPANY_REG_ADDRESS = COMPANY_REG_ADDRESS;
-const APP_VERSION = "v20";
+const APP_VERSION = "v628";
 
 // ============ OFFICIAL REPORT & EXPORT FOOTER HELPERS ============
 window.getOfficialReportFooterHTML = function(dateStr) {
@@ -1257,7 +1257,7 @@ function renderLogin() {
         justify-content: center;
         padding: 24px 16px;
         position: relative;
-        background: #F1F5F9;
+        background: #FAF5EF;
         font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       }
 
@@ -1266,9 +1266,9 @@ function renderLogin() {
         position: absolute;
         inset: 0;
         background-image:
-          radial-gradient(#CBD5E1 1px, transparent 1px);
+          radial-gradient(#D9CCBD 1px, transparent 1px);
         background-size: 24px 24px;
-        opacity: 0.6;
+        opacity: 0.55;
         pointer-events: none;
       }
 
@@ -1282,22 +1282,22 @@ function renderLogin() {
 
       .uhh-card-inner {
         background: #FFFFFF;
-        border: 1px solid #E2E8F0;
+        border: 1px solid #E8DFD3;
         border-radius: 24px;
         padding: 36px 30px 28px;
-        box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 20px 40px -15px rgba(58,7,30, 0.07);
+        box-shadow: 0 10px 30px -10px rgba(20, 11, 4, 0.08), 0 20px 40px -15px rgba(58, 7, 30, 0.09);
         text-align: center;
       }
 
-      /* Logo ring matching CRM Sky-Blue theme */
+      /* Logo ring matching Espresso-Burgundy & Champagne Gold theme */
       .uhh-logo-ring {
         width: 76px;
         height: 76px;
         margin: 0 auto 16px;
         border-radius: 20px;
-        background: linear-gradient(135deg, #3A071E 0%, #FDE68A 100%);
+        background: linear-gradient(135deg, #140B04 0%, #B5892D 100%);
         padding: 3px;
-        box-shadow: 0 8px 24px rgba(58,7,30, 0.28);
+        box-shadow: 0 10px 26px rgba(58, 7, 30, 0.25);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1440,13 +1440,13 @@ function renderLogin() {
         border-radius: 12px;
         font-size: 14px;
         font-weight: 800;
-        border: none;
+        border: 1px solid rgba(181, 137, 45, 0.45);
         cursor: pointer;
         font-family: inherit;
         letter-spacing: 0.3px;
-        background: linear-gradient(135deg, #3A071E 0%, #3A071E 100%);
-        color: #FFFFFF;
-        box-shadow: 0 4px 16px rgba(58,7,30, 0.35);
+        background: linear-gradient(135deg, #140B04 0%, #3A071E 100%);
+        color: #FDE68A;
+        box-shadow: 0 6px 18px rgba(58, 7, 30, 0.3);
         transition: all 0.2s ease;
         margin-top: 6px;
       }
@@ -1482,10 +1482,10 @@ function renderLogin() {
       <div class="uhh-card">
         <div class="uhh-card-inner">
 
-          <!-- Logo with fresh Sky-Blue Theme & Cache Buster -->
+          <!-- Logo with Espresso-Burgundy & Gold Theme & Cache Buster -->
           <div class="uhh-logo-ring">
             <div class="uhh-logo-inner">
-              <img src="assets/logo-emblem.png" onerror="this.onerror=null;this.src='assets/logo.png';" alt="The Unique Haven Homes Logo" />
+              <img src="assets/logo-emblem.png?v=628" onerror="this.onerror=null;this.src='assets/logo.png?v=628';" alt="The Unique Haven Homes Logo" />
             </div>
           </div>
 
