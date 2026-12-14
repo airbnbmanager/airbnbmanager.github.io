@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v628';
-const RUNTIME_CACHE = 'tuhh-runtime-v628';
+const CACHE_NAME = 'tuhh-live-v629';
+const RUNTIME_CACHE = 'tuhh-runtime-v629';
 
 const CORE_ASSETS = [
   '/admin.html',
@@ -33,6 +33,7 @@ const CORE_ASSETS = [
   '/assets/icon-512.png',
   '/assets/screenshot-wide.png',
   '/assets/screenshot-narrow.png',
+  '/js/biometric-auth.js',
   '/js/core.js',
   '/js/user-audit.js',
   '/js/airbnb-audit-data.js',

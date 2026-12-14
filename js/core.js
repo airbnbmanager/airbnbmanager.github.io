@@ -509,7 +509,7 @@ window.COMPANY_LEGAL_NAME = COMPANY_LEGAL_NAME;
 window.COMPANY_CIN = COMPANY_CIN;
 window.COMPANY_ROC = COMPANY_ROC;
 window.COMPANY_REG_ADDRESS = COMPANY_REG_ADDRESS;
-const APP_VERSION = "v628";
+const APP_VERSION = "v629";
 
 // ============ OFFICIAL REPORT & EXPORT FOOTER HELPERS ============
 window.getOfficialReportFooterHTML = function(dateStr) {
@@ -563,6 +563,10 @@ async function init() {
 
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { renderLogin(); return; }
+    if (window.BiometricAuth && window.BiometricAuth.needsSessionUnlock(session.user.id)) {
+      window.BiometricAuth.renderBiometricLockScreen(() => loadProfile(session.user.id));
+      return;
+    }
     await loadProfile(session.user.id);
   } catch (err) {
     showError("Setup incomplete. config.js check karo.", err);
@@ -961,6 +965,7 @@ async function loadProfile(userId) {
 
   // 🔒 STRICT SECURITY CHECK: User MUST be explicitly approved (is_approved === true)
   if (p.is_approved !== true) {
+    window.BiometricAuth?.clearVault?.();
     const { data: pendingEntry } = await sb.from('pending_users').select('status').eq('user_id', userId).single();
     
     // If explicitly rejected or suspended
@@ -976,6 +981,7 @@ async function loadProfile(userId) {
 
   // 🚫 DOUBLE LOCK: Even if is_approved=true, block suspended/banned/fired roles
   if (p.role === 'suspended' || p.role === 'banned' || p.role === 'fired' || p.role === 'terminated' || p.role === 'revoked') {
+    window.BiometricAuth?.clearVault?.();
     renderAccessSuspendedScreen(p.display_name || userName, userEmail);
     return;
   }
@@ -1035,6 +1041,7 @@ async function loadProfile(userId) {
   }
 
   startHeartbeat();
+  window.BiometricAuth?.startIdleLockWatcher?.();
 
   if (window.UserActivityTracker) {
     window.UserActivityTracker.recordLogin(userId, SESSION.displayName, p.role);
@@ -1507,6 +1514,13 @@ function renderLogin() {
             Continue with Google
           </button>
 
+          ${window.BiometricAuth && window.BiometricAuth.hasPasswordVault() ? `
+            <button id="bioLoginBtn" onclick="loginWithBiometrics()" style="width:100%;margin-top:10px;padding:12px 16px;border-radius:12px;border:1px solid rgba(181,137,45,0.45);background:linear-gradient(135deg,#240B13 0%,#3A071E 100%);color:#FDE68A;font-size:13.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(58,7,30,0.18);transition:all 0.2s;">
+              <i class="ti ti-fingerprint" style="font-size:18px;"></i>
+              <span>${window.BiometricAuth.getButtonLabel()}</span>
+            </button>
+          ` : `<div id="bioStatusPill" style="display:none;margin-top:10px;padding:8px 12px;border-radius:10px;background:rgba(181,137,45,0.08);border:1px dashed rgba(181,137,45,0.35);color:#78350F;font-size:11.5px;font-weight:600;text-align:center;"></div>`}
+
           <!-- Separator -->
           <div class="uhh-sep">
             <div class="uhh-sep-line"></div>
@@ -1521,11 +1535,17 @@ function renderLogin() {
           </div>
 
           <!-- Password -->
-          <div class="uhh-field" style="margin-bottom:18px;">
+          <div class="uhh-field" style="margin-bottom:14px;">
             <label class="uhh-label">Password</label>
             <input id="password" type="password" class="uhh-input" placeholder="••••••••" autocomplete="current-password"
               onkeydown="if(event.key==='Enter'){loginWithEmail();}" />
           </div>
+
+          <!-- Optional Biometric Enrollment on First Email Login -->
+          <label id="bioEnrollWrap" style="display:none;align-items:center;gap:10px;margin-bottom:14px;padding:9px 12px;border-radius:10px;background:#FFFBEB;border:1px solid rgba(181,137,45,0.28);cursor:pointer;font-size:12px;font-weight:600;color:#451A03;">
+            <input id="enrollBioAfterEmail" type="checkbox" style="width:16px !important;height:16px !important;min-width:16px !important;padding:0 !important;margin:0 !important;border-radius:4px !important;accent-color:#3A071E;cursor:pointer;appearance:checkbox !important;-webkit-appearance:checkbox !important;flex-shrink:0;" />
+            <span id="bioEnrollLabel">Enable 1-tap Touch ID / Face ID for next login</span>
+          </label>
 
           <!-- Sign In Button -->
           <button id="loginBtn" class="uhh-signin-btn" onclick="loginWithEmail()">
@@ -1544,6 +1564,22 @@ function renderLogin() {
       </div>
     </div>
   `;
+
+  if (window.BiometricAuth && !window.BiometricAuth.hasPasswordVault()) {
+    window.BiometricAuth.isPlatformAvailable().then((avail) => {
+      if (!avail) return;
+      const label = window.BiometricAuth.getDeviceLabel();
+      const pill = document.getElementById("bioStatusPill");
+      if (pill) {
+        pill.innerHTML = `<i class="ti ti-shield-lock" style="vertical-align:-2px;margin-right:4px;"></i> ${label} supported — sign in once to activate 1-tap passkey`;
+        pill.style.display = "block";
+      }
+      const wrap = document.getElementById("bioEnrollWrap");
+      const lblEl = document.getElementById("bioEnrollLabel");
+      if (lblEl) lblEl.textContent = `Enable 1-tap ${label} for next login`;
+      if (wrap) wrap.style.display = "flex";
+    }).catch(() => {});
+  }
 }
 
 async function loginWithGoogle() {
@@ -1558,8 +1594,32 @@ async function loginWithGoogle() {
   }
 }
 
+async function loginWithBiometrics() {
+  const btn = document.getElementById("bioLoginBtn");
+  const errEl = document.getElementById("loginErr");
+  if (errEl) errEl.innerHTML = '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="ti ti-loader" style="font-size:16px;"></i><span>Verifying Biometrics...</span>';
+  }
+  try {
+    await window.BiometricAuth.loginWithBiometrics();
+  } catch (err) {
+    if (errEl) {
+      const msg = (err && err.message) ? err.message : 'Biometric authentication failed.';
+      errEl.innerHTML = `<div class="error">${msg}</div>`;
+    }
+    if (btn && window.BiometricAuth) {
+      btn.disabled = false;
+      btn.innerHTML = `<i class="ti ti-fingerprint" style="font-size:18px;"></i><span>${window.BiometricAuth.getButtonLabel()}</span>`;
+    }
+  }
+}
+window.loginWithBiometrics = loginWithBiometrics;
+
 async function loginWithEmail() {
   const btn = document.getElementById("loginBtn");
+  const wantBioEnroll = !!document.getElementById("enrollBioAfterEmail")?.checked;
   btn.disabled = true;
   btn.textContent = 'Logging in...';
 
@@ -1570,10 +1630,24 @@ async function loginWithEmail() {
   if (error) {
     document.getElementById("loginErr").innerHTML = `<div class="error">${error.message}</div>`;
     btn.disabled = false;
-    btn.textContent = 'Login with Email';
+    btn.textContent = 'Sign In to CRM';
     return;
   }
   await loadProfile(data.user.id);
+  if (wantBioEnroll && window.SESSION?.userId && window.BiometricAuth) {
+    try {
+      await window.BiometricAuth.enrollPasskey({
+        email,
+        password,
+        userId: data.user.id,
+        displayName: window.SESSION.name,
+        role: window.SESSION.role,
+        appLockEnabled: true
+      });
+    } catch (e) {
+      console.warn('Biometric post-login enrollment skipped:', e?.message || e);
+    }
+  }
 }
 
 // ============ SHELL ============
@@ -5425,6 +5499,13 @@ window.openPreferences = function() {
 
         <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;font-weight:700;margin:24px 0 12px;">System & Alerts</div>
 
+        <div style="margin-bottom:12px;">
+          <button onclick="document.querySelector('.modal-overlay')?.remove();window.BiometricAuth?.openSettingsModal?.();" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:12px;border:1px solid rgba(181,137,45,0.32);background:linear-gradient(135deg,#FFFBEB,#FEF3C7);color:#451A03;font-size:13px;font-weight:700;cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:10px;"><i class="ti ti-fingerprint" style="font-size:18px;color:#3A071E;"></i> Biometric Passkey (Touch ID / Face ID)</span>
+            <i class="ti ti-chevron-right"></i>
+          </button>
+        </div>
+
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:10px;">
           <button onclick="if(window.notifSettings){window.notifSettings.openSettings();document.querySelector('.notif-panel-overlay')?.remove();}" style="padding:14px;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:10px;text-align:left;cursor:pointer;display:flex;align-items:center;gap:12px;color:var(--text);">
             <span style="font-size:24px;">🔔</span>
@@ -7436,6 +7517,14 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#F8FAFC;color:#475569;"><i class="ti ti-users"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">User Management &amp; Permissions</div>
+            </div>
+            <i class="ti ti-chevron-right tuhh-chevron"></i>
+          </div>
+
+          <div class="tuhh-menu-row" onclick="if(typeof closeMoreDrawer==='function')closeMoreDrawer();window.BiometricAuth?.openSettingsModal?.();">
+            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#92400E;"><i class="ti ti-fingerprint"></i></div>
+            <div class="tuhh-row-content">
+              <div class="tuhh-row-title">Biometric Passkey (Touch ID / Face ID)</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
