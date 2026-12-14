@@ -118,6 +118,31 @@ function savePersistentConfig(cfg) {
 let sock = null;
 let connectionStatus = 'disconnected'; // 'disconnected' | 'connecting' | 'connected'
 let lastQr = null;
+let lastDisconnectReason = null;
+let consecutiveCloseCount = 0;
+
+function clearBaileysAuthKeysOnly() {
+  try {
+    if (!fs.existsSync(AUTH_FOLDER)) return;
+    const preserve = new Set([
+      'config.json',
+      'audit_logs.json',
+      'chats_store.json',
+      'daily_1pm_sent.json',
+      'dispatched_bookings.json',
+      'leads_store.json',
+      'live_locations.json',
+      'vapid_keys.json',
+      'bot_runtime.log'
+    ]);
+    for (const f of fs.readdirSync(AUTH_FOLDER)) {
+      if (preserve.has(f)) continue;
+      fs.rmSync(path.join(AUTH_FOLDER, f), { recursive: true, force: true });
+    }
+  } catch (e) {
+    console.warn('⚠️ clearBaileysAuthKeysOnly error:', e.message);
+  }
+}
 const sentMessageStore = new Map();
 function rememberSentMessage(res) {
   try {
@@ -428,12 +453,16 @@ async function startWhatsApp() {
       Browsers
     } = await getBaileys();
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_FOLDER);
+    const withTimeout = (p, ms) => Promise.race([
+      Promise.resolve(p).catch(() => null),
+      new Promise(resolve => setTimeout(() => resolve(null), ms))
+    ]);
     let verInfo = null;
     if (typeof fetchLatestWaWebVersion === 'function') {
-      verInfo = await fetchLatestWaWebVersion({}).catch(() => null);
+      verInfo = await withTimeout(fetchLatestWaWebVersion({}), 4500);
     }
     if (!verInfo || !verInfo.isLatest) {
-      verInfo = await fetchLatestBaileysVersion().catch(() => null);
+      verInfo = await withTimeout(fetchLatestBaileysVersion(), 4500);
     }
     const version = verInfo?.version || [2, 3000, 1057625226];
     const isLatest = !!verInfo?.isLatest;
@@ -474,22 +503,32 @@ async function startWhatsApp() {
 
       if (connection === 'close') {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
+        const errMsg = lastDisconnect?.error?.message || '';
         const isLoggedOut = statusCode === DisconnectReason.loggedOut;
-        console.log(`❌ WhatsApp connection closed (Reason: ${statusCode}). Logged out: ${isLoggedOut}`);
+        consecutiveCloseCount += 1;
+        lastDisconnectReason = {
+          statusCode: statusCode || null,
+          message: errMsg,
+          at: new Date().toISOString()
+        };
+        console.log(`❌ WhatsApp connection closed (Reason: ${statusCode}, attempt #${consecutiveCloseCount}). Logged out: ${isLoggedOut}`);
 
         connectionStatus = 'disconnected';
         lastQr = null;
 
-        if (isLoggedOut) {
-          console.log('🚪 Session logged out. Clearing Baileys session keys to prepare fresh QR (preserving config & logs)...');
-          try {
-            const files = fs.readdirSync(AUTH_FOLDER);
-            for (const f of files) {
-              if (['config.json', 'audit_logs.json', 'chats_store.json', 'daily_1pm_sent.json', 'dispatched_bookings.json', 'leads_store.json', 'bot_runtime.log'].includes(f)) continue;
-              fs.rmSync(path.join(AUTH_FOLDER, f), { recursive: true, force: true });
-            }
-          } catch(e) {}
-          setTimeout(() => startWhatsApp(), 1500);
+        const shouldResetAuth =
+          isLoggedOut ||
+          statusCode === 401 ||
+          statusCode === 403 ||
+          statusCode === DisconnectReason.badSession ||
+          (statusCode === 405 && consecutiveCloseCount >= 2);
+
+        if (shouldResetAuth) {
+          console.log('🚪 Session invalid/logged out. Clearing Baileys session keys to prepare fresh QR (preserving config & logs)...');
+          clearBaileysAuthKeysOnly();
+          consecutiveCloseCount = 0;
+          if (global._waReconnectTimer) clearTimeout(global._waReconnectTimer);
+          global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, 1500);
         } else {
           // Reconnect with safe backoff (on Reason 440 Stream Replaced, wait 60s so two instances don't thrash)
           const isReplaced = (statusCode === 440);
@@ -505,6 +544,8 @@ async function startWhatsApp() {
       } else if (connection === 'open') {
         connectionStatus = 'connected';
         lastQr = null;
+        lastDisconnectReason = null;
+        consecutiveCloseCount = 0;
         // 🛡️ CRITICAL: Set boot timestamp right at connection so NO historical backlog messages get replied to!
         botBootTimestamp = Math.floor(Date.now() / 1000);
         console.log('✅ WHATSAPP CONNECTED SUCCESSFULLY!');
@@ -2707,7 +2748,10 @@ app.get('/status', (req, res) => {
     aiAutoReply: cfg.ai_auto_reply_enabled === true,
     user: sock?.user || null,
     activeChats: chatsStore.size,
-    authExists: fs.existsSync(AUTH_FOLDER)
+    authExists: fs.existsSync(AUTH_FOLDER),
+    hasCreds: fs.existsSync(path.join(AUTH_FOLDER, 'creds.json')),
+    lastDisconnectReason,
+    isStarting
   });
 });
 
@@ -2748,26 +2792,34 @@ app.get('/qr-data', async (req, res) => {
     status: connectionStatus,
     user: sock?.user || null,
     qr: lastQr || null,
-    qrImage
+    qrImage,
+    hasCreds: fs.existsSync(path.join(AUTH_FOLDER, 'creds.json')),
+    lastDisconnectReason,
+    isStarting
   });
 });
 
-// 3. Disconnect / Switch WhatsApp Number
-app.post('/logout', async (req, res) => {
+// 3. Disconnect / Reset Session & Generate Fresh QR (Preserves config, chats, leads & logs)
+app.post(['/logout', '/api/wa/force-qr'], async (req, res) => {
   try {
-    console.log('🔄 Logout requested. Disconnecting and clearing auth session...');
+    console.log('🔄 Logout / Force Fresh QR requested. Clearing Baileys auth keys only...');
+    if (global._waReconnectTimer) {
+      clearTimeout(global._waReconnectTimer);
+      global._waReconnectTimer = null;
+    }
     lastQr = null;
+    lastDisconnectReason = null;
+    consecutiveCloseCount = 0;
     connectionStatus = 'disconnected';
     await cleanupSocket();
+    clearBaileysAuthKeysOnly();
+    isStarting = false;
 
-    if (fs.existsSync(AUTH_FOLDER)) {
-      fs.rmSync(AUTH_FOLDER, { recursive: true, force: true });
-    }
     setTimeout(() => {
       startWhatsApp().catch(err => console.error('Restart after logout error:', err));
-    }, 1200);
+    }, 600);
 
-    res.json({ ok: true, message: 'Logged out successfully. Fresh QR code is generating...' });
+    res.json({ ok: true, message: 'Session cleared cleanly. Fresh QR code generating...' });
   } catch (err) {
     console.error('Logout error:', err);
     res.status(500).json({ ok: false, error: err.message });

@@ -1637,11 +1637,19 @@ _The Unique Haven Homes_`;
         </div>
       `;
     } else {
+      const reasonCode = data.lastDisconnectReason?.statusCode;
+      const reasonHint = reasonCode === 440
+        ? 'Reason 440: Duplicate WhatsApp bot running elsewhere or session conflict.'
+        : (reasonCode ? `Disconnect Reason ${reasonCode} — resetting session will issue a fresh QR.` : (data.hasCreds ? 'Saved session is syncing on VPS. If stuck, reset session below to scan a fresh QR.' : 'Initializing QR generator on VPS…'));
       body.innerHTML = `
-        <div style="padding:24px 10px;">
-          <div style="font-size:28px;margin-bottom:8px;">⏳</div>
-          <div style="font-weight:700;font-size:14px;color:#1E293B;">Generating fresh QR code...</div>
-          <div style="font-size:12px;color:#64748B;margin-top:4px;">Please wait 2-3 seconds.</div>
+        <div style="padding:18px 8px;text-align:center;">
+          <div style="width:48px;height:48px;border-radius:14px;background:#FFFBEB;color:#B45309;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;border:1px solid #FDE68A;"><i class="ti ti-qrcode" style="font-size:24px;"></i></div>
+          <div style="font-weight:800;font-size:15px;color:#0F172A;">Waiting for QR Code from VPS…</div>
+          <div style="font-size:12px;color:#64748B;margin:6px auto 16px;max-width:360px;line-height:1.5;">${reasonHint}</div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" onclick="disconnectAndScanNewQR()" style="background:#5E1438;color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:700;font-size:12.5px;cursor:pointer;">Reset Session &amp; Show QR</button>
+            <button type="button" onclick="checkAndRenderModalContent()" style="background:#FFFFFF;color:#334155;border:1px solid #CBD5E1;padding:10px 14px;border-radius:10px;font-weight:700;font-size:12.5px;cursor:pointer;">Retry Status</button>
+          </div>
         </div>
       `;
     }
@@ -1867,17 +1875,79 @@ _The Unique Haven Homes_`;
         </div>
       `;
     } else {
+      const gwUrl = (HUB.config?.gateway_url || DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
+      const reasonCode = data.lastDisconnectReason?.statusCode;
+      const reasonText = reasonCode === 440
+        ? 'Another instance or WhatsApp session conflict (Reason 440) paused this link.'
+        : (reasonCode ? `WhatsApp closed connection (Reason ${reasonCode}). Click Reset Session below to issue a fresh QR.` : 'A saved session exists on VPS that has not opened yet. Reset session below for a fresh QR or use 8-digit pairing.');
+
       container.innerHTML = `
-        <div style="padding:34px 10px;text-align:center;">
-          <div style="font-size:32px;margin-bottom:8px;">⏳</div>
-          <div style="font-weight:800;font-size:15px;color:#1E293B;">Generating fresh QR code...</div>
-          <div style="font-size:12px;color:#64748B;margin-top:4px;">Please wait 2-3 seconds for new QR code.</div>
+        <div style="padding:22px 14px;text-align:center;">
+          <div style="width:52px;height:52px;border-radius:16px;background:#FAF5EF;color:#5E1438;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;border:1px solid #EAE2D7;">
+            <i class="ti ti-qrcode" style="font-size:26px;"></i>
+          </div>
+          <div style="font-weight:800;font-size:16px;color:#0F172A;">Preparing QR Connection</div>
+          <div style="font-size:12.5px;color:#64748B;margin:6px auto 18px;max-width:460px;line-height:1.55;">
+            ${reasonText}
+          </div>
+
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:20px;">
+            <button type="button" onclick="disconnectAndScanNewQR()" style="background:#5E1438;color:#FFFFFF;border:none;padding:11px 18px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+              <i class="ti ti-refresh"></i> Reset Session &amp; Generate Fresh QR
+            </button>
+            <button type="button" onclick="updateDeviceView()" style="background:#FFFFFF;color:#334155;border:1px solid #CBD5E1;padding:11px 16px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
+              Reload QR
+            </button>
+            <a href="${gwUrl}/qr" target="_blank" rel="noopener" style="background:#F8FAFC;color:#1E293B;border:1px solid #CBD5E1;padding:11px 16px;border-radius:10px;font-weight:700;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
+              Open Direct /qr Page ↗
+            </a>
+          </div>
+
+          <div style="max-width:440px;margin:0 auto;background:#FAF5EF;border:1px solid #EAE2D7;border-radius:14px;padding:16px;text-align:left;">
+            <div style="font-weight:800;font-size:13px;color:#0F172A;margin-bottom:4px;">Link with 8-Digit Pairing Code (No QR Needed)</div>
+            <div style="font-size:12px;color:#64748B;margin-bottom:10px;line-height:1.45;">
+              WhatsApp &rarr; Linked Devices &rarr; Link a device &rarr; <b>Link with phone number instead</b>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="hubPairPhoneInput" type="text" value="919194109911" placeholder="919194109911" style="flex:1;min-width:160px;padding:9px 12px;border:1px solid #CBD5E1;border-radius:9px;font-size:13px;font-weight:700;background:#FFFFFF;" />
+              <button type="button" onclick="window.requestHubPairingCode(this)" style="background:#16A34A;color:#FFFFFF;border:none;padding:9px 16px;border-radius:9px;font-weight:700;font-size:12.5px;cursor:pointer;">
+                Get 8-Digit Code
+              </button>
+            </div>
+            <div id="hubPairCodeOutput" style="display:none;margin-top:10px;padding:10px;background:#FFFFFF;border:1.5px dashed #16A34A;border-radius:10px;text-align:center;"></div>
+          </div>
         </div>
       `;
     }
 
     startGlobalQrPolling();
   }
+
+  window.requestHubPairingCode = async function(btn) {
+    const inp = document.getElementById('hubPairPhoneInput');
+    const out = document.getElementById('hubPairCodeOutput');
+    if (!inp || !out) return;
+    const phone = inp.value.trim() || '919194109911';
+    if (btn) { btn.disabled = true; btn.textContent = 'Generating…'; }
+    out.style.display = 'block';
+    out.innerHTML = '<span style="font-size:12px;color:#64748B;">Requesting 8-digit pairing code from VPS…</span>';
+    try {
+      const { data } = await gatewayFetch('/api/pairing-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone })
+      }, { timeoutMs: 10000, requireConnected: false });
+      if (data && data.ok && data.code) {
+        out.innerHTML = `<div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;">Enter on WhatsApp Phone (+${data.phone}):</div><div style="font-size:26px;font-weight:900;letter-spacing:4px;color:#15803D;font-family:monospace;margin-top:4px;">${data.code}</div>`;
+      } else {
+        out.innerHTML = `<span style="font-size:12px;color:#B91C1C;font-weight:700;">${escapeHtml(data?.error || 'Could not generate pairing code right now. Try Reset Session first.')}</span>`;
+      }
+    } catch (e) {
+      out.innerHTML = `<span style="font-size:12px;color:#B91C1C;font-weight:700;">${escapeHtml(e.message || 'Gateway request failed')}</span>`;
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Get 8-Digit Code'; }
+    }
+  };
 
   async function updateHeaderSenderBadge() {
     const badge = document.getElementById('hubSenderHeaderBadge');
