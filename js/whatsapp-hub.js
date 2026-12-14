@@ -2508,42 +2508,6 @@ _The Unique Haven Homes_`;
             </div>
           </div>
 
-          <!-- 3b. Daily 1:00 PM Guest Check-In (Optional) & 11:00 PM Investor Alarm -->
-          <div style="border:1.5px solid ${c.send_daily_1pm_checkin === true ? '#86EFAC' : '#E2E8F0'};background:${c.send_daily_1pm_checkin === true ? '#F0FDF4' : '#F8FAFC'};border-radius:10px;padding:14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="color:#0F172A;">🕐 1:00 PM Guest Pass &amp; 11:00 PM Investor Alarm</strong>
-              <span class="badge ${c.send_daily_1pm_checkin === true && enabled ? 'green' : 'yellow'}">
-                ${c.send_daily_1pm_checkin === true && enabled ? 'Active @ 1 PM' : '1 PM Disabled'}
-              </span>
-            </div>
-            <p style="font-size:12px;color:#64748B;margin:6px 0 10px 0;">
-              Guest 1 PM Pass abhi OFF hai. Investors ke liye daily raat <strong>11:00 PM</strong> par WhatsApp &amp; Phone alarm reminder set kar sakte hain.
-            </p>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn-sm" style="background:#0F172A;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;" onclick="window.triggerManual1PmDispatch()">
-                🚀 Send 1 PM Batch Now
-              </button>
-              <button type="button" class="btn-sm" style="background:#D97706;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;" onclick="window.open11PmGoogleCalendarReminder()">
-                ⏰ Set 11:00 PM Investor Alarm
-              </button>
-            </div>
-          </div>
-
-          <!-- 4. Investor Monthly Statement -->
-          <div style="border:1.5px solid ${c.send_investor_reports ? '#86EFAC' : '#E2E8F0'};background:${c.send_investor_reports ? '#F0FDF4' : '#F8FAFC'};border-radius:10px;padding:14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="color:#0F172A;">📊 Investor Monthly Statements</strong>
-              <span class="badge ${c.send_investor_reports && enabled ? 'green' : 'yellow'}">
-                ${c.send_investor_reports && enabled ? 'Active' : 'Disabled'}
-              </span>
-            </div>
-            <p style="font-size:12px;color:#64748B;margin:6px 0 10px 0;">
-              Dispatches monthly revenue &amp; net profit statements to dedicated Investor groups.
-            </p>
-            <div style="font-size:11px;color:#334155;">
-              Active Mapped Properties: <b>${Object.keys(c.investor_groups || {}).length} groups</b>
-            </div>
-          </div>
         </div>
       </div>
     `;
@@ -2555,7 +2519,7 @@ _The Unique Haven Homes_`;
     const borderColor = isChecked ? '#10B981' : '#E2E8F0';
     const knobBg = isChecked ? '#10B981' : '#CBD5E1';
     const knobLeft = isChecked ? '25px' : '3px';
-    const badgeText = isChecked ? '🟢 ON (ACTIVE)' : '⚪ OFF (DISABLED)';
+    const badgeText = isChecked ? 'ON' : 'OFF';
     const badgeBg = isChecked ? '#DCFCE7' : '#F1F5F9';
     const badgeColor = isChecked ? '#15803D' : '#64748B';
     const badgeBorder = isChecked ? '#86EFAC' : '#CBD5E1';
@@ -2565,32 +2529,30 @@ _The Unique Haven Homes_`;
         display:flex;
         align-items:center;
         justify-content:space-between;
-        gap:14px;
+        gap:10px;
         background:${bg};
-        border:2px solid ${borderColor};
-        border-radius:12px;
-        padding:14px 16px;
+        border:1.5px solid ${borderColor};
+        border-radius:10px;
+        padding:10px 12px;
         cursor:pointer;
-        transition:all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        transition:all 0.15s ease;
         user-select:none;
-        box-shadow:${isChecked ? '0 3px 12px rgba(16,185,129,0.12)' : '0 1px 3px rgba(0,0,0,0.04)'};
       ">
         <input type="checkbox" id="${id}" ${isChecked ? 'checked' : ''} style="display:none;" />
         <div style="flex:1;min-width:0;">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-            <strong style="font-size:14px;color:#0F172A;">${title}</strong>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
+            <strong style="font-size:12.5px;color:#0F172A;">${title}</strong>
             <span id="badge_${id}" style="
-              font-size:11px;
+              font-size:9.5px;
               font-weight:800;
-              letter-spacing:0.3px;
-              padding:3px 10px;
-              border-radius:20px;
+              padding:1px 7px;
+              border-radius:999px;
               background:${badgeBg};
               color:${badgeColor};
-              border:1.5px solid ${badgeBorder};
+              border:1px solid ${badgeBorder};
             ">${badgeText}</span>
           </div>
-          ${subtitle ? `<div style="font-size:12px;color:#64748B;line-height:1.4;">${subtitle}</div>` : ''}
+          ${subtitle ? `<div style="font-size:11px;color:#64748B;line-height:1.3;">${subtitle}</div>` : ''}
         </div>
         <div id="knob_${id}" style="
           width:50px;
@@ -2634,7 +2596,7 @@ _The Unique Haven Homes_`;
       card.style.background = '#ECFDF5';
       card.style.borderColor = '#10B981';
       card.style.boxShadow = '0 3px 12px rgba(16,185,129,0.15)';
-      badge.innerText = '🟢 ON (ACTIVE)';
+      badge.innerText = 'ON';
       badge.style.background = '#DCFCE7';
       badge.style.color = '#15803D';
       badge.style.borderColor = '#86EFAC';
@@ -2644,7 +2606,7 @@ _The Unique Haven Homes_`;
       card.style.background = '#FFFFFF';
       card.style.borderColor = '#E2E8F0';
       card.style.boxShadow = '0 1px 3px rgba(0,0,0,0.04)';
-      badge.innerText = '⚪ OFF (DISABLED)';
+      badge.innerText = 'OFF';
       badge.style.background = '#F1F5F9';
       badge.style.color = '#64748B';
       badge.style.borderColor = '#CBD5E1';
@@ -2862,200 +2824,106 @@ _The Unique Haven Homes_`;
           })}
         </div>
 
-        <h4 style="margin:0 0 10px 0;color:#0F172A;">🔘 Sub-Automations (Guest + Booking Group + Investor)</h4>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:18px;">
+        <h4 style="margin:0 0 8px 0;color:#0F172A;font-size:13.5px;">🔘 Active Automation Rules (Compact View — Unwanted Duplicates Removed)</h4>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:9px;margin-bottom:14px;">
           ${renderSwitchCard({
             id: 'cfgAiAutoReply',
             checked: c.ai_auto_reply_enabled === true,
-            title: '🤖 Human-Style AI Concierge (Typing + PDFs + Maps)',
-            subtitle: 'Guest message aate hi CRM booking pehchanta hai, typing indicator dikhata hai, aur poochh kar Property PDFs & Location Pin bhejta hai.'
+            title: '🤖 AI Auto-Reply Concierge',
+            subtitle: 'CRM booking pehchanta hai, Hindi/Hinglish reply, PDF & Maps bhejta hai.'
           })}
           ${renderSwitchCard({
             id: 'cfgSendWelcome',
             checked: c.send_welcome === true,
-            title: '🔑 Guest Booking Pass & Check-In Details',
-            subtitle: 'New booking aate hi guest ke WhatsApp mobile par instant luxury pass bhejta hai.'
+            title: '🔑 Guest Welcome & Check-In Pass',
+            subtitle: 'New booking par guest ko instant confirmation pass bhejta hai.'
           })}
           ${renderSwitchCard({
             id: 'cfgSendBookingGroup',
             checked: c.send_booking_group === true,
             title: '🛎️ 📒Booking Data Group Alert',
-            subtitle: 'Booking confirm hote hi 📒Booking Data WhatsApp group me instant booking alert bhejta hai.'
+            subtitle: 'Har new booking turant 📒Booking Data group me dalta hai.'
           })}
           ${renderSwitchCard({
             id: 'cfgSendInvestorBooking',
             checked: c.send_investor_booking === true,
-            title: '⚡ Instant Investor Alert on Booking (Abhi OFF Rakhein)',
-            subtitle: 'ON karne par har booking bante hi TURANT Investor group me message jayega. Abhi ise OFF rakhein taaki sirf 11:59 PM / 10:00 AM Schedule ya Manual Send se jaye.'
-          })}
-          ${renderSwitchCard({
-            id: 'cfgDaily1PmCheckin',
-            checked: c.send_daily_1pm_checkin === true,
-            title: '🕐 1:00 PM Daily Check-in (Caretaker + Maps)',
-            subtitle: 'Har roz 1:00 PM par aaj ke Guests ko short message me Caretaker details & Google Maps auto-send karta hai (abhi OFF).'
-          })}
-          ${renderSwitchCard({
-            id: 'cfgDaily6PmVehicle',
-            checked: c.send_daily_6pm_vehicle !== false,
-            title: '🚗 6:00 PM Vehicle & Parking Request (Check-in Day Only)',
-            subtitle: 'Sirf Check-in Date wale guests se Car Model & Registration Number mangta hai (multi-day stay par daily repeat nahi hoga).'
-          })}
-          ${renderSwitchCard({
-            id: 'cfgDaily7PmGuestDetails',
-            checked: c.send_daily_7pm_guest_details !== false,
-            title: '🛡️ 2:00 PM Caretaker & Owner Contacts (Check-in Day Only)',
-            subtitle: 'Sirf Check-in Date wale guests ko unke cluster (Vikalp/Vishesh/Madhavkunj/Whitehouse) ke Caretaker & Owners numbers bhejta hai (daily repeat nahi hoga).'
-          })}
-          ${renderSwitchCard({
-            id: 'cfgMotorReminder3h',
-            checked: c.motor_reminder_3h_enabled !== false,
-            title: '🚿 Every 3 Hours Motor Duty Reminder (📒Booking Data)',
-            subtitle: 'Har 3 ghante me 📒Booking Data group me Hindi me message bhejta hai: "Motor on kar do jiski bhi duty hai! Agar pehle se motor on hai toh bata dein ki paani bhara hai ya nahi."'
-          })}
-          ${renderSwitchCard({
-            id: 'cfgDailyCheckoutList',
-            checked: c.send_daily_checkout_list !== false,
-            title: '🚪 Daily 9:30 AM "Aaj Checkout Hai" Flat List',
-            subtitle: 'Har roz subah 9:30 AM par Chinhat (101/201/...) aur Visheshkhand (Green/Yellow/Pink) checkouts ki clean list 📒Booking Data me bhejta hai.'
-          })}
-          ${renderSwitchCard({
-            id: 'cfgPendingPayId8Pm',
-            checked: c.pending_pay_id_8pm_enabled !== false,
-            title: '⚠️ 8:00 PM Pending Payment & ID Alert (📒Booking Data)',
-            subtitle: 'Har roz shaam 8:00 PM par jin guests ka Payment ya ID pending hai unki list 📒Booking Data group me bhejta hai taaki staff collect karke update kare.'
-          })}
-          ${renderSwitchCard({
-            id: 'cfgCarPhoto10Pm',
-            checked: c.car_photo_10pm_enabled !== false,
-            title: '🚗 10:00 PM Car Photo Reminder (Aniket, Shuaib & Arman)',
-            subtitle: 'Har roz raat 10:00 PM par Aniket, Shuaib aur Arman ko sabhi guests ke car ki photo group me dalne ka reminder bhejta hai.'
+            title: '⚡ Instant Investor Alert (OFF Rakhein)',
+            subtitle: 'ON par booking bante hi Investor group me turant jayega.'
           })}
           ${renderSwitchCard({
             id: 'cfgAuto1159PmInvestor',
             checked: c.auto_1159pm_investor_enabled !== false,
-            title: '🕚 Scheduled Investor Auto-Send (11:59 PM Night + 10:00 AM Morning)',
-            subtitle: 'Raat 11:59 PM par unsent Booked + Khali updates aur subah 10:00 AM par late-night / upgraded updates auto-send hote hain (already sent repeat nahi hote).'
+            title: '🕚 Investor Auto-Schedule (11:59 PM + 10:00 AM)',
+            subtitle: '11:59 PM & 10:00 AM ko pending/upgraded Investor updates bhejta hai.'
           })}
           ${renderSwitchCard({
-            id: 'cfgLaptopReminder1230',
-            checked: c.laptop_reminder_1230_enabled !== false,
-            title: '⏰ 11:00 PM + 10:00 AM Investor Share Reminders',
-            subtitle: 'Raat 11:00 PM aur subah 10:00 AM (late-night arrivals catch-up) par WhatsApp & CRM screen reminder bhejta hai.'
+            id: 'cfgDaily6PmVehicle',
+            checked: c.send_daily_6pm_vehicle !== false,
+            title: '🚗 2:00 PM + 30m Car Registration',
+            subtitle: 'Roz 2:00 PM par + new evening booking ke 30 min baad Car details mangta hai.'
           })}
           ${renderSwitchCard({
-            id: 'cfgSendInvestor',
-            checked: !!c.send_investor_reports,
-            title: '📊 Monthly Report to Investor Groups',
-            subtitle: 'Har mahine revenue aur net profit report dedicated investor group me send karta hai.'
+            id: 'cfgDaily7PmGuestDetails',
+            checked: c.send_daily_7pm_guest_details !== false,
+            title: '🛡️ 2:00 PM Caretaker & Owner Contacts',
+            subtitle: 'Check-in Date wale guest ko cluster Caretaker & Owners number bhejta hai.'
           })}
           ${renderSwitchCard({
-            id: 'cfgSendCheckout',
-            checked: !!c.send_checkout,
-            title: '👋 Checkout Review & Feedback Message',
-            subtitle: 'Checkout ke baad guest se feedback aur Google review request karta hai.'
+            id: 'cfgMotorReminder3h',
+            checked: c.motor_reminder_3h_enabled !== false,
+            title: '🚿 Every 3h Motor Duty (📒Booking Data)',
+            subtitle: '12AM, 3AM, 6AM, 9AM, 12PM, 3PM, 6PM, 9PM ko motor on reminder.'
+          })}
+          ${renderSwitchCard({
+            id: 'cfgDailyCheckoutList',
+            checked: c.send_daily_checkout_list !== false,
+            title: '🚪 9:30 AM "Aaj Checkout Hai" + Caretaker Alerts',
+            subtitle: '9:30 AM group list + Caretakers ko 9AM/12:30PM/9PM property alerts.'
+          })}
+          ${renderSwitchCard({
+            id: 'cfgPendingPayId8Pm',
+            checked: c.pending_pay_id_8pm_enabled !== false,
+            title: '⚠️ 8:00 PM Pending Payment & ID',
+            subtitle: 'Jis guest ka payment/ID pending hai uski list 📒Booking Data me dalta hai.'
+          })}
+          ${renderSwitchCard({
+            id: 'cfgCarPhoto10Pm',
+            checked: c.car_photo_10pm_enabled !== false,
+            title: '🚗 10:00 PM Car Photo Reminder',
+            subtitle: 'Aniket, Shuaib & Arman ko group me car photos dalne ka reminder.'
           })}
         </div>
 
-        <!-- Dispatch Command Center & 12:30 PM Mobile Reminder -->
-        <div style="margin-bottom:20px;background:#F8FAFC;padding:18px;border-radius:16px;border:1px solid #E2E8F0;box-shadow:0 4px 14px rgba(15,23,42,0.04);">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-            <div>
-              <div style="font-size:10.5px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#64748B;margin-bottom:2px;">Dispatch &amp; Reminder Console</div>
-              <h4 style="margin:0;font-size:15px;font-weight:800;color:#0F172A;">⏰ Daily Schedules &amp; Mobile Alerts</h4>
-            </div>
-            <span style="font-size:11px;font-weight:700;color:#0F766E;background:#CCFBF1;border:1px solid #99F6E4;padding:4px 10px;border-radius:999px;">
-              Safe Preview Enabled
-            </span>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:14px;">
-            <!-- Card 1: Investor Night Dispatches (11 PM) -->
-            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 2px 6px rgba(15,23,42,0.03);">
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-                  <strong style="font-size:13.5px;color:#0F172A;">💼 Investor Groups</strong>
-                  <span style="font-size:10.5px;font-weight:700;color:#166534;background:#DCFCE7;padding:2px 8px;border-radius:999px;">11 PM + 10 AM · Manual</span>
-                </div>
-                <p style="margin:0;font-size:12px;color:#475569;line-height:1.45;">
-                  Raat 11:00 PM + agle din subah 10:00 AM (late-night guests catch-up). Abhi Manual preview se send karein; VPS ke baad automatic hoga.
-                </p>
+        <!-- Compact Dispatch Console -->
+        <div style="margin-bottom:14px;background:#F8FAFC;padding:12px 14px;border-radius:12px;border:1px solid #E2E8F0;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;">
+            <!-- Card 1: Investor Send -->
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <strong style="font-size:12.5px;color:#0F172A;">💼 Investor Dispatch (11:59 PM + 10 AM)</strong>
+                <span style="font-size:10px;font-weight:700;color:#166534;background:#DCFCE7;padding:2px 7px;border-radius:999px;">Manual Ready</span>
               </div>
-              <div style="display:flex;flex-direction:column;gap:8px;">
-                <button type="button" id="btnPreview1Pm" onclick="window.openInvestorPreviewModal()" style="width:100%;min-height:40px;background:#15803D;color:#FFFFFF;border:none;padding:9px 12px;border-radius:9px;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
-                  📤 Send to Investors (Booked + Khali)
-                </button>
-                <button type="button" id="btnSmartSendInv" onclick="window.sendToInvestorsOneClick()" style="width:100%;min-height:38px;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;padding:8px 12px;border-radius:9px;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
-                  ⚡ 1-Click Send Pending Only
-                </button>
+              <div style="display:flex;gap:6px;">
+                <button type="button" id="btnPreview1Pm" onclick="window.openInvestorPreviewModal()" style="flex:1;background:#15803D;color:#fff;border:none;padding:7px 8px;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;">📤 Preview &amp; Send</button>
+                <button type="button" id="btnSmartSendInv" onclick="window.sendToInvestorsOneClick()" style="flex:1;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;padding:7px 8px;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;">⚡ Send Pending</button>
               </div>
             </div>
 
-            <!-- Card 2: Guest Daily Schedules -->
-            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;box-shadow:0 2px 6px rgba(15,23,42,0.03);">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <strong style="font-size:13.5px;color:#0F172A;">🛡️ Guest Schedules</strong>
-                <span style="font-size:10.5px;font-weight:700;color:#1D4ED8;background:#DBEAFE;padding:2px 8px;border-radius:999px;">Edit Before Send</span>
-              </div>
-              <div style="display:flex;flex-direction:column;gap:8px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:9px;">
-                  <div style="min-width:0;">
-                    <div style="font-size:12px;font-weight:700;color:#0F172A;">🚗 Vehicle &amp; Parking</div>
-                    <div style="font-size:10.5px;color:#64748B;">Daily 6:00 PM IST</div>
-                  </div>
-                  <button type="button" id="btnRun6PmVehicle" onclick="window.triggerManual6PmVehicle()" style="flex-shrink:0;min-height:34px;background:#0284C7;color:#FFFFFF;border:none;padding:6px 12px;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;">
-                    Preview
-                  </button>
-                </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:9px;">
-                  <div style="min-width:0;">
-                    <div style="font-size:12px;font-weight:700;color:#0F172A;">🛡️ Caretaker &amp; Owners</div>
-                    <div style="font-size:10.5px;color:#64748B;">Daily 2:00 PM IST</div>
-                  </div>
-                  <button type="button" id="btnRun7PmContacts" onclick="window.triggerManual7PmGuestDetails()" style="flex-shrink:0;min-height:34px;background:#6D28D9;color:#FFFFFF;border:none;padding:6px 12px;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;">
-                    Preview
-                  </button>
-                </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:9px;">
-                  <div style="min-width:0;">
-                    <div style="font-size:12px;font-weight:700;color:#0F172A;">🗝️ Guest 1 PM Batch</div>
-                    <div style="font-size:10.5px;color:#64748B;">Optional Check-in Pass</div>
-                  </div>
-                  <button type="button" id="btnRun1PmNow" onclick="window.triggerManual1PmDispatch()" style="flex-shrink:0;min-height:34px;background:#0F172A;color:#FFFFFF;border:none;padding:6px 12px;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;">
-                    Run
-                  </button>
-                </div>
+            <!-- Card 2: Guest 2 PM Schedules -->
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;">
+              <strong style="font-size:12.5px;color:#0F172A;">🛡️ Guest 2:00 PM Schedules (Edit Before Send)</strong>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" id="btnRun6PmVehicle" onclick="window.triggerManual6PmVehicle()" style="flex:1;background:#0284C7;color:#fff;border:none;padding:7px 8px;border-radius:7px;font-weight:700;font-size:11px;cursor:pointer;">🚗 2PM Car Prompt</button>
+                <button type="button" id="btnRun7PmContacts" onclick="window.triggerManual7PmGuestDetails()" style="flex:1;background:#6D28D9;color:#fff;border:none;padding:7px 8px;border-radius:7px;font-weight:700;font-size:11px;cursor:pointer;">🛡️ 2PM Caretaker</button>
               </div>
             </div>
 
-            <!-- Card 3: 11:00 PM Daily Investor Reminder Setup -->
-            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 2px 6px rgba(15,23,42,0.03);">
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-                  <strong style="font-size:13.5px;color:#0F172A;">⏰ 11 PM &amp; 10 AM Alert</strong>
-                  <span style="font-size:10.5px;font-weight:700;color:#92400E;background:#FEF3C7;padding:2px 8px;border-radius:999px;">2 Daily Checks</span>
-                </div>
-                <p style="margin:0 0 10px 0;font-size:12px;color:#475569;line-height:1.45;">
-                  Raat 11:00 PM aur subah 10:00 AM (late guests) par Investor report share karne ke liye reminder set karein.
-                </p>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                  <button type="button" onclick="window.open11PmGoogleCalendarReminder()" style="min-height:38px;background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;padding:7px 8px;border-radius:8px;font-weight:700;font-size:11.5px;cursor:pointer;">
-                    📅 11 PM Alarm
-                  </button>
-                  <button type="button" onclick="window.open10AmGoogleCalendarReminder()" style="min-height:38px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:7px 8px;border-radius:8px;font-weight:700;font-size:11.5px;cursor:pointer;">
-                    ☀️ 10 AM Alarm
-                  </button>
-                </div>
-              </div>
-              <div style="padding-top:10px;border-top:1px solid #F1F5F9;">
-                <label for="cfgReminderPhones" style="display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:5px;">
-                  📲 11 PM &amp; 10 AM Reminder Number(s)
-                </label>
-                <div style="display:flex;gap:6px;align-items:center;">
-                  <input type="text" id="cfgReminderPhones" value="${c.reminder_phones || '919454470872'}" placeholder="e.g. 919454470872, 918299600709" style="flex:1;min-width:0;height:36px;padding:6px 10px;border-radius:8px;border:1px solid #CBD5E1;font-family:monospace;font-size:12px;color:#0F172A;background:#F8FAFC;box-sizing:border-box;" />
-                  <button type="button" onclick="saveHubSettings()" style="flex-shrink:0;height:36px;padding:0 12px;background:#0F172A;color:#FFFFFF;border:none;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;">
-                    Save
-                  </button>
-                </div>
+            <!-- Card 3: Admin Reminder Phone -->
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+              <strong style="font-size:12.5px;color:#0F172A;">📲 Admin Alert Number(s)</strong>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input type="text" id="cfgReminderPhones" value="${c.reminder_phones || '919454470872'}" placeholder="919454470872" style="flex:1;min-width:0;height:32px;padding:4px 8px;border-radius:7px;border:1px solid #CBD5E1;font-family:monospace;font-size:11.5px;" />
+                <button type="button" onclick="saveHubSettings()" style="height:32px;padding:0 12px;background:#0F172A;color:#fff;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;">Save</button>
               </div>
             </div>
           </div>
@@ -3399,15 +3267,15 @@ _The Unique Haven Homes_`;
               </button>
             </div>
 
-            <!-- Card 3: 6 PM Guest Vehicle Collection -->
+            <!-- Card 3: 2 PM + 30m Guest Vehicle Collection -->
             <div style="background:#fff;border:1.5px solid #BAE6FD;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(2,132,199,0.06);display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
               <div>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                  <span style="font-size:14px;font-weight:900;color:#0C4A6E;">🚗 6 PM Vehicle Collection</span>
-                  <span style="font-size:10px;background:#E0F2FE;color:#0369A1;padding:2px 8px;border-radius:999px;font-weight:800;">Auto 6:00 PM</span>
+                  <span style="font-size:14px;font-weight:900;color:#0C4A6E;">🚗 2 PM + 30m Vehicle Collection</span>
+                  <span style="font-size:10px;background:#E0F2FE;color:#0369A1;padding:2px 8px;border-radius:999px;font-weight:800;">2 PM + 30m Auto</span>
                 </div>
                 <div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.45;">
-                  Active guests se unki sabhi cars/vehicles ka Model aur Registration Number mangwayein proper parking arrangement ke liye.
+                  Roz 2:00 PM + koi new booking aane ke 30 min baad guest se Car Model aur Registration Number mangwayein.
                 </div>
               </div>
               <button type="button" onclick="window.triggerManual6PmVehicle?.()" style="width:100%;background:#0284C7;color:#fff;border:none;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;">

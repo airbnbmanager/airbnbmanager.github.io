@@ -53,7 +53,7 @@ app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v608';
+const BOT_VERSION = 'v609';
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_HOST_LABEL =
   os.platform() === 'darwin'
@@ -4363,6 +4363,35 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
     _bookingWatcherState.recentAutoDispatches.unshift(evRec);
     if (_bookingWatcherState.recentAutoDispatches.length > 25) _bookingWatcherState.recentAutoDispatches.length = 25;
   }
+
+  // 3. Queue 30-Minute Delayed Car Registration Message if active/arriving today & no vehicle entered yet
+  try {
+    const ci = String(fresh.check_in || '').slice(0, 10);
+    const co = String(fresh.check_out || '').slice(0, 10);
+    const hotelToday = getHotelISTParts().dateStr;
+    const calToday = getISTParts().dateStr;
+    const isActiveOrToday = (ci && co && ((ci <= hotelToday && co > hotelToday) || ci === calToday));
+    const hasVeh = !!(fresh.vehicle_number && String(fresh.vehicle_number).trim());
+    if (isActiveOrToday && guestPhone && !hasVeh && cfg.send_daily_6pm_vehicle !== false) {
+      updateDailyLedger(l => {
+        if (!Array.isArray(l._pendingVehicleQueue)) l._pendingVehicleQueue = [];
+        if (!Array.isArray(l._askedVehicleIds)) l._askedVehicleIds = [];
+        if (!l._askedVehicleIds.includes(bid) && !l._pendingVehicleQueue.some(x => x && x.booking_id === bid)) {
+          l._pendingVehicleQueue.push({
+            booking_id: bid,
+            phone: guestPhone,
+            guest_name: fresh.guest_name || 'Guest',
+            room_id: fresh.room_id || '',
+            dueAt: Date.now() + (30 * 60 * 1000)
+          });
+          if (l._pendingVehicleQueue.length > 100) l._pendingVehicleQueue = l._pendingVehicleQueue.slice(-100);
+        }
+      });
+      console.log(`🚗 [Car Alert Queued +30m] Scheduled Car Registration prompt for ${bid} (${fresh.guest_name}) in 30 mins.`);
+    }
+  } catch (vehQErr) {
+    console.warn('Vehicle 30-min queue warning:', vehQErr.message);
+  }
 }
 
 async function runNewBookingWatcherTick() {
@@ -4865,7 +4894,7 @@ async function runDaily6PmVehicleDispatch({ force = false, triggerSource = 'auto
           guestName: item.guest_name,
           propertyName: item.property,
           status: 'sent',
-          gateway: '6:00 PM Vehicle Collection (+91 9194109911)'
+          gateway: '2:00 PM Vehicle Collection (+91 9194109911)'
         });
         appendOutgoingToChatStore(item.phone, item.guest_name, sent?.key?.id, item.message);
         sentCount++;
@@ -5729,8 +5758,10 @@ async function runMotorReminder3hDispatch({ force = false, triggerSource = 'auto
 
   if (!force) {
     if (ledger[ist.dateStr].motorSlots.includes(slot)) return { ok: true, skipped: true, reason: 'slot_already_sent', slot };
+    // Exact 3-hour slot boundary lock + brief 20-min safety debounce (so 11:02 PM slot 7 NEVER blocks 12:00 AM slot 0!)
+    if (ist.hour % 3 !== 0) return { ok: true, skipped: true, reason: 'waiting_for_3h_hour', hour: ist.hour };
     const elapsedMs = Date.now() - Number(ledger._lastMotorSentTs || 0);
-    if (elapsedMs < 150 * 60 * 1000) return { ok: true, skipped: true, reason: 'cooldown_150m', elapsedMin: Math.round(elapsedMs / 60000) };
+    if (elapsedMs < 20 * 60 * 1000) return { ok: true, skipped: true, reason: 'cooldown_20m', elapsedMin: Math.round(elapsedMs / 60000) };
   }
 
   _isRunningMotor3h = true;
@@ -6130,6 +6161,97 @@ async function runCaretakerAlertsDispatch({ slot = 'kiosk_checkin', force = fals
   }
 }
 
+let _isRunningPostBookingVehicle = false;
+async function runPendingPostBookingVehicleDispatches() {
+  if (_isRunningPostBookingVehicle) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  const cfg = loadPersistentConfig() || {};
+  if (cfg.auto_send_enabled === false || cfg.send_daily_6pm_vehicle === false) return { ok: true, skipped: true };
+
+  const ledgerPre = loadDailyLedger();
+  const q = Array.isArray(ledgerPre._pendingVehicleQueue) ? ledgerPre._pendingVehicleQueue : [];
+  if (!q.length) return { ok: true, processed: 0 };
+
+  const now = Date.now();
+  const dueItems = q.filter(x => x && x.booking_id && now >= Number(x.dueAt || 0));
+  if (!dueItems.length) return { ok: true, processed: 0 };
+
+  _isRunningPostBookingVehicle = true;
+  let sentCount = 0;
+  try {
+    const roomsRaw = await fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name`).catch(() => []);
+    const roomMap = {};
+    (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+    const hotelToday = getHotelISTParts().dateStr;
+
+    for (const item of dueItems) {
+      const bid = String(item.booking_id);
+      // Remove from pending queue immediately so it never retries infinitely
+      updateDailyLedger(l => {
+        if (Array.isArray(l._pendingVehicleQueue)) {
+          l._pendingVehicleQueue = l._pendingVehicleQueue.filter(x => x && x.booking_id !== bid);
+        }
+      });
+
+      const rows = await fetchSupabaseJson(`guest_register?select=*&booking_id=eq.${encodeURIComponent(bid)}&limit=1`).catch(() => []);
+      const b = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!b || !isValidDispatchBooking(b)) continue;
+      if (b.vehicle_number && String(b.vehicle_number).trim()) continue;
+      const digits = normalizePhoneDigits10(b.phone || item.phone);
+      if (!digits) continue;
+
+      const curL = loadDailyLedger();
+      const sentTodayPhones = new Set(curL[hotelToday]?.vehicles || []);
+      const askedLifetimeIds = new Set(curL._askedVehicleIds || []);
+      if (sentTodayPhones.has(digits) || askedLifetimeIds.has(bid)) continue;
+
+      const room = roomMap[b.room_id] || {};
+      const propName = buildDailyPropDisplay(room, b.room_id);
+      const guestName = (b.guest_name || item.guest_name || 'Guest').trim();
+      const message =
+`🚗 *Parking Arrangement — The Unique Haven Homes*
+
+Namaste *${guestName}* ji,
+Aapke *${propName}* stay ke liye proper parking arrange karne hetu, kripya apne *sabhi vehicles ka Car Model aur Registration Number* isi message par reply karein (jaise: _Swift Dzire - UP32 XX 1234_).
+
+Agar koi vehicle nahi hai to *"No Vehicle"* reply kar dein. Dhanyavaad! 😊
+_The Unique Haven Homes_`;
+
+      try {
+        const sent = await sock.sendMessage(formatJid(digits), { text: message });
+        rememberSentMessage(sent);
+        recordBotSentId(sent?.key?.id);
+        updateDailyLedger(l => {
+          if (!l[hotelToday]) l[hotelToday] = { guests: [], investors: [], investorStatus: {}, vehicles: [], guestContacts7pm: [] };
+          if (!Array.isArray(l[hotelToday].vehicles)) l[hotelToday].vehicles = [];
+          if (!l[hotelToday].vehicles.includes(digits)) l[hotelToday].vehicles.push(digits);
+          if (!Array.isArray(l._askedVehicleIds)) l._askedVehicleIds = [];
+          if (!l._askedVehicleIds.includes(bid)) l._askedVehicleIds.push(bid);
+        });
+        recordAuditLog({
+          id: sent?.key?.id,
+          to: digits,
+          isGroup: false,
+          text: message,
+          type: 'post_booking_30m_vehicle',
+          bookingId: bid,
+          guestName,
+          propertyName: propName,
+          status: 'sent',
+          gateway: '30m Post-Booking Vehicle Alert (+91 9194109911)'
+        });
+        appendOutgoingToChatStore(digits, guestName, sent?.key?.id, message);
+        sentCount++;
+      } catch (e) {
+        console.warn(`⚠️ 30m post-booking vehicle failed for ${bid}:`, e.message);
+      }
+    }
+    return { ok: true, processed: dueItems.length, sentCount };
+  } finally {
+    _isRunningPostBookingVehicle = false;
+  }
+}
+
 let _isRunningDailySchedulerTick = false;
 async function runDailySchedulerTick() {
   if (_isRunningDailySchedulerTick) return;
@@ -6205,9 +6327,11 @@ async function runDailySchedulerTick() {
       await runDaily1PmDispatch({ force: false, triggerSource: 'auto_1pm_ist', guestsOnly: true });
     }
 
-    // 3) 6:00 PM Vehicle Collection (Car Model + Reg No) to Active Guests (18:00-18:59 IST)
-    if (cfg.send_daily_6pm_vehicle !== false && ist.hour === 18) {
-      await runDaily6PmVehicleDispatch({ force: false, triggerSource: 'auto_6pm_ist' });
+    // 3) 2:00 PM Daily Vehicle Collection (Car Model + Reg No) to Today's Check-in Guests (14:00-14:59 IST)
+    // + Process any 30-Minute Post-Booking Car Registration prompts queued from afternoon/evening bookings
+    await runPendingPostBookingVehicleDispatches().catch(() => {});
+    if (cfg.send_daily_6pm_vehicle !== false && ist.hour === 14) {
+      await runDaily6PmVehicleDispatch({ force: false, triggerSource: 'auto_2pm_ist' });
     }
 
     // 4) 2:00 PM Daily Caretaker + Owners Contacts to All Active Guests (14:00-14:59 IST)
@@ -6760,6 +6884,30 @@ app.post('/api/cache/refresh-rooms', async (req, res) => {
 
 app.get('/api/booking-watcher-status', (req, res) => {
   res.json({ ok: true, botVersion: BOT_VERSION, ..._bookingWatcherState });
+});
+
+app.get('/api/automation-health', (req, res) => {
+  const cfg = loadPersistentConfig() || {};
+  const ledger = loadDailyLedger();
+  const ist = getISTParts();
+  const hotelIst = getHotelISTParts();
+  res.json({
+    ok: true,
+    botVersion: BOT_VERSION,
+    connected: connectionStatus === 'connected',
+    istNow: ist,
+    hotelDate: hotelIst.dateStr,
+    masterEnabled: cfg.auto_send_enabled !== false,
+    aiAutoReply: cfg.ai_auto_reply_enabled === true,
+    todayLedger: ledger[ist.dateStr] || {},
+    hotelLedger: ledger[hotelIst.dateStr] || {},
+    pendingVehicle30mCount: Array.isArray(ledger._pendingVehicleQueue) ? ledger._pendingVehicleQueue.length : 0,
+    investorMode: {
+      instantOnBooking: cfg.send_investor_booking === true,
+      auto1159pm: cfg.auto_1159pm_investor_enabled !== false,
+      auto10am: cfg.auto_10am_investor_enabled !== false
+    }
+  });
 });
 
 app.get('/api/live-locations', (req, res) => {
