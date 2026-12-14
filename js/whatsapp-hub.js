@@ -45,6 +45,7 @@
     },
     investor_reminder_11pm_enabled: true, // ⏰ Daily 11:00 PM & 10:00 AM Investor Update Reminder
     auto_1159pm_investor_enabled: true, // 🕚 11:59 PM Auto-Send Unsent / Pending Investor Updates
+    auto_10am_investor_enabled: true, // ☀️ 10:00 AM Morning Catch-up Auto-Send for Late-Night Bookings
     motor_reminder_3h_enabled: true, // 🚿 Every 3 Hours Hindi Motor Duty Reminder in 📒Booking Data
     send_daily_checkout_list: true, // 🚪 Daily 9:30 AM "Aaj Checkout Hai" Flat List in 📒Booking Data
     pending_pay_id_8pm_enabled: true, // ⚠️ Daily 8:00 PM Pending Payment & ID Collection Alert
@@ -2442,8 +2443,9 @@ _The Unique Haven Homes_`;
             <p style="font-size:12px;color:#64748B;margin:6px 0 10px 0;">
               Typing indicator ke saath natural Hinglish me reply karta hai — CRM booking auto-detect, Property PDFs &amp; Google Maps pins bhejta hai.
             </p>
-            <div style="font-size:11px;color:#334155;background:rgba(0,0,0,0.04);padding:6px 8px;border-radius:6px;">
-              Status: <b>${c.ai_auto_reply_enabled === true ? 'Auto-Replying with CRM + PDFs + Maps' : 'OFF — Muted (Staff handles replies manually)'}</b>
+            <div style="font-size:11px;color:#334155;background:rgba(0,0,0,0.04);padding:6px 8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span>Status: <b>${c.ai_auto_reply_enabled === true ? 'Auto-Replying with CRM + PDFs + Maps' : 'OFF — Muted (Staff handles replies manually)'}</b></span>
+              <button type="button" onclick="window.unlockAllAiChatsNow()" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:6px;padding:3px 8px;font-size:10.5px;font-weight:800;cursor:pointer;">🔓 Resume Stuck AI Chats</button>
             </div>
           </div>
 
@@ -2479,21 +2481,29 @@ _The Unique Haven Homes_`;
             </div>
           </div>
 
-          <!-- 3. Investor Booking Alert -->
-          <div style="border:1.5px solid ${c.send_investor_booking === true ? '#86EFAC' : '#E2E8F0'};background:${c.send_investor_booking === true ? '#F0FDF4' : '#F8FAFC'};border-radius:10px;padding:14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="color:#0F172A;">💼 Investor Booking Alerts</strong>
-              <span class="badge ${c.send_investor_booking === true && enabled ? 'green' : 'yellow'}">
-                ${c.send_investor_booking === true && enabled ? 'Active' : 'Disabled'}
+          <!-- 3. Investor Group Delivery Mode (Instant OFF vs 11:59 PM & 10:00 AM Schedule vs Manual) -->
+          <div style="border:1.5px solid ${c.send_investor_booking === true ? '#FCA5A5' : '#C7D2FE'};background:${c.send_investor_booking === true ? '#FEF2F2' : '#F8FAFC'};border-radius:10px;padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="color:#0F172A;">💼 Investor Group Delivery Mode</strong>
+              <span class="badge ${c.send_investor_booking === true ? 'yellow' : 'green'}">
+                ${c.send_investor_booking === true ? '⚡ Instant ON' : ((c.auto_1159pm_investor_enabled !== false) ? '🕚 11:59PM + 10AM Auto' : '✋ Manual Only')}
               </span>
             </div>
-            <p style="font-size:12px;color:#64748B;margin:6px 0 10px 0;">
-              Dispatches property booked details + total monthly bookings directly to that property's Investor WhatsApp Group.
+            <p style="font-size:12px;color:#64748B;margin:6px 0 8px 0;">
+              Turant bhejne ki jagah schedule (<b>11:59 PM</b> &amp; <b>10:00 AM</b>) ya <b>Manual</b> rakhein. Niche 1 tap se switch karein:
             </p>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              <button type="button" onclick="window.toggleInvestorDeliveryFlag('instant')" style="border:1.5px solid ${c.send_investor_booking === true ? '#EF4444' : '#CBD5E1'};background:${c.send_investor_booking === true ? '#FEE2E2' : '#FFFFFF'};color:${c.send_investor_booking === true ? '#B91C1C' : '#334155'};padding:4px 9px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;">
+                ⚡ Instant: ${c.send_investor_booking === true ? 'ON' : 'OFF (Safe)'}
+              </button>
+              <button type="button" onclick="window.toggleInvestorDeliveryFlag('schedule')" style="border:1.5px solid ${c.auto_1159pm_investor_enabled !== false ? '#10B981' : '#CBD5E1'};background:${c.auto_1159pm_investor_enabled !== false ? '#DCFCE7' : '#FFFFFF'};color:${c.auto_1159pm_investor_enabled !== false ? '#15803D' : '#334155'};padding:4px 9px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;">
+                🕚 11:59PM + 10AM: ${c.auto_1159pm_investor_enabled !== false ? 'ON' : 'OFF'}
+              </button>
+            </div>
             <div style="font-size:11px;color:#334155;background:rgba(0,0,0,0.04);padding:6px 8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-              <span>Mapped Groups: <b>${Object.keys(c.investor_groups || {}).length} properties/groups</b></span>
-              <button type="button" class="btn-sm" style="background:#4F46E5;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;" onclick="window.openInvestorBookingBroadcastModal()">
-                📢 Date-Range Dispatcher
+              <span>Mapped: <b>${Object.keys(c.investor_groups || {}).length}</b></span>
+              <button type="button" class="btn-sm" style="background:#4F46E5;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;" onclick="window.openInvestorPreviewModal()">
+                ✋ Manual Send / Preview
               </button>
             </div>
           </div>
@@ -2653,7 +2663,10 @@ _The Unique Haven Homes_`;
     else if (id === 'cfgDaily6PmVehicle') HUB.config.send_daily_6pm_vehicle = isChecked;
     else if (id === 'cfgDaily7PmGuestDetails') HUB.config.send_daily_7pm_guest_details = isChecked;
     else if (id === 'cfgMotorReminder3h') HUB.config.motor_reminder_3h_enabled = isChecked;
-    else if (id === 'cfgAuto1159PmInvestor') HUB.config.auto_1159pm_investor_enabled = isChecked;
+    else if (id === 'cfgAuto1159PmInvestor') {
+      HUB.config.auto_1159pm_investor_enabled = isChecked;
+      HUB.config.auto_10am_investor_enabled = isChecked;
+    }
     else if (id === 'cfgDailyCheckoutList') HUB.config.send_daily_checkout_list = isChecked;
     else if (id === 'cfgPendingPayId8Pm') HUB.config.pending_pay_id_8pm_enabled = isChecked;
     else if (id === 'cfgCarPhoto10Pm') HUB.config.car_photo_10pm_enabled = isChecked;
@@ -2669,12 +2682,12 @@ _The Unique Haven Homes_`;
       cfgAiAutoReply: 'AI Guest Greeting',
       cfgSendWelcome: 'Guest Booking Pass',
       cfgSendBookingGroup: 'Booking Data Group Alert',
-      cfgSendInvestorBooking: 'Investor Booking Alert',
+      cfgSendInvestorBooking: 'Instant Investor Alert on Every Booking',
       cfgDaily1PmCheckin: '1:00 PM Guest Check-in',
       cfgDaily6PmVehicle: '6:00 PM Vehicle & Parking Request (Check-in Day Only)',
       cfgDaily7PmGuestDetails: '2:00 PM Caretaker & Owner Details (Check-in Day Only)',
       cfgMotorReminder3h: 'Every 3 Hours Motor Reminder (Booking Data)',
-      cfgAuto1159PmInvestor: '11:59 PM Auto Pending Investor Updates',
+      cfgAuto1159PmInvestor: '11:59 PM + 10:00 AM Auto Pending Investor Schedule',
       cfgDailyCheckoutList: 'Daily 9:30 AM Aaj Checkout Hai List',
       cfgPendingPayId8Pm: '8:00 PM Pending Payment & ID Alert',
       cfgCarPhoto10Pm: '10:00 PM Car Photo Reminder (Aniket/Shuaib/Arman)',
@@ -2872,8 +2885,8 @@ _The Unique Haven Homes_`;
           ${renderSwitchCard({
             id: 'cfgSendInvestorBooking',
             checked: c.send_investor_booking === true,
-            title: '💼 Investor & Owner Report (11:00 PM + 10:00 AM)',
-            subtitle: 'Raat 11:00 PM aur agle din subah 10:00 AM (late guests ke liye). Abhi Manual Preview mode on hai (VPS par Auto chalega).'
+            title: '⚡ Instant Investor Alert on Booking (Abhi OFF Rakhein)',
+            subtitle: 'ON karne par har booking bante hi TURANT Investor group me message jayega. Abhi ise OFF rakhein taaki sirf 11:59 PM / 10:00 AM Schedule ya Manual Send se jaye.'
           })}
           ${renderSwitchCard({
             id: 'cfgDaily1PmCheckin',
@@ -2920,8 +2933,8 @@ _The Unique Haven Homes_`;
           ${renderSwitchCard({
             id: 'cfgAuto1159PmInvestor',
             checked: c.auto_1159pm_investor_enabled !== false,
-            title: '🕚 11:59 PM Auto-Send Pending Investor Updates',
-            subtitle: 'Agar raat 11:59 PM tak koi Investor/Owner group update pending reh gaya ho toh automatically send kar deta hai (already sent repeat nahi honge).'
+            title: '🕚 Scheduled Investor Auto-Send (11:59 PM Night + 10:00 AM Morning)',
+            subtitle: 'Raat 11:59 PM par unsent Booked + Khali updates aur subah 10:00 AM par late-night / upgraded updates auto-send hote hain (already sent repeat nahi hote).'
           })}
           ${renderSwitchCard({
             id: 'cfgLaptopReminder1230',
@@ -3266,13 +3279,14 @@ _The Unique Haven Homes_`;
       pending_pay_id_8pm_enabled: document.getElementById('cfgPendingPayId8Pm') ? document.getElementById('cfgPendingPayId8Pm').checked : (HUB.config.pending_pay_id_8pm_enabled !== false),
       car_photo_10pm_enabled: document.getElementById('cfgCarPhoto10Pm') ? document.getElementById('cfgCarPhoto10Pm').checked : (HUB.config.car_photo_10pm_enabled !== false),
       auto_1159pm_investor_enabled: document.getElementById('cfgAuto1159PmInvestor') ? document.getElementById('cfgAuto1159PmInvestor').checked : (HUB.config.auto_1159pm_investor_enabled !== false),
+      auto_10am_investor_enabled: document.getElementById('cfgAuto1159PmInvestor') ? document.getElementById('cfgAuto1159PmInvestor').checked : (HUB.config.auto_10am_investor_enabled !== false),
       laptop_reminder_1230_enabled: document.getElementById('cfgLaptopReminder1230') ? document.getElementById('cfgLaptopReminder1230').checked : (HUB.config.laptop_reminder_1230_enabled !== false),
       reminder_phones: document.getElementById('cfgReminderPhones')?.value?.trim() || HUB.config.reminder_phones || '919454470872',
       send_housekeeping_checkout: false,
       send_investor_reports: document.getElementById('cfgSendInvestor')?.checked === true,
       send_checkout: document.getElementById('cfgSendCheckout')?.checked === true,
       booking_group_id: document.getElementById('cfgBookingGroup')?.value?.trim() || '120363425834560086@g.us',
-      gemini_api_key: document.getElementById('cfgGeminiApiKey') ? document.getElementById('cfgGeminiApiKey').value.trim() : (HUB.config.gemini_api_key || ''),
+      gemini_api_key: document.getElementById('cfgGeminiApiKey') ? (document.getElementById('cfgGeminiApiKey').value.trim() || HUB.config.gemini_api_key || '') : (HUB.config.gemini_api_key || ''),
       housekeeping_group_id: '',
       investor_groups: invGroups,
       gateway_type: document.getElementById('cfgGatewayType')?.value || 'baileys',
@@ -3575,7 +3589,21 @@ _The Unique Haven Homes_`;
       `;
       }).join('');
 
+      const isInstantOn = HUB.config?.send_investor_booking === true;
+      const isSchedOn = HUB.config?.auto_1159pm_investor_enabled !== false;
+
       body.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:800;color:#0F172A;">⚙️ Investor Auto-Send Mode:</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" onclick="window.toggleInvestorDeliveryFlag('instant', true)" style="border:1.5px solid ${isInstantOn ? '#EF4444' : '#CBD5E1'};background:${isInstantOn ? '#FEE2E2' : '#FFFFFF'};color:${isInstantOn ? '#B91C1C' : '#334155'};padding:5px 10px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">
+              ⚡ Instant on Booking: ${isInstantOn ? 'ON' : 'OFF (Safe)'}
+            </button>
+            <button type="button" onclick="window.toggleInvestorDeliveryFlag('schedule', true)" style="border:1.5px solid ${isSchedOn ? '#10B981' : '#CBD5E1'};background:${isSchedOn ? '#DCFCE7' : '#FFFFFF'};color:${isSchedOn ? '#15803D' : '#334155'};padding:5px 10px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">
+              🕚 Auto 11:59 PM + 10:00 AM: ${isSchedOn ? 'ON' : 'OFF (Manual Only)'}
+            </button>
+          </div>
+        </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <label style="font-weight:800;font-size:12px;">📅 Date:</label>
@@ -3944,7 +3972,21 @@ _The Unique Haven Homes_`;
         </div>
       `).join('');
 
+      const isInstantOn = HUB.config?.send_investor_booking === true;
+      const isSchedOn = HUB.config?.auto_1159pm_investor_enabled !== false;
+
       body.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:800;color:#0F172A;">⚙️ Investor Auto-Send Mode:</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" onclick="window.toggleInvestorDeliveryFlag('instant', true)" style="border:1.5px solid ${isInstantOn ? '#EF4444' : '#CBD5E1'};background:${isInstantOn ? '#FEE2E2' : '#FFFFFF'};color:${isInstantOn ? '#B91C1C' : '#334155'};padding:5px 10px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">
+              ⚡ Instant on Booking: ${isInstantOn ? 'ON' : 'OFF (Safe)'}
+            </button>
+            <button type="button" onclick="window.toggleInvestorDeliveryFlag('schedule', true)" style="border:1.5px solid ${isSchedOn ? '#10B981' : '#CBD5E1'};background:${isSchedOn ? '#DCFCE7' : '#FFFFFF'};color:${isSchedOn ? '#15803D' : '#334155'};padding:5px 10px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">
+              🕚 Auto 11:59 PM + 10:00 AM: ${isSchedOn ? 'ON' : 'OFF (Manual Only)'}
+            </button>
+          </div>
+        </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
           <div style="font-size:12.5px;color:#334155;">
             📅 <b>${escapeHtml(plan.dateLabel)}</b> · Total Guests: <b>${items.length}</b> · Pending: <b style="color:#4F46E5;">${pendingCount}</b> · Sent: <b>${sentCount}</b>
@@ -5320,5 +5362,46 @@ The Unique Haven Homes Property Management`;
 
   window.renderWhatsAppHub = renderWhatsAppHub;
   window.dispatchWhatsAppMessage = dispatchWhatsAppMessage;
+  window.toggleInvestorDeliveryFlag = async function(modeKey, reopenModal = false) {
+    HUB.config = HUB.config || {};
+    if (modeKey === 'instant') {
+      HUB.config.send_investor_booking = !(HUB.config.send_investor_booking === true);
+    } else if (modeKey === 'schedule') {
+      const next = !(HUB.config.auto_1159pm_investor_enabled !== false);
+      HUB.config.auto_1159pm_investor_enabled = next;
+      HUB.config.auto_10am_investor_enabled = next;
+    }
+    await saveCloudAndLocalConfig(HUB.config);
+    renderWhatsAppHub(document.getElementById('pageContent'));
+    if (reopenModal) {
+      const d = document.getElementById('invPreviewDateInput')?.value;
+      window.openInvestorPreviewModal(d || undefined);
+    }
+    if (window.fsn?.toast) {
+      const msg = modeKey === 'instant'
+        ? `⚡ Instant Investor Alert: ${HUB.config.send_investor_booking ? 'ON' : 'OFF (Ab turant nahi jayega)'}`
+        : `🕚 Auto Schedule (11:59 PM + 10:00 AM): ${HUB.config.auto_1159pm_investor_enabled ? 'ON' : 'OFF (Manual Only)'}`;
+      fsn.toast(msg);
+    }
+  };
+
+  window.unlockAllAiChatsNow = async function() {
+    try {
+      const { data } = await gatewayFetch('/api/chats/unlock-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      }, { timeoutMs: 8000 });
+      const msg = data?.ok
+        ? `🤖 ${data.unlocked || 0} stuck chat(s) resumed to AI Auto-Reply Mode!`
+        : 'Could not reach Gateway — ensure VPS is restarted on v608.';
+      if (window.fsn?.success) fsn.success('AI Auto-Reply', msg);
+      else alert(msg);
+      if (HUB.activeTab === 'inbox') renderWhatsAppHub(document.getElementById('pageContent'));
+    } catch (err) {
+      alert('⚠️ Gateway restart required for v608 (/api/chats/unlock-all): ' + err.message);
+    }
+  };
+
   window.openInvestorBookingBroadcastModal = openInvestorBookingBroadcastModal;
 })();
