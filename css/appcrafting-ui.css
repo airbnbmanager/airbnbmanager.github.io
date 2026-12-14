@@ -249,17 +249,17 @@ button:active {
   }
 }
 
-/* ─── AppCrafting Obsidian Hero Operations Card (Today Dashboard) ─── */
+/* ─── OHSM Deep Burgundy-Plum Hero Header (Matches Real Mobile App UI) ─── */
 .ac-ops-hero {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #18202B 0%, #212B39 62%, #1C2330 100%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 22px;
+  background: linear-gradient(145deg, #3A071E 0%, #6D163E 58%, #881F50 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 24px;
   padding: 20px 22px;
   margin-bottom: 16px;
   color: #FFFFFF;
-  box-shadow: var(--ac-shadow-hero);
+  box-shadow: 0 14px 34px -10px rgba(58, 7, 30, 0.42);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -275,7 +275,7 @@ button:active {
   width: 210px;
   height: 210px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 107, 87, 0.18) 0%, rgba(255, 107, 87, 0) 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 70%);
   pointer-events: none;
 }
 
@@ -404,29 +404,30 @@ button:active {
   color: #FFFFFF;
 }
 
-/* ─── AppCrafting 4-Tile Quick Action Strip ─── */
+/* ─── OHSM 2x4 Module Launchpad Cards (2 cols mobile, 4 cols desktop) ─── */
 .ac-quick-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
 .ac-quick-tile {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 78px;
-  padding: 12px 8px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 112px;
+  padding: 15px 14px;
   background: var(--ac-surface);
-  border: 1px solid var(--ac-border);
-  border-radius: 16px;
-  box-shadow: var(--ac-shadow-card);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 18px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
   cursor: pointer;
   color: var(--ac-ink);
-  text-align: center;
+  text-align: left;
+  transition: transform 0.2s var(--ac-ease-out), box-shadow 0.2s ease;
 }
 
 .ac-quick-tile:hover {
@@ -436,27 +437,36 @@ button:active {
 }
 
 .ac-quick-icon {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 18px;
+  flex-shrink: 0;
 }
 
 .ac-quick-label {
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 800;
   color: var(--ac-ink);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   line-height: 1.2;
 }
 
-@media (max-width: 640px) {
+.ac-quick-sub {
+  font-size: 11.5px;
+  color: #64748B;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
   .ac-ops-hero {
-    padding: 16px 16px;
-    border-radius: 18px;
+    padding: 18px 16px;
+    border-radius: 0 0 26px 26px;
+    margin: -10px -8px 16px;
   }
   .ac-hero-actions {
     width: 100%;
@@ -474,15 +484,16 @@ button:active {
     justify-content: center;
   }
   .ac-quick-grid {
-    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
   }
   .ac-quick-tile {
-    padding: 10px 4px;
-    border-radius: 14px;
-    min-height: 72px;
+    padding: 14px 13px;
+    border-radius: 16px;
+    min-height: 108px;
   }
   .ac-quick-label {
-    font-size: 11px;
+    font-size: 14px;
   }
 }
 

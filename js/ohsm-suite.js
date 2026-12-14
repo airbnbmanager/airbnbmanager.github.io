@@ -651,7 +651,7 @@
     const bookings = window._allBookings || [];
     const state = {
       date: targetDate || todayStr(),
-      tab: 'free' // 'free' | 'booked'
+      tab: 'availability' // 'availability' | 'reservations' | 'enquiry'
     };
 
     const existingModal = document.getElementById('ohsmAvailModal');
@@ -664,6 +664,20 @@
 
     function render() {
       const d = state.date;
+      const dObj = new Date(d + 'T00:00:00');
+      const monthLabel = dObj.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+      const stripDays = [];
+      for (let off = -3; off <= 3; off++) {
+        const iso = addDays(d, off);
+        const dt = new Date(iso + 'T00:00:00');
+        stripDays.push({
+          iso,
+          dow: dt.toLocaleDateString('en-US', { weekday: 'short' }),
+          day: dt.getDate(),
+          active: iso === d
+        });
+      }
+
       const activeOnDate = bookings.filter(b => {
         if (!b || b.is_cancelled) return false;
         const vs = String(b.verification_status || '').toLowerCase();
@@ -678,59 +692,108 @@
       });
 
       const freeRooms = rooms.filter(r => !bookedMap[String(r.room_id || '').toUpperCase()]);
-      const bookedRooms = rooms.filter(r => !!bookedMap[String(r.room_id || '').toUpperCase()]);
+      const quotesList = loadQuotes();
 
       overlay.innerHTML = `
-        <div class="modal-box" style="max-width:740px;width:96%;padding:0;overflow:hidden;border-radius:22px;">
-          <div style="background:linear-gradient(135deg,#18202B 0%,#5E1138 100%);color:#fff;padding:18px 22px 14px;position:relative;">
+        <div class="modal-box" style="max-width:740px;width:96%;padding:0;overflow:hidden;border-radius:22px;background:#F7F8FA;">
+          <!-- OHSM Burgundy Curved Reservations Header -->
+          <div style="background:linear-gradient(145deg,#3A071E 0%,#6D163E 60%,#881F50 100%);color:#fff;padding:18px 20px 16px;border-radius:0 0 22px 22px;position:relative;">
             <button type="button" onclick="this.closest('.modal-overlay').remove()" style="position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.14);color:#fff;font-weight:900;cursor:pointer;">✕</button>
-            <div style="font-size:10.5px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:rgba(255,255,255,0.75);">OHSM · 2-TAP ROOM AVAILABILITY</div>
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:6px 0 12px;">
-              <h2 style="margin:0;color:#fff;font-size:18px;font-weight:800;">Khaali vs Booked Units &bull; ${fmtDateShort(d)}</h2>
-              <input type="date" value="${d}" onchange="window._avChangeDate(this.value)" style="padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.14);color:#fff;font-size:12.5px;font-weight:700;"/>
-            </div>
-            <div style="display:inline-flex;background:rgba(0,0,0,0.28);padding:3px;border-radius:999px;gap:4px;">
-              <button type="button" onclick="window._avSetTab('free')" style="border:none;border-radius:999px;padding:6px 15px;font-size:12px;font-weight:800;cursor:pointer;background:${state.tab==='free'?'#16A34A':'transparent'};color:#fff;">🟢 Free Units (${freeRooms.length})</button>
-              <button type="button" onclick="window._avSetTab('booked')" style="border:none;border-radius:999px;padding:6px 15px;font-size:12px;font-weight:800;cursor:pointer;background:${state.tab==='booked'?'#E13C2D':'transparent'};color:#fff;">🔒 Booked (${bookedRooms.length})</button>
+            <h2 style="margin:0 0 2px;color:#fff;font-size:19px;font-weight:800;">Reservations</h2>
+            <div style="font-size:12px;color:rgba(255,255,255,0.78);margin-bottom:12px;">Availability, Bookings &amp; Enquiries &bull; ${freeRooms.length}/${rooms.length} Free</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);background:rgba(255,255,255,0.14);padding:4px;border-radius:12px;gap:4px;">
+              <button type="button" onclick="window._avSetTab('availability')" style="border:none;border-radius:9px;padding:8px 6px;font-size:12.5px;font-weight:800;cursor:pointer;background:${state.tab==='availability'?'#FFFFFF':'transparent'};color:${state.tab==='availability'?'#0F172A':'#FFFFFF'};">Availability</button>
+              <button type="button" onclick="window._avSetTab('reservations')" style="border:none;border-radius:9px;padding:8px 6px;font-size:12.5px;font-weight:800;cursor:pointer;background:${state.tab==='reservations'?'#FFFFFF':'transparent'};color:${state.tab==='reservations'?'#0F172A':'#FFFFFF'};">Reservations (${activeOnDate.length})</button>
+              <button type="button" onclick="window._avSetTab('enquiry')" style="border:none;border-radius:9px;padding:8px 6px;font-size:12.5px;font-weight:800;cursor:pointer;background:${state.tab==='enquiry'?'#FFFFFF':'transparent'};color:${state.tab==='enquiry'?'#0F172A':'#FFFFFF'};">Enquiry (${quotesList.length})</button>
             </div>
           </div>
 
-          <div style="padding:16px 20px;max-height:70vh;overflow-y:auto;">
-            ${state.tab === 'free' ? `
-              ${freeRooms.length === 0 ? `
-                <div style="text-align:center;padding:32px 16px;color:#64748B;font-weight:700;">All properties are sold out on ${fmtDateShort(d)}! 🎉</div>
-              ` : `
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;">
-                  ${freeRooms.map(r => `
-                    <div style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
-                      <div>
-                        <div style="font-size:14px;font-weight:800;color:#0F172A;">${esc(r.nickname || r.property_name || r.room_id)}</div>
-                        <div style="font-size:11.5px;color:#059669;font-weight:700;margin-top:2px;">Vacant &bull; ₹${Number(r.rent_per_night || 0).toLocaleString('en-IN')}/night</div>
+          <!-- 7-Day Interactive Date Scroller Strip -->
+          <div style="background:#FFFFFF;padding:12px 16px 10px;border-bottom:1px solid #E2E8F0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <button type="button" onclick="window._avChangeDate('${addDays(d, -7)}')" style="width:30px;height:30px;border-radius:9px;border:1px solid #E2E8F0;background:#fff;color:#0F172A;font-weight:800;cursor:pointer;">&lsaquo;</button>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <strong style="font-size:14px;color:#0F172A;">${monthLabel}</strong>
+                <input type="date" value="${d}" onchange="window._avChangeDate(this.value)" style="padding:3px 6px;border-radius:7px;border:1px solid #CBD5E1;font-size:11.5px;font-weight:700;"/>
+              </div>
+              <button type="button" onclick="window._avChangeDate('${addDays(d, 7)}')" style="width:30px;height:30px;border-radius:9px;border:1px solid #16A34A;background:#fff;color:#16A34A;font-weight:800;cursor:pointer;">&rsaquo;</button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;">
+              ${stripDays.map(sd => `
+                <button type="button" onclick="window._avChangeDate('${sd.iso}')" style="border:none;background:transparent;padding:4px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;">
+                  <span style="font-size:11px;color:${sd.active ? '#0F172A' : '#94A3B8'};font-weight:700;">${sd.dow}</span>
+                  <span style="width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:${sd.active ? '#16A34A' : 'transparent'};color:${sd.active ? '#fff' : '#334155'};">${sd.day}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Body -->
+          <div style="padding:14px 16px;max-height:54vh;overflow-y:auto;">
+            ${state.tab === 'availability' ? `
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+                ${rooms.map(r => {
+                  const rid = String(r.room_id || '').toUpperCase();
+                  const bkCount = (bookedMap[rid] || []).length;
+                  const availCount = bkCount > 0 ? 0 : 1;
+                  return `
+                    <div style="background:#FFFFFF;border:1px solid rgba(15,23,42,0.06);border-radius:16px;padding:12px;box-shadow:0 2px 10px rgba(15,23,42,0.03);display:flex;flex-direction:column;gap:8px;">
+                      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+                        <strong style="font-size:13px;color:#0F172A;line-height:1.25;">${esc(r.nickname || r.property_name || r.room_id)}</strong>
+                        <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;background:${availCount ? '#DCFCE7' : '#FEE2E2'};color:${availCount ? '#15803D' : '#B91C1C'};white-space:nowrap;">₹${Number(r.rent_per_night || 0).toLocaleString('en-IN')}</span>
                       </div>
-                      <div style="display:flex;gap:6px;">
-                        <button type="button" onclick="window._avQuote('${esc(r.room_id)}')" style="padding:6px 10px;border-radius:8px;border:1px solid #E2E8F0;background:#FAF8F9;color:#5E1138;font-size:11.5px;font-weight:800;cursor:pointer;">Quote</button>
-                        <button type="button" onclick="window._avBook('${esc(r.room_id)}')" style="padding:6px 10px;border-radius:8px;border:none;background:#16A34A;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">+ Book</button>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:center;">
+                        <div style="background:#ECFDF5;border-radius:10px;padding:7px 4px;">
+                          <div style="font-size:15px;font-weight:900;color:#15803D;">${availCount}</div>
+                          <div style="font-size:9px;font-weight:800;color:#15803D;">AVAILABLE</div>
+                        </div>
+                        <div style="background:#FDF2F8;border-radius:10px;padding:7px 4px;">
+                          <div style="font-size:15px;font-weight:900;color:#BE185D;">${bkCount}</div>
+                          <div style="font-size:9px;font-weight:800;color:#BE185D;">BOOKINGS</div>
+                        </div>
+                      </div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                        <button type="button" onclick="window._avQuote('${esc(r.room_id)}')" style="border:none;border-radius:8px;padding:6px;background:#FDF2F8;color:#9D174D;font-size:11px;font-weight:800;cursor:pointer;">Quote</button>
+                        <button type="button" onclick="window._avBook('${esc(r.room_id)}')" style="border:none;border-radius:8px;padding:6px;background:${availCount ? '#16A34A' : '#334155'};color:#fff;font-size:11px;font-weight:800;cursor:pointer;">${availCount ? '+ Book' : 'Check'}</button>
                       </div>
                     </div>
-                  `).join('')}
-                </div>
-              `}
-            ` : `
-              <div style="display:flex;flex-direction:column;gap:9px;">
-                ${bookedRooms.map(r => {
-                  const list = bookedMap[String(r.room_id || '').toUpperCase()] || [];
-                  return list.map(b => `
-                    <div onclick="document.getElementById('ohsmAvailModal')?.remove(); window.openBookingDrawer && window.openBookingDrawer('${b.booking_id}')" style="background:#fff;border:1px solid #FECACA;border-radius:14px;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;">
-                      <div>
-                        <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${esc(r.nickname || r.room_id)} &bull; <span style="color:#5E1138;">${esc(b.guest_name || 'Blocked')}</span></div>
-                        <div style="font-size:11.5px;color:#64748B;">${fmtDateShort(b.check_in)} &rarr; ${fmtDateShort(b.check_out)} &bull; ${esc(b.booking_mode || 'Direct')}</div>
-                      </div>
-                      <span style="font-size:11px;font-weight:800;color:#DC2626;background:#FEF2F2;padding:4px 9px;border-radius:999px;">View &rarr;</span>
-                    </div>
-                  `).join('');
+                  `;
                 }).join('')}
               </div>
+            ` : state.tab === 'reservations' ? `
+              <div style="display:flex;flex-direction:column;gap:9px;">
+                ${activeOnDate.length === 0 ? '<div style="text-align:center;padding:28px;color:#64748B;font-weight:700;">No stays on ' + fmtDateShort(d) + '</div>' : activeOnDate.map(b => {
+                  const rm = rooms.find(x => String(x.room_id).toUpperCase() === String(b.room_id || '').toUpperCase());
+                  return `
+                    <div onclick="document.getElementById('ohsmAvailModal')?.remove(); window.openBookingDrawer && window.openBookingDrawer('${b.booking_id}')" style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;">
+                      <div>
+                        <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${esc(rm?.nickname || b.room_id)} &bull; <span style="color:#6D163E;">${esc(b.guest_name || 'Guest')}</span></div>
+                        <div style="font-size:11.5px;color:#64748B;">${fmtDateShort(b.check_in)} &rarr; ${fmtDateShort(b.check_out)} &bull; ₹${Number(b.total_amount || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                      <span style="font-size:11px;font-weight:800;color:#16A34A;background:#ECFDF5;padding:4px 9px;border-radius:999px;">View &rarr;</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : `
+              <div style="display:flex;flex-direction:column;gap:9px;">
+                ${quotesList.length === 0 ? '<div style="text-align:center;padding:28px;color:#64748B;font-weight:700;">No saved rate enquiries yet. Click Quote on any unit!</div>' : quotesList.slice(0, 20).map(q => `
+                  <div style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;">
+                    <div>
+                      <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${esc(q.guest_name || 'Enquiry')} &bull; ${esc(q.property_name || q.room_id)}</div>
+                      <div style="font-size:11.5px;color:#64748B;">${fmtDateShort(q.check_in)} &rarr; ${fmtDateShort(q.check_out)} &bull; ₹${Number(q.grand_total || 0).toLocaleString('en-IN')}</div>
+                    </div>
+                    <button type="button" onclick="document.getElementById('ohsmAvailModal')?.remove(); window.openOHSMQuotationModal({ room_id:'${esc(q.room_id)}', guest_name:'${esc(q.guest_name)}', check_in:'${q.check_in}', check_out:'${q.check_out}' });" style="padding:6px 10px;border-radius:8px;border:none;background:#6D163E;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">Open Quote</button>
+                  </div>
+                `).join('')}
+              </div>
             `}
+          </div>
+
+          <!-- Sticky Bottom Dual Action Bar -->
+          <div style="background:#FFFFFF;border-top:1px solid #E2E8F0;padding:12px 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <button type="button" onclick="document.getElementById('ohsmAvailModal')?.remove(); navigate('calendar');" style="min-height:44px;border-radius:12px;border:1.5px solid #16A34A;background:#fff;color:#16A34A;font-size:13px;font-weight:800;cursor:pointer;">Month Calendar</button>
+            <button type="button" onclick="document.getElementById('ohsmAvailModal')?.remove(); if(window.renderAddBooking) renderAddBooking({ check_in:'${d}' });" style="min-height:44px;border-radius:12px;border:none;background:#16A34A;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">+ Create Reservation</button>
           </div>
         </div>
       `;
@@ -823,5 +886,174 @@
     `;
 
     document.body.appendChild(overlay);
+  };
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 5. ACCOUNTING P&L DONUT MODAL (Sales vs Expenses · Monthly / Daily + CSV)
+  // ═══════════════════════════════════════════════════════════════════════════
+  window.openOHSMAccountingDonutModal = async function() {
+    const existing = document.getElementById('ohsmAcctModal');
+    if (existing) existing.remove();
+
+    const now = new Date();
+    const state = {
+      tab: 'all', // 'all' | 'sales' | 'expenses'
+      period: 'monthly', // 'monthly' | 'daily'
+      monthOffset: 0,
+      date: todayStr()
+    };
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.id = 'ohsmAcctModal';
+    overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+    overlay.innerHTML = `<div class="modal-box" style="max-width:560px;width:96%;padding:32px;text-align:center;border-radius:22px;">⏳ Loading Consolidated Accounting Overview...</div>`;
+    document.body.appendChild(overlay);
+
+    async function render() {
+      const baseDt = new Date(now.getFullYear(), now.getMonth() + state.monthOffset, 1);
+      const y = baseDt.getFullYear();
+      const m = String(baseDt.getMonth() + 1).padStart(2, '0');
+      const monthPrefix = `${y}-${m}`;
+      const monthTitle = baseDt.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const nextM = baseDt.getMonth() === 11 ? `${y + 1}-01-01` : `${y}-${String(baseDt.getMonth() + 2).padStart(2, '0')}-01`;
+      const startDate = state.period === 'daily' ? state.date : `${monthPrefix}-01`;
+      const endDate = state.period === 'daily' ? addDays(state.date, 1) : nextM;
+
+      let salesRows = [];
+      let expRows = [];
+      try {
+        if (typeof sb !== 'undefined' && sb) {
+          const [sRes, eRes] = await Promise.all([
+            sb.from('payment_history').select('amount,payment_date,payment_mode,notes,verification_status').gte('payment_date', startDate).lt('payment_date', endDate),
+            sb.from('expenses').select('amount,expense_date,category,description,room_id').gte('expense_date', startDate).lt('expense_date', endDate)
+          ]);
+          salesRows = (sRes.data || []).filter(r => String(r.verification_status || '').toLowerCase() !== 'rejected');
+          expRows = (eRes.data || []).filter(r => !/auto-generated|system entry/i.test(String(r.description || '') + ' ' + String(r.category || '')));
+        }
+      } catch (e) {}
+
+      const totalSales = Math.round(salesRows.reduce((s, x) => s + Number(x.amount || 0), 0) * 100) / 100;
+      const totalExp = Math.round(expRows.reduce((s, x) => s + Number(x.amount || 0), 0) * 100) / 100;
+      const net = Math.round((totalSales - totalExp) * 100) / 100;
+      const sumBoth = totalSales + totalExp;
+      const salesPct = sumBoth > 0 ? Math.round((totalSales / sumBoth) * 100) : 50;
+      const circ = 2 * Math.PI * 52;
+      const salesDash = (salesPct / 100) * circ;
+
+      // Group expenses by category
+      const catTotals = {};
+      expRows.forEach(x => {
+        const c = (x.category || 'General').trim();
+        catTotals[c] = (catTotals[c] || 0) + Number(x.amount || 0);
+      });
+      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+
+      window._ohsmExportAcctCsv = () => {
+        const rows = [['Type', 'Date', 'Category / Mode', 'Amount', 'Notes']];
+        salesRows.forEach(s => rows.push(['Sales', s.payment_date || '', s.payment_mode || 'Direct', s.amount || 0, (s.notes || '').replace(/,/g, ' ')]));
+        expRows.forEach(e => rows.push(['Expense', e.expense_date || '', e.category || 'General', e.amount || 0, (e.description || '').replace(/,/g, ' ')]));
+        const csv = rows.map(r => r.join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `TUHH_PL_${state.period === 'daily' ? state.date : monthPrefix}.csv`;
+        a.click();
+      };
+
+      overlay.innerHTML = `
+        <div class="modal-box" style="max-width:560px;width:96%;padding:0;overflow:hidden;border-radius:22px;background:#F7F8FA;">
+          <!-- Curved Burgundy Accounting Header -->
+          <div style="background:linear-gradient(145deg,#3A071E 0%,#6D163E 60%,#881F50 100%);color:#fff;padding:18px 20px 16px;border-radius:0 0 22px 22px;position:relative;">
+            <button type="button" onclick="this.closest('.modal-overlay').remove()" style="position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.14);color:#fff;font-weight:900;cursor:pointer;">✕</button>
+            <h2 style="margin:0 0 2px;color:#fff;font-size:19px;font-weight:800;">Accounting</h2>
+            <div style="font-size:12px;color:rgba(255,255,255,0.78);margin-bottom:12px;">Revenue, Expenses &amp; P&amp;L Overview</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);background:rgba(255,255,255,0.14);padding:4px;border-radius:12px;gap:4px;">
+              <button type="button" onclick="window._acctTab('all')" style="border:none;border-radius:9px;padding:7px;font-size:12.5px;font-weight:800;cursor:pointer;background:${state.tab==='all'?'#fff':'transparent'};color:${state.tab==='all'?'#0F172A':'#fff'};">All</button>
+              <button type="button" onclick="window._acctTab('sales')" style="border:none;border-radius:9px;padding:7px;font-size:12.5px;font-weight:800;cursor:pointer;background:${state.tab==='sales'?'#fff':'transparent'};color:${state.tab==='sales'?'#0F172A':'#fff'};">Sales</button>
+              <button type="button" onclick="window._acctTab('expenses')" style="border:none;border-radius:9px;padding:7px;font-size:12.5px;font-weight:800;cursor:pointer;background:${state.tab==='expenses'?'#fff':'transparent'};color:${state.tab==='expenses'?'#0F172A':'#fff'};">Expenses</button>
+            </div>
+          </div>
+
+          <div style="padding:14px 16px;max-height:70vh;overflow-y:auto;">
+            <!-- Period Switch -->
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+              <div style="display:inline-flex;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:3px;">
+                <button type="button" onclick="window._acctPeriod('monthly')" style="border:none;border-radius:7px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer;background:${state.period==='monthly'?'#0F172A':'transparent'};color:${state.period==='monthly'?'#fff':'#64748B'};">Monthly</button>
+                <button type="button" onclick="window._acctPeriod('daily')" style="border:none;border-radius:7px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer;background:${state.period==='daily'?'#0F172A':'transparent'};color:${state.period==='daily'?'#fff':'#64748B'};">Daily</button>
+              </div>
+              <button type="button" onclick="window._ohsmExportAcctCsv()" title="Export Excel CSV" style="border:1.5px solid #16A34A;background:#ECFDF5;color:#15803D;border-radius:9px;padding:6px 11px;font-size:11.5px;font-weight:800;cursor:pointer;">⬇ Export Excel</button>
+            </div>
+
+            <!-- Month / Date Stepper -->
+            <div style="display:flex;justify-content:center;align-items:center;gap:14px;margin-bottom:12px;font-size:14px;font-weight:800;color:#0F172A;">
+              ${state.period === 'monthly' ? `
+                <button type="button" onclick="window._acctMonth(-1)" style="border:1px solid #CBD5E1;background:#fff;border-radius:8px;width:28px;height:28px;cursor:pointer;font-weight:800;">&lsaquo;</button>
+                <span>${monthTitle}</span>
+                <button type="button" onclick="window._acctMonth(1)" style="border:1px solid #CBD5E1;background:#fff;border-radius:8px;width:28px;height:28px;cursor:pointer;font-weight:800;">&rsaquo;</button>
+              ` : `
+                <input type="date" value="${state.date}" onchange="window._acctDate(this.value)" style="padding:5px 10px;border-radius:8px;border:1px solid #CBD5E1;font-size:13px;font-weight:800;"/>
+              `}
+            </div>
+
+            ${state.tab === 'all' ? `
+              <!-- CONSOLIDATED OVERVIEW + SVG DONUT CHART -->
+              <div style="background:#FFFFFF;border:1px solid rgba(15,23,42,0.06);border-radius:18px;padding:18px;box-shadow:0 4px 18px rgba(15,23,42,0.04);">
+                <div style="font-size:11.5px;font-weight:800;letter-spacing:0.06em;color:#0F172A;">CONSOLIDATED OVERVIEW</div>
+                <div style="font-size:15px;font-weight:800;color:${net >= 0 ? '#15803D' : '#DC2626'};margin:4px 0 14px;">
+                  ${net >= 0 ? 'Profit' : 'Loss'}: ${net >= 0 ? '+' : '-'}₹${Math.abs(net).toLocaleString('en-IN')}
+                </div>
+
+                <div style="display:flex;justify-content:center;align-items:center;gap:20px;margin-bottom:16px;">
+                  <span style="font-size:12px;font-weight:700;color:#15803D;">Sales (${salesPct}%)</span>
+                  <svg width="140" height="140" viewBox="0 0 140 140" style="transform:rotate(-90deg);">
+                    <circle cx="70" cy="70" r="52" fill="none" stroke="#EF4444" stroke-width="22"/>
+                    <circle cx="70" cy="70" r="52" fill="none" stroke="#16A34A" stroke-width="22" stroke-dasharray="${salesDash} ${circ}"/>
+                  </svg>
+                  <span style="font-size:12px;font-weight:700;color:#DC2626;">Expenses (${100 - salesPct}%)</span>
+                </div>
+
+                <div style="display:grid;gap:8px;border-top:1px solid #F1F5F9;padding-top:12px;font-size:13.5px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="display:inline-flex;align-items:center;gap:8px;font-weight:700;color:#334155;"><span style="width:10px;height:10px;border-radius:50%;border:3px solid #EF4444;"></span> Expenses (${expRows.length})</span>
+                    <strong style="color:#0F172A;">₹${totalExp.toLocaleString('en-IN')}</strong>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="display:inline-flex;align-items:center;gap:8px;font-weight:700;color:#334155;"><span style="width:10px;height:10px;border-radius:50%;border:3px solid #16A34A;"></span> Sales (${salesRows.length})</span>
+                    <strong style="color:#0F172A;">₹${totalSales.toLocaleString('en-IN')}</strong>
+                  </div>
+                </div>
+              </div>
+            ` : state.tab === 'expenses' ? `
+              <div style="background:#fff;border-radius:16px;padding:14px;border:1px solid #E2E8F0;">
+                <strong style="font-size:13px;color:#0F172A;display:block;margin-bottom:10px;">Expenses by Category (Total: ₹${totalExp.toLocaleString('en-IN')})</strong>
+                ${sortedCats.length === 0 ? '<div style="color:#64748B;font-size:12.5px;">No expenses recorded in this period.</div>' : sortedCats.map(([cat, amt]) => `
+                  <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #F1F5F9;font-size:13px;">
+                    <span style="font-weight:700;color:#334155;">${esc(cat)}</span>
+                    <strong style="color:#DC2626;">₹${Math.round(amt).toLocaleString('en-IN')}</strong>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <div style="background:#fff;border-radius:16px;padding:14px;border:1px solid #E2E8F0;">
+                <strong style="font-size:13px;color:#0F172A;display:block;margin-bottom:10px;">Verified Sales Collections (Total: ₹${totalSales.toLocaleString('en-IN')})</strong>
+                ${salesRows.length === 0 ? '<div style="color:#64748B;font-size:12.5px;">No collections recorded in this period.</div>' : salesRows.slice(0, 30).map(s => `
+                  <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #F1F5F9;font-size:12.5px;">
+                    <span><b>${esc(s.payment_date || '')}</b> · ${esc(s.payment_mode || 'Direct')}</span>
+                    <strong style="color:#15803D;">₹${Number(s.amount || 0).toLocaleString('en-IN')}</strong>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    window._acctTab = t => { state.tab = t; render(); };
+    window._acctPeriod = p => { state.period = p; render(); };
+    window._acctMonth = off => { state.monthOffset += off; render(); };
+    window._acctDate = d => { if (d) { state.date = d; render(); } };
+    render();
   };
 })();

@@ -1699,15 +1699,15 @@ async function renderDashboard() {
       <!-- 🏡 AIRBNB HOST EXECUTIVE HUB (MATCHES OFFICIAL AIRBNB APP)    -->
       <!-- ═══════════════════════════════════════════════════════════ -->
       <div class="airbnb-today-portal" style="max-width:860px;margin:0 auto 28px;padding:0 8px;">
-        <!-- AppCrafting Obsidian Hero Card -->
+        <!-- OHSM Burgundy Curved Greeting Header -->
         <section class="ac-ops-hero" aria-label="Live Operations Overview">
           <div class="ac-hero-left">
             <div class="ac-hero-eyebrow">
               <span class="ac-hero-live-dot" aria-hidden="true"></span>
-              <span>OPERATIONS LIVE &bull; ${escapeHtml(today)}${globalProp ? ` &bull; ${escapeHtml((window._globalRoomsList || []).find(r => (r.room_id || '').toUpperCase() === globalProp.toUpperCase())?.nickname || globalProp)}` : ''}</span>
+              <span>THE UNIQUE HAVEN HOMES &bull; ${escapeHtml(today)}${globalProp ? ` &bull; ${escapeHtml((window._globalRoomsList || []).find(r => (r.room_id || '').toUpperCase() === globalProp.toUpperCase())?.nickname || globalProp)}` : ''}</span>
             </div>
             <h2 class="ac-hero-title">
-              Today at TUHH. <span class="ac-hero-title-accent ac-tabular">${totalTodayReservations} active stays.</span>
+              ${(new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening')}, ${escapeHtml((SESSION.displayName || 'Praveen').split(' ')[0])}. <span class="ac-hero-title-accent ac-tabular">${totalTodayReservations} stays today</span>
             </h2>
             <div class="ac-hero-chips">
               <span class="ac-hero-stat-pill">🚪 ${realCheckouts.length} Out</span>
@@ -1734,23 +1734,63 @@ async function renderDashboard() {
           </div>
         </section>
 
-        <!-- 4-Tile Quick Service Actions -->
+        <!-- OHSM-Grade 2x4 Module Launchpad (2 Columns on Mobile, 4 Columns on Desktop) -->
         <div class="ac-quick-grid">
-          <button type="button" class="ac-quick-tile" onclick="window.openOHSMQuotationModal ? window.openOHSMQuotationModal() : navigate('bookings')">
-            <span class="ac-quick-icon" style="background:#FDF2F6;color:#5E1138;"><i class="ti ti-file-text"></i></span>
-            <span class="ac-quick-label">Rate Quote PDF</span>
-          </button>
           <button type="button" class="ac-quick-tile" onclick="window.openOHSMAvailabilityModal ? window.openOHSMAvailabilityModal() : navigate('calendar')">
-            <span class="ac-quick-icon" style="background:#ECFDF5;color:#16A34A;"><i class="ti ti-door-enter"></i></span>
-            <span class="ac-quick-label">Free Units</span>
+            <span class="ac-quick-icon" style="background:#EEF4FF;color:#2563EB;"><i class="ti ti-calendar-event"></i></span>
+            <div>
+              <div class="ac-quick-label">Reservations</div>
+              <div class="ac-quick-sub">Availability Calendar, Bookings &amp; Enquiries</div>
+            </div>
+          </button>
+          <button type="button" class="ac-quick-tile" onclick="window.openOHSMQuotationModal ? window.openOHSMQuotationModal() : navigate('bookings')">
+            <span class="ac-quick-icon" style="background:#FEF2F2;color:#DC2626;"><i class="ti ti-file-invoice"></i></span>
+            <div>
+              <div class="ac-quick-label">Quote &amp; Billing</div>
+              <div class="ac-quick-sub">1-Min Rate PDF, Guest Folio &amp; GST Invoice</div>
+            </div>
           </button>
           <button type="button" class="ac-quick-tile" onclick="navigate('expenses')">
-            <span class="ac-quick-icon" style="background:#FFF1F2;color:#E13C2D;"><i class="ti ti-receipt-2"></i></span>
-            <span class="ac-quick-label">Expenses</span>
+            <span class="ac-quick-icon" style="background:#ECFDF5;color:#16A34A;"><i class="ti ti-currency-rupee"></i></span>
+            <div>
+              <div class="ac-quick-label">Sales &amp; Expense</div>
+              <div class="ac-quick-sub">Add Expense &amp; Track Operational Entries</div>
+            </div>
           </button>
-          <button type="button" class="ac-quick-tile" onclick="navigate('analytics')">
-            <span class="ac-quick-icon" style="background:#F3F4F6;color:#18202B;"><i class="ti ti-wallet"></i></span>
-            <span class="ac-quick-label">Finances &amp; GST</span>
+          <button type="button" class="ac-quick-tile" onclick="window.openOHSMAccountingDonutModal ? window.openOHSMAccountingDonutModal() : navigate('analytics')">
+            <span class="ac-quick-icon" style="background:#FFFBEB;color:#D97706;"><i class="ti ti-chart-donut"></i></span>
+            <div>
+              <div class="ac-quick-label">Accounting</div>
+              <div class="ac-quick-sub">P&amp;L Donut, Sales vs Expense &amp; Excel</div>
+            </div>
+          </button>
+          <button type="button" class="ac-quick-tile" onclick="navigate('flats')">
+            <span class="ac-quick-icon" style="background:#F1F5F9;color:#334155;"><i class="ti ti-home-check"></i></span>
+            <div>
+              <div class="ac-quick-label">HK &amp; Flats</div>
+              <div class="ac-quick-sub">Room Readiness, Shifts &amp; Upkeep</div>
+            </div>
+          </button>
+          <button type="button" class="ac-quick-tile" onclick="navigate('whatsapp-hub')">
+            <span class="ac-quick-icon" style="background:#ECFDF5;color:#059669;"><i class="ti ti-brand-whatsapp"></i></span>
+            <div>
+              <div class="ac-quick-label">WhatsApp Hub</div>
+              <div class="ac-quick-sub">AI Concierge, Schedules &amp; Alerts</div>
+            </div>
+          </button>
+          <button type="button" class="ac-quick-tile" onclick="navigate('attendance')">
+            <span class="ac-quick-icon" style="background:#FFF7ED;color:#EA580C;"><i class="ti ti-clock-check"></i></span>
+            <div>
+              <div class="ac-quick-label">Attendance</div>
+              <div class="ac-quick-sub">Staff Check-In/Out &amp; Caretakers</div>
+            </div>
+          </button>
+          <button type="button" class="ac-quick-tile" onclick="navigate('investors')">
+            <span class="ac-quick-icon" style="background:#F1F5F9;color:#475569;"><i class="ti ti-report-money"></i></span>
+            <div>
+              <div class="ac-quick-label">Investors &amp; Ledger</div>
+              <div class="ac-quick-sub">Partner Payouts &amp; Daily Statements</div>
+            </div>
           </button>
         </div>
 
