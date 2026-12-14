@@ -12,9 +12,12 @@
   --ga-muted: #6B5C50;
   --ga-border: #EAE2D7;
   --ga-border-strong: #D9CCBD;
-  --ga-burgundy: #5E1438;
-  --ga-burgundy-dk: #3A071E;
-  --ga-coral: #FF7B54;
+  --ga-burgundy: #3A071E;
+  --ga-burgundy-dk: #140B04;
+  --ga-gold-foil: #FDE68A;
+  --ga-gold: #B5892D;
+  --ga-gold-dk: #8C6218;
+  --ga-coral: #E05A34;
   --ga-coral-dk: #C2410C;
   --ga-emerald: #15803D;
   --ga-emerald-bg: #ECFDF5;
@@ -34,6 +37,8 @@ html, body {
   -webkit-font-smoothing: antialiased;
   padding: 0 !important;
   margin: 0 !important;
+  max-width: 100% !important;
+  overflow-x: clip !important;
 }
 
 body {
@@ -42,11 +47,17 @@ body {
   padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
+.ga-shell, .ga-panel, .ga-topbar, .ga-card, .ga-butler-grid, .ga-filter-strip {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .ga-shell {
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
   padding: 12px 14px 28px;
+  overflow-x: clip;
 }
 
 /* Sticky App Top Bar */
@@ -99,10 +110,10 @@ body {
 
 .ga-brand-sub {
   font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ga-coral-dk);
+  color: var(--ga-gold);
   margin-top: 2px;
 }
 
@@ -134,9 +145,9 @@ body {
 }
 
 .ga-icon-pill.primary {
-  background: var(--ga-burgundy);
-  border-color: var(--ga-burgundy);
-  color: #FFFFFF;
+  background: linear-gradient(145deg, #140B04 0%, #3A071E 100%);
+  border-color: var(--ga-gold);
+  color: var(--ga-gold-foil);
 }
 
 /* Tab Panels with Crisp Motion */
@@ -162,13 +173,48 @@ body {
   }
 }
 
-/* Cards & Editorial Typography */
+/* Cards & Editorial Typography (Matches Visiting Card Back Palette) */
 .ga-card {
+  position: relative;
+  overflow: hidden;
   background: var(--ga-surface);
-  border: 1px solid var(--ga-border);
+  border: 1px solid #DFD5C8;
   border-radius: var(--ga-radius-lg);
-  padding: 18px;
+  padding: 18px 18px 18px 22px;
   box-shadow: var(--ga-shadow-card);
+}
+
+.ga-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 5px;
+  background: linear-gradient(180deg, #3A071E, #B5892D, #E05A34);
+}
+
+/* Signature Dark Espresso-Burgundy & Gold Crest Banner */
+.ga-foil-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--ga-radius-xl);
+  padding: 20px 18px;
+  background: radial-gradient(circle at 86% 14%, rgba(125, 27, 74, 0.42) 0%, transparent 55%),
+              linear-gradient(145deg, #140B04 0%, #2D160B 56%, #3A071E 100%);
+  border: 1px solid #B5892D;
+  box-shadow: var(--ga-shadow-hero);
+  color: #FFF8F2;
+  text-align: center;
+}
+
+.ga-foil-card::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  border-radius: 16px;
+  pointer-events: none;
 }
 
 .ga-card-soft {
@@ -207,9 +253,9 @@ body {
   gap: 6px;
   font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--ga-coral-dk);
+  color: var(--ga-gold);
 }
 
 /* Search & Recent Stays Chips */
@@ -232,21 +278,23 @@ body {
   box-shadow: 0 0 0 4px rgba(255, 123, 84, 0.14);
 }
 
-.ga-btn-cta {
+.ga-shell .ga-btn-cta,
+#portalSearchBtn {
   width: 100%;
-  min-height: 48px;
-  border: none;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #FF7B54 0%, #C2410C 100%);
-  color: #FFFFFF;
+  min-height: 48px !important;
+  border: 1px solid #B5892D !important;
+  border-radius: 14px !important;
+  background: linear-gradient(145deg, #140B04 0%, #2D160B 55%, #3A071E 100%) !important;
+  color: #FDE68A !important;
   font-size: 14.5px;
   font-weight: 800;
+  letter-spacing: 0.2px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 10px 22px rgba(194, 65, 12, 0.25);
+  box-shadow: 0 12px 24px rgba(20, 11, 4, 0.24) !important;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -275,13 +323,14 @@ body {
   cursor: pointer;
 }
 
-/* Luxury Boarding-Pass Ticket */
+/* Luxury Boarding-Pass Ticket (Espresso-Burgundy + Champagne Gold Foil) */
 .ga-pass-hero {
   position: relative;
   border-radius: var(--ga-radius-xl);
   overflow: hidden;
-  background: linear-gradient(155deg, #3A071E 0%, #5E1438 62%, #7D1B4A 100%);
-  color: #FFFFFF;
+  background: linear-gradient(145deg, #140B04 0%, #2D160B 56%, #3A071E 100%);
+  border: 1px solid #B5892D;
+  color: #FFF8F2;
   box-shadow: var(--ga-shadow-hero);
 }
 
@@ -346,7 +395,7 @@ body {
   font-family: 'Fraunces', Georgia, serif;
   font-size: 22px;
   font-weight: 700;
-  color: #FFFFFF;
+  color: #FDE68A;
   line-height: 1.2;
 }
 
@@ -453,9 +502,9 @@ body {
 }
 
 .ga-filter-pill.active {
-  background: var(--ga-burgundy);
-  border-color: var(--ga-burgundy);
-  color: #FFFFFF;
+  background: linear-gradient(145deg, #140B04, #3A071E);
+  border-color: var(--ga-gold);
+  color: #FDE68A;
 }
 
 .ga-explore-list {
@@ -521,7 +570,7 @@ body {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--ga-coral-dk);
+  color: var(--ga-gold);
 }
 
 .ga-stay-name {
@@ -640,8 +689,9 @@ body {
 .ga-nav-btn:active { transform: scale(0.95); }
 
 .ga-nav-btn.active {
-  background: var(--ga-burgundy);
-  color: #FFFFFF;
+  background: linear-gradient(145deg, #140B04 0%, #3A071E 100%);
+  color: #FDE68A;
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.45);
 }
 
 .ga-nav-btn svg {
