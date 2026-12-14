@@ -53,7 +53,7 @@ app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v607';
+const BOT_VERSION = 'v608';
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_HOST_LABEL =
   os.platform() === 'darwin'
@@ -253,10 +253,18 @@ function loadChatsStore() {
   try {
     if (fs.existsSync(CHATS_FILE)) {
       const data = JSON.parse(fs.readFileSync(CHATS_FILE, 'utf8'));
+      let unlocked = 0;
       for (const c of data) {
+        // Auto-release temporary human lock on boot unless explicitly permanently locked
+        if (c && c.mode === 'human' && c.permanentHumanLock !== true) {
+          c.mode = 'ai';
+          c.manualHumanOverride = false;
+          unlocked++;
+        }
         chatsStore.set(c.phone, c);
       }
-      console.log(`📂 Loaded ${chatsStore.size} saved WhatsApp conversation(s).`);
+      if (unlocked > 0) saveChatsStore();
+      console.log(`📂 Loaded ${chatsStore.size} saved WhatsApp conversation(s)${unlocked ? ` (auto-resumed ${unlocked} AI chat(s))` : ''}.`);
     }
   } catch (err) {
     console.warn('⚠️ Could not load chats store:', err.message);
@@ -534,13 +542,18 @@ async function startWhatsApp() {
 
         // Resolve real phone (needed for both fromMe manual reply cancellation & incoming)
         let senderPhone = from.replace(/[^0-9]/g, '');
+        let replyJid = from;
         const altJid = msg.key?.remoteJidAlt || msg.key?.senderPn || '';
         if (altJid && altJid.includes('@s.whatsapp.net')) {
           senderPhone = altJid.replace(/[^0-9]/g, '');
+          replyJid = altJid;
         } else if (from.endsWith('@lid')) {
           try {
             const pn = await sock?.signalRepository?.lidMapping?.getPNForLID?.(from);
-            if (pn) senderPhone = String(pn).replace(/[^0-9]/g, '');
+            if (pn) {
+              senderPhone = String(pn).replace(/[^0-9]/g, '');
+              if (senderPhone.length >= 10) replyJid = formatJid(senderPhone);
+            }
           } catch {}
         }
 
@@ -572,7 +585,7 @@ async function startWhatsApp() {
         const locMsg = innerMsg?.locationMessage || innerMsg?.liveLocationMessage || null;
         if (locMsg && Number.isFinite(Number(locMsg.degreesLatitude)) && Number.isFinite(Number(locMsg.degreesLongitude))) {
           try {
-            const locRec = await handleIncomingWhatsAppLocationPin(from, senderPhone, senderName, locMsg, msgTime || nowSec);
+            const locRec = await handleIncomingWhatsAppLocationPin(replyJid, senderPhone, senderName, locMsg, msgTime || nowSec);
             if (locRec && !textFromInner(innerMsg)) {
               continue;
             }
@@ -585,7 +598,7 @@ async function startWhatsApp() {
 
         if (!text) continue;
 
-        await handleGuestMessage(from, senderPhone, senderName, text, msgTime || nowSec);
+        await handleGuestMessage(replyJid, senderPhone, senderName, text, msgTime || nowSec);
       }
     });
 
@@ -1123,8 +1136,8 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
   const lowerTrim = String(userText || '').toLowerCase().trim();
   const booking = crmCtx?.primaryBooking || null;
 
-  // Guard 0: Bare greeting / acknowledgement ("ji", "ok", "haan") never triggers random PDF/property lookup
-  if (/^(ji|haan|han|ok|okay|hmm|hm|hi|hello|hey|namaste)\.?$/i.test(lowerTrim) && !['ask_pdf_property', 'ask_location_property', 'ask_caretaker_property', 'ask_wifi_property'].includes(chat?.pendingIntent || '')) {
+  // Guard 0: Bare greeting / acknowledgement ("ji", "ok", "haan", "hy", "hii") never triggers random PDF/property lookup
+  if (/^(ji|haan|han|ok|okay|hmm|hm|hi+|hy+|hlo|hello|hey+|namaste|नमस्ते|जी|हां)(\s+ji)?[.!?]*$/i.test(lowerTrim) && !['ask_pdf_property', 'ask_location_property', 'ask_caretaker_property', 'ask_wifi_property'].includes(chat?.pendingIntent || '')) {
     const first = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : '';
     const greetName = first ? `${first} ji` : 'ji';
     if (booking) {
@@ -1235,7 +1248,7 @@ ${ragContext}`;
         }
       });
 
-      const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+      const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
       for (const model of models) {
         const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`, {
           method: 'POST',
@@ -1304,20 +1317,20 @@ function resolvePropFromContext(userText, crmCtx, chat) {
 
 function detectCategoryPreference(text = '') {
   const lower = String(text || '').toLowerCase();
-  if (/\b(1\s*bhk|1bhk|studio|single room|couple studio)\b/.test(lower)) return '1bhk';
-  if (/\b(2\s*bhk|2bhk|two\s*bhk)\b/.test(lower)) return '2bhk';
-  if (/\b(villa|villas|bungalow|estate|duplex|farmhouse|house|lawn)\b/.test(lower)) return 'villa';
-  if (/\b(flat|flats|apartment|apartments|3\s*bhk|3bhk|4\s*bhk|4bhk|penthouse)\b/.test(lower)) return 'flat';
+  if (/(1\s*bhk|1bhk|studio|single room|couple studio|1\s*बीएचके)/.test(lower)) return '1bhk';
+  if (/(2\s*bhk|2bhk|two\s*bhk|2\s*बीएचके)/.test(lower)) return '2bhk';
+  if (/(villa|villas|bungalow|estate|duplex|farmhouse|house|lawn|विला|बंगला|कोठी)/.test(lower)) return 'villa';
+  if (/(flat|flats|apartment|apartments|3\s*bhk|3bhk|4\s*bhk|4bhk|penthouse|फ्लैट|फ्लैट्स|पेंटहाउस)/.test(lower)) return 'flat';
   return null;
 }
 
 function detectLocationPreference(text = '') {
   const lower = String(text || '').toLowerCase();
-  if (/(madhav\s*kunj|friends\s*colony|roberts\s*lines)/.test(lower)) return 'madhavkunj';
-  if (/(vishesh\s*khand)/.test(lower)) return 'vishesh';
-  if (/(vikalp\s*khand|blossom\s*skyline)/.test(lower)) return 'vikalp';
-  if (/(lulu\s*mall|lulu|medanta|ekana|golf\s*city|shaheed|palassio|palasio|omaxe|airport)/.test(lower)) return 'lulu';
-  if (/(gomti\s*nagar|gomti|chinhat|max\s*hospital|cinepolis|geetapuri|indira\s*gandhi)/.test(lower)) return 'gomti';
+  if (/(madhav\s*kunj|friends\s*colony|roberts\s*lines|माधव\s*कुंज)/.test(lower)) return 'madhavkunj';
+  if (/(vishesh\s*khand|vishal\s*khand|विशेष\s*खंड|विशेषखंड|विशाल\s*खंड|विशालखंड)/.test(lower)) return 'vishesh';
+  if (/(vikalp\s*khand|blossom\s*skyline|विकल्प\s*खंड|विकल्पखंड|ब्लॉसम|चिनहट)/.test(lower)) return 'vikalp';
+  if (/(lulu\s*mall|lulu|medanta|ekana|golf\s*city|shaheed|palassio|palasio|omaxe|airport|लूलू|मेदांता|गोल्फ\s*सिटी)/.test(lower)) return 'lulu';
+  if (/(gomti\s*nagar|gomti|chinhat|max\s*hospital|cinepolis|geetapuri|indira\s*gandhi|गोमती\s*नगर|गोमतीनगर)/.test(lower)) return 'gomti';
   return null;
 }
 
@@ -1415,8 +1428,8 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
   }
 
   if (action === 'human_handover') {
-    chat.mode = 'human';
-    chat.manualHumanOverride = true;
+    // Track handover event without permanently locking chat into dead human mute mode
+    chat.lastHandoverAt = Date.now();
   }
 
   // Track/enrich lead in CRM Leads Store
@@ -2118,7 +2131,19 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
     await sleep(typingDelayMs);
     try { await sock.sendPresenceUpdate('paused', fromJid); } catch {}
 
-    const sent = await sock.sendMessage(fromJid, { text: replyText });
+    let sent = null;
+    let activeJid = fromJid;
+    try {
+      sent = await sock.sendMessage(activeJid, { text: replyText });
+    } catch (sendErr) {
+      const fallbackJid = formatJid(phone);
+      if (fallbackJid && fallbackJid !== activeJid) {
+        activeJid = fallbackJid;
+        sent = await sock.sendMessage(activeJid, { text: replyText });
+      } else {
+        throw sendErr;
+      }
+    }
     sentId = sent?.key?.id;
     recordBotSentId(sentId);
 
@@ -2127,10 +2152,10 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
       const prop = extraAction.prop;
       const pdfPath = getPropertyPdfPath(prop);
       if (pdfPath) {
-        try { await sock.sendPresenceUpdate('composing', fromJid); } catch {}
+        try { await sock.sendPresenceUpdate('composing', activeJid); } catch {}
         await sleep(750);
-        try { await sock.sendPresenceUpdate('paused', fromJid); } catch {}
-        const pdfSent = await sock.sendMessage(fromJid, {
+        try { await sock.sendPresenceUpdate('paused', activeJid); } catch {}
+        const pdfSent = await sock.sendMessage(activeJid, {
           document: fs.readFileSync(pdfPath),
           mimetype: 'application/pdf',
           fileName: prop.pdfTitle || `${prop.name} - TUHH.pdf`,
@@ -2139,7 +2164,7 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
         recordBotSentId(pdfSent?.key?.id);
         console.log(`📄 Sent Property PDF (${prop.roomId}) to ${phone}`);
       } else if (prop.driveUrl) {
-        const drvSent = await sock.sendMessage(fromJid, {
+        const drvSent = await sock.sendMessage(activeJid, {
           text: `📄 *${prop.name}* Photos & PDF Guide:\n${prop.driveUrl}`
         });
         recordBotSentId(drvSent?.key?.id);
@@ -2147,10 +2172,10 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
     } else if (extraAction?.type === 'send_location' && extraAction.prop) {
       const prop = extraAction.prop;
       if (prop.lat && prop.lng) {
-        try { await sock.sendPresenceUpdate('composing', fromJid); } catch {}
+        try { await sock.sendPresenceUpdate('composing', activeJid); } catch {}
         await sleep(600);
-        try { await sock.sendPresenceUpdate('paused', fromJid); } catch {}
-        const locSent = await sock.sendMessage(fromJid, {
+        try { await sock.sendPresenceUpdate('paused', activeJid); } catch {}
+        const locSent = await sock.sendMessage(activeJid, {
           location: {
             degreesLatitude: Number(prop.lat),
             degreesLongitude: Number(prop.lng),
@@ -2162,7 +2187,7 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
         console.log(`📍 Sent Native Location Pin (${prop.roomId}) to ${phone}`);
       }
       if (prop.map && !replyText.includes(prop.map)) {
-        const mapSent = await sock.sendMessage(fromJid, {
+        const mapSent = await sock.sendMessage(activeJid, {
           text: `🗺️ Google Maps Link: ${prop.map}\n📍 ${prop.address || prop.area}`
         });
         recordBotSentId(mapSent?.key?.id);
@@ -2229,21 +2254,27 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     return;
   }
 
-  // 2. CHECK MODE: Only mute if staff or handover explicitly locked this chat into Human Mode!
-  if (chat.mode === 'human' && chat.manualHumanOverride === true) {
-    console.log(`👤 [Human Mode Active] AI reply muted for ${phone}. Waiting for staff reply in CRM.`);
-    scheduleNightSleepFallback(fromJid, phone, name, text, channel, chat);
-    return;
-  }
-  if (isAiGlobalEnabled && chat.mode === 'human' && chat.manualHumanOverride !== true) {
+  // 2. CHECK MODE: Only mute if staff EXPLICITLY locked into Human Mode (auto-resume after 30 min idle so guests never hit dead bot!)
+  if (chat.mode === 'human' && (chat.manualHumanOverride === true || chat.permanentHumanLock === true)) {
+    const pausedAgeMs = Date.now() - Number(chat.humanPausedAt || 0);
+    if (chat.permanentHumanLock === true || (chat.humanPausedAt && pausedAgeMs < 30 * 60 * 1000)) {
+      console.log(`👤 [Human Mode Active] AI reply muted for ${phone}. Waiting for staff reply in CRM.`);
+      scheduleNightSleepFallback(fromJid, phone, name, text, channel, chat);
+      return;
+    }
     chat.mode = 'ai';
+    chat.manualHumanOverride = false;
+  }
+  if (isAiGlobalEnabled && chat.mode === 'human' && chat.permanentHumanLock !== true) {
+    chat.mode = 'ai';
+    chat.manualHumanOverride = false;
   }
 
-  // 2.5 NIGHT WINDOW ESCALATION CHECK: If Firoz was already shared during 11 PM - 10 AM & guest says issue is still unresolved, wait 3 mins for Praveen -> then share Shahanshah!
+  // 2.5 NIGHT WINDOW ESCALATION CHECK: Only pause for explicit "Firoz didn't pick up / issue unresolved" reports
   if (isNightSleepWindowIST()) {
     const nightKey = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
     const prevNight = nightEscalationState.get(nightKey);
-    const unresolvedFollowup = /\b(nahi|nhi|no|busy|not\s*(pick|ans|reach|solve|reply|connect)|utha|unavailable|switch\s*off|another|second|dusra|shanshah|shahanshah|solve\s*nahi|call\s*nahi)\b/i.test(text);
+    const unresolvedFollowup = /\b(firoz.*(nahi|nhi|not|busy|utha)|call\s*(nahi|nhi)\s*(utha|laga)|issue\s*solve\s*(nahi|nhi)|still\s*unresolved|shanshah|shahanshah)\b/i.test(text);
     if (prevNight && prevNight.stage === 'firoz' && unresolvedFollowup) {
       scheduleNightSleepFallback(fromJid, phone, name, text, channel, chat, { forceShahanshah: true });
       return;
@@ -2928,6 +2959,8 @@ app.post('/api/chat/mode', (req, res) => {
       name: 'Guest ' + cleanPhone.slice(-4),
       mode,
       manualHumanOverride: mode === 'human',
+      permanentHumanLock: mode === 'human',
+      humanPausedAt: mode === 'human' ? Date.now() : 0,
       lastMessage: '',
       lastTime: new Date().toISOString(),
       history: []
@@ -2936,10 +2969,26 @@ app.post('/api/chat/mode', (req, res) => {
   } else {
     chat.mode = mode;
     chat.manualHumanOverride = mode === 'human';
+    chat.permanentHumanLock = mode === 'human';
+    chat.humanPausedAt = mode === 'human' ? Date.now() : 0;
   }
   saveChatsStore();
   console.log(`🔀 Switched chat for ${cleanPhone} to [${mode.toUpperCase()} MODE]`);
   res.json({ ok: true, phone: cleanPhone, mode: chat.mode });
+});
+
+app.post('/api/chats/unlock-all', (req, res) => {
+  let unlocked = 0;
+  for (const c of chatsStore.values()) {
+    if (c && c.mode === 'human') {
+      c.mode = 'ai';
+      c.manualHumanOverride = false;
+      c.permanentHumanLock = false;
+      unlocked++;
+    }
+  }
+  if (unlocked > 0) saveChatsStore();
+  res.json({ ok: true, unlocked, total: chatsStore.size });
 });
 
 // 8. Staff Manual Reply from Dashboard (Human Mode)
@@ -2994,7 +3043,11 @@ app.post('/api/chat/send', async (req, res) => {
       };
       chatsStore.set(cleanPhone, chat);
     } else {
-      if (!keepAIMode) chat.mode = 'human'; // Staff replied manually, switch to human mode
+      if (!keepAIMode) {
+        chat.mode = 'human'; // Staff replied manually, pause AI temporarily (30 min auto-resume)
+        chat.manualHumanOverride = true;
+        chat.humanPausedAt = Date.now();
+      }
       chat.channel = sentVia;
       chat.lastMessage = message;
       chat.lastTime = new Date().toISOString();
@@ -3469,6 +3522,10 @@ app.post('/api/config', (req, res) => {
       if (existing[k] !== undefined) incoming[k] = existing[k];
     }
     console.log(`🛡️ [CONFIG GUARD] Ignored legacy flag overwrite (clientVer=${clientVer}), preserved send_booking_group=${existing.send_booking_group}`);
+  }
+  // Never wipe saved Gemini API Key with an empty string from an older/blank CRM form
+  if (!String(incoming.gemini_api_key || '').trim() && String(existing.gemini_api_key || '').trim()) {
+    incoming.gemini_api_key = existing.gemini_api_key;
   }
   savePersistentConfig(incoming);
   res.json({ ok: true, config: incoming });
@@ -5209,8 +5266,8 @@ _The Unique Haven Homes_`;
       }
     }
 
-    // ─── PART B: NIGHT (11:00 PM ONLY) PER-DAY INVESTOR / OWNER REPORT (PREVIEW-FIRST PROTECTED) ───
-    const sendInvestorsEnabled = !guestsOnly && (force || cfg.send_investor_booking !== false);
+    // ─── PART B: INVESTOR / OWNER REPORT (STRICTLY WHEN send_investor_booking === true OR MANUAL APPROVAL) ───
+    const sendInvestorsEnabled = !guestsOnly && (force || cfg.send_investor_booking === true);
     if (sendInvestorsEnabled) {
       const plan = await buildInvestorDispatchPlan(today, cfg);
       const requirePreview = (cfg.require_investor_preview !== false) && triggerSource !== 'manual_approved';
@@ -6220,10 +6277,14 @@ CRM me *"Send to Investors"* kholein ya preview dekhein:
       await runAuto1159PmPendingInvestorsDispatch({ force: false, triggerSource: 'auto_1159pm_ist' });
     }
 
-    // 6) 10:00 AM Next-Morning Catch-up Check (Before 11:00 AM Hotel Rollover — Catches Late-Night / Midnight Guests)
+    // 6) 10:00 AM Next-Morning Catch-up (Before 11:00 AM Hotel Rollover — Late-Night Guests & Upgraded Units)
     if (ist.hour === 10) {
-      if (cfg.send_investor_booking === true && cfg.require_investor_preview === false) {
-        await runDaily1PmDispatch({ force: false, triggerSource: 'auto_10am_investor', investorsOnly: true });
+      if (cfg.auto_1159pm_investor_enabled !== false && cfg.auto_10am_investor_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.auto10amInvestorDone) {
+        updateDailyLedger(l => {
+          if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+          l[hotelIst.dateStr].auto10amInvestorDone = true;
+        });
+        await runAuto1159PmPendingInvestorsDispatch({ force: false, triggerSource: 'auto_10am_ist' });
       } else if (cfg.investor_reminder_11pm_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.reminded10amInvestor) {
         updateDailyLedger(l => {
           if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
