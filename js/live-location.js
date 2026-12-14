@@ -47,6 +47,16 @@
     return `${Math.floor(hrs / 24)}d ago`;
   }
 
+  function getDeviceMeta() {
+    const ua = navigator.userAgent || '';
+    const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    const deviceType = isStandalone
+      ? '📱 Installed App (PWA)'
+      : (isMobile ? '📱 Mobile Browser' : '💻 Desktop Browser');
+    return { installedApp: isStandalone, isMobile, deviceType };
+  }
+
   function osmEmbedUrl(lat, lng) {
     const d = 0.012;
     const minLon = (lng - d).toFixed(5);
@@ -78,6 +88,7 @@
     if (!sess.userId && !sess.email && !opts.allowGuest) return null;
 
     const uid = String(sess.userId || sess.email || 'user').trim().toLowerCase();
+    const dev = getDeviceMeta();
     const record = {
       id: `staff:${uid}`,
       kind: String(sess.role || '').toLowerCase().includes('care') ? 'caretaker' : 'staff',
@@ -87,12 +98,14 @@
       email: sess.email || '',
       phone: sess.phone || '',
       propertyName: opts.propertyName || '',
-      label: opts.label || 'CRM Browser GPS',
+      label: opts.label || dev.deviceType,
+      deviceType: dev.deviceType,
+      installedApp: dev.installedApp,
       lat: Math.round(coords.latitude * 1e6) / 1e6,
       lng: Math.round(coords.longitude * 1e6) / 1e6,
       accuracy: Number.isFinite(coords.accuracy) ? Math.round(coords.accuracy) : null,
       isLive: true,
-      source: 'crm_gps',
+      source: dev.installedApp ? 'installed_app_gps' : 'crm_gps',
       mapsUrl: `https://maps.google.com/?q=${coords.latitude},${coords.longitude}`,
       updatedAt: new Date().toISOString()
     };
@@ -134,11 +147,11 @@
 
   async function tryPassiveGpsSync() {
     if (!navigator.geolocation || !navigator.permissions) return;
-    if (Date.now() - _lastSyncTs < 4 * 60 * 1000) return;
+    if (Date.now() - _lastSyncTs < 2 * 60 * 1000) return;
     try {
       const st = await navigator.permissions.query({ name: 'geolocation' });
       if (st.state === 'granted') {
-        await shareMyCurrentLocation({ silent: true, label: 'Auto Background GPS' });
+        await shareMyCurrentLocation({ silent: true });
       }
     } catch (e) {}
   }
@@ -200,7 +213,7 @@
         throw new Error(data?.error || data?.reason || 'Gateway rejected');
       }
     } catch (err) {
-      const hint = `Careful: Could not trigger on live Gateway (${err.message}). If VPS is not updated to v606 yet, pull & restart pm2 on VPS first.`;
+      const hint = `Could not trigger on live Gateway (${err.message}). Please restart the live VPS Gateway first.`;
       if (typeof showToast === 'function') showToast(hint, 'warning');
       else alert(hint);
     } finally {
@@ -234,7 +247,7 @@
             <span style="font-size:10px;font-weight:800;text-transform:uppercase;padding:2px 7px;border-radius:999px;${badgeStyle(item.kind)}">${esc(item.kind || 'user')}</span>
           </div>
           ${item.propertyName ? `<div style="font-size:11.5px;color:#334155;font-weight:600;">🏠 ${esc(item.propertyName)}</div>` : ''}
-          <div style="font-size:11px;color:#64748B;">📍 ${esc(item.label || `${item.lat}, ${item.lng}`)} · <strong>${esc(formatTimeAgo(item.updatedAt))}</strong></div>
+          <div style="font-size:11px;color:#64748B;">${item.deviceType ? `${esc(item.deviceType)} · ` : ''}📍 ${esc(item.label || `${item.lat}, ${item.lng}`)} · <strong>${esc(formatTimeAgo(item.updatedAt))}</strong></div>
           <div style="display:flex;gap:8px;margin-top:4px;">
             <a href="${esc(item.mapsUrl || `https://maps.google.com/?q=${item.lat},${item.lng}`)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="font-size:11px;font-weight:700;color:#0284C7;text-decoration:none;">🗺️ Google Maps ↗</a>
             ${item.phone ? `<a href="tel:+91${esc(String(item.phone).replace(/\D/g, '').slice(-10))}" onclick="event.stopPropagation();" style="font-size:11px;font-weight:700;color:#16A34A;text-decoration:none;">📞 Call</a>` : ''}
@@ -259,8 +272,8 @@
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           <button type="button" id="btnShareMyLiveGps" style="background:#0284C7;color:#fff;border:none;border-radius:9px;padding:7px 13px;font-size:12px;font-weight:800;cursor:pointer;">📍 Share My GPS Now</button>
           <button type="button" id="btnRefreshLiveMap" style="background:#F1F5F9;color:#0F172A;border:1px solid #CBD5E1;border-radius:9px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">🔄 Refresh Pins</button>
-          <span style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:${data.botVersion === 'v606' ? '#DCFCE7;color:#15803D' : '#FEF3C7;color:#B45309'};">
-            Gateway: ${data.botVersion ? esc(data.botVersion) : 'Restart Needed for v606'}
+          <span style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:${data.botVersion ? '#DCFCE7;color:#15803D' : '#FEF3C7;color:#B45309'};">
+            Gateway: ${data.botVersion ? 'Updated & Online' : 'Restart Needed'}
           </span>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -323,6 +336,10 @@
   }
 
   async function openLiveLocationsMapModal() {
+    if (typeof window.isPraveenUser === 'function' && !window.isPraveenUser()) {
+      alert('🔒 Restricted Access: Live User & Mobile App Locations sirf Praveen ji dekh sakte hain.');
+      return;
+    }
     let overlay = document.getElementById('tuhhLiveMapOverlay');
     if (overlay) overlay.remove();
 
@@ -355,7 +372,8 @@
   window.shareMyCurrentLocation = shareMyCurrentLocation;
   window.triggerCaretakerAlertNow = triggerCaretakerAlertNow;
 
-  // Passive sync if geolocation is already granted (zero unexpected popup prompts)
-  setTimeout(tryPassiveGpsSync, 4500);
-  setInterval(tryPassiveGpsSync, 5 * 60 * 1000);
+  // Passive sync if geolocation is already granted (runs on boot, resume & every 2 mins)
+  setTimeout(tryPassiveGpsSync, 3500);
+  setInterval(tryPassiveGpsSync, 2 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tryPassiveGpsSync(); });
 })();

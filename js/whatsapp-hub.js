@@ -1894,7 +1894,7 @@ _The Unique Haven Homes_`;
       const userJid = data.user?.id || '';
       const phone = userJid.split(':')[0] || userJid.split('@')[0] || 'Linked';
       const isConnected = !!data.connected;
-      const ver = data.botVersion || 'pre-v610';
+      const hasLiveRestart = !!data.botVersion;
       const upSec = Number(data.uptimeSec || 0);
       const upStr = upSec >= 3600
         ? `${Math.floor(upSec / 3600)}h ${Math.floor((upSec % 3600) / 60)}m`
@@ -1929,7 +1929,7 @@ _The Unique Haven Homes_`;
               <div style="font-size:11.5px;color:#475569;margin-top:3px;display:flex;gap:10px;flex-wrap:wrap;">
                 <span>⚡ Latency: <b>${latencyMs} ms</b></span>
                 <span>⏱️ Uptime: <b>${upStr}</b></span>
-                <span>📦 Build: <b style="color:${ver.startsWith('v61') ? '#15803D' : '#D97706'};">${ver}</b></span>
+                <span>⚙️ Engine: <b style="color:${hasLiveRestart ? '#15803D' : '#D97706'};">${hasLiveRestart ? 'Latest Live' : 'Restart Pending'}</b></span>
                 ${isConnected ? `<span>📱 WA: <b>+${phone}</b></span>` : ''}
                 ${data.pid ? `<span>🆔 PID: <b>${data.pid}</b></span>` : ''}
               </div>
@@ -5351,12 +5351,12 @@ The Unique Haven Homes Property Management`;
       }, { timeoutMs: 8000 });
       const msg = data?.ok
         ? `🤖 ${data.unlocked || 0} stuck chat(s) resumed to AI Auto-Reply Mode!`
-        : 'Could not reach Gateway — ensure VPS is restarted on v608.';
+        : 'Could not reach Gateway — ensure VPS is restarted cleanly.';
       if (window.fsn?.success) fsn.success('AI Auto-Reply', msg);
       else alert(msg);
       if (HUB.activeTab === 'inbox') renderWhatsAppHub(document.getElementById('pageContent'));
     } catch (err) {
-      alert('⚠️ Gateway restart required for v608 (/api/chats/unlock-all): ' + err.message);
+      alert('⚠️ Gateway restart required to activate AI unlock: ' + err.message);
     }
   };
 
@@ -5410,7 +5410,7 @@ The Unique Haven Homes Property Management`;
           if (st?.data?.status) {
             recovered = true;
             await updateHeaderSenderBadge();
-            if (window.fsn?.success) fsn.success('VPS Restarted', `✅ Server live (PID ${st.data.pid || '-'}, Build ${st.data.botVersion || 'v610'})!`);
+            if (window.fsn?.success) fsn.success('VPS Restarted', `✅ Server live (PID ${st.data.pid || '-'})!`);
             break;
           }
         } catch (e) {}
@@ -5420,7 +5420,7 @@ The Unique Haven Homes Property Management`;
       await updateHeaderSenderBadge();
       const sshCmd = 'tar --exclude="node_modules" --exclude="auth_session" --exclude="*.log" -czf /tmp/wb-code.tar.gz -C /Users/praveen/Developer/airbnbmanager.github.io whatsapp-bot && scp /tmp/wb-code.tar.gz root@103.169.176.42:/tmp/wb-code.tar.gz && ssh root@103.169.176.42 "tar -xzf /tmp/wb-code.tar.gz -C /root && rm -f /tmp/wb-code.tar.gz && cd /root/whatsapp-bot && npm install --omit=dev && pm2 restart tuhh-whatsapp"';
       try { navigator.clipboard?.writeText(sshCmd); } catch (e) {}
-      alert('⚠️ VPS abhi purane build (pre-v610) par hai isliye remote Restart API abhi active nahi hui hai.\n\n1-Line Terminal Restart Command clipboard par copy kar diya gaya hai — bas Mac Terminal me paste karke VPS password daalein; uske baad yeh CRM Restart button har baar 1-click me chalega!');
+      alert('⚠️ VPS par ek baar initial update chalana zaroori hai — command clipboard par copy ho gaya hai. Terminal me paste karke VPS password daalein; uske baad yeh CRM Restart button har baar 1-click me chalega!');
     }
   };
 

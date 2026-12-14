@@ -516,7 +516,7 @@
       try { vkData = JSON.parse(text); } catch (e) { vkData = null; }
       if (!vkData || !vkData.ok || !vkData.publicKey) {
         if (showAlertOnFail && window.fsn) {
-          fsn.info('Gateway Restart Needed', 'VPS par `pm2 restart tuhh-whatsapp` chalayein taaki Push API v607 active ho jaye.');
+          fsn.info('Gateway Restart Needed', 'VPS par restart chalayein taaki Background Push Alerts active ho jayein.');
         }
         return false;
       }
