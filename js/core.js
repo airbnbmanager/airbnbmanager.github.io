@@ -2271,7 +2271,7 @@ function renderShell(content, activePage = 'dashboard') {
 
               <!-- Help Center Button (Non-caretaker only) -->
               <button class="topbar-icon-btn" onclick="navigate('help')" title="Help & User Operating Guide (Press ? or F1)" aria-label="Help & Guide">
-                <span><i class="ti ti-help-circle" style="font-size:1.18rem;color:#0284C7;"></i></span>
+                <span><i class="ti ti-help-circle" style="font-size:1.18rem;color:#5E1438;"></i></span>
               </button>
 
               <!-- Notifications Bell -->

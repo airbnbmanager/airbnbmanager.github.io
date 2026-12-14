@@ -24,11 +24,11 @@
     rel="stylesheet">
   <!-- Tabler Icons Webfont (HomeyIndia CRM Vector Icons) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-  <link rel="stylesheet" href="style.css?v=615" />
+  <link rel="stylesheet" href="style.css?v=623" />
   <!-- HomeyIndia CRM Design System Overhaul -->
-  <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=622" />
+  <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=623" />
   <!-- AppCrafting Native UI & Motion Layer -->
-  <link rel="stylesheet" href="css/appcrafting-ui.css?v=612" />
+  <link rel="stylesheet" href="css/appcrafting-ui.css?v=623" />
   <script>
     (function () {
       try {
@@ -71,7 +71,7 @@
   <script src="config.js"></script>
 
   <!-- App Modules — order matters -->
-  <script src="js/core.js?v=613"></script>
+  <script src="js/core.js?v=623"></script>
   <script src="js/user-audit.js?v=506"></script>
   <script src="js/notifications.js?v=611"></script>
   <script src="js/live-location.js?v=611"></script>
@@ -88,7 +88,7 @@
   <script src="js/booking-receipt.js?v=603"></script>
   <script src="js/gst-invoice.js?v=603"></script>
   <script src="js/ohsm-suite.js?v=613"></script>
-  <script src="js/brand-kit.js?v=613"></script>
+  <script src="js/brand-kit.js?v=623"></script>
   <script src="js/airbnb-audit-data.js?v=492"></script>
   <script src="js/ca-audit-pack.js?v=492"></script>
   <script src="js/per-day-calc.js?v=492"></script>
@@ -128,7 +128,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=622').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=623').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

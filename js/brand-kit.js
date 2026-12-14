@@ -9,7 +9,7 @@
   'use strict';
 
   const OFFICIAL_VECTOR_MARK = `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="100%" height="100%" style="display:block;max-width:100%;max-height:100%;">
       <defs>
         <linearGradient id="tuhhGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stop-color="#D4AF37"/>
@@ -161,7 +161,7 @@
         <div style="background:linear-gradient(155deg,#3A071E 0%,#5E1438 62%,#7D1B4A 100%);color:#fff;padding:18px 22px;border-radius:22px 22px 0 0;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
             <div style="display:flex;align-items:center;gap:12px;">
-              <img src="assets/logo-emblem.png" alt="TUHH" style="width:40px;height:40px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.28);object-fit:cover;" />
+              <img src="assets/logo-emblem.png?v=623" alt="TUHH" style="width:40px;height:40px;border-radius:10px;border:1.5px solid rgba(212,175,55,0.45);object-fit:cover;" />
               <div>
                 <h2 style="margin:0;font-size:18px;font-weight:800;color:#fff;">Official Brand Kit &amp; Print Studio</h2>
                 <div style="font-size:12px;color:rgba(255,248,242,0.8);">Download Official Logos, A4 Letterhead &amp; Executive Visiting Cards</div>
@@ -216,22 +216,26 @@
                 <button type="button" class="bk-dl-btn" data-url="assets/logo-white.png" data-name="TUHH-Logo-White.png" style="min-height:40px;border:none;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Download PNG</button>
               </div>
 
-              <!-- 4. Brand App Square Icon -->
+              <!-- 4. Brand App Square Icon & WhatsApp Group DP -->
               <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;">
-                <div style="height:120px;border-radius:12px;background:#FAF5EF;display:flex;align-items:center;justify-content:center;padding:10px;">
-                  <img src="assets/logo-emblem.png" alt="Square App Icon" style="max-height:96px;border-radius:14px;object-fit:cover;" />
+                <div style="height:120px;border-radius:12px;background:#FAF5EF;display:flex;align-items:center;justify-content:center;gap:12px;padding:10px;">
+                  <img src="assets/logo-emblem.png?v=623" alt="Square App Icon" style="max-height:88px;border-radius:16px;object-fit:cover;" />
+                  <img src="assets/whatsapp-group-dp.png?v=623" alt="WhatsApp DP" style="max-height:88px;border-radius:50%;object-fit:cover;border:2px solid #B5892D;" />
                 </div>
                 <div>
-                  <div style="font-weight:800;font-size:13.5px;color:#140B04;">Digital Square Mark</div>
-                  <div style="font-size:11.5px;color:#6B5C50;">WhatsApp DP, App Icon &amp; Social Profile</div>
+                  <div style="font-weight:800;font-size:13.5px;color:#140B04;">App Icon &amp; WhatsApp DP</div>
+                  <div style="font-size:11.5px;color:#6B5C50;">Espresso-Gold Emblem &amp; Group Circle DP</div>
                 </div>
-                <button type="button" class="bk-dl-btn" data-url="assets/logo-emblem.png" data-name="TUHH-Square-Icon.png" style="min-height:40px;border:none;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Download PNG</button>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                  <button type="button" class="bk-dl-btn" data-url="assets/logo-emblem.png?v=623" data-name="TUHH-Square-Icon.png" style="min-height:40px;border:none;border-radius:10px;background:#3A071E;color:#FDE68A;font-weight:700;font-size:12px;cursor:pointer;">App Icon</button>
+                  <button type="button" class="bk-dl-btn" data-url="assets/whatsapp-group-dp.png?v=623" data-name="TUHH-WhatsApp-DP.png" style="min-height:40px;border:1px solid #B5892D;border-radius:10px;background:#140B04;color:#FDE68A;font-weight:700;font-size:12px;cursor:pointer;">Group DP</button>
+                </div>
               </div>
 
               <!-- 5. Pure Vector SVG (For Printers / Corel / Flex) -->
               <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;">
-                <div style="height:120px;border-radius:12px;background:#FAF5EF;display:flex;align-items:center;justify-content:center;padding:10px;">
-                  <div style="width:92px;height:92px;">${OFFICIAL_VECTOR_MARK}</div>
+                <div style="height:120px;border-radius:12px;background:#FAF5EF;display:flex;align-items:center;justify-content:center;padding:10px;overflow:hidden;">
+                  <div style="width:92px;height:92px;flex-shrink:0;overflow:hidden;">${OFFICIAL_VECTOR_MARK}</div>
                 </div>
                 <div>
                   <div style="font-weight:800;font-size:13.5px;color:#140B04;">Print Vector File (SVG)</div>
@@ -270,10 +274,10 @@
               <!-- Top Gold Accent Rule -->
               <div style="position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,#3A071E,#B5892D,#E05A34);"></div>
 
-              <!-- Header Band -->
+              <!-- Header Band (Upgraded from lettehead_corrected.pdf layout + New Espresso-Gold Emblem) -->
               <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:16px;border-bottom:2px solid #B5892D;flex-wrap:wrap;">
                 <div style="display:flex;align-items:center;gap:14px;">
-                  <img src="assets/logo-transparent.png" alt="TUHH Logo" style="width:66px;height:66px;object-fit:contain;" />
+                  <img src="assets/logo-emblem.png?v=623" alt="TUHH Logo" style="width:68px;height:68px;border-radius:14px;object-fit:cover;border:1px solid #B5892D;" />
                   <div>
                     <div style="font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:700;color:#140B04;letter-spacing:0.4px;">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</div>
                     <div style="font-size:11px;font-weight:700;color:#8C6218;letter-spacing:0.8px;text-transform:uppercase;margin-top:2px;">Luxury Serviced Villas, Penthouses &amp; Boutique Stays</div>
@@ -281,9 +285,9 @@
                   </div>
                 </div>
                 <div style="text-align:right;font-size:11px;color:#5C4D42;line-height:1.55;">
-                  <div><strong>+91 94500 55554</strong> &middot; <strong>+91 82996 00709</strong></div>
-                  <div>hello@uniquehavenhomes.com</div>
-                  <div>uniquehavenhomesstay.com</div>
+                  <div><strong>Mr. Shahanshah:</strong> +91 94500 55554</div>
+                  <div><strong>Mr. Firoz Khan:</strong> +91 82996 00709</div>
+                  <div>hello@uniquehavenhomes.com &middot; uniquehavenhomesstay.com</div>
                 </div>
               </div>
 

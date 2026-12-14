@@ -7,15 +7,14 @@
 :root,
 [data-theme="light"] {
   /* Brand Accents — Extracted from HomeyHuts / Next.js Production Design System */
-  --primary: #0EA5E9;
-  /* HomeyIndia Brand Sky Blue */
-  --primary-dark: #0284C7;
-  --primary-light: #E0F2FE;
-  --primary-hover: #0284C7;
-  --primary-glow: rgba(14, 165, 233, 0.25);
-  --theme-accent: #0EA5E9;
-  --theme-homeyhuts-coral: #0EA5E9;
-  --theme-homeyhuts-peach: #E0F2FE;
+  --primary: #3A071E;
+  --primary-dark: #140B04;
+  --primary-light: #FAF5EF;
+  --primary-hover: #5E1438;
+  --primary-glow: rgba(181, 137, 45, 0.25);
+  --theme-accent: #3A071E;
+  --theme-homeyhuts-coral: #B5892D;
+  --theme-homeyhuts-peach: #FAF5EF;
   --theme-homeyhuts-canvas: #ffffff;
 
   /* HomeyHuts & Airbnb Deep Navy / Slate Contrast Accents */

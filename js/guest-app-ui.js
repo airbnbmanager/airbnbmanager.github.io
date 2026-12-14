@@ -379,9 +379,25 @@
         </div>
       </div>
 
+      <div class="ga-card" style="background:linear-gradient(145deg, #140B04 0%, #2D160B 56%, #3A071E 100%);color:#FFF8F2;border:1px solid #B5892D;">
+        <span class="ga-eyebrow" style="color:#FDE68A;">Airbnb-Style App Mode</span>
+        <h2 class="ga-h2" style="margin-top:3px;color:#FDE68A;">Switch Mode: Travelling &harr; Hosting</h2>
+        <p class="ga-sub" style="margin-top:5px;margin-bottom:14px;color:rgba(255,248,242,0.8);">
+          <b>Travelling Mode</b> is open for all guests. <b>Hosting Mode (CRM)</b> unlocks strictly for authorized owners &amp; approved team logins.
+        </p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button type="button" class="ga-icon-pill primary" style="justify-content:center;min-height:42px;border-color:#FDE68A;" onclick="window.GuestAppUI.switchTab('explore')">
+            Travelling (Active)
+          </button>
+          <a href="admin.html" class="ga-icon-pill" style="justify-content:center;min-height:42px;background:#FAF5EF;color:#140B04;border-color:#B5892D;">
+            Switch to Hosting ↗
+          </a>
+        </div>
+      </div>
+
       <div class="ga-card-soft" style="text-align:center;">
         <div style="font-weight:800;font-size:14px;">Install TUHH Guest App</div>
-        <p class="ga-sub" style="margin:4px 0 12px;">Add this Guest App to your home screen (separate from internal staff tools) for instant offline Wi-Fi &amp; pass access.</p>
+        <p class="ga-sub" style="margin:4px 0 12px;">Add this Guest App to your home screen (CRM stays separate on local/staff install) for instant Wi-Fi &amp; pass access.</p>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
           <button type="button" id="gaInstallAppBtn" style="display:${_deferredInstallPrompt ? 'inline-flex' : 'none'};" class="ga-icon-pill primary" onclick="window.GuestAppUI.promptInstall()">Install Guest App</button>
           <a href="index.html" class="ga-icon-pill">Open Main Website ↗</a>
