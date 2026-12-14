@@ -1,0 +1,725 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE UNIQUE HAVEN HOMES — BOUTIQUE GUEST APP DESIGN SYSTEM (v620)
+   Flutter/AppCrafting-grade mobile craft · Warm Boutique Palette
+   Canvas: #FFF8F2 | Surface: #FFFFFF | Burgundy: #5E1438 | Coral: #C2410C
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --ga-bg: #FFF8F2;
+  --ga-linen: #FAF5EF;
+  --ga-surface: #FFFFFF;
+  --ga-ink: #140B04;
+  --ga-muted: #6B5C50;
+  --ga-border: #EAE2D7;
+  --ga-border-strong: #D9CCBD;
+  --ga-burgundy: #3A071E;
+  --ga-burgundy-dk: #140B04;
+  --ga-gold-foil: #FDE68A;
+  --ga-gold: #B5892D;
+  --ga-gold-dk: #8C6218;
+  --ga-coral: #E05A34;
+  --ga-coral-dk: #C2410C;
+  --ga-emerald: #15803D;
+  --ga-emerald-bg: #ECFDF5;
+  --ga-gold: #B45309;
+  --ga-radius-xl: 24px;
+  --ga-radius-lg: 20px;
+  --ga-radius-md: 14px;
+  --ga-shadow-card: 0 8px 26px rgba(20, 11, 4, 0.06);
+  --ga-shadow-hero: 0 18px 38px rgba(58, 7, 30, 0.24);
+  --ga-shadow-dock: 0 12px 36px rgba(20, 11, 4, 0.16);
+}
+
+html, body {
+  background: var(--ga-bg) !important;
+  color: var(--ga-ink) !important;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: 100% !important;
+  overflow-x: clip !important;
+}
+
+body {
+  min-height: 100vh;
+  display: block !important;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.ga-shell, .ga-panel, .ga-topbar, .ga-card, .ga-butler-grid, .ga-filter-strip {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ga-shell {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 12px 14px 28px;
+  overflow-x: clip;
+}
+
+/* Sticky App Top Bar */
+.ga-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: rgba(255, 248, 242, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--ga-border);
+  border-radius: 18px;
+  box-shadow: 0 6px 20px rgba(20, 11, 4, 0.05);
+}
+
+.ga-brand-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.ga-brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  object-fit: cover;
+  border: 1px solid var(--ga-border);
+  box-shadow: 0 4px 10px rgba(20, 11, 4, 0.12);
+  flex-shrink: 0;
+}
+
+.ga-brand-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ga-ink);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ga-brand-sub {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ga-gold);
+  margin-top: 2px;
+}
+
+.ga-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ga-icon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--ga-border);
+  background: var(--ga-surface);
+  color: var(--ga-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.ga-icon-pill:active {
+  transform: scale(0.96);
+}
+
+.ga-icon-pill.primary {
+  background: linear-gradient(145deg, #140B04 0%, #3A071E 100%);
+  border-color: var(--ga-gold);
+  color: var(--ga-gold-foil);
+}
+
+/* Tab Panels with Crisp Motion */
+.ga-panel {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+  animation: gaPanelIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ga-panel.active {
+  display: flex;
+}
+
+@keyframes gaPanelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Cards & Editorial Typography (Matches Visiting Card Back Palette) */
+.ga-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--ga-surface);
+  border: 1px solid #DFD5C8;
+  border-radius: var(--ga-radius-lg);
+  padding: 18px 18px 18px 22px;
+  box-shadow: var(--ga-shadow-card);
+}
+
+.ga-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 5px;
+  background: linear-gradient(180deg, #3A071E, #B5892D, #E05A34);
+}
+
+/* Signature Dark Espresso-Burgundy & Gold Crest Banner */
+.ga-foil-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--ga-radius-xl);
+  padding: 20px 18px;
+  background: radial-gradient(circle at 86% 14%, rgba(125, 27, 74, 0.42) 0%, transparent 55%),
+              linear-gradient(145deg, #140B04 0%, #2D160B 56%, #3A071E 100%);
+  border: 1px solid #B5892D;
+  box-shadow: var(--ga-shadow-hero);
+  color: #FFF8F2;
+  text-align: center;
+}
+
+.ga-foil-card::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.ga-card-soft {
+  background: var(--ga-linen);
+  border: 1px solid var(--ga-border);
+  border-radius: var(--ga-radius-lg);
+  padding: 16px;
+}
+
+.ga-h1 {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ga-ink);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.ga-h2 {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ga-ink);
+  line-height: 1.25;
+}
+
+.ga-sub {
+  font-size: 13px;
+  color: var(--ga-muted);
+  line-height: 1.55;
+}
+
+.ga-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ga-gold);
+}
+
+/* Search & Recent Stays Chips */
+.ga-search-box {
+  width: 100%;
+  background: var(--ga-linen);
+  border: 1.5px solid var(--ga-border-strong);
+  border-radius: 14px;
+  padding: 13px 15px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ga-ink);
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.ga-search-box:focus {
+  background: #FFFFFF;
+  border-color: var(--ga-coral);
+  box-shadow: 0 0 0 4px rgba(255, 123, 84, 0.14);
+}
+
+.ga-shell .ga-btn-cta,
+#portalSearchBtn {
+  width: 100%;
+  min-height: 48px !important;
+  border: 1px solid #B5892D !important;
+  border-radius: 14px !important;
+  background: linear-gradient(145deg, #140B04 0%, #2D160B 55%, #3A071E 100%) !important;
+  color: #FDE68A !important;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 12px 24px rgba(20, 11, 4, 0.24) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ga-btn-cta:active {
+  transform: scale(0.98);
+}
+
+.ga-recent-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ga-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ga-border-strong);
+  background: var(--ga-linen);
+  color: var(--ga-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Luxury Boarding-Pass Ticket (Espresso-Burgundy + Champagne Gold Foil) */
+.ga-pass-hero {
+  position: relative;
+  border-radius: var(--ga-radius-xl);
+  overflow: hidden;
+  background: linear-gradient(145deg, #140B04 0%, #2D160B 56%, #3A071E 100%);
+  border: 1px solid #B5892D;
+  color: #FFF8F2;
+  box-shadow: var(--ga-shadow-hero);
+}
+
+.ga-pass-cover {
+  position: relative;
+  height: 158px;
+  width: 100%;
+  background: #2B0818;
+  overflow: hidden;
+}
+
+.ga-pass-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ga-pass-cover-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(58, 7, 30, 0.96) 0%, rgba(58, 7, 30, 0.35) 55%, rgba(20, 11, 4, 0.2) 100%);
+}
+
+.ga-pass-cover-badges {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ga-pass-status-tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(20, 11, 4, 0.65);
+  backdrop-filter: blur(8px);
+  color: #FDE68A;
+  border: 1px solid rgba(253, 230, 138, 0.35);
+}
+
+.ga-pass-countdown-tag {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.9);
+  color: #FFFFFF;
+}
+
+.ga-pass-body {
+  padding: 14px 18px 18px;
+}
+
+.ga-pass-prop {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: #FDE68A;
+  line-height: 1.2;
+}
+
+.ga-pass-meta {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.84);
+  margin-top: 4px;
+}
+
+.ga-pass-timeline {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.ga-pass-date-lbl {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 248, 242, 0.72);
+}
+
+.ga-pass-date-val {
+  font-size: 14px;
+  font-weight: 800;
+  color: #FFFFFF;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ga-pass-time-val {
+  font-size: 11px;
+  color: #FDE68A;
+  margin-top: 2px;
+}
+
+.ga-pass-nights-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 123, 84, 0.28);
+  border: 1px solid rgba(255, 123, 84, 0.55);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ga-pass-actions-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ga-btn-pass {
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: none;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  transition: transform 0.14s ease;
+}
+
+.ga-btn-pass:active { transform: scale(0.97); }
+.ga-btn-pass.maps { background: #FFFFFF; color: var(--ga-burgundy-dk); }
+.ga-btn-pass.receipt { background: #16A34A; color: #FFFFFF; }
+.ga-btn-pass.subtle { background: rgba(255, 255, 255, 0.14); color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.24); }
+
+/* Explore Tab — Category Pills & Stay Cards */
+.ga-filter-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.ga-filter-strip::-webkit-scrollbar { display: none; }
+
+.ga-filter-pill {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ga-border);
+  background: var(--ga-surface);
+  color: var(--ga-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.ga-filter-pill.active {
+  background: linear-gradient(145deg, #140B04, #3A071E);
+  border-color: var(--ga-gold);
+  color: #FDE68A;
+}
+
+.ga-explore-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ga-stay-card {
+  background: var(--ga-surface);
+  border: 1px solid var(--ga-border);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: var(--ga-shadow-card);
+  transition: transform 0.2s ease;
+}
+
+.ga-stay-media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: var(--ga-linen);
+  overflow: hidden;
+}
+
+.ga-stay-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ga-stay-area-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(20, 11, 4, 0.72);
+  backdrop-filter: blur(6px);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ga-stay-rating-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ga-ink);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.ga-stay-body {
+  padding: 14px 16px 16px;
+}
+
+.ga-stay-type {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ga-gold);
+}
+
+.ga-stay-name {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ga-ink);
+  margin-top: 2px;
+}
+
+.ga-stay-specs {
+  font-size: 12.5px;
+  color: var(--ga-muted);
+  margin-top: 4px;
+}
+
+.ga-stay-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ga-border);
+}
+
+.ga-stay-price {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ga-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ga-stay-price small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ga-muted);
+}
+
+/* Concierge & City Guide */
+.ga-butler-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ga-butler-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--ga-border);
+  background: var(--ga-surface);
+  color: var(--ga-ink);
+  text-decoration: none;
+  box-shadow: 0 3px 10px rgba(20, 11, 4, 0.04);
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.ga-butler-item:hover { border-color: var(--ga-coral); transform: translateY(-1px); }
+
+.ga-butler-title { font-size: 13px; font-weight: 800; color: var(--ga-ink); }
+.ga-butler-sub { font-size: 11px; color: var(--ga-muted); }
+
+.ga-guide-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--ga-border);
+}
+.ga-guide-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+/* Floating Bottom App Dock */
+.ga-bottom-nav {
+  position: fixed;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 492px;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 6px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--ga-border-strong);
+  box-shadow: var(--ga-shadow-dock);
+}
+
+.ga-nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 6px 4px;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--ga-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.ga-nav-btn:active { transform: scale(0.95); }
+
+.ga-nav-btn.active {
+  background: linear-gradient(145deg, #140B04 0%, #3A071E 100%);
+  color: #FDE68A;
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.45);
+}
+
+.ga-nav-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* URL Copy & Toast */
+.ga-toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 99999;
+  background: #140B04;
+  color: #FFF8F2;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+  display: none;
+}
+
+@media print {
+  .ga-topbar,
+  .ga-bottom-nav,
+  .ga-toast {
+    display: none !important;
+  }
+}

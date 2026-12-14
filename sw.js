@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v619';
-const RUNTIME_CACHE = 'tuhh-runtime-v619';
+const CACHE_NAME = 'tuhh-live-v623';
+const RUNTIME_CACHE = 'tuhh-runtime-v623';
 
 const CORE_ASSETS = [
   '/admin.html',
@@ -8,6 +8,9 @@ const CORE_ASSETS = [
   '/pay.html',
   '/review.html',
   '/guest.html',
+  '/manifest-guest.json',
+  '/css/guest-app.css',
+  '/js/guest-app-ui.js',
   '/book.html',
   '/book.css',
   '/book.js',
@@ -156,7 +159,7 @@ self.addEventListener('fetch', event => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then(cached => cached || caches.match('/admin.html')))
+        .catch(() => caches.match(req).then(cached => cached || caches.match(url.pathname.includes('admin') ? '/admin.html' : '/index.html')))
     );
     return;
   }

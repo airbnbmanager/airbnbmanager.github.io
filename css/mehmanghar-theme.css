@@ -13,10 +13,11 @@
   --mg-ink: #241C16;
   --mg-ink-muted: #6B5D52;
   --mg-ink-soft: #8D7D70;
-  --mg-coral: #FF7B54;
-  --mg-coral-dk: #E05A33;
-  --mg-amber: #E8960F;
-  --mg-gold: #C9A84C;
+  --mg-coral: #B5892D;
+  --mg-coral-dk: #5E1438;
+  --mg-amber: #B45309;
+  --mg-gold: #D4AF37;
+  --mg-gold-foil: #FDE68A;
   --mg-emerald: #15803D;
   --mg-emerald-bg: #DCFCE7;
   --mg-footer: #140B04;
@@ -149,18 +150,18 @@ a { color: inherit; }
   min-height: 42px;
   padding: 0 20px;
   border-radius: var(--mg-r-pill);
-  border: none;
-  background: linear-gradient(135deg, var(--mg-coral), var(--mg-coral-dk));
-  color: #FFFFFF;
+  border: 1px solid #B5892D;
+  background: linear-gradient(145deg, #140B04 0%, #2D160B 55%, #3A071E 100%);
+  color: #FDE68A;
   font-size: 13.5px;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 6px 18px rgba(224, 90, 51, 0.28);
+  box-shadow: 0 8px 20px rgba(20, 11, 4, 0.22);
   transition: transform 0.2s var(--mg-ease), box-shadow 0.2s ease;
 }
-.mg-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(224, 90, 51, 0.36); color: #FFFFFF; }
+.mg-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(20, 11, 4, 0.3); color: #FDE68A; }
 .mg-btn-primary:active { transform: scale(0.98); }
 
 .mg-hamburger {
@@ -329,15 +330,15 @@ a { color: inherit; }
   min-height: 52px;
   padding: 0 24px;
   border-radius: 16px;
-  border: none;
-  background: linear-gradient(135deg, var(--mg-coral), var(--mg-coral-dk));
-  color: #FFFFFF;
+  border: 1px solid #B5892D;
+  background: linear-gradient(145deg, #140B04 0%, #2D160B 55%, #3A071E 100%);
+  color: #FDE68A;
   font-family: var(--mg-font-body);
   font-size: 14.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 6px 18px rgba(224, 90, 51, 0.3);
+  box-shadow: 0 8px 20px rgba(20, 11, 4, 0.24);
   transition: transform 0.2s var(--mg-ease);
 }
 .mg-search-btn:hover { transform: translateY(-2px); }
@@ -421,9 +422,9 @@ a { color: inherit; }
 }
 .vesper-filter-btn:hover { border-color: var(--mg-coral); color: var(--mg-ink); }
 .vesper-filter-btn.active {
-  background: var(--mg-ink);
-  border-color: var(--mg-ink);
-  color: #FFFFFF;
+  background: linear-gradient(145deg, #140B04, #3A071E);
+  border-color: #B5892D;
+  color: #FDE68A;
   box-shadow: var(--mg-shadow-sm);
 }
 
@@ -591,16 +592,17 @@ a { color: inherit; }
   min-height: 40px;
   padding: 0 15px;
   border-radius: 12px;
-  background: var(--mg-ink);
-  color: #FFFFFF;
+  border: 1px solid #B5892D;
+  background: linear-gradient(145deg, #140B04 0%, #3A071E 100%);
+  color: #FDE68A;
   font-size: 12.5px;
   font-weight: 700;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
-  transition: background 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease;
 }
-.mg-btn-book:hover { background: var(--mg-coral-dk); }
+.mg-btn-book:hover { transform: translateY(-1px); opacity: 0.94; }
 
 /* ─── DESTINATIONS & STEPS & REVIEWS ─── */
 .mg-grid-3 {
@@ -807,8 +809,9 @@ a { color: inherit; }
   .mg-dock-book {
     min-height: 44px;
     border-radius: 12px;
-    background: linear-gradient(135deg, var(--mg-coral), var(--mg-coral-dk));
-    color: #FFFFFF;
+    border: 1px solid #B5892D;
+    background: linear-gradient(145deg, #140B04 0%, #3A071E 100%);
+    color: #FDE68A;
     font-weight: 700;
     font-size: 13.5px;
     text-decoration: none;
