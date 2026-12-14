@@ -1910,12 +1910,17 @@ _The Unique Haven Homes_`;
           </div>
 
           <div style="font-size:12px;color:#64748B;margin-bottom:14px;">
-            ⏳ Waiting for scan... Screen will auto-connect once scanned from your phone.
+            ⏳ Waiting for scan... Any Personal or Business WhatsApp number works &amp; can be switched anytime.
           </div>
 
-          <button onclick="updateDeviceView()" style="background:#F1F5F9;border:1px solid #CBD5E1;color:#334155;padding:8px 16px;border-radius:6px;font-weight:700;font-size:12.5px;cursor:pointer;">
-            🔄 Reload QR Code
-          </button>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" onclick="disconnectAndScanNewQR()" style="background:#5E1438;color:#FFFFFF;border:none;padding:9px 16px;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;">
+              🔄 Reset &amp; Generate Fresh QR
+            </button>
+            <button type="button" onclick="updateDeviceView()" style="background:#F1F5F9;border:1px solid #CBD5E1;color:#334155;padding:9px 16px;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;">
+              Reload QR
+            </button>
+          </div>
         </div>
       `;
     } else {
@@ -1923,19 +1928,19 @@ _The Unique Haven Homes_`;
       const reasonCode = data.lastDisconnectReason?.statusCode;
       const reasonText = reasonCode === 440
         ? 'Another instance or WhatsApp session conflict (Reason 440) paused this link.'
-        : (reasonCode ? `WhatsApp closed connection (Reason ${reasonCode}). Click Reset Session below to issue a fresh QR.` : 'A saved session exists on VPS that has not opened yet. Reset session below for a fresh QR or use 8-digit pairing.');
+        : (reasonCode ? `WhatsApp closed connection (Reason ${reasonCode}). Click Reset Session below to issue a fresh QR.` : 'Click below to generate a fresh QR code and scan with any Personal or Business WhatsApp number.');
 
       container.innerHTML = `
         <div style="padding:22px 14px;text-align:center;">
           <div style="width:52px;height:52px;border-radius:16px;background:#FAF5EF;color:#5E1438;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;border:1px solid #EAE2D7;">
             <i class="ti ti-qrcode" style="font-size:26px;"></i>
           </div>
-          <div style="font-weight:800;font-size:16px;color:#0F172A;">Preparing QR Connection</div>
+          <div style="font-weight:800;font-size:16px;color:#0F172A;">Scan QR to Link WhatsApp</div>
           <div style="font-size:12.5px;color:#64748B;margin:6px auto 18px;max-width:460px;line-height:1.55;">
             ${reasonText}
           </div>
 
-          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:20px;">
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
             <button type="button" onclick="disconnectAndScanNewQR()" style="background:#5E1438;color:#FFFFFF;border:none;padding:11px 18px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
               <i class="ti ti-refresh"></i> Reset Session &amp; Generate Fresh QR
             </button>
@@ -1945,20 +1950,6 @@ _The Unique Haven Homes_`;
             <a href="${gwUrl}/qr" target="_blank" rel="noopener" style="background:#F8FAFC;color:#1E293B;border:1px solid #CBD5E1;padding:11px 16px;border-radius:10px;font-weight:700;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
               Open Direct /qr Page ↗
             </a>
-          </div>
-
-          <div style="max-width:440px;margin:0 auto;background:#FAF5EF;border:1px solid #EAE2D7;border-radius:14px;padding:16px;text-align:left;">
-            <div style="font-weight:800;font-size:13px;color:#0F172A;margin-bottom:4px;">Link with 8-Digit Pairing Code (No QR Needed)</div>
-            <div style="font-size:12px;color:#64748B;margin-bottom:10px;line-height:1.45;">
-              WhatsApp &rarr; Linked Devices &rarr; Link a device &rarr; <b>Link with phone number instead</b>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="hubPairPhoneInput" type="text" value="919194109911" placeholder="919194109911" style="flex:1;min-width:160px;padding:9px 12px;border:1px solid #CBD5E1;border-radius:9px;font-size:13px;font-weight:700;background:#FFFFFF;" />
-              <button type="button" onclick="window.requestHubPairingCode(this)" style="background:#16A34A;color:#FFFFFF;border:none;padding:9px 16px;border-radius:9px;font-weight:700;font-size:12.5px;cursor:pointer;">
-                Get 8-Digit Code
-              </button>
-            </div>
-            <div id="hubPairCodeOutput" style="display:none;margin-top:10px;padding:10px;background:#FFFFFF;border:1.5px dashed #16A34A;border-radius:10px;text-align:center;"></div>
           </div>
         </div>
       `;

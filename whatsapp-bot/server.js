@@ -2819,10 +2819,18 @@ app.get('/qr-data', async (req, res) => {
 // 3. Disconnect / Reset Session & Generate Fresh QR (Preserves config, chats, leads & logs)
 app.post(['/logout', '/api/wa/force-qr'], async (req, res) => {
   try {
-    console.log('🔄 Logout / Force Fresh QR requested. Clearing Baileys auth keys only...');
+    console.log('🔄 Logout / Force Fresh QR requested. Unlinking & clearing Baileys auth keys...');
     if (global._waReconnectTimer) {
       clearTimeout(global._waReconnectTimer);
       global._waReconnectTimer = null;
+    }
+    if (sock && connectionStatus === 'connected') {
+      try {
+        await Promise.race([
+          sock.logout().catch(() => {}),
+          new Promise(r => setTimeout(r, 2000))
+        ]);
+      } catch (e) {}
     }
     lastQr = null;
     lastDisconnectReason = null;
@@ -2904,89 +2912,55 @@ app.get('/qr', async (req, res) => {
       <title>Link WhatsApp — The Unique Haven Homes</title>
       <meta name="viewport" content="width=device-width, initial-scale=1">
     </head>
-    <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#F8FAFC;margin:0;padding:24px;color:#0F172A;">
-      <div style="max-width:520px;margin:auto;background:#FFFFFF;border-radius:18px;border:1px solid #E2E8F0;box-shadow:0 10px 30px rgba(0,0,0,0.06);padding:30px 24px;text-align:center;">
-        
+    <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#FAF7F2;margin:0;padding:24px;color:#0F172A;">
+      <div style="max-width:460px;margin:auto;background:#FFFFFF;border-radius:20px;border:1px solid #EAE2D7;box-shadow:0 12px 32px rgba(20,11,4,0.08);padding:30px 24px;text-align:center;">
         <div style="display:inline-flex;align-items:center;gap:8px;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;margin-bottom:14px;">
-          <span>🟢 The Unique Haven Homes Gateway</span>
+          <span>The Unique Haven Homes Gateway</span>
         </div>
 
-        <h2 style="margin:0 0 6px 0;font-size:22px;">Link WhatsApp Business</h2>
-        <p style="margin:0 0 20px 0;color:#64748B;font-size:13.5px;">Number: <strong>+91 9194109911</strong></p>
+        <h2 style="margin:0 0 6px 0;font-size:22px;color:#140B04;">Scan QR to Link WhatsApp</h2>
+        <p style="margin:0 0 18px 0;color:#64748B;font-size:13px;line-height:1.5;">
+          Kisi bhi <b>Personal</b> ya <b>Business WhatsApp</b> number se scan karein — baad me CRM se kabhi bhi number switch kar sakte hain.
+        </p>
 
-        <!-- METHOD 1: 8-DIGIT PAIRING CODE (100% RELIABLE) -->
-        <div style="background:#F1F5F9;border:1.5px solid #CBD5E1;border-radius:14px;padding:20px;text-align:left;margin-bottom:24px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-            <strong style="color:#0F172A;font-size:14px;">Method 1: 8-Digit Pairing Code (Recommended)</strong>
-            <span style="background:#0284C7;color:#fff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;text-transform:uppercase;">No Camera</span>
-          </div>
-          <p style="margin:0 0 12px 0;font-size:12.5px;color:#475569;line-height:1.5;">
-            1. Phone me WhatsApp open karein → <b>Linked Devices</b> → <b>Link a device</b><br>
-            2. Screen ke neeche <b>"Link with phone number instead"</b> par tap karein.<br>
-            3. Neeche button daba kar 8-digit code generate karein aur phone me daalein:
-          </p>
-
-          <div style="display:flex;gap:8px;align-items:center;">
-            <input id="pairPhone" type="text" value="919194109911" style="flex:1;padding:10px 14px;border-radius:10px;border:1.5px solid #CBD5E1;font-size:14px;font-weight:700;background:#fff;" />
-            <button id="btnPair" onclick="requestPairingCode()" style="background:#059669;color:#fff;border:none;padding:11px 18px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 2px 6px rgba(5,150,105,0.25);">
-              🔑 Get Code
-            </button>
-          </div>
-
-          <div id="pairResult" style="display:none;margin-top:14px;background:#FFFFFF;border:2px dashed #059669;border-radius:12px;padding:14px;text-align:center;">
-            <div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Enter this code in WhatsApp on your phone:</div>
-            <div id="pairCodeDisplay" style="font-size:28px;font-weight:900;letter-spacing:4px;color:#059669;font-family:monospace;margin:6px 0;"></div>
-            <div style="font-size:11.5px;color:#64748B;">Code valid for 60 seconds • Waiting for phone...</div>
-          </div>
+        <div style="display:inline-block;padding:14px;background:#fff;border:2px solid #CBD5E1;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,0.06);margin-bottom:14px;">
+          ${qrDataUrl
+            ? `<img id="liveQrImg" src="${qrDataUrl}" alt="WhatsApp QR Code" style="width:260px;height:260px;display:block;" />`
+            : `<div id="qrLoadingBox" style="width:260px;height:260px;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:13px;">Generating Fresh QR...</div>`}
         </div>
 
-        <!-- METHOD 2: QR CODE SCAN -->
-        <div style="border-top:1px solid #E2E8F0;padding-top:20px;">
-          <div style="color:#64748B;font-size:12.5px;margin-bottom:12px;"><strong>Method 2: QR Code Camera Scan</strong></div>
-          <div style="display:inline-block;padding:14px;background:#fff;border:2px solid #CBD5E1;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,0.06);">
-            ${qrDataUrl ? `<img src="${qrDataUrl}" alt="WhatsApp QR Code" style="width:240px;height:240px;display:block;" />` : `<div style="width:240px;height:240px;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:13px;">Generating QR...</div>`}
-          </div>
-          <p style="color:#64748B;font-size:11.5px;margin-top:10px;">Agar QR scan me "Couldn't link" aaye toh upar wala <b>Method 1 (Pairing Code)</b> use karein.</p>
+        <div style="font-size:12.5px;color:#475569;margin-bottom:16px;line-height:1.5;">
+          Phone me WhatsApp &rarr; <b>Linked Devices</b> &rarr; <b>Link a device</b> &rarr; QR scan karein.
         </div>
 
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+          <button type="button" id="btnResetQr" onclick="resetAndFreshQr()" style="background:#5E1438;color:#fff;border:none;padding:10px 18px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
+            Reset &amp; Fresh QR
+          </button>
+          <button type="button" onclick="location.reload()" style="background:#F8FAFC;color:#334155;border:1px solid #CBD5E1;padding:10px 16px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
+            Refresh
+          </button>
+        </div>
       </div>
 
       <script>
-        async function requestPairingCode() {
-          const btn = document.getElementById('btnPair');
-          const phone = document.getElementById('pairPhone').value.trim();
-          btn.disabled = true;
-          btn.textContent = 'Generating...';
-          try {
-            const res = await fetch('/api/pairing-code', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ phone })
-            });
-            const data = await res.json();
-            if (data.ok && data.code) {
-              document.getElementById('pairResult').style.display = 'block';
-              // Format 8-char code with hyphen: ABCD-EFGH
-              const raw = data.code;
-              const formatted = raw.length === 8 ? raw.slice(0, 4) + '-' + raw.slice(4) : raw;
-              document.getElementById('pairCodeDisplay').textContent = formatted;
-            } else {
-              alert('Could not generate pairing code: ' + (data.error || 'Please wait a moment and retry.'));
-            }
-          } catch (e) {
-            alert('Request failed: ' + e.message);
-          } finally {
-            btn.disabled = false;
-            btn.textContent = '🔑 Get Code';
-          }
+        async function resetAndFreshQr() {
+          const btn = document.getElementById('btnResetQr');
+          if (btn) { btn.disabled = true; btn.textContent = 'Resetting...'; }
+          try { await fetch('/api/wa/force-qr', { method: 'POST' }); } catch (e) {}
+          setTimeout(() => location.reload(), 1400);
         }
 
-        // Auto reload once connected
         setInterval(async () => {
           try {
-            const r = await fetch('/status');
+            const r = await fetch('/qr-data');
             const d = await r.json();
-            if (d.connected) location.reload();
+            if (d.connected) { location.reload(); return; }
+            if (d.qrImage) {
+              const img = document.getElementById('liveQrImg');
+              if (img && img.src !== d.qrImage) img.src = d.qrImage;
+              if (!img) location.reload();
+            }
           } catch(e) {}
         }, 2500);
       </script>
