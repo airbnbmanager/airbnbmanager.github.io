@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png?v=490" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png?v=490" />
   <link rel="shortcut icon" href="favicon.ico?v=490" />
-  <link rel="manifest" href="manifest.json?v=490" />
+  <link rel="manifest" href="manifest.json?v=620" />
   <meta name="theme-color" content="#FFFFFF" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -128,7 +128,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=617').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=620').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

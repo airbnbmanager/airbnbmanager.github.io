@@ -4,10 +4,12 @@
 <meta name="robots" content="noindex, nofollow"/>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Digital Stay Pass — Unique Haven Homes</title>
-  <meta name="description" content="Your digital guest pass for Unique Haven Homes. Access WiFi, Google Maps navigation, house rules, and 1-tap concierge.">
+  <meta name="theme-color" content="#5E1438">
+  <title>TUHH Guest App — Digital Stay Pass &amp; Concierge</title>
+  <meta name="description" content="Official Guest App for The Unique Haven Homes. Access Digital Stay Pass, Wi-Fi, live Maps navigation, 1-tap WhatsApp butler, and direct Lucknow villa stays.">
   <link rel="icon" href="favicon.ico">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=3">
+  <link rel="manifest" href="manifest-guest.json?v=1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -607,19 +609,73 @@
       .no-print { display: none !important; }
     }
   </style>
-  <link rel="stylesheet" href="css/internal-pages.css?v=1" />
+  <link rel="stylesheet" href="css/internal-pages.css?v=2" />
+  <link rel="stylesheet" href="css/guest-app.css?v=620" />
+  <script src="js/showcase-data.js?v=492"></script>
   <script src="js/sms-service.js?v=618"></script>
+  <script src="js/guest-app-ui.js?v=620"></script>
 </head>
 <body>
 
-  <div class="pass-container" id="passRoot">
-    <!-- Loading Screen -->
-    <div class="loader-wrap" id="loadingState">
-      <div class="spinner"></div>
-      <div style="font-weight:600;font-size:15px;color:#fff;">Loading Your Stay Pass...</div>
-      <div style="font-size:12px;color:var(--text-sub);">Unique Haven Homes & Villas</div>
-    </div>
+  <div class="ga-shell">
+    <!-- Persistent Top App Header -->
+    <header class="ga-topbar">
+      <a class="ga-brand-link" href="index.html">
+        <img src="assets/logo-emblem.png" alt="The Unique Haven Homes" class="ga-brand-logo" />
+        <div style="min-width:0;">
+          <div class="ga-brand-title">The Unique Haven Homes</div>
+          <div class="ga-brand-sub">Guest Stay App · Lucknow</div>
+        </div>
+      </a>
+      <div class="ga-topbar-actions">
+        <button type="button" class="ga-icon-pill" onclick="window.GuestAppUI && GuestAppUI.copyLink('https://uniquehavenhomesstay.com/', 'Website URL')" title="Copy Website URL">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span>Site URL</span>
+        </button>
+        <a class="ga-icon-pill primary" href="book.html">Book</a>
+      </div>
+    </header>
+
+    <!-- Tab 1: My Stay (Search / Digital Stay Pass) -->
+    <section id="gaPanelStay" class="ga-panel active" data-panel="stay">
+      <div class="pass-container" id="passRoot" style="max-width:100%;">
+        <div class="loader-wrap" id="loadingState">
+          <div class="spinner"></div>
+          <div style="font-weight:700;font-size:15px;color:var(--ga-ink);">Loading Your Guest App...</div>
+          <div style="font-size:12px;color:var(--ga-muted);">The Unique Haven Homes · Lucknow</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Explore All 20 Handpicked Stays -->
+    <section id="gaPanelExplore" class="ga-panel" data-panel="explore"></section>
+
+    <!-- Tab 3: 24x7 Concierge & City Guide -->
+    <section id="gaPanelConcierge" class="ga-panel" data-panel="concierge"></section>
+
+    <!-- Tab 4: Reservations Passport & Links -->
+    <section id="gaPanelPassport" class="ga-panel" data-panel="passport"></section>
   </div>
+
+  <!-- Floating Bottom App Navigation Dock -->
+  <nav class="ga-bottom-nav" aria-label="Guest App Navigation">
+    <button type="button" class="ga-nav-btn active" data-tab="stay" onclick="window.GuestAppUI && GuestAppUI.switchTab('stay')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span>My Stay</span>
+    </button>
+    <button type="button" class="ga-nav-btn" data-tab="explore" onclick="window.GuestAppUI && GuestAppUI.switchTab('explore')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Explore</span>
+    </button>
+    <button type="button" class="ga-nav-btn" data-tab="concierge" onclick="window.GuestAppUI && GuestAppUI.switchTab('concierge')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>Concierge</span>
+    </button>
+    <button type="button" class="ga-nav-btn" data-tab="passport" onclick="window.GuestAppUI && GuestAppUI.switchTab('passport')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="3"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
+      <span>Passport</span>
+    </button>
+  </nav>
 
   <!-- Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -696,8 +752,13 @@
       const params = new URLSearchParams(window.location.search);
       const bId = (params.get('id') || params.get('b') || params.get('booking_id') || '').trim();
       const phoneParam = (params.get('phone') || params.get('m') || '').trim();
+      const hashTab = String(window.location.hash || '').replace('#', '').toLowerCase();
 
-      getSb();
+      const sb = getSb();
+      if (sb && window.ShowcaseData && typeof window.ShowcaseData.syncFromDatabase === 'function') {
+        window.sb = window.sb || sb;
+        window.ShowcaseData.syncFromDatabase().catch(() => {});
+      }
 
       if (bId) {
         await loadBookingById(bId);
@@ -705,6 +766,10 @@
         await loadBookingsByPhone(phoneParam);
       } else {
         renderPortalSearchScreen();
+      }
+
+      if (['explore', 'concierge', 'passport'].includes(hashTab) && window.GuestAppUI) {
+        window.GuestAppUI.switchTab(hashTab);
       }
     }
 
@@ -714,63 +779,55 @@
       const root = document.getElementById('passRoot');
       if (!root) return;
 
-      root.innerHTML = `
-        <div class="tuhh-internal-nav">
-          <a class="tuhh-back-home" href="index.html">← Back to All Stays</a>
-          <a class="tuhh-back-home" href="book.html" style="background:#FFF3EB;border-color:#FED7AA;color:#9A3412;">Book Direct</a>
+      const recent = (window.GuestAppUI && window.GuestAppUI.getRecentStays()) || [];
+      const recentHtml = recent.length ? `
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--ga-border);">
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--ga-muted);">Recent Stays on This Device</div>
+          <div class="ga-recent-chips">
+            ${recent.map(r => `
+              <button type="button" class="ga-chip-btn" onclick="loadBookingById('${escapeHtml(r.booking_id)}')">
+                <span>🔑</span>
+                <span>${escapeHtml(r.property_name)} (#${escapeHtml(r.booking_id)})</span>
+              </button>
+            `).join('')}
+          </div>
         </div>
-        <!-- Brand Header -->
-        <header class="brand-header">
-          <div class="brand-logo-wrap">
-            <img src="assets/logo-emblem.png" alt="Logo" class="brand-icon" style="width:38px;height:38px;border-radius:10px;object-fit:cover;" />
-            <div>
-              <div class="brand-name">THE UNIQUE HAVEN HOMES</div>
-              <div class="brand-sub">GUEST SELF-SERVICE PORTAL</div>
-            </div>
-          </div>
-          <div class="status-pill">
-            <span class="pulse-dot"></span> Secure Portal
-          </div>
-        </header>
+      ` : '';
 
-        <!-- Search Card -->
-        <div class="glass-card">
-          <div style="text-align:center;margin-bottom:18px;">
-            <div style="width:48px;height:48px;border-radius:14px;background:#FFF3EB;color:#E05A34;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;border:1px solid #FED7AA;">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
-            </div>
-            <h1 style="font-size:22px;font-weight:700;">
-              Find Your Stay &amp; Tax Receipt
-            </h1>
-            <p style="font-size:13px;color:var(--text-sub);margin-top:6px;line-height:1.55;">
-              Enter your registered <strong>10-digit Mobile Number</strong> or <strong>Booking ID</strong> to access your Digital Stay Pass, WiFi credentials, Google Maps navigation, and official Tax Invoice.
+      root.innerHTML = `
+        <!-- Hero Lookup Card -->
+        <div class="ga-card">
+          <div style="margin-bottom:16px;">
+            <span class="ga-eyebrow">Digital Stay Pass · Check-In Kiosk</span>
+            <h1 class="ga-h1" style="margin-top:4px;">Your Stay Pass, Wi-Fi &amp; Tax Invoice</h1>
+            <p class="ga-sub" style="margin-top:6px;">
+              Enter your registered <strong>10-digit Mobile Number</strong> or <strong>Booking ID</strong> to unlock Google Maps, 5G Wi-Fi, KYC ID upload, and official GST voucher.
             </p>
           </div>
 
           <div style="display:flex;flex-direction:column;gap:12px;">
             <div>
-              <label for="portalSearchInput" style="font-size:12px;font-weight:700;color:var(--tuhh-ink);display:block;margin-bottom:6px;">
+              <label for="portalSearchInput" style="font-size:12px;font-weight:700;color:var(--ga-ink);display:block;margin-bottom:6px;">
                 Mobile Number or Booking ID
               </label>
               <input
                 type="text"
                 id="portalSearchInput"
+                class="ga-search-box"
                 placeholder="e.g. 9450055554 or BK-2603-XXXX"
                 autocomplete="tel"
-                style="width:100%;box-sizing:border-box;font-size:15px;padding:12px 14px;border-radius:12px;outline:none;"
                 onkeydown="if(event.key==='Enter') doPortalSearch();"
               />
             </div>
 
             <button
               type="button"
-              class="action-btn"
+              class="ga-btn-cta"
               id="portalSearchBtn"
               onclick="doPortalSearch()"
-              style="cursor:pointer;font-weight:800;font-size:14.5px;padding:13px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;"
             >
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <span>Verify via WhatsApp &amp; Find Stay</span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span>Unlock Stay Pass &amp; Receipt</span>
             </button>
           </div>
 
@@ -778,41 +835,34 @@
             ${statusMsg}
           </div>
 
-          <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--tuhh-border);font-size:12px;color:var(--text-sub);line-height:1.55;display:flex;align-items:flex-start;gap:8px;">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#16A34A" stroke-width="2.2" style="flex-shrink:0;margin-top:2px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <span><strong>WhatsApp Privacy Guard:</strong> Searching by phone number sends an instant 6-digit OTP directly to your WhatsApp so only you can unlock your stay pass and invoice.</span>
-          </div>
+          ${recentHtml}
         </div>
 
-        <!-- Direct Host Contact -->
-        <div class="glass-card" style="text-align:center;padding:16px;">
-          <div style="font-size:12.5px;color:var(--text-sub);font-weight:600;">Having trouble finding your booking?</div>
-          <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-            <a href="https://wa.me/919194109911?text=${encodeURIComponent('Hello Unique Haven Homes, I need assistance finding my stay pass.')}" target="_blank" rel="noopener" style="text-decoration:none;font-size:12.5px;font-weight:700;color:#FFFFFF;background:#16A34A;padding:9px 14px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;">
-              <svg viewBox="0 0 32 32" width="15" height="15" fill="currentColor"><path d="M16.001 3C9.373 3 4 8.373 4 15c0 2.634.86 5.08 2.32 7.06L4 29l7.2-2.28A11.93 11.93 0 0 0 16 27c6.627 0 12-5.373 12-12S22.628 3 16.001 3zm0 21.6c-1.98 0-3.84-.55-5.43-1.5l-.39-.23-4.27 1.35 1.39-4.16-.25-.4A9.55 9.55 0 0 1 5.4 15c0-5.85 4.76-10.6 10.6-10.6S26.6 9.15 26.6 15 21.85 24.6 16 24.6zm5.86-7.9c-.32-.16-1.9-.94-2.19-1.05-.29-.11-.5-.16-.72.16-.21.32-.82 1.05-1.01 1.26-.19.21-.37.24-.69.08-.32-.16-1.34-.49-2.55-1.57-.94-.84-1.58-1.87-1.76-2.19-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.55.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.55-.08-.16-.72-1.74-.98-2.38-.26-.63-.53-.54-.72-.55-.19-.01-.4-.01-.61-.01-.21 0-.55.08-.84.4-.29.32-1.1 1.08-1.1 2.63 0 1.55 1.13 3.05 1.29 3.26.16.21 2.22 3.39 5.39 4.76.75.32 1.34.51 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37z"/></svg>
-              <span>WhatsApp Host</span>
-            </a>
-            <a href="mailto:hello@uniquehavenhomes.com" style="text-decoration:none;font-size:12.5px;font-weight:700;color:var(--tuhh-ink);background:var(--tuhh-cream);padding:9px 14px;border-radius:999px;border:1px solid var(--tuhh-border);display:inline-flex;align-items:center;gap:6px;">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-              <span>Email Desk</span>
-            </a>
-            <a href="tel:+919450055554" style="text-decoration:none;font-size:12.5px;font-weight:700;color:var(--tuhh-ink);background:var(--tuhh-cream);padding:9px 14px;border-radius:999px;border:1px solid var(--tuhh-border);display:inline-flex;align-items:center;gap:6px;">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-              <span>+91 94500 55554</span>
-            </a>
-          </div>
+        <!-- Instant Guest App Highlights -->
+        <div class="ga-butler-grid">
+          <button type="button" class="ga-butler-item" onclick="window.GuestAppUI && GuestAppUI.switchTab('explore')" style="cursor:pointer;text-align:left;">
+            <span style="font-size:22px;">🏡</span>
+            <span class="ga-butler-title">Explore 20 Stays</span>
+            <span class="ga-butler-sub">Villas, 3BHKs &amp; Direct Tariff</span>
+          </button>
+          <button type="button" class="ga-butler-item" onclick="window.GuestAppUI && GuestAppUI.switchTab('concierge')" style="cursor:pointer;text-align:left;">
+            <span style="font-size:22px;">🛎️</span>
+            <span class="ga-butler-title">24×7 Concierge</span>
+            <span class="ga-butler-sub">Towels, Water &amp; Lucknow Guide</span>
+          </button>
         </div>
 
         <!-- Corporate Footer -->
-        <footer class="pass-footer">
+        <footer class="pass-footer" style="margin-top:4px;">
           <div style="font-weight:700;color:var(--tuhh-ink);">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</div>
           <div style="font-size:11px;color:var(--text-sub);margin-top:3px;line-height:1.4;">
             CIN: U55101UP2026PTC244637 &middot; ROC Kanpur<br>
-            Reg. Off: P NO 39 &amp; 40 Radhikapuri, Indira Nagar Takrohi, Lucknow, UP - 226016<br>
-            Email: <a href="mailto:hello@uniquehavenhomes.com" style="color:var(--tuhh-coral-dk);font-weight:600;">hello@uniquehavenhomes.com</a>
+            Reg. Off: P NO 39 &amp; 40 Radhikapuri, Indira Nagar Takrohi, Lucknow, UP - 226016
           </div>
         </footer>
       `;
+
+      if (window.GuestAppUI) window.GuestAppUI.syncWithStayData(window._currentStayBk || null, window._currentStayRoom || null, window._lastGuestBookings || null, window._lastGuestPhone || null);
 
       setTimeout(() => {
         const inp = document.getElementById('portalSearchInput');
@@ -859,9 +909,9 @@
       const feedback = document.getElementById('portalSearchFeedback');
       if (feedback) {
         feedback.style.display = 'block';
-        feedback.style.background = 'rgba(239,68,68,0.15)';
-        feedback.style.color = '#FCA5A5';
-        feedback.style.border = '1px solid rgba(239,68,68,0.3)';
+        feedback.style.background = '#FEF2F2';
+        feedback.style.color = '#B91C1C';
+        feedback.style.border = '1px solid #FECACA';
         feedback.innerHTML = '⚠️ ' + escapeHtml(msg);
       }
     }
@@ -874,7 +924,7 @@
         root.innerHTML = `
           <div class="loader-wrap">
             <div class="spinner"></div>
-            <div style="font-weight:600;font-size:15px;color:#fff;">Looking up Reservation #${escapeHtml(bookingId)}...</div>
+            <div style="font-weight:700;font-size:15px;color:var(--ga-ink);">Looking up Reservation #${escapeHtml(bookingId)}...</div>
             <div style="font-size:12px;color:var(--text-sub);">Unique Haven Homes & Villas</div>
           </div>
         `;
@@ -915,7 +965,7 @@
         root.innerHTML = `
           <div class="loader-wrap">
             <div class="spinner"></div>
-            <div style="font-weight:600;font-size:15px;color:#fff;">Fetching reservations for +91 ${escapeHtml(cleanPhone)}...</div>
+            <div style="font-weight:700;font-size:15px;color:var(--ga-ink);">Fetching reservations for +91 ${escapeHtml(cleanPhone)}...</div>
             <div style="font-size:12px;color:var(--text-sub);">Unique Haven Homes & Villas</div>
           </div>
         `;
@@ -964,6 +1014,8 @@
     // ─── MULTIPLE BOOKINGS LIST ───
     function renderMultipleBookingsList(bookings, phone) {
     window.renderMultipleBookingsList = renderMultipleBookingsList;
+      window._lastGuestBookings = bookings;
+      window._lastGuestPhone = phone;
       const root = document.getElementById('passRoot');
       if (!root) return;
 
@@ -974,26 +1026,25 @@
         return `
           <div class="booking-list-item">
             <div class="booking-list-item-header">
-              <span style="font-family:monospace;font-size:12px;font-weight:700;color:#38BDF8;">#${escapeHtml(bk.booking_id)}</span>
-              <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:rgba(16,185,129,0.15);color:#34D399;border:1px solid rgba(16,185,129,0.3);">
+              <span style="font-family:monospace;font-size:12px;font-weight:700;color:#C2410C;">#${escapeHtml(bk.booking_id)}</span>
+              <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:#ECFDF5;color:#15803D;border:1px solid #BBF7D0;">
                 ${escapeHtml(bk.payment_status || 'Confirmed')}
               </span>
             </div>
-            <div style="font-weight:700;font-size:15px;color:#fff;">${escapeHtml(pName)}</div>
+            <div style="font-weight:700;font-size:15px;color:#140B04;">${escapeHtml(pName)}</div>
             <div style="font-size:12px;color:var(--text-sub);">📍 ${escapeHtml(unit)} &middot; ${fmtDate(bk.check_in)} ➔ ${fmtDate(bk.check_out)}</div>
             <div style="display:flex;gap:8px;margin-top:6px;">
               <button
                 type="button"
-                class="action-btn"
-                style="flex:1;cursor:pointer;border:none;background:linear-gradient(135deg, #FF385C, #E00B41);color:#fff;font-weight:700;font-size:12px;padding:8px 12px;border-radius:8px;"
+                class="ga-btn-cta"
+                style="flex:1;min-height:40px;font-size:12.5px;"
                 onclick="loadBookingById('${bk.booking_id}')"
               >
-                <span>🔑</span> View Stay Pass &amp; WiFi
+                <span>🔑</span> Open Stay Pass &amp; Wi-Fi
               </button>
               <button
                 type="button"
-                class="action-btn"
-                style="cursor:pointer;border:none;background:#2563EB;color:#fff;font-weight:700;font-size:12px;padding:8px 12px;border-radius:8px;"
+                class="ga-icon-pill"
                 onclick="loadBookingById('${bk.booking_id}').then(() => openTaxReceiptModal(_currentStayBk, _currentStayRoom))"
               >
                 <span>🧾</span> Receipt
@@ -1004,33 +1055,21 @@
       }).join('');
 
       root.innerHTML = `
-        <header class="brand-header">
-          <div class="brand-logo-wrap">
-            <img src="assets/logo-emblem.png" alt="Logo" class="brand-icon" style="width:38px;height:38px;border-radius:10px;object-fit:cover;border:1.5px solid rgba(245,158,11,0.5);box-shadow:0 0 12px rgba(245,158,11,0.3);" />
+        <div class="ga-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px;flex-wrap:wrap;">
             <div>
-              <div class="brand-name">THE UNIQUE HAVEN HOMES</div>
-              <div class="brand-sub">VERIFIED RESERVATIONS</div>
+              <h2 class="ga-h2" style="margin:0;">Your Stays (${bookings.length})</h2>
+              <div style="font-size:12px;color:var(--text-sub);margin-top:2px;">Phone: +91 ${escapeHtml(phone)}</div>
             </div>
-          </div>
-          <button type="button" onclick="renderPortalSearchScreen()" style="background:none;border:none;color:#38BDF8;font-size:12px;font-weight:700;cursor:pointer;">
-            🔍 New Search
-          </button>
-        </header>
-
-        <div class="glass-card">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-            <div>
-              <h2 style="font-size:17px;font-weight:800;color:#fff;margin:0;">Your Stays (${bookings.length})</h2>
-              <div style="font-size:11.5px;color:var(--text-sub);margin-top:2px;">Phone: +91 ${escapeHtml(phone)}</div>
-            </div>
-            <span style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:12px;background:rgba(56,189,248,0.15);color:#38BDF8;">
-              ✓ OTP Verified
-            </span>
+            <button type="button" onclick="renderPortalSearchScreen()" class="ga-icon-pill">
+              🔍 New Search
+            </button>
           </div>
 
           ${listHtml}
         </div>
       `;
+      if (window.GuestAppUI) window.GuestAppUI.syncWithStayData(window._currentStayBk || null, window._currentStayRoom || null, bookings, phone);
     };
 
     // ─── RENDER STAY PASS TICKET ───
@@ -1038,6 +1077,8 @@
     window.renderStayPassTicket = renderStayPassTicket;
       _currentStayBk = bk;
       _currentStayRoom = room;
+      window._currentStayBk = bk;
+      window._currentStayRoom = room;
       _activeBookingId = bk.booking_id;
 
       try {
@@ -1068,60 +1109,75 @@
       const mapsUrl = room?.map_link || 'https://maps.google.com/?q=Gomti+Nagar+Lucknow';
       const managerPhone = '919194109911';
       const hasId = _activeIdPhotos.length > 0;
+      const coverUrl = window.GuestAppUI ? window.GuestAppUI.resolvePropertyCover(room, pName) : 'assets/properties/royal-white-house/cover.jpg';
+      const timing = window.GuestAppUI ? window.GuestAppUI.getStayTimingBadge(bk.check_in, bk.check_out) : { label: 'Confirmed Stay', color: '#16A34A' };
+
+      let nights = 1;
+      try {
+        const diff = Math.round((new Date(bk.check_out) - new Date(bk.check_in)) / 86400000);
+        if (diff > 0) nights = diff;
+      } catch (e) {}
+
+      const passShareUrl = `https://uniquehavenhomesstay.com/guest.html?b=${encodeURIComponent(bk.booking_id)}`;
 
       const root = document.getElementById('passRoot');
       if (!root) return;
 
       root.innerHTML = `
-        <!-- Top Brand Bar -->
-        <header class="brand-header">
-          <div class="brand-logo-wrap">
-            <img src="assets/logo-emblem.png" alt="Logo" class="brand-icon" style="width:38px;height:38px;border-radius:10px;object-fit:cover;border:1.5px solid rgba(245,158,11,0.5);box-shadow:0 0 12px rgba(245,158,11,0.3);" />
-            <div>
-              <div class="brand-name">THE UNIQUE HAVEN HOMES</div>
-              <div class="brand-sub">PVT. LTD. &middot; LUXURY STAYS</div>
-            </div>
-          </div>
-          <div class="status-pill">
-            <span class="pulse-dot"></span> Confirmed Stay
-          </div>
-        </header>
-
-        <!-- Quick Navigation & Receipt Actions -->
-        <div style="display:flex;gap:8px;justify-content:space-between;">
-          <button type="button" onclick="renderPortalSearchScreen()" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#CBD5E1;font-size:12px;font-weight:700;padding:6px 12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
-            <span>🔍</span> Find Another Stay
+        <!-- Quick Navigation & Pass Actions -->
+        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;">
+          <button type="button" onclick="renderPortalSearchScreen()" class="ga-icon-pill">
+            ← Switch Stay
           </button>
-          <button type="button" onclick="openTaxReceiptModal(_currentStayBk, _currentStayRoom)" style="background:rgba(37,99,235,0.25);border:1px solid rgba(37,99,235,0.5);color:#60A5FA;font-size:12px;font-weight:700;padding:6px 12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
-            <span>🧾</span> Tax Receipt / Invoice
-          </button>
+          <div style="display:flex;gap:6px;">
+            <button type="button" onclick="window.GuestAppUI && GuestAppUI.copyLink('${escapeHtml(passShareUrl)}', 'Stay Pass Link')" class="ga-icon-pill">
+              Copy Pass URL
+            </button>
+            <button type="button" onclick="openTaxReceiptModal(_currentStayBk, _currentStayRoom)" class="ga-icon-pill primary">
+              Tax Receipt
+            </button>
+          </div>
         </div>
 
-        <!-- Stay Hero Pass Ticket -->
-        <div class="glass-card hero-ticket">
-          <div class="ticket-badge">Reservation #${escapeHtml(bk.booking_id)}</div>
-          <div class="property-title">${escapeHtml(pName)}</div>
-          <div class="unit-tag">📍 ${escapeHtml(unitNo)} &middot; Welcome, ${escapeHtml(bk.guest_name || 'Guest')}</div>
-
-          <div class="ticket-grid">
-            <div>
-              <div class="ticket-label">Check-In</div>
-              <div class="ticket-val">${fmtDate(bk.check_in)}</div>
-              <div class="ticket-time">⏰ ${escapeHtml(bk.check_in_time || '1:00 PM')} Onwards</div>
-            </div>
-            <div>
-              <div class="ticket-label">Check-Out</div>
-              <div class="ticket-val">${fmtDate(bk.check_out)}</div>
-              <div class="ticket-time">⏰ by ${escapeHtml(bk.check_out_time || '11:00 AM')}</div>
+        <!-- Luxury Boarding-Pass Ticket -->
+        <div class="ga-pass-hero">
+          <div class="ga-pass-cover">
+            <img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(pName)}" onerror="this.onerror=null;this.src='assets/properties/royal-white-house/cover.jpg';" />
+            <div class="ga-pass-cover-scrim"></div>
+            <div class="ga-pass-cover-badges">
+              <span class="ga-pass-status-tag">#${escapeHtml(bk.booking_id)}</span>
+              <span class="ga-pass-countdown-tag" style="background:${timing.color};">${escapeHtml(timing.label)}</span>
             </div>
           </div>
 
-          <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px;">
-            <a href="${mapsUrl}" target="_blank" class="action-btn maps" style="text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;">
-              <span>🗺️</span> Open Live Navigation in Google Maps
-            </a>
-            <button type="button" class="action-btn" onclick="openTaxReceiptModal(_currentStayBk, _currentStayRoom)" style="cursor:pointer;border:none;background:linear-gradient(135deg, #10B981, #059669);color:#fff;font-weight:700;font-size:13.5px;padding:11px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;">
-              <span>🧾</span> View &amp; Download Official Tax Receipt / Voucher
+          <div class="ga-pass-body">
+            <div class="ga-pass-prop">${escapeHtml(pName)}</div>
+            <div class="ga-pass-meta">${escapeHtml(unitNo)} &middot; Welcome, <b>${escapeHtml(bk.guest_name || 'Guest')}</b> (${bk.guests || 2} Guests)</div>
+
+            <div class="ga-pass-timeline">
+              <div>
+                <div class="ga-pass-date-lbl">Check-In</div>
+                <div class="ga-pass-date-val">${fmtDate(bk.check_in)}</div>
+                <div class="ga-pass-time-val">${escapeHtml(bk.check_in_time || '1:00 PM')} Onwards</div>
+              </div>
+              <div class="ga-pass-nights-pill">${nights} Night${nights > 1 ? 's' : ''}</div>
+              <div style="text-align:right;">
+                <div class="ga-pass-date-lbl">Check-Out</div>
+                <div class="ga-pass-date-val">${fmtDate(bk.check_out)}</div>
+                <div class="ga-pass-time-val">by ${escapeHtml(bk.check_out_time || '11:00 AM')}</div>
+              </div>
+            </div>
+
+            <div class="ga-pass-actions-grid">
+              <a href="${mapsUrl}" target="_blank" rel="noopener" class="ga-btn-pass maps">
+                🗺️ Live Directions
+              </a>
+              <button type="button" class="ga-btn-pass receipt" onclick="openTaxReceiptModal(_currentStayBk, _currentStayRoom)">
+                🧾 GST Receipt
+              </button>
+            </div>
+            <button type="button" class="ga-btn-pass subtle" style="width:100%;margin-top:8px;" onclick="window.GuestAppUI && GuestAppUI.switchTab('concierge')">
+              🛎️ Need Towels, Water, Housekeeping or Cab? Open Concierge →
             </button>
           </div>
         </div>
@@ -1132,7 +1188,7 @@
             <div class="card-heading">
               <span>📶</span> High-Speed WiFi
             </div>
-            <span style="font-size:11px;color:#38BDF8;font-weight:700;">Unlimited 5G</span>
+            <span style="font-size:11px;color:#0369A1;font-weight:700;">Unlimited 5G</span>
           </div>
 
           <div class="wifi-box">
@@ -1156,52 +1212,13 @@
           </div>
         </div>
 
-        <!-- 1-Tap Concierge Requests -->
-        <div class="glass-card">
-          <div class="card-title-row">
-            <div class="card-heading">
-              <span>🛎️</span> 1-Tap Guest Concierge
-            </div>
-            <span style="font-size:11px;color:#34D399;font-weight:700;">24/7 Live Support</span>
-          </div>
-          <div style="font-size:12px;color:var(--text-sub);margin-bottom:8px;">
-            Tap below to send instant request directly to property manager via WhatsApp:
-          </div>
-
-          <div class="concierge-grid">
-            <a href="https://wa.me/${managerPhone}?text=${encodeURIComponent(`Hello Host! Requesting fresh towels and toiletries for ${bk.booking_id} at ${pName} (${unitNo}).`)}" target="_blank" class="concierge-btn">
-              <span class="concierge-icon">🧴</span>
-              <span class="concierge-text">Fresh Towels</span>
-              <span class="concierge-sub">Linen & Toiletries</span>
-            </a>
-
-            <a href="https://wa.me/${managerPhone}?text=${encodeURIComponent(`Hello Host! Requesting room housekeeping & cleaning for ${bk.booking_id} at ${pName} (${unitNo}).`)}" target="_blank" class="concierge-btn">
-              <span class="concierge-icon">🧹</span>
-              <span class="concierge-text">Housekeeping</span>
-              <span class="concierge-sub">Room freshen-up</span>
-            </a>
-
-            <a href="https://wa.me/${managerPhone}?text=${encodeURIComponent(`Hello Host! Requesting packaged drinking water bottles for ${bk.booking_id} at ${pName} (${unitNo}).`)}" target="_blank" class="concierge-btn">
-              <span class="concierge-icon">💧</span>
-              <span class="concierge-text">Drinking Water</span>
-              <span class="concierge-sub">Complimentary water</span>
-            </a>
-
-            <a href="https://wa.me/${managerPhone}?text=${encodeURIComponent(`Hello Host! Need assistance with ${bk.booking_id} at ${pName} (${unitNo}).`)}" target="_blank" class="concierge-btn">
-              <span class="concierge-icon" style="color:#16A34A;display:inline-flex;"><svg viewBox="0 0 32 32" width="22" height="22" fill="currentColor"><path d="M16.001 3C9.373 3 4 8.373 4 15c0 2.634.86 5.08 2.32 7.06L4 29l7.2-2.28A11.93 11.93 0 0 0 16 27c6.627 0 12-5.373 12-12S22.628 3 16.001 3zm0 21.6c-1.98 0-3.84-.55-5.43-1.5l-.39-.23-4.27 1.35 1.39-4.16-.25-.4A9.55 9.55 0 0 1 5.4 15c0-5.85 4.76-10.6 10.6-10.6S26.6 9.15 26.6 15 21.85 24.6 16 24.6zm5.86-7.9c-.32-.16-1.9-.94-2.19-1.05-.29-.11-.5-.16-.72.16-.21.32-.82 1.05-1.01 1.26-.19.21-.37.24-.69.08-.32-.16-1.34-.49-2.55-1.57-.94-.84-1.58-1.87-1.76-2.19-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.55.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.55-.08-.16-.72-1.74-.98-2.38-.26-.63-.53-.54-.72-.55-.19-.01-.4-.01-.61-.01-.21 0-.55.08-.84.4-.29.32-1.1 1.08-1.1 2.63 0 1.55 1.13 3.05 1.29 3.26.16.21 2.22 3.39 5.39 4.76.75.32 1.34.51 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37z"/></svg></span>
-              <span class="concierge-text">Direct Host Chat</span>
-              <span class="concierge-sub">Speak to manager</span>
-            </a>
-          </div>
-        </div>
-
         <!-- Digital ID / Aadhaar Upload & Management -->
         <div class="glass-card" id="idProofSection">
           <div class="card-title-row">
             <div class="card-heading">
-              <span>🪪</span> Govt ID / Aadhaar Upload
+              <span>🪪</span> Govt ID / Aadhaar Check-In
             </div>
-            <span id="idStatusBadge" style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:12px;${hasId ? 'background:#065F46;color:#34D399;' : 'background:#7C2D12;color:#FCA5A5;'}">
+            <span id="idStatusBadge" style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:12px;${hasId ? 'background:#ECFDF5;color:#15803D;' : 'background:#FEF2F2;color:#B91C1C;'}">
               ${hasId ? '✅ ' + _activeIdPhotos.length + ' ID(s) Attached' : '⚠️ Pending'}
             </span>
           </div>
@@ -1212,7 +1229,7 @@
           <!-- Upload Dropzone Label -->
           <label class="upload-box" for="guestIdFileInput" id="uploadBoxLabel">
             <div style="font-size:30px;margin-bottom:6px;">📸</div>
-            <div style="font-weight:700;font-size:14px;color:#fff;">Tap to Take Photo or Select Multiple IDs</div>
+            <div style="font-weight:700;font-size:14px;color:var(--ga-ink);">Tap to Take Photo or Select Multiple IDs</div>
             <div style="font-size:11px;color:var(--text-sub);margin-top:4px;">Supports Multiple Guests &middot; Camera Capture &middot; JPG, PNG</div>
             <input type="file" id="guestIdFileInput" accept="image/*" multiple style="display:none;" onchange="handleGuestIdUpload(this)">
           </label>
@@ -1251,7 +1268,7 @@
         </div>
 
         <!-- Review & Direct Rating Card -->
-        <div class="glass-card" style="border:1px solid rgba(245, 158, 11, 0.35);background:linear-gradient(135deg, rgba(30, 41, 59, 0.85), rgba(245, 158, 11, 0.1));">
+        <div class="glass-card" style="border:1px solid #FCD34D;background:linear-gradient(135deg, #FFFBEB, #FEF3C7);">
           <div class="card-title-row">
             <div class="card-heading">
               <span style="color:#F59E0B;">⭐</span> Rate Your Experience
@@ -1267,20 +1284,10 @@
             <span>⭐</span> Rate Us on Google &amp; Review Portal
           </a>
         </div>
-
-        <!-- Corporate Footer -->
-        <footer class="pass-footer">
-          <div style="font-weight:700;color:#F8FAFC;">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</div>
-          <div style="font-size:10.5px;color:var(--text-sub);margin-top:3px;line-height:1.4;">
-            CIN: U55101UP2026PTC244637 &middot; ROC Kanpur<br>
-            Reg. Off: P NO 39 &amp; 40 Radhikapuri, Indira Nagar Takrohi, Lucknow, UP - 226016<br>
-            Email: <a href="mailto:hello@uniquehavenhomes.com" style="color:#38BDF8;">hello@uniquehavenhomes.com</a>
-          </div>
-          <div style="margin-top:8px;">Questions? Call host at <a href="tel:+919450055554" style="color:#38BDF8;text-decoration:none;font-weight:600;">+91 94500 55554</a></div>
-        </footer>
       `;
 
       renderIdGallery();
+      if (window.GuestAppUI) window.GuestAppUI.syncWithStayData(bk, room, window._lastGuestBookings || null, window._lastGuestPhone || null);
     };
 
     // ─── TAX RECEIPT MODAL ───
@@ -1434,9 +1441,12 @@
 
 
 
-    // Copy Helper
+    // Copy Helper (with fallback toast)
     function copyText(text, btn) {
-      navigator.clipboard.writeText(text).then(() => {
+      if (window.GuestAppUI) {
+        window.GuestAppUI.copyLink(text, 'Copied');
+      }
+      if (btn) {
         const orig = btn.textContent;
         btn.textContent = '✓ Copied!';
         btn.classList.add('copied');
@@ -1444,7 +1454,7 @@
           btn.textContent = orig;
           btn.classList.remove('copied');
         }, 2000);
-      });
+      }
     }
 
     // Render All Attached ID Proofs
@@ -1456,12 +1466,12 @@
 
       if (badge) {
         if (_activeIdPhotos.length > 0) {
-          badge.style.background = '#065F46';
-          badge.style.color = '#34D399';
+          badge.style.background = '#ECFDF5';
+          badge.style.color = '#15803D';
           badge.textContent = `✅ ${_activeIdPhotos.length} ID(s) Attached`;
         } else {
-          badge.style.background = '#7C2D12';
-          badge.style.color = '#FCA5A5';
+          badge.style.background = '#FEF2F2';
+          badge.style.color = '#B91C1C';
           badge.textContent = '⚠️ Pending';
         }
       }

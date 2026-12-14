@@ -28,7 +28,6 @@
 <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png?v=3" />
 <link rel="shortcut icon" href="favicon.ico?v=3" />
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=3" />
-<link rel="manifest" href="manifest.json?v=4" />
 <link rel="preload" as="image" href="assets/properties/royal-white-house/cover.jpg" fetchpriority="high">
 
 <!-- Fonts: Editorial Serif + Clean Geometric Sans -->
@@ -436,8 +435,9 @@
           <strong style="font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:var(--mg-gold);margin-bottom:4px;">Quick Links</strong>
           <a href="#stays">All Stays (20)</a>
           <a href="properties.html#map">Interactive Map</a>
-          <a href="guest.html">My Stay Pass</a>
+          <a href="guest.html">Guest App &amp; Stay Pass</a>
           <a href="book.html">Direct Booking</a>
+          <button type="button" onclick="window.copyPublicSiteUrl && window.copyPublicSiteUrl(this)" style="justify-self:start;background:rgba(255,255,255,0.1);color:#FAF5EF;border:1px solid rgba(255,255,255,0.22);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;">Copy Website URL</button>
         </div>
 
         <div style="display:grid;gap:8px;font-size:13.5px;align-content:start;">
@@ -646,6 +646,19 @@
 
       const yrEl = document.getElementById('footerYearNum');
       if (yrEl) yrEl.textContent = new Date().getFullYear();
+
+      window.copyPublicSiteUrl = function (btn) {
+        const siteUrl = 'https://uniquehavenhomesstay.com/';
+        const onCopied = () => {
+          if (!btn) return;
+          const orig = btn.textContent;
+          btn.textContent = 'Copied! uniquehavenhomesstay.com';
+          setTimeout(() => { btn.textContent = orig; }, 2200);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(siteUrl).then(onCopied).catch(() => {});
+        }
+      };
     })();
   </script>
 

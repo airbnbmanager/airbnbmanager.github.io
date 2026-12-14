@@ -4,13 +4,15 @@
   "description": "Luxury Homestays & Villas Hospitality Management, Occupancy Calendar & Booking Operations in Gomti Nagar, Lucknow",
   "id": "/admin.html",
   "start_url": "/admin.html",
-  "scope": "/",
+  "scope": "/admin.html",
   "display": "standalone",
   "display_override": [
-    "window-controls-overlay",
     "standalone",
     "minimal-ui"
   ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
   "orientation": "any",
   "background_color": "#0284C7",
   "theme_color": "#0284C7",
