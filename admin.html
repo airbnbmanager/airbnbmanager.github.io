@@ -88,7 +88,7 @@
   <script src="js/booking-receipt.js?v=603"></script>
   <script src="js/gst-invoice.js?v=603"></script>
   <script src="js/ohsm-suite.js?v=613"></script>
-  <script src="js/brand-kit.js?v=623"></script>
+  <script src="js/brand-kit.js?v=624"></script>
   <script src="js/airbnb-audit-data.js?v=492"></script>
   <script src="js/ca-audit-pack.js?v=492"></script>
   <script src="js/per-day-calc.js?v=492"></script>
@@ -128,7 +128,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=623').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=624').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

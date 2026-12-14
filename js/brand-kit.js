@@ -142,6 +142,7 @@
 
     let activeTab = initialTab || 'logos';
     let cardHolderKey = 'praveen';
+    let letterheadMode = 'blank'; // 'blank' (press/emergency blank A4) | 'digital' (002+ editable)
 
     const overlay = document.createElement('div');
     overlay.id = 'tuhhBrandKitOverlay';
@@ -263,62 +264,80 @@
 
           ${activeTab === 'letterhead' ? `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-              <div style="font-size:12.5px;color:#5C4D42;">Edit text directly on the sheet if needed, then save PDF or PNG for official correspondence.</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="bk-lhmode-btn" data-lhmode="blank" style="min-height:38px;padding:6px 14px;border-radius:999px;font-weight:700;font-size:12px;cursor:pointer;${letterheadMode === 'blank' ? 'background:#3A071E;color:#FDE68A;border:1px solid #B5892D;' : 'background:#fff;color:#140B04;border:1px solid #D9CCBD;'}">Blank A4 (Press / Print)</button>
+                <button type="button" class="bk-lhmode-btn" data-lhmode="digital" style="min-height:38px;padding:6px 14px;border-radius:999px;font-weight:700;font-size:12px;cursor:pointer;${letterheadMode === 'digital' ? 'background:#3A071E;color:#FDE68A;border:1px solid #B5892D;' : 'background:#fff;color:#140B04;border:1px solid #D9CCBD;'}">Digital Letter (Ref 002+)</button>
+              </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="bk-dl-btn" data-url="assets/TUHH-Blank-Letterhead-A4-Print.pdf?v=624" data-name="TUHH-Blank-Letterhead-A4-Print.pdf" style="min-height:42px;padding:8px 16px;border:none;border-radius:10px;background:#140B04;color:#FDE68A;border:1px solid #B5892D;font-weight:700;font-size:12.5px;cursor:pointer;">Download Press PDF</button>
                 <button type="button" id="bkPrintLetterheadBtn" style="min-height:42px;padding:8px 16px;border:none;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Print / Save A4 PDF</button>
                 <button type="button" id="bkPngLetterheadBtn" style="min-height:42px;padding:8px 16px;border:1px solid #D9CCBD;border-radius:10px;background:#fff;color:#140B04;font-weight:700;font-size:12.5px;cursor:pointer;">Download PNG</button>
               </div>
             </div>
 
-            <div id="bkLetterheadSheet" style="background:#FFFFFF;border:1px solid #DFD5C8;border-radius:10px;padding:34px 36px;color:#140B04;position:relative;overflow:hidden;box-shadow:0 8px 28px rgba(20,11,4,0.08);">
-              <!-- Top Gold Accent Rule -->
-              <div style="position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,#3A071E,#B5892D,#E05A34);"></div>
-
-              <!-- Header Band (Upgraded from lettehead_corrected.pdf layout + New Espresso-Gold Emblem) -->
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:16px;border-bottom:2px solid #B5892D;flex-wrap:wrap;">
-                <div style="display:flex;align-items:center;gap:14px;">
-                  <img src="assets/logo-emblem.png?v=623" alt="TUHH Logo" style="width:68px;height:68px;border-radius:14px;object-fit:cover;border:1px solid #B5892D;" />
+            <div id="bkLetterheadSheet" style="background:#FFFFFF;border:1px solid #DFD5C8;border-radius:10px;padding:34px 36px 26px;color:#140B04;position:relative;overflow:hidden;box-shadow:0 8px 28px rgba(20,11,4,0.08);min-height:760px;display:flex;flex-direction:column;justify-content:space-between;">
+              <div>
+                <!-- Header Band (Matches lettehead_corrected.pdf + Espresso-Gold Crest) -->
+                <div style="display:flex;align-items:center;gap:16px;">
+                  <img src="assets/logo-emblem.png?v=623" alt="TUHH Logo" style="width:72px;height:72px;border-radius:14px;object-fit:cover;border:1px solid #B5892D;flex-shrink:0;" />
                   <div>
-                    <div style="font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:700;color:#140B04;letter-spacing:0.4px;">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</div>
-                    <div style="font-size:11px;font-weight:700;color:#8C6218;letter-spacing:0.8px;text-transform:uppercase;margin-top:2px;">Luxury Serviced Villas, Penthouses &amp; Boutique Stays</div>
-                    <div style="font-size:10.5px;color:#5C4D42;margin-top:4px;">CIN: <strong>U55101UP2026PTC244637</strong> &nbsp;|&nbsp; GSTIN: <strong>09AAMCT8448C1ZX</strong> &nbsp;|&nbsp; ROC: Kanpur</div>
+                    <div style="font-family:'Fraunces',Georgia,serif;font-size:21px;font-weight:700;color:#140B04;letter-spacing:0.4px;line-height:1.15;">THE UNIQUE HAVEN HOMES</div>
+                    <div style="font-size:11px;font-weight:800;color:#8C6218;letter-spacing:1.6px;text-transform:uppercase;margin-top:2px;">PRIVATE LIMITED &middot; LUXURY VILLAS &amp; HOMESTAYS</div>
+                    <div style="font-size:10.5px;color:#4A3D34;margin-top:4px;line-height:1.45;">
+                      <strong>CIN:</strong> U55101UP2026PTC244637 &nbsp;|&nbsp; <strong>GSTIN:</strong> 09AAMCT8448C1ZX<br>
+                      <strong>Website:</strong> uniquehavenhomesstay.com &nbsp;|&nbsp; <strong>Email:</strong> hello@uniquehavenhomes.com
+                    </div>
                   </div>
                 </div>
-                <div style="text-align:right;font-size:11px;color:#5C4D42;line-height:1.55;">
-                  <div><strong>Mr. Shahanshah:</strong> +91 94500 55554</div>
-                  <div><strong>Mr. Firoz Khan:</strong> +91 82996 00709</div>
-                  <div>hello@uniquehavenhomes.com &middot; uniquehavenhomesstay.com</div>
+
+                <!-- 3-Tone Espresso-Burgundy · Antique Gold · Terracotta Bar -->
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;height:5px;margin-top:14px;border-radius:4px;overflow:hidden;">
+                  <div style="background:#3A071E;"></div><div style="background:#B5892D;"></div><div style="background:#E05A34;"></div>
                 </div>
+
+                <!-- Reference & Date (Blank for Press or 002+ for Digital) -->
+                ${letterheadMode === 'blank' ? `
+                  <div style="display:flex;justify-content:space-between;margin:20px 0;font-size:12px;font-weight:700;color:#3E3229;">
+                    <div>Ref. No.: <span style="display:inline-block;width:140px;border-bottom:1px solid #8C7A6B;height:12px;"></span></div>
+                    <div>Date: <span style="display:inline-block;width:140px;border-bottom:1px solid #8C7A6B;height:12px;"></span></div>
+                  </div>
+                ` : `
+                  <div style="display:flex;justify-content:space-between;margin:18px 0 20px;font-size:12px;color:#5C4D42;">
+                    <div><strong>Ref No.:</strong> <span contenteditable="true" style="outline:none;border-bottom:1px dashed #DFD5C8;">TUHH/LKO/2026/002</span></div>
+                    <div><strong>Date:</strong> <span contenteditable="true" style="outline:none;border-bottom:1px dashed #DFD5C8;">${todayStr}</span></div>
+                  </div>
+                `}
               </div>
 
-              <!-- Reference & Date -->
-              <div style="display:flex;justify-content:space-between;margin:18px 0 20px;font-size:12px;color:#5C4D42;">
-                <div><strong>Ref No.:</strong> <span contenteditable="true" style="outline:none;border-bottom:1px dashed #DFD5C8;">TUHH/LKO/2026/001</span></div>
-                <div><strong>Date:</strong> <span contenteditable="true" style="outline:none;border-bottom:1px dashed #DFD5C8;">${todayStr}</span></div>
+              <!-- Subtle Watermark Crest + Optional Editable Body -->
+              <div style="position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:400px;">
+                <img src="assets/logo-transparent.png" alt="" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:220px;opacity:0.045;pointer-events:none;" />
+                ${letterheadMode === 'digital' ? `
+                  <div contenteditable="true" style="width:100%;min-height:320px;font-size:13.5px;line-height:1.75;color:#140B04;outline:none;position:relative;z-index:1;align-self:flex-start;">
+                    <p style="margin:0 0 14px;"><strong>To Whomsoever It May Concern,</strong></p>
+                    <p style="margin:0 0 12px;"><strong>Subject:</strong> Official Corporate Authorisation &amp; Hospitality Operations Letter</p>
+                    <p style="margin:0 0 12px;">This letter is issued on behalf of <strong>The Unique Haven Homes Private Limited</strong> (CIN: U55101UP2026PTC244637), operating luxury villas and serviced residences across Gomti Nagar and Shaheed Path, Lucknow.</p>
+                    <p style="margin:0 0 16px;">Kindly verify the enclosed details for vendor registration, corporate billing, or municipal / society permissions.</p>
+                  </div>
+                ` : ''}
               </div>
 
-              <!-- Subtle Watermark Crest -->
-              <img src="assets/logo-transparent.png" alt="" style="position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:240px;opacity:0.05;pointer-events:none;" />
-
-              <!-- Editable Official Letter Body -->
-              <div contenteditable="true" style="min-height:260px;font-size:13.5px;line-height:1.75;color:#140B04;outline:none;position:relative;z-index:1;">
-                <p style="margin:0 0 14px;"><strong>To Whomsoever It May Concern,</strong></p>
-                <p style="margin:0 0 12px;"><strong>Subject:</strong> Official Corporate Authorisation &amp; Hospitality Operations Letter</p>
-                <p style="margin:0 0 12px;">This letter is issued on behalf of <strong>The Unique Haven Homes Private Limited</strong> (CIN: U55101UP2026PTC244637), operating luxury villas and serviced residences across Gomti Nagar and Shaheed Path, Lucknow.</p>
-                <p style="margin:0 0 16px;">Kindly verify the enclosed details for vendor registration, corporate billing, or municipal / society permissions.</p>
-              </div>
-
-              <!-- Signatory Stamp -->
-              <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;padding-top:16px;border-top:1px solid #EAE2D7;position:relative;z-index:1;">
-                <div style="font-size:11px;color:#6B5C50;">
-                  <div><strong>Registered Office:</strong></div>
-                  <div>Plot No. 39 &amp; 40, Radhikapuri Colony, Takrohi,</div>
-                  <div>Indira Nagar, Lucknow, Uttar Pradesh – 226016</div>
+              <!-- Footer & Bottom Tri-Tone Bar -->
+              <div>
+                ${letterheadMode === 'digital' ? `
+                  <div style="text-align:right;margin-bottom:12px;">
+                    <img src="assets/signature-stamp.svg" alt="Seal" style="height:64px;display:block;margin-left:auto;" />
+                    <div style="font-size:11.5px;font-weight:800;color:#140B04;">For The Unique Haven Homes Pvt. Ltd.</div>
+                    <div style="font-size:10.5px;color:#5C4D42;">Authorised Signatory</div>
+                  </div>
+                ` : ''}
+                <div style="border-top:1.5px solid #B5892D;padding-top:10px;text-align:center;font-size:11px;color:#3E3229;line-height:1.55;">
+                  <div><strong>Mr. Shahanshah</strong> &nbsp;+91 94500 55554 &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Mr. Firoz Khan</strong> &nbsp;+91 82996 00709</div>
+                  <div style="color:#8C6218;font-weight:600;">hello@uniquehavenhomes.com &nbsp;|&nbsp; uniquehavenhomesstay.com</div>
+                  <div style="font-size:10px;color:#6B5C50;">Plot No. 39 &amp; 40, Radhikapuri Colony, Takrohi, Indira Nagar, Lucknow – 226016, Uttar Pradesh, India</div>
                 </div>
-                <div style="text-align:right;">
-                  <img src="assets/signature-stamp.svg" alt="Seal" style="height:68px;display:block;margin-left:auto;" />
-                  <div style="font-size:12px;font-weight:800;color:#140B04;">For The Unique Haven Homes Pvt. Ltd.</div>
-                  <div style="font-size:11px;color:#5C4D42;">Authorised Signatory</div>
+                <div style="position:absolute;left:0;right:0;bottom:0;height:8px;display:grid;grid-template-columns:1fr 1fr 1fr;">
+                  <div style="background:#3A071E;"></div><div style="background:#B5892D;"></div><div style="background:#E05A34;"></div>
                 </div>
               </div>
             </div>
@@ -386,9 +405,12 @@
       modal.querySelector('#bkDlLockupSvgBtn')?.addEventListener('click', () => {
         downloadBlobFile('TUHH-Official-Letterhead-Lockup.svg', buildHorizontalLockupSvg(), 'image/svg+xml');
       });
+      modal.querySelectorAll('.bk-lhmode-btn').forEach(btn => {
+        btn.onclick = () => { letterheadMode = btn.getAttribute('data-lhmode'); renderModal(); };
+      });
       modal.querySelector('#bkPrintLetterheadBtn')?.addEventListener('click', () => {
         const el = document.getElementById('bkLetterheadSheet');
-        if (el) printBrandDocument(el.outerHTML, 'TUHH Official Letterhead');
+        if (el) printBrandDocument(el.outerHTML, 'TUHH Official Letterhead', '@page { size: A4 portrait; margin: 0; } body { margin: 0; padding: 0; } #bkLetterheadSheet { border: none !important; box-shadow: none !important; border-radius: 0 !important; min-height: 297mm !important; height: 297mm !important; width: 210mm !important; padding: 14mm 15mm 14mm !important; }');
       });
       modal.querySelector('#bkPngLetterheadBtn')?.addEventListener('click', () => {
         exportElementAsPng('bkLetterheadSheet', 'TUHH-Official-Letterhead.png');
