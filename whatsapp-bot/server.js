@@ -54,16 +54,33 @@ app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v610';
+const BOT_VERSION = 'v618';
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
-const GATEWAY_HOST_LABEL =
+const GATEWAY_BASE_LABEL =
   os.platform() === 'darwin'
-    ? 'Mac Local (+91 9194109911)'
+    ? 'Mac Local'
     : os.platform() === 'win32'
-      ? 'Windows Local (+91 9194109911)'
+      ? 'Windows Local'
       : (os.arch() === 'x64' || os.arch() === 'amd64')
-        ? 'Cloud VPS (+91 9194109911)'
-        : 'Raspberry Pi (+91 9194109911)';
+        ? 'Cloud VPS'
+        : 'Raspberry Pi';
+
+function getConnectedPhoneLabel() {
+  try {
+    const rawId = String(sock?.user?.id || '');
+    const digits = rawId.split('@')[0].split(':')[0].replace(/\D/g, '');
+    if (digits.length >= 12 && digits.startsWith('91')) {
+      return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+    }
+    if (digits.length >= 10) return `+${digits}`;
+  } catch (e) {}
+  return null;
+}
+
+function getHostLabel() {
+  const num = getConnectedPhoneLabel();
+  return num ? `${GATEWAY_BASE_LABEL} (${num})` : `${GATEWAY_BASE_LABEL} (QR Pending)`;
+}
 const AUTH_FOLDER = path.join(__dirname, 'auth_session');
 const CHATS_FILE = path.join(AUTH_FOLDER, 'chats_store.json');
 const AUDIT_FILE = path.join(AUTH_FOLDER, 'audit_logs.json');
@@ -226,7 +243,7 @@ function recordAuditLog({ id, to, isGroup, text, type, bookingId, guestName, pro
     triggered_by: 'automation',
     status: status || 'sent',
     error_message: error || null,
-    gateway_used: gateway || GATEWAY_HOST_LABEL,
+    gateway_used: gateway || getHostLabel(),
     sent_at: new Date().toISOString()
   };
 
@@ -2738,7 +2755,7 @@ app.get('/status', (req, res) => {
     botVersion: BOT_VERSION,
     status: connectionStatus,
     connected: connectionStatus === 'connected',
-    hostLabel: GATEWAY_HOST_LABEL,
+    hostLabel: getHostLabel(),
     platform: os.platform(),
     arch: os.arch(),
     hostname: os.hostname(),
@@ -2768,7 +2785,7 @@ app.post('/api/server/restart', (req, res) => {
     restarting: true,
     pid: process.pid,
     botVersion: BOT_VERSION,
-    hostLabel: GATEWAY_HOST_LABEL,
+    hostLabel: getHostLabel(),
     message: 'Server is restarting via process manager (1-3 seconds)...'
   });
   setTimeout(() => {
@@ -3431,7 +3448,7 @@ app.post('/send-message', async (req, res) => {
       guestName: req.body.guestName,
       status: 'failed',
       error: 'WhatsApp sender is not connected',
-      gateway: GATEWAY_HOST_LABEL
+      gateway: getHostLabel()
     });
     return res.status(503).json({ ok: false, error: 'WhatsApp sender is not connected. Please scan QR in WhatsApp Hub.' });
   }
@@ -3452,7 +3469,7 @@ app.post('/send-message', async (req, res) => {
       bookingId: req.body.bookingId,
       guestName: req.body.guestName,
       status: 'sent',
-      gateway: GATEWAY_HOST_LABEL
+      gateway: getHostLabel()
     });
 
     appendOutgoingToChatStore(String(to).replace(/\D/g, ''), req.body.guestName, msgId, message);
@@ -3474,7 +3491,7 @@ app.post('/send-message', async (req, res) => {
       guestName: req.body.guestName,
       status: 'failed',
       error: err.message,
-      gateway: GATEWAY_HOST_LABEL
+      gateway: getHostLabel()
     });
 
     // Secondary fallback for individual phone if Baileys threw socket error
@@ -3658,7 +3675,7 @@ app.post('/send-group', async (req, res) => {
       bookingId: req.body.bookingId,
       guestName: req.body.groupName || 'Staff Group',
       status: 'sent',
-      gateway: GATEWAY_HOST_LABEL
+      gateway: getHostLabel()
     });
 
     res.json({
@@ -3678,7 +3695,7 @@ app.post('/send-group', async (req, res) => {
       guestName: req.body.groupName || 'Staff Group',
       status: 'failed',
       error: err.message,
-      gateway: GATEWAY_HOST_LABEL
+      gateway: getHostLabel()
     });
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -4510,7 +4527,7 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
         guestName: fresh.guest_name || 'Guest',
         propertyName: room?.nickname || fresh.room_id,
         status: 'sent',
-        gateway: `VPS Auto Booking Watcher (${GATEWAY_HOST_LABEL})`
+        gateway: `VPS Auto Booking Watcher (${getHostLabel()})`
       });
       console.log(`🛎️ [Booking Watcher] Sent Booking Data group alert for ${bid} (${fresh.guest_name})`);
     } catch (err) {
@@ -4538,7 +4555,7 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
         guestName: fresh.guest_name || 'Guest',
         propertyName: room?.nickname || fresh.room_id,
         status: 'sent',
-        gateway: `VPS Auto Booking Watcher (${GATEWAY_HOST_LABEL})`
+        gateway: `VPS Auto Booking Watcher (${getHostLabel()})`
       });
       appendOutgoingToChatStore(guestPhone, fresh.guest_name || 'Guest', sentGuest?.key?.id, welcomeText);
       console.log(`🏨 [Booking Watcher] Sent Guest Confirmation for ${bid} to ${guestPhone}`);
@@ -7165,8 +7182,16 @@ setInterval(() => {
 }, 20 * 1000);
 
 // ─── START SERVER & DAEMON ───
-app.listen(PORT, () => {
-  console.log(`\n🚀 TUHH WhatsApp AI Gateway running on http://localhost:${PORT}`);
+const httpServer = app.listen(PORT, () => {
+  console.log(`\n🚀 TUHH WhatsApp AI Gateway (${BOT_VERSION}) running on http://localhost:${PORT}`);
   console.log(`👉 Open http://localhost:${PORT}/qr to scan QR code in browser\n`);
   startWhatsApp().catch(err => console.error('Startup error:', err));
+});
+
+httpServer.on('error', (err) => {
+  if (err && err.code === 'EADDRINUSE') {
+    console.error(`⚠️ Port ${PORT} is already in use by another process — exiting cleanly to prevent duplicate WhatsApp session conflicts.`);
+    process.exit(1);
+  }
+  console.error('HTTP Server error:', err);
 });
