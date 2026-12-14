@@ -374,12 +374,12 @@ function onPropertyChange() {
   // Update Direct Host WhatsApp & Call CTAs
   const waBtn = document.getElementById('widgetWaBtn');
   const callBtn = document.getElementById('widgetCallBtn');
-  const hostPhone = selectedProp.wa || '919450055554';
+  const hostPhone = '919194109911';
   if (waBtn) {
     waBtn.href = `https://wa.me/${hostPhone}?text=${encodeURIComponent(`Namaste! I am inquiring about booking ${selectedProp.name} directly.`)}`;
   }
   if (callBtn) {
-    callBtn.href = `tel:+${hostPhone}`;
+    callBtn.href = `tel:+919450055554`;
   }
 
   // Update Mosaic Photos from ShowcaseData
@@ -1012,10 +1012,10 @@ function updateCouponWhatsAppPrompt() {
   }
 
   const promptText = encodeURIComponent(
-    `Namaste Mr. Shahanshah & Mr. Firoz Khan! I am booking ${stayText} with The Unique Haven Homes. Could you please share an exclusive owner discount promo code with me?`
+    `Namaste Praveen ji! I am booking ${stayText} with The Unique Haven Homes. Could you please share any available special or multi-night discount code?`
   );
 
-  msgEl.innerHTML = `Need an extra discount? <a href="https://wa.me/919450055554?text=${promptText}" target="_blank" rel="noopener" style="color:#059669; font-weight:700; text-decoration:underline;">💬 Ask Founders Mr. Shahanshah &amp; Mr. Firoz Khan directly on WhatsApp for an exclusive discount code ➔</a>`;
+  msgEl.innerHTML = `Looking for an offer? <a href="https://wa.me/919194109911?text=${promptText}" target="_blank" rel="noopener" style="color:#059669; font-weight:700; text-decoration:underline;">Ask on WhatsApp (+91 91941 09911) for a special discount code ➔</a>`;
   msgEl.style.color = '#717171';
 }
 
@@ -1316,7 +1316,7 @@ async function submitBookingRequest() {
     '_Sent from uniquehavenhomestay.com_'
   ].filter(Boolean).join('\n');
 
-  const waPhone = selectedProp.wa || '919450055554';
+  const waPhone = '919194109911';
   const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(waMsg)}`;
 
   // Optional WhatsApp Button binding
@@ -1354,7 +1354,7 @@ function shareProperty() {
   if (navigator.share) {
     navigator.share({
       title: `${selectedProp.name} | The Unique Haven Homes`,
-      text: `Check out ${selectedProp.name} in Lucknow directly on The Unique Haven Homes. Save 15% vs Airbnb!`,
+      text: `Check out ${selectedProp.name} in Lucknow directly on The Unique Haven Homes!`,
       url: window.location.href
     }).catch(() => {});
   } else {

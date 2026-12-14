@@ -7230,10 +7230,10 @@ textarea:focus {
 
 .hub-tab-pill {
   flex-shrink: 0;
-  padding: 8px 16px;
+  padding: 8px 15px;
   border-radius: 999px;
-  border: 1px solid #CBD5E1;
-  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
   color: #334155;
   font-size: 12.5px;
   font-weight: 700;
@@ -7248,15 +7248,16 @@ textarea:focus {
 }
 
 .hub-tab-pill:hover {
-  background: #E2E8F0;
+  background: #FAF5EF;
+  border-color: #CBD5E1;
   color: #0F172A;
 }
 
 .hub-tab-pill.active {
-  background: var(--primary) !important;
+  background: linear-gradient(135deg, #3A071E, #5E1438) !important;
   color: #FFFFFF !important;
-  border-color: var(--primary) !important;
-  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.2);
+  border-color: #5E1438 !important;
+  box-shadow: 0 4px 12px rgba(94, 20, 56, 0.22);
 }
 
 /* Triggers Grid */

@@ -1,0 +1,652 @@
+/* ============================================================================
+   AppCrafting-Inspired UI & Tactile Motion System (feat/appcrafting-ui-motion)
+   Clean native-app craft for The Unique Haven Homes CRM (Desktop + Mobile PWA)
+   Strict rules: GPU transform/opacity only, 44px+ touch targets, print-safe.
+   ============================================================================ */
+
+:root {
+  --ac-canvas: #F7F8FA;
+  --ac-surface: #FFFFFF;
+  --ac-surface-muted: #F2F4F7;
+  --ac-obsidian: #18202B;
+  --ac-obsidian-deep: #111720;
+  --ac-ink: #0F172A;
+  --ac-ink-soft: #475569;
+  --ac-ink-muted: #94A3B8;
+  --ac-coral: #E13C2D;
+  --ac-coral-soft: #FF6B57;
+  --ac-sky: #0284C7;
+  --ac-border: rgba(15, 23, 42, 0.075);
+  --ac-border-strong: rgba(15, 23, 42, 0.13);
+  --ac-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px -8px rgba(15, 23, 42, 0.06);
+  --ac-shadow-hero: 0 16px 36px -12px rgba(15, 23, 42, 0.34), 0 4px 12px rgba(15, 23, 42, 0.16);
+  --ac-shadow-lift: 0 10px 26px -8px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --ac-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ac-ease-sheet: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ─── Global Surface & Typography Discipline ─── */
+html, body {
+  background-color: var(--ac-canvas) !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-container,
+.app-main-wrapper,
+.main-content {
+  background-color: var(--ac-canvas) !important;
+}
+
+.ac-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ─── Hardware-Accelerated Page & Stagger Transitions ─── */
+@keyframes acPageReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.994);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes acCardStaggerIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes acPulseLive {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(255, 107, 87, 0.55);
+  }
+  65% {
+    transform: scale(1.12);
+    opacity: 0.92;
+    box-shadow: 0 0 0 7px rgba(255, 107, 87, 0);
+  }
+}
+
+.main-content.page-entrance {
+  animation: acPageReveal 0.36s var(--ac-ease-out) both;
+  will-change: transform, opacity;
+}
+
+/* Staggered arrival for primary lists & KPIs */
+.airbnb-today-portal .ac-ops-hero {
+  animation: acCardStaggerIn 0.4s var(--ac-ease-out) both;
+}
+
+.airbnb-today-portal .ac-quick-grid {
+  animation: acCardStaggerIn 0.42s var(--ac-ease-out) 0.05s both;
+}
+
+.airbnb-today-portal .airbnb-res-card:nth-child(1),
+.sbk-grid-list .sbk-res-card:nth-child(1) { animation: acCardStaggerIn 0.34s var(--ac-ease-out) 0.04s both; }
+.airbnb-today-portal .airbnb-res-card:nth-child(2),
+.sbk-grid-list .sbk-res-card:nth-child(2) { animation: acCardStaggerIn 0.34s var(--ac-ease-out) 0.08s both; }
+.airbnb-today-portal .airbnb-res-card:nth-child(3),
+.sbk-grid-list .sbk-res-card:nth-child(3) { animation: acCardStaggerIn 0.34s var(--ac-ease-out) 0.12s both; }
+.airbnb-today-portal .airbnb-res-card:nth-child(4),
+.sbk-grid-list .sbk-res-card:nth-child(4) { animation: acCardStaggerIn 0.34s var(--ac-ease-out) 0.16s both; }
+.airbnb-today-portal .airbnb-res-card:nth-child(n+5),
+.sbk-grid-list .sbk-res-card:nth-child(n+5) { animation: acCardStaggerIn 0.34s var(--ac-ease-out) 0.2s both; }
+
+/* Tactile Spring Press Across Interactive Surfaces */
+.airbnb-res-card,
+.sbk-res-card,
+.ac-quick-tile,
+.ac-hero-cta,
+.ac-hero-sub-btn,
+.hub-subnav-tab,
+.pwa-nav-item,
+.dash-pill-btn,
+.topbar-new-booking-btn,
+.topbar-desk-sheet-btn,
+.topbar-wa-panel-btn,
+.uh-chip-btn {
+  transition: transform 0.18s var(--ac-ease-out), box-shadow 0.22s var(--ac-ease-out), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.airbnb-res-card:active,
+.sbk-res-card:active,
+.ac-quick-tile:active,
+.ac-hero-cta:active,
+.ac-hero-sub-btn:active,
+.hub-subnav-tab:active,
+.pwa-nav-item:active,
+.uh-chip-btn:active,
+button:active {
+  transform: scale(0.97);
+}
+
+/* ─── Refined Splash Screen (AppCrafting Minimalist Launch) ─── */
+#splashScreen {
+  background: radial-gradient(circle at 50% 35%, #FFFFFF 0%, #F7F8FA 72%, #EEF1F6 100%) !important;
+  transition: opacity 0.42s var(--ac-ease-out), transform 0.42s var(--ac-ease-out) !important;
+}
+
+#splashScreen.hide {
+  opacity: 0 !important;
+  transform: scale(1.03);
+}
+
+#splashScreen .splash-logo {
+  width: 88px !important;
+  height: 88px !important;
+  border-radius: 24px !important;
+  background: #FFFFFF !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 18px 40px -14px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(225, 60, 45, 0.12) !important;
+  animation: acSplashLogoIn 0.65s var(--ac-ease-out) both !important;
+}
+
+@keyframes acSplashLogoIn {
+  0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.86); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+#splashScreen .splash-title {
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.025em !important;
+  color: var(--ac-ink) !important;
+  margin-top: 20px !important;
+}
+
+#splashScreen .splash-tagline {
+  font-style: normal !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.14em !important;
+  text-transform: uppercase !important;
+  color: var(--ac-coral) !important;
+  margin-top: 6px !important;
+}
+
+#splashScreen .splash-spinner {
+  width: 110px !important;
+  height: 3px !important;
+  border: none !important;
+  border-radius: 999px !important;
+  background: rgba(15, 23, 42, 0.08) !important;
+  margin-top: 26px !important;
+  position: relative;
+  overflow: hidden;
+  animation: none !important;
+}
+
+#splashScreen .splash-spinner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ac-obsidian) 0%, var(--ac-coral) 100%);
+  animation: acSplashBar 1.15s ease-in-out infinite;
+}
+
+@keyframes acSplashBar {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(230%); }
+}
+
+/* ─── Refined Login Card ─── */
+.uhh-login-wrap {
+  background: radial-gradient(circle at 18% 12%, rgba(2, 132, 199, 0.06), transparent 44%),
+              radial-gradient(circle at 82% 88%, rgba(225, 60, 45, 0.06), transparent 44%),
+              var(--ac-canvas) !important;
+}
+
+.uhh-card-inner {
+  border: 1px solid var(--ac-border) !important;
+  border-radius: 26px !important;
+  box-shadow: 0 24px 56px -18px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.04) !important;
+}
+
+.uhh-card-inner input:focus {
+  outline: none !important;
+  border-color: var(--ac-obsidian) !important;
+  box-shadow: 0 0 0 3px rgba(24, 32, 43, 0.12) !important;
+}
+
+/* ─── Minimal App Bar & Translucent Shell ─── */
+.app-topbar {
+  background: rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border-bottom: 1px solid var(--ac-border) !important;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.02) !important;
+}
+
+@media (min-width: 1200px) {
+  .sidebar {
+    background: #FFFFFF !important;
+    border-right: 1px solid var(--ac-border) !important;
+    box-shadow: none !important;
+  }
+  .sidebar-nav a.active,
+  .sidebar-nav a.active-hub {
+    background: var(--ac-obsidian) !important;
+    color: #FFFFFF !important;
+    border-radius: 12px !important;
+    box-shadow: 0 6px 14px -6px rgba(15, 23, 42, 0.35) !important;
+  }
+  .sidebar-nav a.active i,
+  .sidebar-nav a.active-hub i {
+    color: #FF8A7A !important;
+  }
+}
+
+/* ─── OHSM Deep Burgundy-Plum Hero Header (Matches Real Mobile App UI) ─── */
+.ac-ops-hero {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, #3A071E 0%, #6D163E 58%, #881F50 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 24px;
+  padding: 20px 22px;
+  margin-bottom: 16px;
+  color: #FFFFFF;
+  box-shadow: 0 14px 34px -10px rgba(58, 7, 30, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.ac-ops-hero::after {
+  content: '';
+  position: absolute;
+  top: -42px;
+  right: -36px;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+}
+
+.ac-hero-left {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-width: 240px;
+}
+
+.ac-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+  margin-bottom: 8px;
+}
+
+.ac-hero-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ac-coral-soft);
+  animation: acPulseLive 2.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.ac-hero-title {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: clamp(21px, 3vw, 27px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #FFFFFF;
+}
+
+.ac-hero-title-accent {
+  color: var(--ac-coral-soft);
+}
+
+.ac-hero-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.ac-hero-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #F1F5F9;
+  font-variant-numeric: tabular-nums;
+}
+
+.ac-hero-actions {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ac-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: none;
+  background: #FFFFFF;
+  color: var(--ac-obsidian-deep);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+}
+
+.ac-hero-cta:hover {
+  background: #FFF5F3;
+  transform: translateY(-1px);
+}
+
+.ac-hero-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.ac-hero-sub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.07);
+  color: #E2E8F0;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ac-hero-sub-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #FFFFFF;
+}
+
+/* ─── OHSM 2x4 Module Launchpad Cards (2 cols mobile, 4 cols desktop) ─── */
+.ac-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.ac-quick-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 112px;
+  padding: 15px 14px;
+  background: var(--ac-surface);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 18px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+  color: var(--ac-ink);
+  text-align: left;
+  transition: transform 0.2s var(--ac-ease-out), box-shadow 0.2s ease;
+}
+
+.ac-quick-tile:hover {
+  border-color: var(--ac-border-strong);
+  box-shadow: var(--ac-shadow-lift);
+  transform: translateY(-2px);
+}
+
+.ac-quick-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.ac-quick-label {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ac-ink);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.ac-quick-sub {
+  font-size: 11.5px;
+  color: #64748B;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .ac-ops-hero {
+    padding: 18px 16px;
+    border-radius: 0 0 26px 26px;
+    margin: -10px -8px 16px;
+  }
+  .ac-hero-actions {
+    width: 100%;
+    align-items: stretch;
+  }
+  .ac-hero-cta {
+    width: 100%;
+  }
+  .ac-hero-sub-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .ac-hero-sub-btn {
+    justify-content: center;
+  }
+  .ac-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+  .ac-quick-tile {
+    padding: 14px 13px;
+    border-radius: 16px;
+    min-height: 108px;
+  }
+  .ac-quick-label {
+    font-size: 14px;
+  }
+}
+
+/* ─── Elevated Surface Cards (Bookings, Today, KPIs) ─── */
+.airbnb-res-card,
+.sbk-res-card,
+.card,
+.dash-kpi-card {
+  background: var(--ac-surface) !important;
+  border: 1px solid var(--ac-border) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--ac-shadow-card) !important;
+}
+
+.airbnb-res-card:hover,
+.sbk-res-card:hover {
+  border-color: var(--ac-border-strong) !important;
+  box-shadow: var(--ac-shadow-lift) !important;
+  transform: translateY(-2px);
+}
+
+/* Segmented Sub-nav Pill Strip */
+.hub-subnav-strip {
+  background: transparent !important;
+  border-bottom: none !important;
+  padding: 6px 0 12px !important;
+}
+
+.hub-subnav-scroll {
+  display: inline-flex !important;
+  gap: 4px !important;
+  padding: 4px !important;
+  background: #ECEFF4 !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--ac-border) !important;
+  max-width: 100%;
+}
+
+.hub-subnav-tab {
+  min-height: 36px !important;
+  border-radius: 999px !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--ac-ink-soft) !important;
+  font-weight: 700 !important;
+  padding: 6px 14px !important;
+}
+
+.hub-subnav-tab.active {
+  background: var(--ac-obsidian) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.25) !important;
+}
+
+/* ─── Bottom-Sheet Drawer & Modal Springs ─── */
+.modal-box {
+  border-radius: 22px !important;
+  border: 1px solid var(--ac-border) !important;
+  box-shadow: 0 28px 60px -16px rgba(15, 23, 42, 0.26) !important;
+  animation: acModalPop 0.26s var(--ac-ease-out) both !important;
+}
+
+@keyframes acModalPop {
+  0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.96); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.sbk-drawer {
+  animation-timing-function: var(--ac-ease-sheet) !important;
+  border-left: 1px solid var(--ac-border);
+}
+
+@media (max-width: 640px) {
+  .sbk-drawer {
+    border-radius: 24px 24px 0 0 !important;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+  }
+}
+
+/* ─── Clean Floating Mobile Dock (AppCrafting Bottom Nav) ─── */
+@media (max-width: 1199px) {
+  .main-content {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  body:not(.auth-logged-out) #pwa-bottom-nav:not(.auth-nav-hidden),
+  body:not(.auth-logged-out) .pwa-bottom-nav:not(.auth-nav-hidden) {
+    height: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    backdrop-filter: blur(22px) saturate(175%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(175%) !important;
+    border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 -8px 28px -8px rgba(15, 23, 42, 0.09) !important;
+  }
+
+  #pwa-bottom-nav .pwa-nav-item {
+    position: relative;
+    min-width: 56px;
+    min-height: 46px;
+    border-radius: 14px;
+    padding: 5px 10px;
+    color: #64748B !important;
+    border: none !important;
+    background: transparent !important;
+  }
+
+  #pwa-bottom-nav .pwa-nav-item.active {
+    color: var(--ac-obsidian) !important;
+    background: rgba(24, 32, 43, 0.06) !important;
+  }
+
+  #pwa-bottom-nav .pwa-nav-item.active .pwa-nav-icon {
+    color: var(--ac-coral) !important;
+    transform: translateY(-1px);
+  }
+
+  #pwa-bottom-nav .pwa-nav-item.active .pwa-nav-label {
+    color: var(--ac-obsidian) !important;
+    font-weight: 800 !important;
+  }
+
+  #pwa-bottom-nav .pwa-nav-item.active::after {
+    content: '';
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 16px;
+    height: 2.5px;
+    border-radius: 999px;
+    background: var(--ac-coral);
+  }
+}
+
+/* ─── Strict Print & Accessibility Safety ─── */
+@media print {
+  .ac-ops-hero,
+  .ac-quick-grid,
+  #pwa-bottom-nav,
+  .pwa-bottom-nav,
+  .app-topbar,
+  .sidebar,
+  .hub-subnav-strip {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

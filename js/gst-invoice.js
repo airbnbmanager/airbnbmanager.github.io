@@ -196,11 +196,13 @@ window.GST_ENGINE = (function() {
     return { success: true, dbSaved: dbSuccess, dbMsg };
   }
 
-  // 8. CALCULATIONS
-  function calculateGST(totalAmount, nights, rateOverride) {
+  // 8. CALCULATIONS (Supports Inclusive & Exclusive GST + Optional Discount)
+  function calculateGST(totalAmount, nights, rateOverride, options) {
     const n = Math.max(1, parseInt(nights || 1, 10));
-    const tot = Math.max(0, parseFloat(totalAmount || 0));
-    const perNight = tot / n;
+    const discount = Math.max(0, parseFloat((options && options.discount) || 0));
+    const taxMode = (options && options.taxMode === 'exclusive') ? 'exclusive' : 'inclusive';
+    const rawAmt = Math.max(0, parseFloat(totalAmount || 0) - discount);
+    const perNight = rawAmt / n;
 
     // Rate: 56th GST Council rule: <= 7500 -> 5%, > 7500 -> 18%
     let rate = 5;
@@ -211,14 +213,29 @@ window.GST_ENGINE = (function() {
     }
 
     const halfRate = rate / 2;
-    // Base amount backwards from total inclusive:
-    const base = rate > 0 ? Math.round(tot / (1 + rate / 100)) : tot;
-    const gstAmt = tot - base;
+    let base = rawAmt;
+    let gstAmt = 0;
+    let tot = rawAmt;
+
+    if (rate > 0) {
+      if (taxMode === 'exclusive') {
+        base = Math.round(rawAmt);
+        gstAmt = Math.round(base * (rate / 100));
+        tot = base + gstAmt;
+      } else {
+        base = Math.round(rawAmt / (1 + rate / 100));
+        gstAmt = Math.round(rawAmt - base);
+        tot = Math.round(rawAmt);
+      }
+    }
+
     const cgst = Math.round(gstAmt / 2);
     const sgst = gstAmt - cgst;
 
     return {
       nights: n,
+      discount: discount,
+      taxMode: taxMode,
       total: tot,
       perNight: Math.round(perNight),
       rate: rate,
@@ -866,7 +883,7 @@ Generated automatically via TUHH Management Portal.`;
   }
 
   // 15. MAIN INTERACTIVE MODAL: OPEN GST / WITHOUT GST INVOICE MODAL
-  async function openGSTInvoiceModal(bookingId, preferredMode) {
+  async function openGSTInvoiceModal(bookingId, preferredMode, overrides) {
     if (!bookingId) {
       alert('Please provide a valid Booking ID.');
       return;
@@ -918,7 +935,9 @@ Generated automatically via TUHH Management Portal.`;
       ? Math.max(1, Math.round((new Date(booking.check_out) - new Date(booking.check_in)) / 86400000))
       : 1);
 
-    const totalAmt = existing ? existing.total_amount : (booking.total_amount || 0);
+    const totalAmt = (overrides && overrides.overrideTotal != null)
+      ? Number(overrides.overrideTotal)
+      : (existing ? existing.total_amount : (booking.total_amount || 0));
 
     // Determine initial mode: preferredMode can be 'without_gst' / 'gst'
     let defaultIsGST = true;
@@ -955,6 +974,8 @@ Generated automatically via TUHH Management Portal.`;
       check_out: booking.check_out || '',
       nights: n,
       total_amount: totalAmt,
+      discount_amount: (overrides && overrides.discount != null) ? Number(overrides.discount) : Number(existing?.discount_amount || 0),
+      tax_mode: (overrides && overrides.taxMode) || existing?.tax_mode || localStorage.getItem('uhh_default_tax_mode') || 'inclusive',
       gst_rate: defaultRate,
       booking_mode: booking.booking_mode || (booking.airbnb_confirmation_code ? 'Online-Airbnb' : 'Direct'),
       payment_mode: 'Direct Payment (Cash / UPI / Bank)',
@@ -969,10 +990,14 @@ Generated automatically via TUHH Management Portal.`;
     modal.onclick = e => { if (e.target === modal) modal.remove(); };
 
     function renderModalContent() {
-      const calc = calculateGST(state.total_amount, state.nights, state.is_gst_invoice ? state.gst_rate : 0);
-      state.taxable_value = state.is_gst_invoice ? calc.base : state.total_amount;
+      const calc = calculateGST(state.total_amount, state.nights, state.is_gst_invoice ? state.gst_rate : 0, {
+        discount: state.discount_amount,
+        taxMode: state.tax_mode
+      });
+      state.taxable_value = state.is_gst_invoice ? calc.base : calc.total;
       state.cgst = state.is_gst_invoice ? calc.cgst : 0;
       state.sgst = state.is_gst_invoice ? calc.sgst : 0;
+      state.grand_total = calc.total;
 
       const isAirbnb = state.booking_mode === 'Online-Airbnb' || !!booking.airbnb_confirmation_code;
 
@@ -1141,10 +1166,14 @@ Generated automatically via TUHH Management Portal.`;
                   <span style="font-size:11px;color:${state.is_gst_invoice ? '#B45309' : '#0284C7'};font-weight:700;">Rate per night: ₹${calc.perNight.toLocaleString('en-IN')}</span>
                 </div>
 
-                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px;">
                   <div>
-                    <label style="display:block;font-size:10.5px;color:var(--muted);margin-bottom:2px;">Total Bill Amount (₹)</label>
+                    <label style="display:block;font-size:10.5px;color:var(--muted);margin-bottom:2px;">${state.tax_mode === 'exclusive' && state.is_gst_invoice ? 'Base Room Amount (₹)' : 'Total Stay Amount (₹)'}</label>
                     <input type="number" id="gstInpTotal" value="${state.total_amount}" style="width:100%;padding:7px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:13px;font-weight:800;color:#059669;" oninput="state.total_amount=parseFloat(this.value)||0;window._gstRecompute();"/>
+                  </div>
+                  <div>
+                    <label style="display:block;font-size:10.5px;color:var(--muted);margin-bottom:2px;">Discount (₹)</label>
+                    <input type="number" id="gstInpDiscount" value="${state.discount_amount || 0}" style="width:100%;padding:7px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:13px;font-weight:700;color:#DC2626;" oninput="state.discount_amount=parseFloat(this.value)||0;window._gstRecompute();"/>
                   </div>
                   <div>
                     <label style="display:block;font-size:10.5px;color:var(--muted);margin-bottom:2px;">Total Nights</label>
@@ -1164,6 +1193,15 @@ Generated automatically via TUHH Management Portal.`;
                     `}
                   </div>
                 </div>
+                ${state.is_gst_invoice ? `
+                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:7px 10px;background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;font-size:11.5px;">
+                    <span style="font-weight:700;color:#9A3412;">OHSM Tax Mode:</span>
+                    <div style="display:inline-flex;gap:4px;background:#fff;padding:2px;border-radius:999px;border:1px solid #FED7AA;">
+                      <button type="button" onclick="window._gstSetTaxMode('inclusive')" style="border:none;border-radius:999px;padding:4px 12px;font-size:11px;font-weight:800;cursor:pointer;background:${state.tax_mode !== 'exclusive' ? '#18202B' : 'transparent'};color:${state.tax_mode !== 'exclusive' ? '#fff' : '#64748B'};">Inclusive (All-In)</button>
+                      <button type="button" onclick="window._gstSetTaxMode('exclusive')" style="border:none;border-radius:999px;padding:4px 12px;font-size:11px;font-weight:800;cursor:pointer;background:${state.tax_mode === 'exclusive' ? '#B45309' : 'transparent'};color:${state.tax_mode === 'exclusive' ? '#fff' : '#64748B'};">Exclusive (+ GST Extra)</button>
+                    </div>
+                  </div>
+                ` : ''}
 
                 <!-- Breakdown summary preview -->
                 ${state.is_gst_invoice ? `
@@ -1229,7 +1267,8 @@ Generated automatically via TUHH Management Portal.`;
                 <div style="min-width:640px;background:#fff;margin:0 auto;">
                   ${buildPrintableInvoiceHTML({
                     ...state,
-                    taxable_value: state.is_gst_invoice ? calc.base : state.total_amount,
+                    total_amount: calc.total,
+                    taxable_value: state.is_gst_invoice ? calc.base : calc.total,
                     cgst: state.is_gst_invoice ? calc.cgst : 0,
                     sgst: state.is_gst_invoice ? calc.sgst : 0
                   })}
@@ -1290,12 +1329,20 @@ Generated automatically via TUHH Management Portal.`;
       renderModalContent();
     };
 
+    window._gstSetTaxMode = function(mode) {
+      state.tax_mode = mode === 'exclusive' ? 'exclusive' : 'inclusive';
+      try { localStorage.setItem('uhh_default_tax_mode', state.tax_mode); } catch (e) {}
+      renderModalContent();
+    };
+
     window._gstRecompute = function() {
       // Re-read inputs safely
       const totInp = document.getElementById('gstInpTotal');
+      const discInp = document.getElementById('gstInpDiscount');
       const nInp = document.getElementById('gstInpNights');
       const rInp = document.getElementById('gstInpRate');
       if (totInp) state.total_amount = parseFloat(totInp.value) || 0;
+      if (discInp) state.discount_amount = parseFloat(discInp.value) || 0;
       if (nInp) state.nights = parseInt(nInp.value, 10) || 1;
       if (rInp && state.is_gst_invoice) state.gst_rate = parseFloat(rInp.value) || 5;
       renderModalContent();
@@ -1317,8 +1364,12 @@ Generated automatically via TUHH Management Portal.`;
       if (gstinInp && state.is_gst_invoice) state.guest_gstin = gstinInp.value.trim();
       if (compInp && state.is_gst_invoice) state.guest_company = compInp.value.trim();
 
-      const calc = calculateGST(state.total_amount, state.nights, state.is_gst_invoice ? state.gst_rate : 0);
-      state.taxable_value = state.is_gst_invoice ? calc.base : state.total_amount;
+      const calc = calculateGST(state.total_amount, state.nights, state.is_gst_invoice ? state.gst_rate : 0, {
+        discount: state.discount_amount,
+        taxMode: state.tax_mode
+      });
+      state.total_amount = calc.total;
+      state.taxable_value = state.is_gst_invoice ? calc.base : calc.total;
       state.cgst = state.is_gst_invoice ? calc.cgst : 0;
       state.sgst = state.is_gst_invoice ? calc.sgst : 0;
 

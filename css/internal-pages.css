@@ -1,0 +1,308 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE UNIQUE HAVEN HOMES — WARM BOUTIQUE INTERNAL PORTALS THEME
+   Unifies guest.html, staff.html, vendors.html, review.html & pay.html
+   Matches index.html Cream (#FFF8F2) · Linen (#FAF5EF) · Espresso (#140B04)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --tuhh-bg: #FFF8F2;
+  --tuhh-cream: #FAF5EF;
+  --tuhh-surface: #FFFFFF;
+  --tuhh-border: #EAE2D7;
+  --tuhh-border-strong: #D9CCBD;
+  --tuhh-ink: #140B04;
+  --tuhh-muted: #6B5C50;
+  --tuhh-coral: #FF7B54;
+  --tuhh-coral-dk: #E05A34;
+  --tuhh-burgundy: #5E1438;
+  --tuhh-burgundy-dk: #3A071E;
+  --tuhh-emerald: #16A34A;
+  --tuhh-emerald-dk: #15803D;
+  --tuhh-gold: #B45309;
+  --tuhh-shadow: 0 12px 32px rgba(20, 11, 4, 0.08);
+  --tuhh-shadow-sm: 0 4px 14px rgba(20, 11, 4, 0.05);
+}
+
+html, body {
+  background-color: var(--tuhh-bg) !important;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(255, 123, 84, 0.08) 0px, transparent 52%),
+    radial-gradient(at 100% 100%, rgba(94, 20, 56, 0.06) 0px, transparent 52%) !important;
+  color: var(--tuhh-ink) !important;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Shared Cards across Guest, Staff, Vendors, Review */
+.glass-card,
+.header-card,
+.staff-card,
+.vendor-card,
+.company-header-card,
+.review-main-card,
+.office-card,
+.booking-list-item,
+.concierge-btn,
+.quick-copy-bar {
+  background: var(--tuhh-surface) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--tuhh-border) !important;
+  box-shadow: var(--tuhh-shadow-sm) !important;
+  color: var(--tuhh-ink) !important;
+}
+
+/* Brand Header on guest.html */
+.brand-header {
+  background: var(--tuhh-surface);
+  border: 1px solid var(--tuhh-border);
+  border-radius: 18px;
+  padding: 12px 14px !important;
+  box-shadow: var(--tuhh-shadow-sm);
+}
+.brand-name,
+.company-legal-title,
+.header-card h1,
+.glass-card h1,
+.glass-card h2,
+.guest-welcome h1,
+.property-title,
+.card-heading,
+.staff-info h3,
+.vendor-info h3,
+.ticket-val,
+.wifi-val {
+  color: var(--tuhh-ink) !important;
+  font-family: 'Fraunces', 'Outfit', Georgia, serif !important;
+}
+.wifi-val {
+  font-family: ui-monospace, 'SF Mono', Consolas, monospace !important;
+}
+.brand-sub,
+.subtitle,
+.ticket-label,
+.wifi-info-label,
+.concierge-sub,
+.staff-responsibilities,
+.staff-properties,
+.vendor-meta,
+.rating-caption,
+.guest-welcome p,
+.pass-footer,
+.page-footer,
+.company-reg-address,
+.footer-note {
+  color: var(--tuhh-muted) !important;
+}
+.brand-icon {
+  box-shadow: 0 4px 12px rgba(20, 11, 4, 0.14) !important;
+  border-color: var(--tuhh-border) !important;
+}
+.status-pill {
+  background: #ECFDF5 !important;
+  color: #15803D !important;
+  border: 1px solid #BBF7D0 !important;
+}
+.pulse-dot { background: #16A34A !important; }
+
+/* Curved Burgundy Ticket & Pay Card Header */
+.hero-ticket,
+.company-header-card {
+  background: linear-gradient(155deg, #3A071E 0%, #5E1438 62%, #7D1B4A 100%) !important;
+  border: none !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 16px 34px rgba(58, 7, 30, 0.22) !important;
+}
+.company-header-card::before { display: none !important; }
+.hero-ticket .property-title,
+.hero-ticket .ticket-val,
+.company-header-card .company-legal-title {
+  color: #FFFFFF !important;
+}
+.hero-ticket .unit-tag,
+.hero-ticket .ticket-label,
+.hero-ticket .ticket-time,
+.company-header-card .company-reg-address {
+  color: rgba(255, 248, 242, 0.85) !important;
+}
+.hero-ticket .ticket-grid {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+}
+.hero-ticket .ticket-badge,
+.company-cin-tag {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #FDE68A !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+
+/* Search & Input Controls */
+input[type="text"],
+input[type="tel"],
+input[type="email"],
+select,
+textarea.feedback-textarea {
+  background: var(--tuhh-cream) !important;
+  color: var(--tuhh-ink) !important;
+  border: 1.5px solid var(--tuhh-border-strong) !important;
+}
+input:focus, select:focus, textarea:focus {
+  background: #FFFFFF !important;
+  border-color: var(--tuhh-coral) !important;
+  box-shadow: 0 0 0 3px rgba(255, 123, 84, 0.15) !important;
+}
+
+/* Primary Buttons -> Coral CTA / Emerald WA */
+.action-btn-primary,
+#portalSearchBtn,
+.btn-copy-all {
+  background: linear-gradient(135deg, var(--tuhh-coral), var(--tuhh-coral-dk)) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  min-height: 46px !important;
+  box-shadow: 0 8px 20px rgba(224, 90, 52, 0.25) !important;
+}
+.action-btn-whatsapp-mgmt,
+.btn-wa {
+  background: var(--tuhh-emerald) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+}
+.btn-call {
+  background: var(--tuhh-cream) !important;
+  color: var(--tuhh-ink) !important;
+  border: 1px solid var(--tuhh-border-strong) !important;
+}
+
+/* Wifi, Upload & Rule boxes in guest.html */
+.wifi-box,
+.rule-item,
+.upload-box,
+.review-template-box {
+  background: var(--tuhh-cream) !important;
+  border-color: var(--tuhh-border-strong) !important;
+  color: var(--tuhh-ink) !important;
+}
+.upload-box div { color: var(--tuhh-ink) !important; }
+.copy-btn {
+  background: var(--tuhh-burgundy) !important;
+  color: #FFFFFF !important;
+}
+.copy-btn.copied {
+  background: var(--tuhh-emerald) !important;
+}
+
+/* Staff / Vendors Tabs & Badges */
+.header-card .badge {
+  background: #FCE7F3 !important;
+  color: var(--tuhh-burgundy) !important;
+  border: 1px solid #FBCFE8 !important;
+}
+.nav-pill,
+.office-link-btn,
+.tab-btn,
+.concern-tag,
+.stay-property-pill {
+  background: var(--tuhh-cream) !important;
+  color: var(--tuhh-ink) !important;
+  border: 1px solid var(--tuhh-border) !important;
+}
+.tab-btn.active {
+  background: linear-gradient(135deg, var(--tuhh-burgundy-dk), var(--tuhh-burgundy)) !important;
+  color: #FFFFFF !important;
+  border-color: var(--tuhh-burgundy) !important;
+}
+.tab-btn.active .tab-sub { color: rgba(255, 255, 255, 0.8) !important; }
+.cluster-banner {
+  background: #FFF3EB !important;
+  border: 1px solid #FED7AA !important;
+  color: #7C2D12 !important;
+}
+.staff-info h3, .vendor-info h3 {
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-size: 15.5px !important;
+}
+.vendor-name { color: var(--tuhh-burgundy) !important; font-weight: 700 !important; }
+.action-btn {
+  min-height: 40px;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+}
+
+/* Pay Portal Warm Redesign (pay.html) */
+.pay-card {
+  background: var(--tuhh-surface) !important;
+  border: 1px solid var(--tuhh-border) !important;
+  box-shadow: var(--tuhh-shadow) !important;
+  border-radius: 22px !important;
+}
+.pay-header {
+  background: linear-gradient(155deg, #3A071E 0%, #5E1438 62%, #7D1B4A 100%) !important;
+  padding: 16px 18px !important;
+}
+.pay-header h1 {
+  font-family: 'Fraunces', Georgia, serif !important;
+  font-size: 18px !important;
+}
+.pay-header .brand-gold { color: #FDE68A !important; }
+.pay-header .subtitle { color: rgba(255, 248, 242, 0.82) !important; }
+.pay-body { background: var(--tuhh-surface) !important; padding: 16px !important; }
+.pay-body .input-box { background: var(--tuhh-cream) !important; color: var(--tuhh-ink) !important; }
+.payee-btn.active {
+  border-color: var(--tuhh-coral-dk) !important;
+  background: #FFF3EB !important;
+}
+
+/* Review Portal positive/negative banners */
+.delight-banner {
+  background: #ECFDF5 !important;
+  border: 1px solid #A7F3D0 !important;
+}
+.delight-banner h2 { color: #065F46 !important; }
+.delight-banner p { color: #047857 !important; }
+.concern-banner {
+  background: #FEF2F2 !important;
+  border: 1px solid #FECACA !important;
+}
+.concern-banner h2 { color: #991B1B !important; }
+.concern-banner p { color: #B91C1C !important; }
+.concern-tag.selected {
+  background: var(--tuhh-burgundy) !important;
+  color: #FFFFFF !important;
+  border-color: var(--tuhh-burgundy) !important;
+}
+.company-emblem {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+}
+.spinner {
+  border-color: rgba(94, 20, 56, 0.18) !important;
+  border-top-color: var(--tuhh-coral) !important;
+}
+
+/* Clean Top Return Pill Bar */
+.tuhh-internal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  width: 100%;
+}
+.tuhh-back-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--tuhh-ink);
+  text-decoration: none;
+  background: var(--tuhh-surface);
+  border: 1px solid var(--tuhh-border);
+  padding: 7px 13px;
+  border-radius: 999px;
+  box-shadow: var(--tuhh-shadow-sm);
+}
+.tuhh-back-home:hover { border-color: var(--tuhh-coral); }

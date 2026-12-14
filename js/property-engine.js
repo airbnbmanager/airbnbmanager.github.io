@@ -719,10 +719,10 @@
       if (nightsLabel) nightsLabel.textContent = `for ${this.nights} night${this.nights > 1 ? 's' : ''} (incl. ${gstRate}% GST)`;
 
       const strikeEl = document.getElementById('luxe-airbnb-strike');
-      if (strikeEl) strikeEl.textContent = `₹${airbnbTotal.toLocaleString('en-IN')} on Airbnb`;
+      if (strikeEl) strikeEl.textContent = `Transparent Direct Rate`;
 
       const saveTagEl = document.getElementById('luxe-save-tag');
-      if (saveTagEl) saveTagEl.textContent = `For up to 15% discount, WhatsApp us`;
+      if (saveTagEl) saveTagEl.textContent = `Ask on Booking Page / WhatsApp for Offers`;
 
       const nightsDetail = document.getElementById('luxe-calc-nights');
       if (nightsDetail) nightsDetail.textContent = `${this.nights} Night${this.nights > 1 ? 's' : ''}`;
@@ -749,7 +749,7 @@
       const waBtn = document.getElementById('luxe-btn-wa-direct');
       if (waBtn) {
         const waText = `Namaste! I want to book ${p.name} directly from ${this.checkIn} to ${this.checkOut} (${this.nights} Nights, ${this.guests} Guests).\nTariff: ₹${base}/night + ${gstRate}% GST = Total: ₹${totalRent.toLocaleString('en-IN')}.\nPlease confirm availability and share check-in pass.`;
-        waBtn.href = `https://wa.me/919450055554?text=${encodeURIComponent(waText)}`;
+        waBtn.href = `https://wa.me/919194109911?text=${encodeURIComponent(waText)}`;
       }
     }
 
@@ -1503,7 +1503,7 @@
           </div>
         `;
       } else {
-        const waMsg = encodeURIComponent(`Hi Mr. Shahanshah, please share the full walkthrough video of ${this.prop.name} on WhatsApp.`);
+        const waMsg = encodeURIComponent(`Namaste, please share the walkthrough video of ${this.prop.name} on WhatsApp.`);
         container.innerHTML = `
           <div class="luxe-video-box" style="background: linear-gradient(135deg, #18202d 0%, #28364b 100%); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:30px; color:#fff;">
             <div style="font-size:44px; margin-bottom:12px;">🎬</div>
@@ -1511,7 +1511,7 @@
             <p style="margin:0 0 20px; font-size:14px; color:rgba(255,255,255,0.75); max-width:440px;">
               Want a detailed video walkthrough before you book? We will share an instant 60-second video tour directly with you.
             </p>
-            <a href="https://wa.me/919450055554?text=${waMsg}" target="_blank" class="luxe-btn-wa" style="font-size:14px; padding:12px 24px;">
+            <a href="https://wa.me/919194109911?text=${waMsg}" target="_blank" class="luxe-btn-wa" style="font-size:14px; padding:12px 24px;">
               ${ICONS.whatsapp} Get Video on WhatsApp
             </a>
           </div>
@@ -1804,7 +1804,7 @@
 
       cardContainer.innerHTML = `
         <div class="luxe-booking-card">
-          <div class="luxe-card-top-tag">⚡ Direct Booking · Up to 15% Discount — WhatsApp for Code</div>
+          <div class="luxe-card-top-tag">Official Direct Booking · Zero Service Fee</div>
           
           <div class="luxe-price-header">
             <div>
@@ -1815,8 +1815,8 @@
           </div>
 
           <div class="luxe-airbnb-comparison">
-            <span id="luxe-airbnb-strike" class="luxe-airbnb-strike">₹${((p.airbnb_price || Math.round(basePrice * 1.2)) * this.nights).toLocaleString('en-IN')} on Airbnb</span>
-            <span id="luxe-save-tag" class="luxe-save-tag">Up to 15% Off — WhatsApp for Code</span>
+            <span id="luxe-airbnb-strike" class="luxe-airbnb-strike" style="text-decoration:none;color:#64748b;">Official Direct Tariff</span>
+            <span id="luxe-save-tag" class="luxe-save-tag">Ask on Booking Page / WhatsApp for Offers</span>
           </div>
 
           <!-- Interactive Date Range Selector with Blockout Detection -->
@@ -1857,7 +1857,7 @@
             </div>
             <div style="font-size:11.5px; color:#92400e; margin-top:6px; background:#fffbeb; border:1px solid #fef3c7; padding:6px 10px; border-radius:8px; display:flex; align-items:center; gap:6px;">
               <span>🎁</span>
-              <span><strong>Direct Booking Perk:</strong> Save 16% Airbnb guest fees · Direct host discount available on next step!</span>
+              <span><strong>Direct Booking Perk:</strong> Zero OTA convenience fees · Ask for seasonal or long-stay offers on next step!</span>
             </div>
           </div>
 
@@ -1866,9 +1866,9 @@
             📋 Book Now
           </a>
 
-          <!-- Secondary WhatsApp Inquiry link (Mr. Shahanshah 9450055554) -->
-          <a id="luxe-btn-wa-direct" class="luxe-btn-book-primary" style="background:#25d366; margin-top:8px;" href="https://wa.me/919450055554?text=${encodeURIComponent(`Namaste! I have an inquiry about booking ${p.name} from ${this.checkIn} to ${this.checkOut}. Please share details.`)}" target="_blank">
-            ${ICONS.whatsapp} Have Questions? WhatsApp Us
+          <!-- Secondary WhatsApp Inquiry link (AI Auto Concierge 9194109911) -->
+          <a id="luxe-btn-wa-direct" class="luxe-btn-book-primary" style="background:#25d366; margin-top:8px;" href="https://wa.me/919194109911?text=${encodeURIComponent(`Namaste! I have an inquiry about booking ${p.name} from ${this.checkIn} to ${this.checkOut}. Please share availability & details.`)}" target="_blank">
+            ${ICONS.whatsapp} Have Questions? WhatsApp Concierge
           </a>
 
           <!-- Secondary CTAs -->
@@ -2036,7 +2036,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div>
                 <span style="font-size:11px; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; display:block;">Total Payable (with GST)</span>
-                <span class="luxe-gst-badge-pill">Up to 15% Off — WhatsApp for Code</span>
+                <span class="luxe-gst-badge-pill">Official Direct Booking Rate</span>
               </div>
               <div class="val">₹${amount.toLocaleString('en-IN')}</div>
             </div>
@@ -2896,7 +2896,7 @@ _Please confirm room allotment and issue official GST Tax Invoice. Thank you!_`;
         galleryBookBtn = document.createElement('a');
         galleryBookBtn.className = 'luxe-gallery-book-btn';
         galleryBookBtn.href = `book.html?property=${this.prop.id}`;
-        galleryBookBtn.innerHTML = '⚡ Book Direct (Save 15%)';
+        galleryBookBtn.innerHTML = 'Reserve Direct';
         modal.appendChild(galleryBookBtn);
       }
 
@@ -3271,7 +3271,7 @@ _Please confirm room allotment and issue official GST Tax Invoice. Thank you!_`;
 • 🍳 Fully Equipped Modular Kitchen
 • 🚗 Free Dedicated Parking
 
-💰 *Direct Tariff:* ₹${priceFmt}/night (Save 15% vs ₹${airbnbFmt} on Airbnb)
+💰 *Direct Tariff:* ₹${priceFmt}/night (Official Direct Rate)
 Direct Booking & Photo Album: ${shareUrl}`;
 
       return {

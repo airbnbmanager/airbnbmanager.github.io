@@ -20,8 +20,8 @@ window.CA_AUDIT_PACK = (function() {
   const CO = {
     name:       'THE UNIQUE HAVEN HOMES PRIVATE LIMITED',
     tradeName:  'The Unique Haven Homes Homestays',
-    gstin:      '09ABECT9843K1Z7',
-    pan:        'ABECT9843K',
+    gstin:      '09AAMCT8448C1ZX',
+    pan:        'AAMCT8448C',
     cin:        'U55101UP2026PTC244637',
     bank:       'Current A/c 0550 (INR)',
     tdsSection: 'Section 194-O (5.000% E-Commerce Operator TDS)'

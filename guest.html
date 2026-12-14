@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <style>
     :root {
@@ -607,7 +607,8 @@
       .no-print { display: none !important; }
     }
   </style>
-  <script src="js/sms-service.js?v=281"></script>
+  <link rel="stylesheet" href="css/internal-pages.css?v=1" />
+  <script src="js/sms-service.js?v=612"></script>
 </head>
 <body>
 
@@ -714,10 +715,14 @@
       if (!root) return;
 
       root.innerHTML = `
+        <div class="tuhh-internal-nav">
+          <a class="tuhh-back-home" href="index.html">← Back to All Stays</a>
+          <a class="tuhh-back-home" href="book.html" style="background:#FFF3EB;border-color:#FED7AA;color:#9A3412;">Book Direct</a>
+        </div>
         <!-- Brand Header -->
         <header class="brand-header">
           <div class="brand-logo-wrap">
-            <img src="assets/logo-emblem.png" alt="Logo" class="brand-icon" style="width:38px;height:38px;border-radius:10px;object-fit:cover;border:1.5px solid rgba(245,158,11,0.5);box-shadow:0 0 12px rgba(245,158,11,0.3);" />
+            <img src="assets/logo-emblem.png" alt="Logo" class="brand-icon" style="width:38px;height:38px;border-radius:10px;object-fit:cover;" />
             <div>
               <div class="brand-name">THE UNIQUE HAVEN HOMES</div>
               <div class="brand-sub">GUEST SELF-SERVICE PORTAL</div>
@@ -729,20 +734,22 @@
         </header>
 
         <!-- Search Card -->
-        <div class="glass-card" style="border:1px solid rgba(255,255,255,0.18);">
+        <div class="glass-card">
           <div style="text-align:center;margin-bottom:18px;">
-            <div style="font-size:32px;margin-bottom:8px;">🔍</div>
-            <h1 style="font-size:20px;font-weight:800;font-family:var(--font-heading);color:#fff;">
+            <div style="width:48px;height:48px;border-radius:14px;background:#FFF3EB;color:#E05A34;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;border:1px solid #FED7AA;">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+            </div>
+            <h1 style="font-size:22px;font-weight:700;">
               Find Your Stay &amp; Tax Receipt
             </h1>
-            <p style="font-size:12.5px;color:var(--text-sub);margin-top:6px;line-height:1.5;">
+            <p style="font-size:13px;color:var(--text-sub);margin-top:6px;line-height:1.55;">
               Enter your registered <strong>10-digit Mobile Number</strong> or <strong>Booking ID</strong> to access your Digital Stay Pass, WiFi credentials, Google Maps navigation, and official Tax Invoice.
             </p>
           </div>
 
           <div style="display:flex;flex-direction:column;gap:12px;">
             <div>
-              <label for="portalSearchInput" style="font-size:12px;font-weight:700;color:#CBD5E1;display:block;margin-bottom:6px;">
+              <label for="portalSearchInput" style="font-size:12px;font-weight:700;color:var(--tuhh-ink);display:block;margin-bottom:6px;">
                 Mobile Number or Booking ID
               </label>
               <input
@@ -750,7 +757,7 @@
                 id="portalSearchInput"
                 placeholder="e.g. 9450055554 or BK-2603-XXXX"
                 autocomplete="tel"
-                style="width:100%;box-sizing:border-box;background:rgba(15,23,42,0.8);border:1.5px solid rgba(255,255,255,0.2);color:#fff;font-size:15px;padding:12px 14px;border-radius:12px;outline:none;"
+                style="width:100%;box-sizing:border-box;font-size:15px;padding:12px 14px;border-radius:12px;outline:none;"
                 onkeydown="if(event.key==='Enter') doPortalSearch();"
               />
             </div>
@@ -760,44 +767,49 @@
               class="action-btn"
               id="portalSearchBtn"
               onclick="doPortalSearch()"
-              style="cursor:pointer;border:none;background:linear-gradient(135deg, #FF385C, #E00B41);color:#fff;font-weight:800;font-size:14.5px;padding:13px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;"
+              style="cursor:pointer;font-weight:800;font-size:14.5px;padding:13px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;"
             >
-              <span>🔐</span> Verify &amp; Find My Stay
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span>Verify via WhatsApp &amp; Find Stay</span>
             </button>
           </div>
 
-          <div id="portalSearchFeedback" style="display:${statusMsg ? 'block' : 'none'};margin-top:14px;padding:10px 12px;border-radius:10px;font-size:12.5px;font-weight:600;text-align:center;${isError ? 'background:rgba(239,68,68,0.15);color:#FCA5A5;border:1px solid rgba(239,68,68,0.3);' : 'background:rgba(16,185,129,0.15);color:#6EE7B7;border:1px solid rgba(16,185,129,0.3);'}">
+          <div id="portalSearchFeedback" style="display:${statusMsg ? 'block' : 'none'};margin-top:14px;padding:10px 12px;border-radius:10px;font-size:12.5px;font-weight:600;text-align:center;${isError ? 'background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;' : 'background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;'}">
             ${statusMsg}
           </div>
 
-          <div style="margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);font-size:11.5px;color:var(--text-sub);line-height:1.5;">
-            🔒 <strong>Strict Privacy Guard:</strong> For guest confidentiality, searching by phone number requires a fast 6-digit SMS OTP verification so only you can access your stay &amp; receipt details.
+          <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--tuhh-border);font-size:12px;color:var(--text-sub);line-height:1.55;display:flex;align-items:flex-start;gap:8px;">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#16A34A" stroke-width="2.2" style="flex-shrink:0;margin-top:2px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span><strong>WhatsApp Privacy Guard:</strong> Searching by phone number sends an instant 6-digit OTP directly to your WhatsApp so only you can unlock your stay pass and invoice.</span>
           </div>
         </div>
 
         <!-- Direct Host Contact -->
         <div class="glass-card" style="text-align:center;padding:16px;">
-          <div style="font-size:12px;color:var(--text-sub);">Having trouble finding your booking?</div>
-          <div style="margin-top:8px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-            <a href="https://wa.me/919450055554?text=${encodeURIComponent('Hello Unique Haven Homes, I need assistance finding my stay pass.')}" target="_blank" style="text-decoration:none;font-size:12.5px;font-weight:700;color:#34D399;background:rgba(16,185,129,0.12);padding:8px 14px;border-radius:8px;border:1px solid rgba(16,185,129,0.3);">
-              💬 Chat with Host
+          <div style="font-size:12.5px;color:var(--text-sub);font-weight:600;">Having trouble finding your booking?</div>
+          <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <a href="https://wa.me/919194109911?text=${encodeURIComponent('Hello Unique Haven Homes, I need assistance finding my stay pass.')}" target="_blank" rel="noopener" style="text-decoration:none;font-size:12.5px;font-weight:700;color:#FFFFFF;background:#16A34A;padding:9px 14px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;">
+              <svg viewBox="0 0 32 32" width="15" height="15" fill="currentColor"><path d="M16.001 3C9.373 3 4 8.373 4 15c0 2.634.86 5.08 2.32 7.06L4 29l7.2-2.28A11.93 11.93 0 0 0 16 27c6.627 0 12-5.373 12-12S22.628 3 16.001 3zm0 21.6c-1.98 0-3.84-.55-5.43-1.5l-.39-.23-4.27 1.35 1.39-4.16-.25-.4A9.55 9.55 0 0 1 5.4 15c0-5.85 4.76-10.6 10.6-10.6S26.6 9.15 26.6 15 21.85 24.6 16 24.6zm5.86-7.9c-.32-.16-1.9-.94-2.19-1.05-.29-.11-.5-.16-.72.16-.21.32-.82 1.05-1.01 1.26-.19.21-.37.24-.69.08-.32-.16-1.34-.49-2.55-1.57-.94-.84-1.58-1.87-1.76-2.19-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.55.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.55-.08-.16-.72-1.74-.98-2.38-.26-.63-.53-.54-.72-.55-.19-.01-.4-.01-.61-.01-.21 0-.55.08-.84.4-.29.32-1.1 1.08-1.1 2.63 0 1.55 1.13 3.05 1.29 3.26.16.21 2.22 3.39 5.39 4.76.75.32 1.34.51 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37z"/></svg>
+              <span>WhatsApp Host</span>
             </a>
-            <a href="mailto:hello@uniquehavenhomes.com" style="text-decoration:none;font-size:12.5px;font-weight:700;color:#A78BFA;background:rgba(124,58,237,0.15);padding:8px 14px;border-radius:8px;border:1px solid rgba(124,58,237,0.3);">
-              ✉️ hello@uniquehavenhomes.com
+            <a href="mailto:hello@uniquehavenhomes.com" style="text-decoration:none;font-size:12.5px;font-weight:700;color:var(--tuhh-ink);background:var(--tuhh-cream);padding:9px 14px;border-radius:999px;border:1px solid var(--tuhh-border);display:inline-flex;align-items:center;gap:6px;">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              <span>Email Desk</span>
             </a>
-            <a href="tel:+919450055554" style="text-decoration:none;font-size:12.5px;font-weight:700;color:#38BDF8;background:rgba(56,189,248,0.12);padding:8px 14px;border-radius:8px;border:1px solid rgba(56,189,248,0.3);">
-              📞 +91 94500 55554
+            <a href="tel:+919450055554" style="text-decoration:none;font-size:12.5px;font-weight:700;color:var(--tuhh-ink);background:var(--tuhh-cream);padding:9px 14px;border-radius:999px;border:1px solid var(--tuhh-border);display:inline-flex;align-items:center;gap:6px;">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              <span>+91 94500 55554</span>
             </a>
           </div>
         </div>
 
         <!-- Corporate Footer -->
         <footer class="pass-footer">
-          <div style="font-weight:700;color:#F8FAFC;">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</div>
-          <div style="font-size:10.5px;color:var(--text-sub);margin-top:3px;line-height:1.4;">
+          <div style="font-weight:700;color:var(--tuhh-ink);">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</div>
+          <div style="font-size:11px;color:var(--text-sub);margin-top:3px;line-height:1.4;">
             CIN: U55101UP2026PTC244637 &middot; ROC Kanpur<br>
             Reg. Off: P NO 39 &amp; 40 Radhikapuri, Indira Nagar Takrohi, Lucknow, UP - 226016<br>
-            Email: <a href="mailto:hello@uniquehavenhomes.com" style="color:#38BDF8;">hello@uniquehavenhomes.com</a>
+            Email: <a href="mailto:hello@uniquehavenhomes.com" style="color:var(--tuhh-coral-dk);font-weight:600;">hello@uniquehavenhomes.com</a>
           </div>
         </footer>
       `;
@@ -1056,7 +1068,7 @@
       const wifiSsid = room?.wifi_ssid || `${pName.replace(/\s+/g, '_')}_WiFi`;
       const wifiPass = room?.wifi_password || 'Airbnb.in1';
       const mapsUrl = room?.map_link || 'https://maps.google.com/?q=Gomti+Nagar+Lucknow';
-      const managerPhone = '919450055554';
+      const managerPhone = '919194109911';
       const hasId = _activeIdPhotos.length > 0;
 
       const root = document.getElementById('passRoot');
@@ -1178,7 +1190,7 @@
             </a>
 
             <a href="https://wa.me/${managerPhone}?text=${encodeURIComponent(`Hello Host! Need assistance with ${bk.booking_id} at ${pName} (${unitNo}).`)}" target="_blank" class="concierge-btn">
-              <span class="concierge-icon">💬</span>
+              <span class="concierge-icon" style="color:#16A34A;display:inline-flex;"><svg viewBox="0 0 32 32" width="22" height="22" fill="currentColor"><path d="M16.001 3C9.373 3 4 8.373 4 15c0 2.634.86 5.08 2.32 7.06L4 29l7.2-2.28A11.93 11.93 0 0 0 16 27c6.627 0 12-5.373 12-12S22.628 3 16.001 3zm0 21.6c-1.98 0-3.84-.55-5.43-1.5l-.39-.23-4.27 1.35 1.39-4.16-.25-.4A9.55 9.55 0 0 1 5.4 15c0-5.85 4.76-10.6 10.6-10.6S26.6 9.15 26.6 15 21.85 24.6 16 24.6zm5.86-7.9c-.32-.16-1.9-.94-2.19-1.05-.29-.11-.5-.16-.72.16-.21.32-.82 1.05-1.01 1.26-.19.21-.37.24-.69.08-.32-.16-1.34-.49-2.55-1.57-.94-.84-1.58-1.87-1.76-2.19-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.55.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.55-.08-.16-.72-1.74-.98-2.38-.26-.63-.53-.54-.72-.55-.19-.01-.4-.01-.61-.01-.21 0-.55.08-.84.4-.29.32-1.1 1.08-1.1 2.63 0 1.55 1.13 3.05 1.29 3.26.16.21 2.22 3.39 5.39 4.76.75.32 1.34.51 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37z"/></svg></span>
               <span class="concierge-text">Direct Host Chat</span>
               <span class="concierge-sub">Speak to manager</span>
             </a>
@@ -1246,8 +1258,8 @@
             <div class="card-heading">
               <span style="color:#F59E0B;">⭐</span> Rate Your Experience
             </div>
-            <span style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:12px;background:rgba(245,158,11,0.2);color:#FCD34D;">
-              🎁 15% Off Direct
+            <span style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:12px;background:rgba(245,158,11,0.2);color:#92400E;">
+              5-Star Feedback
             </span>
           </div>
           <p style="font-size:12.5px;color:var(--text-sub);line-height:1.5;margin-bottom:12px;">
