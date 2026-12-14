@@ -555,12 +555,12 @@ async function renderSmartManageBookings(forceRefresh = false) {
           </div>
 
           <!-- Filter Trigger Button -->
-          <button type="button" class="airbnb-filter-trigger ${window._sbkState.showFilters ? 'active' : ''}" onclick="window.toggleAirbnbFilter()" title="Filter Bookings" style="display:inline-flex;align-items:center;gap:5px;background:${window._sbkState.showFilters ? '#EFF6FF' : '#ffffff'};border:1.5px solid ${window._sbkState.showFilters ? '#2563EB' : '#CBD5E1'};border-radius:22px;padding:7px 12px;cursor:pointer;font-weight:700;font-size:12.5px;color:${window._sbkState.showFilters ? '#2563EB' : '#0F172A'};flex-shrink:0;">
+          <button type="button" class="airbnb-filter-trigger ${window._sbkState.showFilters ? 'active' : ''}" onclick="window.toggleAirbnbFilter()" title="Filter Bookings" style="display:inline-flex;align-items:center;gap:5px;background:${window._sbkState.showFilters ? '#FFFBEB' : '#ffffff'};border:1.5px solid ${window._sbkState.showFilters ? '#3A071E' : '#CBD5E1'};border-radius:22px;padding:7px 12px;cursor:pointer;font-weight:700;font-size:12.5px;color:${window._sbkState.showFilters ? '#3A071E' : '#0F172A'};flex-shrink:0;">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
               <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/>
             </svg>
             <span class="airbnb-filter-text">Filter</span>
-            ${activeFilterCount > 0 ? `<span class="airbnb-pill-num" style="background:#2563EB;color:#fff;padding:1px 6px;border-radius:10px;font-size:10.5px;">${activeFilterCount}</span>` : ''}
+            ${activeFilterCount > 0 ? `<span class="airbnb-pill-num" style="background:#3A071E;color:#fff;padding:1px 6px;border-radius:10px;font-size:10.5px;">${activeFilterCount}</span>` : ''}
           </button>
 
           <!-- Refresh Button -->
@@ -636,7 +636,7 @@ async function renderSmartManageBookings(forceRefresh = false) {
           <button type="button" onclick="window.scrollToSection('sbkSecCheckins')" style="font-size:11.5px;font-weight:700;background:#ECFDF5;color:#059669;padding:4px 10px;border-radius:999px;border:1px solid #A7F3D0;cursor:pointer;">
             🔑 ${arrivalsCount} In
           </button>
-          <button type="button" onclick="window.scrollToSection('sbkSecInhouse')" style="font-size:11.5px;font-weight:700;background:#F0F9FF;color:#0284C7;padding:4px 10px;border-radius:999px;border:1px solid #BAE6FD;cursor:pointer;">
+          <button type="button" onclick="window.scrollToSection('sbkSecInhouse')" style="font-size:11.5px;font-weight:700;background:#FFFBEB;color:#3A071E;padding:4px 10px;border-radius:999px;border:1px solid #FDE68A;cursor:pointer;">
             🏠 ${inHouseCount} Stay
           </button>
           <button type="button" onclick="window.scrollToSection('sbkSecUpcoming')" style="font-size:11.5px;font-weight:700;background:#F8FAFC;color:#475569;padding:4px 10px;border-radius:999px;border:1px solid #E2E8F0;cursor:pointer;">
@@ -786,12 +786,12 @@ function getAirbnbPropertySubtitle(b) {
 }
 
 const AIRBNB_AVATAR_COLORS = [
-  { bg: '#EFF6FF', text: '#1D4ED8' },
+  { bg: '#FFFBEB', text: '#3A071E' },
   { bg: '#ECFDF5', text: '#047857' },
   { bg: '#FEF3C7', text: '#B45309' },
   { bg: '#FDF2F8', text: '#BE185D' },
   { bg: '#F3E8FF', text: '#7E22CE' },
-  { bg: '#E0F2FE', text: '#0369A1' },
+  { bg: '#FEF3C7', text: '#5E1438' },
   { bg: '#FFF7ED', text: '#C2410C' },
 ];
 
@@ -993,7 +993,7 @@ function renderSingleAirbnbResCard(b, paidMap, canM, today) {
               return 0;
             })() : 0);
             if (secAmt > 0) {
-              return `<span class="airbnb-chip" style="background:#EFF6FF;color:#1E40AF;border:1.5px solid #BFDBFE;font-weight:800;" title="Security Deposit Held: ₹${secAmt}">🛡️ Sec: ₹${Number(secAmt).toLocaleString('en-IN')}</span>`;
+              return `<span class="airbnb-chip" style="background:#FFFBEB;color:#3A071E;border:1.5px solid #FDE68A;font-weight:800;" title="Security Deposit Held: ₹${secAmt}">🛡️ Sec: ₹${Number(secAmt).toLocaleString('en-IN')}</span>`;
             }
             return '';
           })()}
@@ -1011,7 +1011,7 @@ function renderSingleAirbnbResCard(b, paidMap, canM, today) {
           ` : ''}
 
           ${(!isSameDayStay && b.check_in_time && b.check_in_time < '12:00') ? `
-            <span class="airbnb-chip" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;font-weight:700;" title="Early Check-In Arrival">
+            <span class="airbnb-chip" style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;font-weight:700;" title="Early Check-In Arrival">
               🌅 Early Check-In (${b.check_in_time.slice(0, 5)})
             </span>
           ` : ''}
@@ -1119,7 +1119,7 @@ function renderAirbnbReservationsHtml(bookings, paidMap, canM, today) {
 
     if (inHouse.length > 0) {
       html += `
-        <div id="sbkSecInhouse" style="font-size:12px;font-weight:800;color:#0284C7;text-transform:uppercase;letter-spacing:0.8px;margin:18px 0 2px 4px;display:flex;align-items:center;gap:6px;">
+        <div id="sbkSecInhouse" style="font-size:12px;font-weight:800;color:#3A071E;text-transform:uppercase;letter-spacing:0.8px;margin:18px 0 2px 4px;display:flex;align-items:center;gap:6px;">
           <span>🏠</span> CURRENTLY IN-HOUSE (${inHouse.length})
         </div>
         ${inHouse.slice(0, 6).map(b => renderSingleAirbnbResCard(b, paidMap, canM, today)).join('')}
@@ -1128,7 +1128,7 @@ function renderAirbnbReservationsHtml(bookings, paidMap, canM, today) {
             ${inHouse.slice(6).map(b => renderSingleAirbnbResCard(b, paidMap, canM, today)).join('')}
           </div>
           <div style="text-align:center;margin-top:4px;">
-            <button type="button" onclick="document.getElementById('sbkInHouseMore').style.display='flex';this.style.display='none';" style="background:#F0F9FF;border:1px solid #BAE6FD;color:#0284C7;font-size:12px;font-weight:700;padding:6px 16px;border-radius:999px;cursor:pointer;">
+            <button type="button" onclick="document.getElementById('sbkInHouseMore').style.display='flex';this.style.display='none';" style="background:#FFFBEB;border:1px solid #FDE68A;color:#3A071E;font-size:12px;font-weight:700;padding:6px 16px;border-radius:999px;cursor:pointer;">
               + View all ${inHouse.length} in-house guests &darr;
             </button>
           </div>
@@ -1142,7 +1142,7 @@ function renderAirbnbReservationsHtml(bookings, paidMap, canM, today) {
           <div style="display:flex;align-items:center;gap:6px;">
             <span>📅</span> UPCOMING RESERVATIONS (${upcoming.length})
           </div>
-          <button type="button" onclick="navigate('calendar')" style="background:none;border:none;color:#0284C7;font-size:12px;font-weight:700;cursor:pointer;">
+          <button type="button" onclick="navigate('calendar')" style="background:none;border:none;color:#3A071E;font-size:12px;font-weight:700;cursor:pointer;">
             View in Calendar &rarr;
           </button>
         </div>
@@ -1651,8 +1651,8 @@ window.openBookingDrawer = async function(bookingId) {
               ${escapeHtml(b.guest_name || 'Guest')}
             </div>
             ${b.phone ? `
-              <div style="font-size:12.5px;font-weight:700;color:#0284C7;margin-top:2px;display:flex;align-items:center;gap:4px;font-family:ui-monospace,SFMono-Regular,monospace;letter-spacing:0.2px;">
-                <a href="tel:${escapeHtml(b.phone)}" style="color:#0284C7;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Call ${escapeHtml(b.guest_name || 'Guest')}">
+              <div style="font-size:12.5px;font-weight:700;color:#3A071E;margin-top:2px;display:flex;align-items:center;gap:4px;font-family:ui-monospace,SFMono-Regular,monospace;letter-spacing:0.2px;">
+                <a href="tel:${escapeHtml(b.phone)}" style="color:#3A071E;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Call ${escapeHtml(b.guest_name || 'Guest')}">
                   <span>📞</span> <span>${escapeHtml(b.phone)}</span>
                 </a>
               </div>
@@ -1755,7 +1755,7 @@ window.openBookingDrawer = async function(bookingId) {
                   <span>💬 WhatsApp Group Alert (Copy)</span>
                 </button>
                 ${canM ? `
-                  <button class="btn-sm" style="background:var(--primary);color:#fff;padding:9px;font-weight:800;font-size:12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 2px 4px rgba(2,132,199,0.2);" onclick="window.drawerEditBooking('${b.booking_id}')">
+                  <button class="btn-sm" style="background:var(--primary);color:#fff;padding:9px;font-weight:800;font-size:12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 2px 4px rgba(58,7,30,0.2);" onclick="window.drawerEditBooking('${b.booking_id}')">
                     ✏️ Edit Booking
                   </button>
                 ` : ''}
@@ -1770,7 +1770,7 @@ window.openBookingDrawer = async function(bookingId) {
                 <button class="btn-sm" style="background:#6366F1;color:#fff;padding:9px;font-weight:800;font-size:12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;" onclick="window.drawerDuplicateBooking('${b.booking_id}')">
                   📋 Duplicate Booking
                 </button>
-                <button class="btn-sm" style="background:#0284C7;color:#fff;padding:8px;font-weight:700;font-size:11.5px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;" onclick="window.openWithoutGSTInvoiceModal('${b.booking_id}')">
+                <button class="btn-sm" style="background:#3A071E;color:#fff;padding:8px;font-weight:700;font-size:11.5px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;" onclick="window.openWithoutGSTInvoiceModal('${b.booking_id}')">
                   📄 Bill (No GST)
                 </button>
                 <button class="btn-sm" style="background:#B45309;color:#fff;padding:8px;font-weight:700;font-size:11.5px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;" onclick="window.openGSTInvoiceModal('${b.booking_id}')">
@@ -1874,21 +1874,21 @@ window.openBookingDrawer = async function(bookingId) {
                 const isHeld = (sec?.status || b.security_deposit_status) === 'collected';
                 const isRef = (sec?.status || b.security_deposit_status) === 'refunded';
                 return `
-                  <div style="background:${isHeld ? '#EFF6FF' : (isRef ? '#F0FDF4' : '#FFFBEB')};border:1.5px solid ${isHeld ? '#3B82F6' : (isRef ? '#10B981' : '#F59E0B')};border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                  <div style="background:${isHeld ? '#FFFBEB' : (isRef ? '#F0FDF4' : '#FFFBEB')};border:1.5px solid ${isHeld ? '#B5892D' : (isRef ? '#10B981' : '#F59E0B')};border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                     <div style="display:flex;align-items:center;gap:8px;">
                       <span style="font-size:22px;">🛡️</span>
                       <div>
-                        <div style="font-size:10.5px;font-weight:800;color:${isHeld ? '#1E40AF' : (isRef ? '#166534' : '#92400E')};text-transform:uppercase;letter-spacing:0.5px;">Security Deposit (Refundable)</div>
+                        <div style="font-size:10.5px;font-weight:800;color:${isHeld ? '#3A071E' : (isRef ? '#166534' : '#92400E')};text-transform:uppercase;letter-spacing:0.5px;">Security Deposit (Refundable)</div>
                         <div style="font-size:15px;font-weight:900;color:#0F172A;">
                           ₹${secAmt.toLocaleString('en-IN')} 
-                          <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;background:${isHeld ? '#DBEAFE' : (isRef ? '#DCFCE7' : '#FEF3C7')};color:${isHeld ? '#1D4ED8' : (isRef ? '#15803D' : '#B45309')};margin-left:4px;">
+                          <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;background:${isHeld ? '#FEF3C7' : (isRef ? '#DCFCE7' : '#FEF3C7')};color:${isHeld ? '#3A071E' : (isRef ? '#15803D' : '#B45309')};margin-left:4px;">
                             ${isHeld ? '✅ Deposit Held (जमा है)' : (isRef ? '🟢 Refunded' : '🟡 Pending Collection')}
                           </span>
                         </div>
                         ${sec?.mode || sec?.receivedBy ? `<div style="font-size:11px;color:#64748B;margin-top:2px;">Received via <strong>${sec.mode || 'UPI'}</strong>${sec.receivedBy ? ' by <strong>' + escapeHtml(sec.receivedBy) + '</strong>' : ''}${sec.receivedDate ? ' on ' + sec.receivedDate : ''}</div>` : ''}
                       </div>
                     </div>
-                    <button type="button" class="btn-sm" style="background:${isHeld ? '#2563EB' : '#059669'};color:#fff;border:none;padding:5px 12px;font-size:11.5px;font-weight:700;border-radius:6px;cursor:pointer;" onclick="if(window.showSecurityDepositModal) showSecurityDepositModal('${b.booking_id}')">
+                    <button type="button" class="btn-sm" style="background:${isHeld ? '#3A071E' : '#059669'};color:#fff;border:none;padding:5px 12px;font-size:11.5px;font-weight:700;border-radius:6px;cursor:pointer;" onclick="if(window.showSecurityDepositModal) showSecurityDepositModal('${b.booking_id}')">
                       🛡️ Manage Deposit
                     </button>
                   </div>
@@ -1940,7 +1940,7 @@ window.openBookingDrawer = async function(bookingId) {
                 </div>
               ` : ''}
               ${(b.check_in !== b.check_out && b.check_in_time && b.check_in_time < '12:00') ? `
-                <div style="margin-top:8px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:6px 10px;font-size:11.5px;color:#1D4ED8;font-weight:700;">
+                <div style="margin-top:8px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:6px 10px;font-size:11.5px;color:#3A071E;font-weight:700;">
                   🌅 Early Check-In Arrival: ${(b.check_in_time)}
                 </div>
               ` : ''}
@@ -2004,7 +2004,7 @@ window.openBookingDrawer = async function(bookingId) {
                           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                             <span style="font-weight:800;font-size:13px;color:var(--dark);">₹${(p.amount || 0).toLocaleString('en-IN')}</span>
                             <span style="font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:4px;background:#E2E8F0;color:#334155;">via ${escapeHtml(p.payment_mode || 'Payment')}</span>
-                            <span style="font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:${isOD ? '#EFF6FF' : '#ECFDF5'};color:${isOD ? '#1D4ED8' : '#047857'};border:1px solid ${isOD ? '#BFDBFE' : '#A7F3D0'};">
+                            <span style="font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:${isOD ? '#FFFBEB' : '#ECFDF5'};color:${isOD ? '#3A071E' : '#047857'};border:1px solid ${isOD ? '#FDE68A' : '#A7F3D0'};">
                               ${isOD ? '🏦' : '💰'} Recd: ${escapeHtml(p.received_by || 'Staff')}
                             </span>
                           </div>
@@ -3062,7 +3062,7 @@ async function renderSmartAddBooking(prefillOpts) {
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
                 <label style="margin:0;font-weight:700;">Check-In Time</label>
                 <div style="display:flex;gap:4px;">
-                  <button type="button" class="btn-sm" style="padding:2px 7px;font-size:10px;font-weight:700;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:4px;cursor:pointer;" onclick="document.getElementById('checkInTime').value='09:30';window.triggerLiveRadarCheck();window.recalcSmartPrice();" title="Set Early Check-In at 09:30 AM">🌅 09:30 AM</button>
+                  <button type="button" class="btn-sm" style="padding:2px 7px;font-size:10px;font-weight:700;background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;border-radius:4px;cursor:pointer;" onclick="document.getElementById('checkInTime').value='09:30';window.triggerLiveRadarCheck();window.recalcSmartPrice();" title="Set Early Check-In at 09:30 AM">🌅 09:30 AM</button>
                   <button type="button" class="btn-sm" style="padding:2px 7px;font-size:10px;font-weight:700;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:4px;cursor:pointer;" onclick="document.getElementById('checkInTime').value='13:00';window.triggerLiveRadarCheck();window.recalcSmartPrice();" title="Set Standard Check-In at 01:00 PM">🕛 01:00 PM</button>
                 </div>
               </div>
@@ -3139,7 +3139,7 @@ async function renderSmartAddBooking(prefillOpts) {
                 <button type="button" class="btn-sm" onclick="window.setQuickAdvance(0)" style="padding:2px 7px;font-size:10.5px;font-weight:700;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;border-radius:4px;cursor:pointer;">₹0 (Due)</button>
                 <button type="button" class="btn-sm" onclick="window.setQuickAdvance(1000)" style="padding:2px 7px;font-size:10.5px;font-weight:700;background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;border-radius:4px;cursor:pointer;">₹1,000</button>
                 <button type="button" class="btn-sm" onclick="window.setQuickAdvance(2000)" style="padding:2px 7px;font-size:10.5px;font-weight:700;background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;border-radius:4px;cursor:pointer;">₹2,000</button>
-                <button type="button" class="btn-sm" onclick="window.setQuickAdvance('50%')" style="padding:2px 7px;font-size:10.5px;font-weight:700;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:4px;cursor:pointer;">50%</button>
+                <button type="button" class="btn-sm" onclick="window.setQuickAdvance('50%')" style="padding:2px 7px;font-size:10.5px;font-weight:700;background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;border-radius:4px;cursor:pointer;">50%</button>
                 <button type="button" class="btn-sm" onclick="window.setQuickAdvance('full')" style="padding:2px 7px;font-size:10.5px;font-weight:700;background:#DCFCE7;color:#15803D;border:1px solid #86EFAC;border-radius:4px;cursor:pointer;">✓ Full Paid</button>
               </div>
             </div>
@@ -3566,7 +3566,7 @@ window.suggestDefaultPrice = function(force = false) {
   // Show standard rate hint with 1-click restore button
   const hintEl = document.getElementById('smartStandardRateHint');
   if (hintEl) {
-    hintEl.innerHTML = `Std Rate: <strong>₹${calcTotal.toLocaleString('en-IN')}</strong> (${nights}N @ ₹${calcPerDay}/N) <button type="button" onclick="window.applyStandardPrice(${calcTotal}, ${calcPerDay})" style="background:#F1F5F9;border:1px solid #CBD5E1;color:#0284C7;border-radius:4px;cursor:pointer;font-weight:700;padding:1px 6px;font-size:10.5px;margin-left:4px;">Apply Std</button>`;
+    hintEl.innerHTML = `Std Rate: <strong>₹${calcTotal.toLocaleString('en-IN')}</strong> (${nights}N @ ₹${calcPerDay}/N) <button type="button" onclick="window.applyStandardPrice(${calcTotal}, ${calcPerDay})" style="background:#F1F5F9;border:1px solid #CBD5E1;color:#3A071E;border-radius:4px;cursor:pointer;font-weight:700;padding:1px 6px;font-size:10.5px;margin-left:4px;">Apply Std</button>`;
   }
 
   const isUserCustomized = totInput.dataset.userCustomized === 'true';
@@ -4817,7 +4817,7 @@ window.openGuestPassModal = function(bookingId, phone, guestName) {
           </div>
 
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
-            <a href="${passUrl}" target="_blank" class="btn" style="flex:1;background:#2563EB;color:#fff;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;">
+            <a href="${passUrl}" target="_blank" class="btn" style="flex:1;background:#3A071E;color:#fff;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;">
               👁️ Preview Guest Pass
             </a>
             ${waLink ? `

@@ -417,7 +417,7 @@ async function renderExpenses() {
         </div>
 
         <div class="exp-actions-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <button onclick="if(window.renderAddReimbursement) window.renderAddReimbursement('expenses'); else navigate('expenses');" style="background:#0284C7;color:#fff;font-weight:800;font-size:13px;padding:8px 16px;border-radius:10px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(2,132,199,0.25);">
+          <button onclick="if(window.renderAddReimbursement) window.renderAddReimbursement('expenses'); else navigate('expenses');" style="background:#3A071E;color:#fff;font-weight:800;font-size:13px;padding:8px 16px;border-radius:10px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(58,7,30,0.25);">
             <span>➕</span> Add Expense
           </button>
         </div>
@@ -552,7 +552,7 @@ async function renderExpenses() {
         <div style="font-size:42px;margin-bottom:12px;">⚠️</div>
         <h3 style="margin:0 0 8px 0;font-size:18px;font-weight:800;color:#0F172A;">Failed to load Expenses</h3>
         <p style="font-size:13px;color:#64748B;margin:0 0 18px 0;line-height:1.5;">${escapeHtml(err?.message || String(err))}</p>
-        <button type="button" style="background:#0284C7;color:#fff;border:none;padding:10px 24px;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" onclick="renderExpenses()">
+        <button type="button" style="background:#3A071E;color:#fff;border:none;padding:10px 24px;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" onclick="renderExpenses()">
           <i class="ti ti-refresh"></i> <span>Retry</span>
         </button>
       </div>
@@ -619,8 +619,8 @@ function applyExpenseFilters() {
     electricity: { label: '⚡ Electricity', color: '#EAB308' },
     staff: { label: '👷 Staff & Advances', color: '#7C3AED' },
     petrol: { label: '⛽ Petrol & Travel', color: '#0F172A' },
-    laundry: { label: '🧺 Laundry', color: '#0284C7' },
-    wifi: { label: '📶 Internet & Wi-Fi', color: '#2563EB' },
+    laundry: { label: '🧺 Laundry', color: '#3A071E' },
+    wifi: { label: '📶 Internet & Wi-Fi', color: '#3A071E' },
     maintenance: { label: '🔧 Maintenance', color: '#D97706' },
     general: { label: '🧾 General Supplies', color: '#DC2626' }
   };
@@ -714,7 +714,7 @@ function applyExpenseFilters() {
                   <td data-label="Property" style="font-size:12px;white-space:nowrap;">${escapeHtml(item.roomLabel || 'General')}</td>
                   <td data-label="Staff / Payee" style="font-size:12px;font-weight:600;white-space:nowrap;">${escapeHtml(item.staffName || '-')}</td>
                   <td data-label="Account">
-                    <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;background:${item.paidBy === 'UHHS-OD' ? '#E0F2FE' : '#FEF3C7'};color:${item.paidBy === 'UHHS-OD' ? '#0369A1' : '#92400E'};white-space:nowrap;">
+                    <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;background:${item.paidBy === 'UHHS-OD' ? '#FEF3C7' : '#FEF3C7'};color:${item.paidBy === 'UHHS-OD' ? '#5E1438' : '#92400E'};white-space:nowrap;">
                       ${item.paidBy === 'UHHS-OD' ? '🏦 TUHH-OD' : '🏢 COMPANY (Firoz)'}
                     </span>
                   </td>
@@ -730,7 +730,7 @@ function applyExpenseFilters() {
                   <td data-label="Action" style="text-align:center;white-space:nowrap;">
                     ${item.id ? `
                       ${(item.channel === 'staff_spend' || (item.channel === 'advance' && !item.raw?.is_deducted && (String(item.notes || '').toUpperCase().includes('[RAPIDO') || String(item.notes || '').toUpperCase().includes('[PETROL]') || String(item.notes || '').toUpperCase().includes('[ITEMS]') || String(item.notes || '').toUpperCase().includes('NON-DEDUCTIBLE')))) ? `
-                        <button type="button" class="btn-sm" onclick="window.openSwitchRapidoDeductibleModal('${item.uniqId}')" title="Switch Salary Deductible / Non-Deductible" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:6px;padding:4px 7px;cursor:pointer;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:2px;margin-right:4px;">
+                        <button type="button" class="btn-sm" onclick="window.openSwitchRapidoDeductibleModal('${item.uniqId}')" title="Switch Salary Deductible / Non-Deductible" style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;border-radius:6px;padding:4px 7px;cursor:pointer;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:2px;margin-right:4px;">
                           <span>⇄</span>
                         </button>
                       ` : ''}
@@ -759,7 +759,7 @@ function applyExpenseFilters() {
 }
 
 function getChannelBg(ch) {
-  if (ch === 'laundry') return '#E0F2FE';
+  if (ch === 'laundry') return '#FEF3C7';
   if (ch === 'maintenance') return '#FEF3C7';
   if (ch === 'advance') return '#F3E8FF';
   if (ch === 'staff_spend') return '#F1F5F9';
@@ -767,7 +767,7 @@ function getChannelBg(ch) {
 }
 
 function getChannelColor(ch) {
-  if (ch === 'laundry') return '#0369A1';
+  if (ch === 'laundry') return '#5E1438';
   if (ch === 'maintenance') return '#92400E';
   if (ch === 'advance') return '#6B21A8';
   if (ch === 'staff_spend') return '#334155';
@@ -775,7 +775,7 @@ function getChannelColor(ch) {
 }
 
 function getChannelBorder(ch) {
-  if (ch === 'laundry') return '#BAE6FD';
+  if (ch === 'laundry') return '#FDE68A';
   if (ch === 'maintenance') return '#FDE68A';
   if (ch === 'advance') return '#E9D5FF';
   if (ch === 'staff_spend') return '#CBD5E1';
@@ -1025,7 +1025,7 @@ window.openLaundryQuickModal = async function() {
 
           <div style="display:flex;gap:10px;">
             <button type="button" class="secondary" onclick="document.getElementById('${modalId}').remove()" style="flex:1;">Cancel</button>
-            <button type="submit" id="lqSubmitBtn" style="flex:2;background:#0284C7;color:#fff;font-weight:800;border:none;border-radius:10px;padding:10px;">💾 Save Laundry Bill</button>
+            <button type="submit" id="lqSubmitBtn" style="flex:2;background:#3A071E;color:#fff;font-weight:800;border:none;border-radius:10px;padding:10px;">💾 Save Laundry Bill</button>
           </div>
           <div id="lqModalErr" style="margin-top:8px;"></div>
         </form>
@@ -3362,9 +3362,9 @@ window.updateTransportModeBanner = function() {
     banner.style.color = '#991B1B';
     banner.innerHTML = '⚠️ <strong>SALARY DEDUCTIBLE:</strong> Ye travel/Rapido amount employee ke salary advance ledger me save hoga aur next monthly salary se <strong>automatically deduct</strong> hoga.';
   } else {
-    banner.style.background = '#EFF6FF';
-    banner.style.borderColor = '#BFDBFE';
-    banner.style.color = '#1E40AF';
+    banner.style.background = '#FFFBEB';
+    banner.style.borderColor = '#FDE68A';
+    banner.style.color = '#3A071E';
     banner.innerHTML = '🛡️ <strong>COMPANY / TUHH-OD OPERATIONAL:</strong> Ye expense Company ya TUHH-OD se pay hota hai (Staff Spend &amp; OD/Company Statement me record hoga). Employee ki monthly salary se <strong>₹0 katenge</strong>.';
   }
 };
@@ -3391,7 +3391,7 @@ window.openEmployeeTransportModal = async function() {
           <button type="button" onclick="document.getElementById('${modalId}').remove()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#94a3b8;">✕</button>
         </div>
 
-        <div id="transportModeBanner" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#1E40AF;line-height:1.4;">
+        <div id="transportModeBanner" style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#3A071E;line-height:1.4;">
           🛡️ <strong>COMPANY / TUHH-OD OPERATIONAL:</strong> Ye expense Company ya TUHH-OD se pay hota hai (Staff Spend &amp; OD/Company Statement me record hoga). Employee ki monthly salary se <strong>₹0 katenge</strong>.
         </div>
 
@@ -3575,7 +3575,7 @@ window.openSwitchRapidoDeductibleModal = function(uniqId) {
         <div id="switchDeductErr" style="margin-bottom:8px;"></div>
         <div style="display:flex;gap:8px;">
           <button type="button" class="secondary" onclick="document.getElementById('${modalId}').remove()" style="flex:1;">Cancel</button>
-          <button type="button" id="switchDeductSaveBtn" onclick="window.applySwitchRapidoDeductible('${uniqId}')" style="flex:2;background:#1D4ED8;color:#fff;font-weight:800;border:none;border-radius:10px;padding:10px;">💾 Save Change</button>
+          <button type="button" id="switchDeductSaveBtn" onclick="window.applySwitchRapidoDeductible('${uniqId}')" style="flex:2;background:#3A071E;color:#fff;font-weight:800;border:none;border-radius:10px;padding:10px;">💾 Save Change</button>
         </div>
       </div>
     </div>

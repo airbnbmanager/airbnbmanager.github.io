@@ -1111,7 +1111,7 @@ function renderPendingApprovalScreen(name, email, avatar = '') {
           Account: <strong>${email}</strong>
         </div>
         <div style="display:flex;gap:10px;">
-          <button onclick="location.reload()" style="flex:1;background:#2563EB;color:#fff;border:none;padding:11px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;">
+          <button onclick="location.reload()" style="flex:1;background:#3A071E;color:#fff;border:none;padding:11px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;">
             🔄 Refresh Status
           </button>
           <button onclick="logout()" style="flex:1;background:#DC2626;color:#fff;border:none;padding:11px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;">
@@ -1285,7 +1285,7 @@ function renderLogin() {
         border: 1px solid #E2E8F0;
         border-radius: 24px;
         padding: 36px 30px 28px;
-        box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 20px 40px -15px rgba(2, 132, 199, 0.07);
+        box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 20px 40px -15px rgba(58,7,30, 0.07);
         text-align: center;
       }
 
@@ -1295,9 +1295,9 @@ function renderLogin() {
         height: 76px;
         margin: 0 auto 16px;
         border-radius: 20px;
-        background: linear-gradient(135deg, #0284C7 0%, #38BDF8 100%);
+        background: linear-gradient(135deg, #3A071E 0%, #FDE68A 100%);
         padding: 3px;
-        box-shadow: 0 8px 24px rgba(2, 132, 199, 0.28);
+        box-shadow: 0 8px 24px rgba(58,7,30, 0.28);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1428,9 +1428,9 @@ function renderLogin() {
       }
       .uhh-input::placeholder { color: #94A3B8; font-weight: 400; }
       .uhh-input:focus {
-        border-color: #0284C7;
+        border-color: #3A071E;
         background: #FFFFFF;
-        box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+        box-shadow: 0 0 0 3px rgba(58,7,30, 0.15);
       }
 
       /* Sign In Button */
@@ -1444,16 +1444,16 @@ function renderLogin() {
         cursor: pointer;
         font-family: inherit;
         letter-spacing: 0.3px;
-        background: linear-gradient(135deg, #0284C7 0%, #0EA5E9 100%);
+        background: linear-gradient(135deg, #3A071E 0%, #3A071E 100%);
         color: #FFFFFF;
-        box-shadow: 0 4px 16px rgba(2, 132, 199, 0.35);
+        box-shadow: 0 4px 16px rgba(58,7,30, 0.35);
         transition: all 0.2s ease;
         margin-top: 6px;
       }
       .uhh-signin-btn:hover:not(:disabled) {
         transform: translateY(-1px);
-        box-shadow: 0 6px 20px rgba(2, 132, 199, 0.45);
-        background: linear-gradient(135deg, #0369A1 0%, #0284C7 100%);
+        box-shadow: 0 6px 20px rgba(58,7,30, 0.45);
+        background: linear-gradient(135deg, #5E1438 0%, #3A071E 100%);
       }
       .uhh-signin-btn:active:not(:disabled) { transform: translateY(0); }
       .uhh-signin-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
@@ -2283,7 +2283,7 @@ function renderShell(content, activePage = 'dashboard') {
             <!-- User Avatar Pill (Unified Account & Profile) -->
             <div class="topbar-avatar-pill" ${SESSION.role !== 'caretaker' ? `onclick="navigate('menu')"` : ''} title="${SESSION.role === 'caretaker' ? 'Caretaker View-Only Access' : 'Account, Role &amp; Preferences'}" style="display:inline-flex;align-items:center;gap:8px;padding:4px 10px 4px 6px;background:#F8FAFC;border:1px solid var(--crm-border);border-radius:999px;cursor:${SESSION.role === 'caretaker' ? 'default' : 'pointer'};">
               ${(shortName.toLowerCase().includes('praveen') || (SESSION.email || '').toLowerCase().includes('praveen')) ? `
-                <img src="assets/founders/praveen-singh.jpg" alt="Praveen Singh" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid #0284C7;box-shadow:0 1px 4px rgba(2,132,199,0.25);flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'user-avatar-mini\\\' style=\\\'width:28px;height:28px;border-radius:50%;background:var(--crm-primary);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;\\\'>${shortName.charAt(0).toUpperCase()}</div>'" />
+                <img src="assets/founders/praveen-singh.jpg" alt="Praveen Singh" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid #3A071E;box-shadow:0 1px 4px rgba(58,7,30,0.25);flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'user-avatar-mini\\\' style=\\\'width:28px;height:28px;border-radius:50%;background:var(--crm-primary);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;\\\'>${shortName.charAt(0).toUpperCase()}</div>'" />
               ` : `
                 <div class="user-avatar-mini" style="width:28px;height:28px;border-radius:50%;background:var(--crm-primary);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;">${shortName.charAt(0).toUpperCase()}</div>
               `}
@@ -2296,7 +2296,7 @@ function renderShell(content, activePage = 'dashboard') {
 
             <!-- Caretaker Direct 1-Click GPS Check-In + Logout Button in Topbar -->
             ${SESSION.role === 'caretaker' ? `
-              <button type="button" class="btn-sm" onclick="if(window.shareMyCurrentLocation) shareMyCurrentLocation({silent:false, label:'Caretaker Topbar GPS'}).then(r=>{if(r && window.showToast) showToast('📍 Location updated on Admin Map','success');});" style="display:inline-flex;align-items:center;gap:5px;background:#EFF6FF;color:#1D4ED8;border:1.5px solid #BFDBFE;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;" title="Share current location with Admin">
+              <button type="button" class="btn-sm" onclick="if(window.shareMyCurrentLocation) shareMyCurrentLocation({silent:false, label:'Caretaker Topbar GPS'}).then(r=>{if(r && window.showToast) showToast('📍 Location updated on Admin Map','success');});" style="display:inline-flex;align-items:center;gap:5px;background:#FFFBEB;color:#3A071E;border:1.5px solid #FDE68A;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;" title="Share current location with Admin">
                 <i class="ti ti-map-pin" style="font-size:14px;"></i> Share GPS
               </button>
               <button type="button" class="btn-sm" onclick="if(confirm('Aap sure hain logout karna chahte hain?')) logout();" style="display:inline-flex;align-items:center;gap:6px;background:#FEF2F2;color:#DC2626;border:1.5px solid #FECACA;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:0 2px 4px rgba(220,38,38,0.12);" title="Sign out from this device">
@@ -2939,10 +2939,10 @@ window.getBookingSource = function(b) {
     badge: '🏠 Direct',
     badgeClass: 'channel-direct',
     chipClass: 'direct',
-    color: '#0284C7',
-    bgColor: '#E0F2FE',
-    borderColor: '#BAE6FD',
-    pillGradient: 'linear-gradient(135deg, #0284C7 0%, #0369A1 100%)',
+    color: '#3A071E',
+    bgColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+    pillGradient: 'linear-gradient(145deg, #140B04 0%, #3A071E 100%)',
     isOnline: false
   };
 
@@ -3028,10 +3028,10 @@ window.getBookingSource = function(b) {
       badge: '🌐 Online',
       badgeClass: 'channel-airbnb',
       chipClass: 'airbnb',
-      color: '#2563EB',
-      bgColor: '#EFF6FF',
-      borderColor: '#BFDBFE',
-      pillGradient: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+      color: '#3A071E',
+      bgColor: '#FFFBEB',
+      borderColor: '#FDE68A',
+      pillGradient: 'linear-gradient(135deg, #3A071E 0%, #3A071E 100%)',
       isOnline: true
     };
   }
@@ -3044,10 +3044,10 @@ window.getBookingSource = function(b) {
     badge: '🏠 Direct',
     badgeClass: 'channel-direct',
     chipClass: 'direct',
-    color: '#0284C7',
-    bgColor: '#E0F2FE',
-    borderColor: '#BAE6FD',
-    pillGradient: 'linear-gradient(135deg, #0284C7 0%, #0369A1 100%)',
+    color: '#3A071E',
+    bgColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+    pillGradient: 'linear-gradient(145deg, #140B04 0%, #3A071E 100%)',
     isOnline: false
   };
 };
@@ -3286,7 +3286,7 @@ window.getRoleBadgeHTML = function(role) {
     developer: { label: '🔴 Developer', bg: '#FEE2E2', color: '#991B1B', border: '#FCA5A5' },
     admin: { label: '🔵 Admin', bg: '#EDE9FE', color: '#5B21B6', border: '#C4B5FD' },
     owner: { label: '👑 Owner', bg: '#FEF3C7', color: '#92400E', border: '#FCD34D' },
-    manager: { label: '👔 Manager', bg: '#DBEAFE', color: '#1E40AF', border: '#93C5FD' },
+    manager: { label: '👔 Manager', bg: '#FEF3C7', color: '#3A071E', border: '#B5892D' },
     moderator: { label: '🟡 Moderator', bg: '#FEF9C3', color: '#854D0E', border: '#FDE047' },
     booking_staff: { label: '📋 Booking Staff', bg: '#E0E7FF', color: '#3730A3', border: '#A5B4FC' },
     caretaker: { label: '🏠 Caretaker', bg: '#D1FAE5', color: '#065F46', border: '#6EE7B7' },
@@ -3530,8 +3530,8 @@ async function renderUserManagement() {
 
       <!-- Quick Filter KPI Ribbon -->
       <div class="user-mgmt-kpi-grid">
-        <div class="stat-card" onclick="setUserFilter('all')" style="cursor:pointer;border-left:4px solid #3B82F6;${activeFilter === 'all' ? 'background:#EFF6FF;box-shadow:0 0 0 2px #3B82F6;' : ''}">
-          <div class="stat-num" style="color:#1D4ED8;">${totalUsers}</div>
+        <div class="stat-card" onclick="setUserFilter('all')" style="cursor:pointer;border-left:4px solid #B5892D;${activeFilter === 'all' ? 'background:#FFFBEB;box-shadow:0 0 0 2px #B5892D;' : ''}">
+          <div class="stat-num" style="color:#3A071E;">${totalUsers}</div>
           <div class="stat-label">👥 Total Users</div>
         </div>
         <div class="stat-card" onclick="setUserFilter('active')" style="cursor:pointer;border-left:4px solid #10B981;${activeFilter === 'active' ? 'background:#ECFDF5;box-shadow:0 0 0 2px #10B981;' : ''}">
@@ -3554,8 +3554,8 @@ async function renderUserManagement() {
           <div class="stat-num" style="color:#6D28D9;">${adminCount}</div>
           <div class="stat-label">🛡️ Admins & Devs</div>
         </div>
-        <div class="stat-card" onclick="setUserFilter('manager')" style="cursor:pointer;border-left:4px solid #0EA5E9;${activeFilter === 'manager' ? 'background:#F0F9FF;box-shadow:0 0 0 2px #0EA5E9;' : ''}">
-          <div class="stat-num" style="color:#0369A1;">${managerCount}</div>
+        <div class="stat-card" onclick="setUserFilter('manager')" style="cursor:pointer;border-left:4px solid #3A071E;${activeFilter === 'manager' ? 'background:#FFFBEB;box-shadow:0 0 0 2px #3A071E;' : ''}">
+          <div class="stat-num" style="color:#5E1438;">${managerCount}</div>
           <div class="stat-label">👑 Owners & Mgrs</div>
         </div>
         <div class="stat-card" onclick="setUserFilter('suspended')" style="cursor:pointer;border-left:4px solid #EF4444;${activeFilter === 'suspended' ? 'background:#FEF2F2;box-shadow:0 0 0 2px #EF4444;' : ''}">
@@ -3657,7 +3657,7 @@ async function renderUserManagement() {
                       <div>
                         <div style="font-weight:700;font-size:15px;color:#111827;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                           <span>${escapeHtml(u.display_name || 'User')}</span>
-                          ${isCurrentUser ? `<span style="background:#EFF6FF;color:#1D4ED8;font-size:10px;padding:2px 6px;border-radius:6px;font-weight:700;">YOU</span>` : ''}
+                          ${isCurrentUser ? `<span style="background:#FFFBEB;color:#3A071E;font-size:10px;padding:2px 6px;border-radius:6px;font-weight:700;">YOU</span>` : ''}
                           ${u.isFiredStaff ? `<span style="background:#FEE2E2;color:#991B1B;font-size:10px;padding:2px 6px;border-radius:6px;font-weight:800;border:1px solid #FCA5A5;">🚫 FORMER STAFF</span>` : ''}
                         </div>
                         <div style="font-size:12px;color:#6B7280;margin-top:2px;">
@@ -3756,7 +3756,7 @@ async function renderUserManagement() {
                           <div>
                             <div style="font-weight:700;display:flex;align-items:center;gap:6px;">
                               <span>${escapeHtml(u.display_name || 'User')}</span>
-                              ${isCurrentUser ? ` <span style="background:#EFF6FF;color:#1D4ED8;font-size:10px;padding:1px 5px;border-radius:4px;font-weight:700;">YOU</span>` : ''}
+                              ${isCurrentUser ? ` <span style="background:#FFFBEB;color:#3A071E;font-size:10px;padding:1px 5px;border-radius:4px;font-weight:700;">YOU</span>` : ''}
                               ${u.isFiredStaff ? ` <span style="background:#FEE2E2;color:#991B1B;font-size:10px;padding:1px 5px;border-radius:4px;font-weight:800;border:1px solid #FCA5A5;">🚫 FORMER</span>` : ''}
                             </div>
                           </div>
@@ -3872,8 +3872,8 @@ async function renderUserManagement() {
 
       <!-- KPI METRICS -->
       <div class="user-mgmt-kpi-grid user-mgmt-kpi-4">
-        <div class="stat-card" style="border-left:4px solid #3B82F6;">
-          <div class="stat-num" style="color:#1D4ED8;">${totalActiveUsersOnDate}</div>
+        <div class="stat-card" style="border-left:4px solid #B5892D;">
+          <div class="stat-num" style="color:#3A071E;">${totalActiveUsersOnDate}</div>
           <div class="stat-label">👥 Staff Logged In</div>
         </div>
         <div class="stat-card" style="border-left:4px solid #8B5CF6;">
@@ -3950,7 +3950,7 @@ async function renderUserManagement() {
                         </div>
                       </td>
                       <td>
-                        <span style="display:inline-block;padding:2px 8px;border-radius:12px;background:#EFF6FF;color:#1D4ED8;font-weight:700;font-size:12px;">
+                        <span style="display:inline-block;padding:2px 8px;border-radius:12px;background:#FFFBEB;color:#3A071E;font-weight:700;font-size:12px;">
                           ${r.loginCount || 1} ${(r.loginCount || 1) === 1 ? 'login' : 'logins'}
                         </span>
                       </td>
@@ -4611,7 +4611,7 @@ async function renderSettings() {
         <div class="form-group" style="margin-top:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
             <label style="margin:0;">📍 Registered Office Exact Google Maps Pin</label>
-            <button type="button" class="btn-sm" style="background:#2563EB;color:#fff;padding:3px 10px;font-size:11px;font-weight:700;" onclick="captureCurrentLocationForOffice()">
+            <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;padding:3px 10px;font-size:11px;font-weight:700;" onclick="captureCurrentLocationForOffice()">
               📍 Capture My GPS Location
             </button>
           </div>
@@ -5159,13 +5159,13 @@ function initDrawerSearch() {
                 <a href="javascript:void(0)" class="drawer-search-item" onclick="navigate('${item.id}');const d=document.getElementById('drawerSearchInput');if(d){d.value='';d.dispatchEvent(new Event('input'));}const s=document.getElementById('sidebarEl');if(s){s.classList.remove('mobile-drawer-open');}const b=document.getElementById('sidebarBackdrop');if(b){b.classList.remove('active');}" 
                   style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;background:#F8FAFC;color:#0F172A;text-decoration:none;font-size:12.5px;font-weight:600;border:1px solid #E2E8F0;transition:all 0.15s ease;">
                   <div style="display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;">
-                    <i class="ti ${iconClass}" style="color:#0EA5E9;font-size:15px;flex-shrink:0;"></i>
+                    <i class="ti ${iconClass}" style="color:#3A071E;font-size:15px;flex-shrink:0;"></i>
                     <div style="display:flex;flex-direction:column;min-width:0;">
                       <span style="color:#0F172A;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${cleanLabel}</span>
                       ${item.sub ? `<span style="font-size:10.5px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.sub}</span>` : ''}
                     </div>
                   </div>
-                  <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#E0F2FE;color:#0284C7;border:1px solid #BAE6FD;white-space:nowrap;margin-left:6px;flex-shrink:0;">
+                  <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#FEF3C7;color:#3A071E;border:1px solid #FDE68A;white-space:nowrap;margin-left:6px;flex-shrink:0;">
                     ${item.hub}
                   </span>
                 </a>
@@ -5533,7 +5533,7 @@ window.renderChart = function(canvasId, type, data, options) {
   const textColor = isDark ? '#E0E0E0' : '#334155';
   const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
 
-  const defaultColors = ['#4F46E5', '#10B981', '#0EA5E9', '#F59E0B', '#8B5CF6', '#EC4899', '#14B8A6'];
+  const defaultColors = ['#4F46E5', '#10B981', '#3A071E', '#F59E0B', '#8B5CF6', '#EC4899', '#14B8A6'];
 
   const config = {
     type: type,
@@ -6666,7 +6666,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
           </div>
 
           <div style="display:flex;align-items:center;gap:8px;">
-            <button type="button" class="uhh-print-btn" onclick="document.title='${escapeHtml(docTitle).replace(/'/g, "\\'")}';window.print();" style="background:#0284C7;color:#fff;border:none;padding:7px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 1px 3px rgba(2,132,199,0.3);">
+            <button type="button" class="uhh-print-btn" onclick="document.title='${escapeHtml(docTitle).replace(/'/g, "\\'")}';window.print();" style="background:#3A071E;color:#FDE68A;border:none;padding:7px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 1px 3px rgba(58,7,30,0.28);">
               <span>📥</span> Download PDF
             </button>
             <button type="button" class="uhh-print-btn primary" onclick="document.title='${escapeHtml(docTitle).replace(/'/g, "\\'")}';window.print();" style="background:#0F172A;color:#fff;border:1px solid #334155;padding:7px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
@@ -6682,10 +6682,10 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
             <button type="button" class="uhh-print-btn primary" onclick="window.print()" style="background:#10B981;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
               🖨️ Print / AirPrint
             </button>
-            <button type="button" class="uhh-print-btn" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}')" style="background:#0284C7;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+            <button type="button" class="uhh-print-btn" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}')" style="background:#3A071E;color:#FDE68A;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
               📸 Save Image (PNG)
             </button>
-            <button type="button" class="uhh-print-btn secondary" onclick="window.downloadExportFile(document.getElementById('uhhPrintCardInner').innerHTML, '${escapeHtml(docTitle).replace(/'/g, "\\'")}.html', 'text/html;charset=utf-8')" style="background:#3B82F6;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+            <button type="button" class="uhh-print-btn secondary" onclick="window.downloadExportFile(document.getElementById('uhhPrintCardInner').innerHTML, '${escapeHtml(docTitle).replace(/'/g, "\\'")}.html', 'text/html;charset=utf-8')" style="background:#5E1438;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
               📥 Save HTML
             </button>
             <button type="button" class="uhh-print-btn" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';window.open('https://wa.me/?text=' + encodeURIComponent('*' + '${escapeHtml(docTitle)}' + '*\\n\\n' + t.slice(0, 1500)), '_blank')" style="background:#25D366;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" title="Share summary on WhatsApp">
@@ -6706,11 +6706,13 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
         `}
       </div>
 
-      <!-- Document Content Canvas -->
+      <!-- Document Content Canvas (with Subtle TUHH Crest Watermark) -->
       <div class="uhh-print-body">
-        <div id="uhhPrintCardInner" class="uhh-report-card">
+        <div id="uhhPrintCardInner" class="uhh-report-card" style="position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+          <img src="assets/logo-transparent.png?v=626" alt="" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:260px;opacity:0.045;pointer-events:none;z-index:0;" />
+          <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-30deg);font-family:'Fraunces',Georgia,serif;font-size:18px;font-weight:700;letter-spacing:3px;color:rgba(140,98,24,0.04);white-space:nowrap;pointer-events:none;z-index:0;text-transform:uppercase;">THE UNIQUE HAVEN HOMES PVT. LTD.</div>
           ${extractedStyles}
-          ${sanitizedContent}
+          <div style="position:relative;z-index:1;">${sanitizedContent}</div>
         </div>
       </div>
 
@@ -6720,7 +6722,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
           <button type="button" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';window.open('https://wa.me/?text=' + encodeURIComponent('*' + '${escapeHtml(docTitle)}' + '*\\n\\n' + t.slice(0, 1500)), '_blank')" style="background:#25D366;">
             💬 WhatsApp
           </button>
-          <button type="button" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}')" style="background:#0284C7;">
+          <button type="button" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}')" style="background:#3A071E;color:#FDE68A;">
             📸 Save PNG
           </button>
           <button type="button" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';navigator.clipboard.writeText(t);if(window.fsn?.success) fsn.success('Copied','Report text copied!'); else alert('Report text copied!');" style="background:#334155;">
@@ -7198,11 +7200,11 @@ function renderAppMenu() {
                 <div style="font-size:11.5px;color:#047857;">Timeline view of all assigned rooms &amp; bookings</div>
               </div>
             </button>
-            <button type="button" onclick="navigate('bookings')" style="display:flex;align-items:center;gap:12px;padding:12px;background:#EFF6FF;border:1.5px solid #BFDBFE;border-radius:12px;cursor:pointer;text-align:left;width:100%;">
+            <button type="button" onclick="navigate('bookings')" style="display:flex;align-items:center;gap:12px;padding:12px;background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:12px;cursor:pointer;text-align:left;width:100%;">
               <span style="font-size:24px;">📅</span>
               <div>
-                <div style="font-weight:800;font-size:14px;color:#1E40AF;">Bookings &amp; Stays</div>
-                <div style="font-size:11.5px;color:#2563EB;">Guest register, check-ins &amp; ID proof upload</div>
+                <div style="font-weight:800;font-size:14px;color:#3A071E;">Bookings &amp; Stays</div>
+                <div style="font-size:11.5px;color:#3A071E;">Guest register, check-ins &amp; ID proof upload</div>
               </div>
             </button>
             <button type="button" onclick="if(window.renderAddBooking) renderAddBooking();" style="display:flex;align-items:center;gap:12px;padding:12px;background:#FFF1F2;border:1.5px solid #FECDD3;border-radius:12px;cursor:pointer;text-align:left;width:100%;">
@@ -7243,7 +7245,7 @@ function renderAppMenu() {
       <!-- Profile Header Card -->
       <div class="tuhh-profile-card" onclick="window.openPreferences && window.openPreferences()">
         ${(shortName.toLowerCase().includes('praveen') || (SESSION.email || '').toLowerCase().includes('praveen')) ? `
-          <img src="assets/founders/praveen-singh.jpg" alt="${escapeHtml(shortName)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2.5px solid #0284C7;box-shadow:0 3px 10px rgba(2,132,199,0.35);flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'tuhh-avatar-circle\\\'>${initial}</div>'" />
+          <img src="assets/founders/praveen-singh.jpg" alt="${escapeHtml(shortName)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2.5px solid #3A071E;box-shadow:0 3px 10px rgba(58,7,30,0.35);flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'tuhh-avatar-circle\\\'>${initial}</div>'" />
         ` : `
           <div class="tuhh-avatar-circle">${initial}</div>
         `}
@@ -7266,7 +7268,7 @@ function renderAppMenu() {
         <div class="tuhh-section-header">HOSPITALITY OPERATIONS</div>
         <div class="tuhh-menu-group">
           <div class="tuhh-menu-row" onclick="navigate('bookings')">
-            <div class="tuhh-icon-box" style="background:#EFF6FF;color:#2563EB;"><i class="ti ti-calendar-check"></i></div>
+            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#3A071E;"><i class="ti ti-calendar-check"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Bookings &amp; Reservations</div>
             </div>
@@ -7328,7 +7330,7 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('laundry')">
-            <div class="tuhh-icon-box" style="background:#F0F9FF;color:#0284C7;"><i class="ti ti-wash-machine"></i></div>
+            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#3A071E;"><i class="ti ti-wash-machine"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Laundry &amp; Linen Tracker</div>
             </div>
@@ -7358,11 +7360,11 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="window.open('staff.html','_blank')">
-            <div class="tuhh-icon-box" style="background:#E0F2FE;color:#0284C7;"><i class="ti ti-users"></i></div>
+            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#3A071E;"><i class="ti ti-users"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Staff &amp; Caretaker Directory 📱</div>
             </div>
-            <i class="ti ti-external-link tuhh-chevron" style="font-size:15px;color:#0284C7;"></i>
+            <i class="ti ti-external-link tuhh-chevron" style="font-size:15px;color:#3A071E;"></i>
           </div>
 
           <div class="tuhh-menu-row" onclick="window.open('vendors.html','_blank')">
@@ -7382,7 +7384,7 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('tasks')">
-            <div class="tuhh-icon-box" style="background:#EFF6FF;color:#3B82F6;"><i class="ti ti-checklist"></i></div>
+            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#B5892D;"><i class="ti ti-checklist"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Tasks &amp; Housekeeping</div>
             </div>
@@ -7415,7 +7417,7 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('help')">
-            <div class="tuhh-icon-box" style="background:#EFF6FF;color:#0284C7;"><i class="ti ti-help-circle"></i></div>
+            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#3A071E;"><i class="ti ti-help-circle"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Help Center &amp; Operating Guide</div>
             </div>
@@ -7494,7 +7496,7 @@ window.filterAppMenuRows = function(query) {
         <div style="font-size:28px;margin-bottom:8px;">🔍</div>
         <div style="font-size:14px;font-weight:700;color:#1E293B;">No direct menu item matched "${escapeHtml(q)}"</div>
         <div style="font-size:12px;margin-top:4px;margin-bottom:12px;color:#64748B;">Try global search across bookings, tasks, and PMS pages</div>
-        <button type="button" onclick="window.openCommandPalette && window.openCommandPalette('${escapeHtml(q)}')" style="background:var(--primary);color:#fff;border:none;border-radius:20px;padding:8px 18px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(14,165,233,0.25);">
+        <button type="button" onclick="window.openCommandPalette && window.openCommandPalette('${escapeHtml(q)}')" style="background:var(--primary);color:#fff;border:none;border-radius:20px;padding:8px 18px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(58,7,30,0.25);">
           Open in Command Palette (⌘K) ➔
         </button>
       </div>

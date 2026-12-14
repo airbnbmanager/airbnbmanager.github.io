@@ -863,7 +863,7 @@
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
           <input type="text" id="quickPaySearchInput" placeholder="🔍 Search guest name, phone, room, or booking ID..." style="flex:1;min-width:220px;box-sizing:border-box;background:#1E293B;border:1.5px solid #334155;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;outline:none;" />
           <div style="display:flex;gap:4px;">
-            <button type="button" id="payFilterUnpaid" class="btn-sm" style="background:#3B82F6;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;">Pending Dues</button>
+            <button type="button" id="payFilterUnpaid" class="btn-sm" style="background:#B5892D;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;">Pending Dues</button>
             <button type="button" id="payFilterAll" class="btn-sm" style="background:#1E293B;color:#94A3B8;border:1px solid #334155;padding:6px 12px;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;">All Stays</button>
           </div>
         </div>
@@ -961,7 +961,7 @@
             <div style="min-width:0;flex:1;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span style="font-weight:800;font-size:14px;color:#F8FAFC;">${escapeHtml(b.guest_name || 'Guest')}</span>
-                <span style="font-size:11px;color:#38BDF8;font-weight:700;">${escapeHtml(prop)}${escapeHtml(unit)}</span>
+                <span style="font-size:11px;color:#FDE68A;font-weight:700;">${escapeHtml(prop)}${escapeHtml(unit)}</span>
                 ${isDue ? `
                   <span style="font-size:10.5px;font-weight:800;background:rgba(239,68,68,0.2);color:#FCA5A5;border:1px solid rgba(239,68,68,0.4);padding:2px 7px;border-radius:6px;">
                     Due: ₹${Math.round(due).toLocaleString('en-IN')}
@@ -998,13 +998,13 @@
     if (btnUnpaid && btnAll) {
       btnUnpaid.onclick = () => {
         currentFilter = 'unpaid';
-        btnUnpaid.style.background = '#3B82F6'; btnUnpaid.style.color = '#fff'; btnUnpaid.style.border = 'none';
+        btnUnpaid.style.background = '#B5892D'; btnUnpaid.style.color = '#fff'; btnUnpaid.style.border = 'none';
         btnAll.style.background = '#1E293B'; btnAll.style.color = '#94A3B8'; btnAll.style.border = '1px solid #334155';
         renderPayList();
       };
       btnAll.onclick = () => {
         currentFilter = 'all';
-        btnAll.style.background = '#3B82F6'; btnAll.style.color = '#fff'; btnAll.style.border = 'none';
+        btnAll.style.background = '#B5892D'; btnAll.style.color = '#fff'; btnAll.style.border = 'none';
         btnUnpaid.style.background = '#1E293B'; btnUnpaid.style.color = '#94A3B8'; btnUnpaid.style.border = '1px solid #334155';
         renderPayList();
       };
@@ -1091,7 +1091,7 @@
             <div style="min-width:0;flex:1;">
               <div style="font-weight:800;font-size:13.5px;color:#F8FAFC;">
                 ${escapeHtml(b.guest_name || 'Guest')}
-                <span style="font-size:11px;color:#38BDF8;font-weight:700;margin-left:6px;">${escapeHtml(prop)}${escapeHtml(unit)}</span>
+                <span style="font-size:11px;color:#FDE68A;font-weight:700;margin-left:6px;">${escapeHtml(prop)}${escapeHtml(unit)}</span>
               </div>
               <div style="font-size:11px;color:#94A3B8;margin-top:2px;">
                 📅 ${b.check_in || '-'} → ${b.check_out || '-'} · 📱 ${b.phone || 'No phone'} · ID: <code style="color:#C7D2FE;">${b.booking_id}</code>
@@ -1314,7 +1314,7 @@
                 <div style="font-size:11px;color:#94A3B8;margin-top:2px;">${s.desc}</div>
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
-                <kbd style="background:#1E293B;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:800;color:#38BDF8;box-shadow:0 2px 0 #0F172A;">${s.key}</kbd>
+                <kbd style="background:#1E293B;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:800;color:#FDE68A;box-shadow:0 2px 0 #0F172A;">${s.key}</kbd>
                 ${s.single && s.single !== s.key ? `<span style="font-size:10px;color:#64748B;">or</span> <kbd style="background:#1E293B;border:1px solid #475569;border-radius:6px;padding:4px 7px;font-size:11.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:800;color:#F59E0B;box-shadow:0 2px 0 #0F172A;">${s.single}</kbd>` : ''}
               </div>
             </div>
@@ -1322,7 +1322,7 @@
         </div>
 
         <div style="margin-top:14px;display:flex;gap:10px;align-items:center;">
-          <button type="button" onclick="document.getElementById('uhhShortcutsModal')?.remove();navigate('help')" style="flex:1;background:linear-gradient(135deg,#0284C7,#0369A1);border:none;color:#FFFFFF;border-radius:10px;padding:11px 16px;font-weight:800;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 14px rgba(2,132,199,0.35);">
+          <button type="button" onclick="document.getElementById('uhhShortcutsModal')?.remove();navigate('help')" style="flex:1;background:linear-gradient(135deg,#3A071E,#5E1438);border:none;color:#FFFFFF;border-radius:10px;padding:11px 16px;font-weight:800;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 14px rgba(58,7,30,0.35);">
             <i class="ti ti-book-2" style="font-size:16px;"></i> <span>Open Full Software Guide & User Manual (How to Use)</span>
           </button>
         </div>
@@ -1962,7 +1962,7 @@
           <div class="voice-wave-bar"></div>
         </div>
 
-        <div id="voiceStatusText" style="font-size:13px;font-weight:700;color:#38BDF8;">
+        <div id="voiceStatusText" style="font-size:13px;font-weight:700;color:#FDE68A;">
           Tap microphone to start speaking...
         </div>
 
@@ -2093,7 +2093,7 @@
     if (waveform) waveform.style.opacity = '0.3';
     if (statusText && statusText.textContent.includes('Listening')) {
       statusText.textContent = 'Speech processed successfully!';
-      statusText.style.color = '#38BDF8';
+      statusText.style.color = '#FDE68A';
     }
 
     try {
@@ -2446,7 +2446,7 @@
       summaryBox.innerHTML = `
         <div style="font-weight:800;font-size:13px;margin-bottom:6px;color:#fff;">✅ Speech Parsed Successfully:</div>
         <div style="margin-bottom:3px;">👤 <strong>Guest Name:</strong> ${parsed.guestName ? `<span style="color:#34D399;font-weight:800;">${escapeHtml(parsed.guestName)}</span>` : '<span style="color:#FBBF24;">(Not specified)</span>'}</div>
-        <div style="margin-bottom:3px;">🏡 <strong>Property:</strong> ${parsed.roomNickname ? `<span style="color:#38BDF8;font-weight:800;">${escapeHtml(parsed.roomNickname)}</span>` : '<span style="color:#FBBF24;">(Select in form)</span>'}</div>
+        <div style="margin-bottom:3px;">🏡 <strong>Property:</strong> ${parsed.roomNickname ? `<span style="color:#FDE68A;font-weight:800;">${escapeHtml(parsed.roomNickname)}</span>` : '<span style="color:#FBBF24;">(Select in form)</span>'}</div>
         <div style="margin-bottom:3px;">🌙 <strong>Duration:</strong> ${parsed.nights} Night(s) (${parsed.checkIn} → ${parsed.checkOut})</div>
         ${parsed.rate ? `<div style="margin-bottom:3px;">💰 <strong>Rate:</strong> ₹${parsed.rate} / night ${parsed.nights > 1 ? `<span style="color:#94A3B8;font-size:11.5px;">(Total: ₹${totalEstimated})</span>` : ''}</div>` : ''}
         ${parsed.advance ? `<div style="margin-bottom:3px;">💵 <strong>Advance:</strong> ₹${parsed.advance}</div>` : ''}

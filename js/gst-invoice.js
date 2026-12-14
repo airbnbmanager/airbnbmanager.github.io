@@ -301,15 +301,17 @@ window.GST_ENGINE = (function() {
       </div>
     </div>
 
-    <!-- MAIN BORDERED CONTAINER -->
-    <div style="border:1.5px solid #000;border-bottom:1.5px solid #000;background:#fff;">
+    <!-- MAIN BORDERED CONTAINER (with Subtle Brand Crest Watermark) -->
+    <div style="border:1.5px solid #000;border-bottom:1.5px solid #000;background:#fff;position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+      <img src="https://uniquehavenhomesstay.com/assets/logo-transparent.png?v=626" onerror="this.src='assets/logo-transparent.png?v=626';" alt="" style="position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);width:255px;opacity:0.06;pointer-events:none;z-index:0;"/>
+      <div style="position:absolute;left:50%;top:55%;transform:translate(-50%,-50%) rotate(-30deg);font-family:Georgia,serif;font-size:17px;font-weight:700;letter-spacing:3px;color:rgba(140,98,24,0.05);white-space:nowrap;pointer-events:none;z-index:0;text-transform:uppercase;">THE UNIQUE HAVEN HOMES · OFFICIAL INVOICE</div>
 
       <!-- 1. Header Grid: Company Left | 2x2 Meta Grid Right -->
-      <div style="display:flex;border-bottom:1.5px solid #000;">
+      <div style="display:flex;border-bottom:1.5px solid #000;position:relative;z-index:1;">
         
         <!-- Left: Company Info -->
         <div style="flex:1.25;padding:8px 10px;border-right:1.5px solid #000;display:flex;gap:10px;align-items:flex-start;">
-          <img src="https://uniquehavenhomesstay.com/assets/logo.png" alt="Logo" style="width:58px;height:58px;object-fit:contain;flex-shrink:0;" onerror="this.onerror=null;this.src='assets/logo.png';"/>
+          <img src="https://uniquehavenhomesstay.com/assets/logo.png?v=626" alt="Logo" style="width:58px;height:58px;object-fit:contain;flex-shrink:0;" onerror="this.onerror=null;this.src='assets/logo.png?v=626';"/>
           <div style="font-size:10px;line-height:1.45;">
             <div style="font-size:13.5px;font-weight:900;color:#000;margin-bottom:2px;letter-spacing:0.2px;">
               ${CO.name}
@@ -726,7 +728,7 @@ window.GST_ENGINE = (function() {
           </div>
           <div style="background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:12px;">
             <div style="font-size:11px;color:var(--muted);font-weight:700;">TAXABLE VALUE</div>
-            <div style="font-size:20px;font-weight:900;color:#2563EB;margin-top:2px;">₹${totalTaxable.toLocaleString('en-IN')}</div>
+            <div style="font-size:20px;font-weight:900;color:#3A071E;margin-top:2px;">₹${totalTaxable.toLocaleString('en-IN')}</div>
             <div style="font-size:10px;color:var(--muted);">GSTR-1 Table 7/8 Base</div>
           </div>
           <div style="background:linear-gradient(135deg,#B45309,#D97706);color:#fff;border-radius:10px;padding:12px;">
@@ -1064,12 +1066,12 @@ Generated automatically via TUHH Management Portal.`;
               ` : ''}
 
               <!-- ⭐️ CORE FEATURE: INVOICE TYPE SELECTION (WITH GST vs WITHOUT GST) -->
-              <div style="background:#F8FAFC;border:2px solid ${state.is_gst_invoice ? '#B45309' : '#0284C7'};border-radius:12px;padding:16px;margin-bottom:16px;transition:all 0.15s;">
+              <div style="background:#FFFBF7;border:2px solid ${state.is_gst_invoice ? '#B5892D' : '#3A071E'};border-radius:12px;padding:16px;margin-bottom:16px;transition:all 0.15s;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                  <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:${state.is_gst_invoice ? '#B45309' : '#0284C7'};">
+                  <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:${state.is_gst_invoice ? '#8C6218' : '#3A071E'};">
                     📌 Invoice Classification Option
                   </div>
-                  <span class="badge" style="background:${state.is_gst_invoice ? '#FEF3C7' : '#E0F2FE'};color:${state.is_gst_invoice ? '#92400E' : '#0369A1'};font-size:11px;font-weight:800;">
+                  <span class="badge" style="background:#FEF3C7;color:${state.is_gst_invoice ? '#8C6218' : '#3A071E'};font-size:11px;font-weight:800;">
                     Selected: ${state.is_gst_invoice ? '🧾 With GST (Tax Invoice)' : '📄 Without GST (Clean Bill)'}
                   </span>
                 </div>
@@ -1081,10 +1083,10 @@ Generated automatically via TUHH Management Portal.`;
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                   
                   <!-- Option A: Without GST Invoice -->
-                  <label style="border:2px solid ${!state.is_gst_invoice ? '#0284C7' : 'var(--border)'};background:${!state.is_gst_invoice ? '#F0F9FF' : '#fff'};border-radius:10px;padding:12px;cursor:pointer;display:flex;align-items:flex-start;gap:10px;transition:all 0.15s;box-shadow:${!state.is_gst_invoice ? '0 4px 12px rgba(2,132,199,0.15)' : 'none'};">
+                  <label style="border:2px solid ${!state.is_gst_invoice ? '#3A071E' : 'var(--border)'};background:${!state.is_gst_invoice ? '#FFFBEB' : '#fff'};border-radius:10px;padding:12px;cursor:pointer;display:flex;align-items:flex-start;gap:10px;transition:all 0.15s;box-shadow:${!state.is_gst_invoice ? '0 4px 12px rgba(58,7,30,0.12)' : 'none'};">
                     <input type="radio" name="is_gst_choice" value="no" ${!state.is_gst_invoice ? 'checked' : ''} onchange="window._gstSetIsGST(false)" style="margin-top:3px;cursor:pointer;"/>
                     <div>
-                      <div style="font-weight:800;font-size:13.5px;color:${!state.is_gst_invoice ? '#0284C7' : 'var(--dark)'};">
+                      <div style="font-weight:800;font-size:13.5px;color:${!state.is_gst_invoice ? '#3A071E' : 'var(--dark)'};">
                         📄 Without GST Invoice (Clean Bill)
                       </div>
                       <div style="font-size:11px;color:var(--muted);margin-top:3px;line-height:1.4;">
@@ -1163,7 +1165,7 @@ Generated automatically via TUHH Management Portal.`;
               <div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px;">
                 <div style="font-size:12px;font-weight:800;color:var(--dark);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
                   <span>💰 Stay Value Computation ${state.is_gst_invoice ? '(SAC: 996311)' : '(Non-GST Direct Bill)'}</span>
-                  <span style="font-size:11px;color:${state.is_gst_invoice ? '#B45309' : '#0284C7'};font-weight:700;">Rate per night: ₹${calc.perNight.toLocaleString('en-IN')}</span>
+                  <span style="font-size:11px;color:${state.is_gst_invoice ? '#8C6218' : '#3A071E'};font-weight:700;">Rate per night: ₹${calc.perNight.toLocaleString('en-IN')}</span>
                 </div>
 
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px;">
@@ -1279,7 +1281,7 @@ Generated automatically via TUHH Management Portal.`;
 
           <!-- Bottom Action Buttons -->
           <div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--border);padding-top:14px;margin-top:12px;flex-wrap:wrap;">
-            <button class="btn-sm" style="background:${state.is_gst_invoice ? '#B45309' : '#0284C7'};color:#fff;padding:10px 18px;font-weight:800;display:inline-flex;align-items:center;gap:6px;" onclick="window._gstSaveAndPrint()">
+            <button class="btn-sm" style="background:${state.is_gst_invoice ? '#8C6218' : '#3A071E'};color:#FDE68A;padding:10px 18px;font-weight:800;display:inline-flex;align-items:center;gap:6px;" onclick="window._gstSaveAndPrint()">
               🖨️ Print / Save PDF (${state.is_gst_invoice ? 'With GST' : 'Without GST'})
             </button>
             <button type="button" class="btn-sm" style="background:#0F766E;color:#fff;padding:10px 16px;font-weight:800;display:inline-flex;align-items:center;gap:6px;" onclick="window._gstDownloadImage()">

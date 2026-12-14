@@ -75,8 +75,8 @@ window.renderReimbursements = async function() {
 
     <div class="card">
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
-        <div style="text-align:center;padding:14px;background:#EFF6FF;border-radius:8px;">
-          <div style="font-size:22px;font-weight:800;color:#1E40AF;">₹${totalAmount.toLocaleString('en-IN')}</div>
+        <div style="text-align:center;padding:14px;background:#FFFBEB;border-radius:8px;">
+          <div style="font-size:22px;font-weight:800;color:#3A071E;">₹${totalAmount.toLocaleString('en-IN')}</div>
           <div style="font-size:11px;color:#666;">Total</div>
         </div>
         <div style="text-align:center;padding:14px;background:#FEF2F2;border-radius:8px;">
@@ -119,7 +119,7 @@ window.renderReimbursements = async function() {
               <td style="font-size:11px;">${propLabel}</td>
               <td>${sourceBadge}</td>
               <td style="text-align:right;"><strong>₹${Number(r.amount || 0).toLocaleString('en-IN')}</strong></td>
-              <td>${r.receipt_photo ? `<button class="btn-sm" style="background:#3B82F6;color:#fff;padding:4px 10px;" onclick="dlIdPhoto('${r.receipt_photo.includes('/id-proofs/') ? r.receipt_photo.split('/id-proofs/')[1] : r.receipt_photo}')">📷 View</button>` : '-'}</td>
+              <td>${r.receipt_photo ? `<button class="btn-sm" style="background:#B5892D;color:#fff;padding:4px 10px;" onclick="dlIdPhoto('${r.receipt_photo.includes('/id-proofs/') ? r.receipt_photo.split('/id-proofs/')[1] : r.receipt_photo}')">📷 View</button>` : '-'}</td>
               <td><span class="badge ${statusColor}">${r.status}</span></td>
               <td class="table-actions">
                 ${r.status === 'Pending' ? `<button class="btn-sm" style="background:#F59E0B;color:#fff;" onclick="markReimbClaimed('${r.id}')" title="Mark as Claimed">📤</button>` : ''}
@@ -172,7 +172,7 @@ window.renderAddReimbursement = async function(returnTo) {
           </div>
           <div class="form-group">
             <label style="font-weight:700;">💳 Payment Source / Account *</label>
-            <select id="rPaymentSource" style="width:100%;padding:9px 12px;font-size:13.5px;font-weight:700;border:1.5px solid #0284C7;border-radius:8px;background:#ffffff;color:#0f172a;">
+            <select id="rPaymentSource" style="width:100%;padding:9px 12px;font-size:13.5px;font-weight:700;border:1.5px solid #3A071E;border-radius:8px;background:#ffffff;color:#0f172a;">
               <option value="UHHS-OD" selected>🏦 TUHH-OD (Overdraft Account)</option>
               <option value="COMPANY">🏢 COMPANY (Guest Rent / Cash in Hand)</option>
               <option value="FIROZ">👤 FIROZ (Direct Personal)</option>
@@ -203,7 +203,7 @@ window.renderAddReimbursement = async function(returnTo) {
           <div class="form-group">
             <label style="font-weight:700;">📸 Receipt Photo (Optional)</label>
             <div style="display:flex;gap:8px;">
-              <button type="button" class="btn-sm" style="background:#3B82F6;color:#fff;padding:8px 14px;border-radius:8px;" onclick="document.getElementById('rPhotoCam').click()">📷 Camera</button>
+              <button type="button" class="btn-sm" style="background:#B5892D;color:#fff;padding:8px 14px;border-radius:8px;" onclick="document.getElementById('rPhotoCam').click()">📷 Camera</button>
               <button type="button" class="btn-sm" style="background:#6B7280;color:#fff;padding:8px 14px;border-radius:8px;" onclick="document.getElementById('rPhotoGal').click()">🖼️ Gallery</button>
             </div>
             <input id="rPhotoCam" type="file" accept="image/*" capture="environment" style="display:none;">
@@ -487,11 +487,11 @@ window.editReimbursement = async function(id) {
         <label>📸 Receipt Photo</label>
         ${rec.receipt_photo ? `<div id="existingPhotoBox" style="margin-bottom:8px;padding:8px;background:#F0F7FF;border-radius:6px;">
             <div style="font-size:12px;color:#666;margin-bottom:6px;">📎 Existing receipt attached</div>
-            <button type="button" class="btn-sm" style="background:#3B82F6;color:#fff;padding:6px 12px;" onclick="dlIdPhoto('${rec.receipt_photo.includes('/id-proofs/') ? rec.receipt_photo.split('/id-proofs/')[1] : rec.receipt_photo}')">📷 View</button>
+            <button type="button" class="btn-sm" style="background:#B5892D;color:#fff;padding:6px 12px;" onclick="dlIdPhoto('${rec.receipt_photo.includes('/id-proofs/') ? rec.receipt_photo.split('/id-proofs/')[1] : rec.receipt_photo}')">📷 View</button>
             <button type="button" class="btn-sm danger" style="padding:6px 12px;" onclick="removeExistingPhoto()">🗑️ Remove Photo</button>
           </div>` : ''}
           <div style="display:flex;gap:8px;margin-bottom:8px;">
-            <button type="button" class="btn-sm" style="background:#3B82F6;color:#fff;padding:8px 14px;" onclick="document.getElementById('rPhotoCam').click()">📷 Camera</button>
+            <button type="button" class="btn-sm" style="background:#B5892D;color:#fff;padding:8px 14px;" onclick="document.getElementById('rPhotoCam').click()">📷 Camera</button>
             <button type="button" class="btn-sm" style="background:#6B7280;color:#fff;padding:8px 14px;" onclick="document.getElementById('rPhotoGal').click()">🖼️ Gallery</button>
           </div>
           <input id="rPhotoCam" type="file" accept="image/*" capture="environment" style="display:none;">
@@ -810,8 +810,8 @@ window.showReimbReport = async function() {
       <div style="font-size:13px;color:#666;margin-bottom:16px;">Month: ${currentMonth}</div>
 
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px;">
-        <div style="padding:12px;background:#EFF6FF;border-radius:8px;text-align:center;">
-          <div style="font-size:20px;font-weight:800;color:#1E40AF;">₹${totalAmt.toLocaleString('en-IN')}</div>
+        <div style="padding:12px;background:#FFFBEB;border-radius:8px;text-align:center;">
+          <div style="font-size:20px;font-weight:800;color:#3A071E;">₹${totalAmt.toLocaleString('en-IN')}</div>
           <div style="font-size:11px;color:#666;">Total (${all.length})</div>
         </div>
         <div style="padding:12px;background:#FEF2F2;border-radius:8px;text-align:center;">
@@ -835,7 +835,7 @@ window.showReimbReport = async function() {
       </div>
 
       <div style="display:flex;gap:10px;" class="no-print">
-        <button onclick="window.printReimbursementReport('${currentMonth}')" style="flex:1;background:#3B82F6;color:#fff;padding:10px;border:none;border-radius:6px;cursor:pointer;">🖨️ Print / Save as PDF</button>
+        <button onclick="window.printReimbursementReport('${currentMonth}')" style="flex:1;background:#B5892D;color:#fff;padding:10px;border:none;border-radius:6px;cursor:pointer;">🖨️ Print / Save as PDF</button>
         <button onclick="this.closest('[style*=fixed]').remove()" style="flex:1;background:#64748B;color:#fff;padding:10px;border:none;border-radius:6px;cursor:pointer;">Close</button>
       </div>
     </div>

@@ -273,7 +273,7 @@
                 <button type="button" onclick="window._qtSaveEnquiry()" style="background:#5E1138;color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:13px;font-weight:800;cursor:pointer;">
                   💾 Save Enquiry
                 </button>
-                <button type="button" onclick="window._qtConvertToBooking()" style="background:#0284C7;color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:13px;font-weight:800;cursor:pointer;">
+                <button type="button" onclick="window._qtConvertToBooking()" style="background:#3A071E;color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:13px;font-weight:800;cursor:pointer;">
                   ✅ Confirm Booking
                 </button>
               </div>
@@ -857,7 +857,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid #E2E8F0;background:#fff;border-radius:14px;">
             <div>
               <div style="font-size:13.5px;font-weight:800;color:#0F172A;">2. Assigned Property / Split Unit *</div>
-              <div style="font-size:11.5px;color:#0284C7;font-weight:700;">${esc(propTitle)} (${esc(b.room_id || '')})</div>
+              <div style="font-size:11.5px;color:#3A071E;font-weight:700;">${esc(propTitle)} (${esc(b.room_id || '')})</div>
             </div>
             <button type="button" onclick="document.getElementById('ohsmPreCheckinModal')?.remove(); if(window.openEditBookingModal) window.openEditBookingModal('${b.booking_id}');" style="padding:6px 12px;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;font-size:11.5px;font-weight:700;cursor:pointer;">Change</button>
           </div>

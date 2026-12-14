@@ -422,10 +422,12 @@ window.BOOKING_RECEIPT_ENGINE = (function() {
     } catch(e) {}
 
     return `
-      <div class="uhh-receipt-container" style="background:#fff;color:#0F172A;font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,sans-serif;padding:12px 16px;max-width:760px;margin:0 auto;box-sizing:border-box;page-break-inside:auto;break-inside:auto;line-height:1.35;font-size:10.5px;">
+      <div class="uhh-receipt-container" style="background:#fff;color:#0F172A;font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,sans-serif;padding:12px 16px;max-width:760px;margin:0 auto;box-sizing:border-box;page-break-inside:auto;break-inside:auto;line-height:1.35;font-size:10.5px;position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+        <img src="${logoSrc.replace('logo.png', 'logo-transparent.png')}" alt="" style="position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:240px;opacity:0.055;pointer-events:none;z-index:0;" />
+        <div style="position:absolute;left:50%;top:54%;transform:translate(-50%,-50%) rotate(-28deg);font-family:Georgia,serif;font-size:16px;font-weight:700;letter-spacing:2.5px;color:rgba(140,98,24,0.05);white-space:nowrap;pointer-events:none;z-index:0;text-transform:uppercase;">THE UNIQUE HAVEN HOMES · OFFICIAL RECEIPT</div>
         
         <!-- Header Strip -->
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #0F172A;padding-bottom:6px;margin-bottom:6px;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #0F172A;padding-bottom:6px;margin-bottom:6px;gap:12px;position:relative;z-index:1;">
           <div style="display:flex;align-items:center;gap:10px;">
             <img src="${logoSrc}" alt="UHH Logo" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#FAF8F5;border:1px solid #E2E8F0;padding:2px;flex-shrink:0;" />
             <div>
@@ -451,7 +453,7 @@ window.BOOKING_RECEIPT_ENGINE = (function() {
             <div style="margin-top:3px;font-size:9.5px;line-height:1.4;">
               <span style="color:#64748B;">Receipt No:</span> <strong style="color:#0F172A;">${escapeHtml(receiptNo)}</strong> &nbsp;|&nbsp;
               <span style="color:#64748B;">Date:</span> <strong>${todayStr}</strong><br>
-              <span style="color:#64748B;">Booking ID:</span> <strong style="color:#0284C7;">${escapeHtml(booking.booking_id)}</strong>
+              <span style="color:#64748B;">Booking ID:</span> <strong style="color:#3A071E;">${escapeHtml(booking.booking_id)}</strong>
             </div>
           </div>
         </div>
@@ -468,17 +470,17 @@ window.BOOKING_RECEIPT_ENGINE = (function() {
 
         ${secAmount > 0 ? `
           <!-- Security Deposit Highlight Strip -->
-          <div style="background:#EFF6FF;border:1.5px solid #3B82F6;border-radius:6px;padding:5px 10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <div style="background:#FFFBEB;border:1.5px solid #B5892D;border-radius:6px;padding:5px 10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <div style="display:flex;align-items:center;gap:6px;">
               <span style="font-size:14px;">🛡️</span>
               <div>
-                <strong style="color:#1E40AF;font-size:10.5px;">REFUNDABLE SECURITY DEPOSIT: ₹${secAmount.toLocaleString('en-IN')}</strong>
+                <strong style="color:#3A071E;font-size:10.5px;">REFUNDABLE SECURITY DEPOSIT: ₹${secAmount.toLocaleString('en-IN')}</strong>
                 <span style="background:${secStatus === 'collected' ? '#DEF7EC' : (secStatus === 'refunded' ? '#F0FDF4' : '#FEF3C7')};color:${secStatus === 'collected' ? '#03543F' : (secStatus === 'refunded' ? '#15803D' : '#854D0E')};font-size:8.5px;padding:1px 6px;border-radius:4px;font-weight:800;margin-left:4px;">
                   ${secStatus === 'collected' ? '✅ DEPOSIT HELD (सुरक्षा राशि जमा है)' : (secStatus === 'refunded' ? '🟢 REFUNDED' : '🟡 PENDING COLLECTION')}
                 </span>
               </div>
             </div>
-            <div style="font-size:8.5px;color:#2563EB;font-weight:700;">
+            <div style="font-size:8.5px;color:#8C6218;font-weight:700;">
               *100% Refundable at check-out upon property inspection
             </div>
           </div>
@@ -512,7 +514,7 @@ window.BOOKING_RECEIPT_ENGINE = (function() {
               ${escapeHtml(propName)}${escapeHtml(unitNo)}
             </div>
             <div style="font-size:10px;color:#334155;line-height:1.5;">
-              📍 <strong>${escapeHtml(address)}</strong> ${mapLink ? `<a href="${mapLink}" target="_blank" style="color:#0284C7;text-decoration:none;font-weight:700;">[📍 Map]</a>` : ''}<br>
+              📍 <strong>${escapeHtml(address)}</strong> ${mapLink ? `<a href="${mapLink}" target="_blank" style="color:#3A071E;text-decoration:none;font-weight:700;">[📍 Map]</a>` : ''}<br>
               📅 <strong>${checkInDate}</strong> (${checkInTime}) → <strong>${checkOutDate}</strong> (${checkOutTime}) · <strong>${nights}N</strong>
             </div>
           </div>
@@ -547,14 +549,14 @@ window.BOOKING_RECEIPT_ENGINE = (function() {
             </div>
 
             ${secAmount > 0 ? `
-              <div style="padding:6px;border-right:1px solid #E2E8F0;background:#F0F9FF;">
-                <div style="font-size:9px;font-weight:800;color:#0369A1;text-transform:uppercase;margin-bottom:1px;">
+              <div style="padding:6px;border-right:1px solid #E2E8F0;background:#FFFBEB;">
+                <div style="font-size:9px;font-weight:800;color:#8C6218;text-transform:uppercase;margin-bottom:1px;">
                   🛡️ Security Deposit
                 </div>
-                <div style="font-size:15px;font-weight:900;color:#0284C7;">
+                <div style="font-size:15px;font-weight:900;color:#3A071E;">
                   ₹${secAmount.toLocaleString('en-IN')}
                 </div>
-                <div style="font-size:8.5px;color:#0369A1;font-weight:700;">
+                <div style="font-size:8.5px;color:#8C6218;font-weight:700;">
                   ${secStatus === 'collected' ? '✅ Held (Refundable)' : (secStatus === 'refunded' ? '🟢 Refunded' : '🟡 Pending Collection')}
                 </div>
               </div>
@@ -607,13 +609,13 @@ window.BOOKING_RECEIPT_ENGINE = (function() {
                   <td style="padding:3px 4px;text-align:right;font-weight:800;color:#0F172A;">₹${totalAmount.toLocaleString('en-IN')}</td>
                 </tr>
                 ${secAmount > 0 ? `
-                  <tr style="background:#F0F9FF;border-bottom:1px solid #BAE6FD;">
-                    <td style="padding:3px 4px;font-weight:700;color:#0369A1;">
+                  <tr style="background:#FFFBEB;border-bottom:1px solid #FDE68A;">
+                    <td style="padding:3px 4px;font-weight:700;color:#3A071E;">
                       🛡️ Refundable Security Deposit (वापसी योग्य सुरक्षा राशि)
                     </td>
-                    <td style="padding:3px 4px;text-align:center;color:#0284C7;font-weight:700;">Security Deposit</td>
+                    <td style="padding:3px 4px;text-align:center;color:#8C6218;font-weight:700;">Security Deposit</td>
                     <td style="padding:3px 4px;text-align:center;"><span style="background:#DCFCE7;color:#166534;padding:1px 5px;border-radius:3px;font-weight:800;font-size:8px;">Yes (100%)</span></td>
-                    <td style="padding:3px 4px;text-align:right;font-weight:900;color:#0284C7;">₹${secAmount.toLocaleString('en-IN')}</td>
+                    <td style="padding:3px 4px;text-align:right;font-weight:900;color:#3A071E;">₹${secAmount.toLocaleString('en-IN')}</td>
                   </tr>
                   <tr style="background:#F1F5F9;font-weight:800;">
                     <td colspan="3" style="padding:3px 4px;text-align:right;color:#475569;font-size:8.5px;text-transform:uppercase;">
@@ -664,7 +666,7 @@ window.BOOKING_RECEIPT_ENGINE = (function() {
             <!-- Words Summary -->
             <div style="padding:3px 6px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:4px;font-size:9px;color:#334155;line-height:1.4;">
               <strong>Advance Paid in Words:</strong> ${wordsPaid} &nbsp;|&nbsp;
-              ${secAmount > 0 ? `<strong>Security Deposit:</strong> <span style="color:#0284C7;font-weight:700;">${numToWords(secAmount)}</span> (${secStatus === 'collected' ? 'Held' : 'Pending'}) &nbsp;|&nbsp; ` : ''}
+              ${secAmount > 0 ? `<strong>Security Deposit:</strong> <span style="color:#3A071E;font-weight:700;">${numToWords(secAmount)}</span> (${secStatus === 'collected' ? 'Held' : 'Pending'}) &nbsp;|&nbsp; ` : ''}
               ${balanceDue > 0 ? `<strong>Remaining Balance:</strong> <span style="color:#DC2626;font-weight:700;">${wordsBalance}</span> (Due at Check-in)` : '<strong>Status:</strong> <span style="color:#059669;font-weight:700;">Full payment received with thanks!</span>'}
             </div>
 
@@ -1457,7 +1459,7 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
         <div style="background:#0F172A;color:#FFFFFF;border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
           <div>
             <div style="font-size:9.5px;font-weight:800;letter-spacing:0.8px;color:#94A3B8;text-transform:uppercase;">BOOKING REFERENCE / PNR</div>
-            <div style="font-size:16px;font-weight:900;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;letter-spacing:0.6px;color:#38BDF8;">
+            <div style="font-size:16px;font-weight:900;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;letter-spacing:0.6px;color:#FDE68A;">
               ${escapeHtml(isMulti ? data.stayGroupId : data.booking?.booking_id)}
             </div>
           </div>
@@ -1497,11 +1499,11 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
 
         ${secAmount > 0 ? `
           <!-- Security Deposit Highlight Strip -->
-          <div style="background:#EFF6FF;border:1.5px solid #3B82F6;border-radius:10px;padding:9px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <div style="background:#FFFBEB;border:1.5px solid #B5892D;border-radius:10px;padding:9px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <div style="display:flex;align-items:center;gap:8px;">
               <span style="font-size:16px;">🛡️</span>
               <div>
-                <div style="font-size:10px;font-weight:800;color:#1E40AF;text-transform:uppercase;letter-spacing:0.5px;">Refundable Security Deposit</div>
+                <div style="font-size:10px;font-weight:800;color:#3A071E;text-transform:uppercase;letter-spacing:0.5px;">Refundable Security Deposit</div>
                 <div style="font-size:15px;font-weight:900;color:#0F172A;">
                   ₹${secAmount.toLocaleString('en-IN')} 
                   <span style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;background:${secStatus === 'collected' ? '#DEF7EC' : (secStatus === 'refunded' ? '#F0FDF4' : '#FEF3C7')};color:${secStatus === 'collected' ? '#03543F' : (secStatus === 'refunded' ? '#15803D' : '#854D0E')};margin-left:4px;">
@@ -1510,7 +1512,7 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
                 </div>
               </div>
             </div>
-            <div style="font-size:9.5px;color:#2563EB;font-weight:700;">
+            <div style="font-size:9.5px;color:#3A071E;font-weight:700;">
               *100% Refundable at check-out
             </div>
           </div>
@@ -1524,9 +1526,9 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
               <div style="font-size:16px;font-weight:900;color:#0F172A;margin-top:2px;">₹${totalAmount.toLocaleString('en-IN')}</div>
             </div>
             ${secAmount > 0 ? `
-              <div style="padding:10px 4px;border-right:1px solid #CBD5E1;background:#F0F9FF;">
-                <div style="font-size:9.5px;font-weight:900;color:#0369A1;text-transform:uppercase;">🛡️ Deposit</div>
-                <div style="font-size:16px;font-weight:900;color:#0284C7;margin-top:2px;">₹${secAmount.toLocaleString('en-IN')}</div>
+              <div style="padding:10px 4px;border-right:1px solid #CBD5E1;background:#FFFBEB;">
+                <div style="font-size:9.5px;font-weight:900;color:#5E1438;text-transform:uppercase;">🛡️ Deposit</div>
+                <div style="font-size:16px;font-weight:900;color:#3A071E;margin-top:2px;">₹${secAmount.toLocaleString('en-IN')}</div>
               </div>
             ` : ''}
             <div style="padding:10px 4px;border-right:1px solid #CBD5E1;background:#F0FDF4;">
@@ -1562,9 +1564,9 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
             </div>
           ` : ''}
           ${secAmount > 0 ? `
-            <div style="padding:7px 12px;background:#F0F9FF;border-top:1px dashed #BAE6FD;font-size:11px;display:flex;justify-content:space-between;align-items:center;">
-              <span style="color:#0369A1;font-weight:700;">Total Stay + Security Deposit:</span>
-              <strong style="color:#0284C7;font-size:12.5px;">₹${(totalAmount + secAmount).toLocaleString('en-IN')}</strong>
+            <div style="padding:7px 12px;background:#FFFBEB;border-top:1px dashed #FDE68A;font-size:11px;display:flex;justify-content:space-between;align-items:center;">
+              <span style="color:#5E1438;font-weight:700;">Total Stay + Security Deposit:</span>
+              <strong style="color:#3A071E;font-size:12.5px;">₹${(totalAmount + secAmount).toLocaleString('en-IN')}</strong>
             </div>
           ` : ''}
           <div style="padding:8px 12px;background:#F8FAFC;border-top:1px dashed #CBD5E1;font-size:11px;color:#475569;line-height:1.45;">
@@ -2044,10 +2046,10 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
         <!-- Format Switcher Pill Tabs -->
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
           <div style="display:inline-flex;align-items:center;gap:4px;background:#1E293B;padding:4px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);">
-            <button type="button" id="btnTabMobile" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;border:none;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s;${isMobile ? 'background:#0284C7;color:#fff;box-shadow:0 2px 8px rgba(2,132,199,0.4);' : 'background:transparent;color:#94A3B8;'}">
+            <button type="button" id="btnTabMobile" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;border:none;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s;${isMobile ? 'background:#3A071E;color:#fff;box-shadow:0 2px 8px rgba(58,7,30,0.4);' : 'background:transparent;color:#94A3B8;'}">
               📱 WhatsApp Mobile Pass (Vertical)
             </button>
-            <button type="button" id="btnTabOfficial" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;border:none;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s;${!isMobile ? 'background:#0284C7;color:#fff;box-shadow:0 2px 8px rgba(2,132,199,0.4);' : 'background:transparent;color:#94A3B8;'}">
+            <button type="button" id="btnTabOfficial" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;border:none;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s;${!isMobile ? 'background:#3A071E;color:#fff;box-shadow:0 2px 8px rgba(58,7,30,0.4);' : 'background:transparent;color:#94A3B8;'}">
               📄 Full Official Receipt (PDF Format)
             </button>
           </div>
@@ -2059,7 +2061,7 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
           <button type="button" class="btn-sm" style="background:#4F46E5;color:#fff;font-weight:800;padding:8px 14px;border:none;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" id="btnCopySlipImg">
             📋 Copy Image (for WhatsApp Ctrl+V)
           </button>
-          <button type="button" class="btn-sm" style="background:#0284C7;color:#fff;font-weight:800;padding:8px 14px;border:none;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" id="btnDownloadSlipImg">
+          <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;font-weight:800;padding:8px 14px;border:none;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" id="btnDownloadSlipImg">
             📥 Download PNG
           </button>
           <button type="button" class="btn-sm" style="background:#475569;color:#fff;font-weight:800;padding:8px 12px;border:none;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" id="btnToggleZoom" title="Toggle between 100% actual size and fit to window">
@@ -2196,7 +2198,7 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
           previewImg.style.maxWidth = 'none';
           previewImg.style.width = isMobile ? '640px' : '860px';
           btnZoom.textContent = '🔍 Fit to Window';
-          btnZoom.style.background = '#2563EB';
+          btnZoom.style.background = '#3A071E';
         } else {
           previewImg.style.maxWidth = '100%';
           previewImg.style.width = isMobile ? '640px' : '860px';
@@ -2467,10 +2469,12 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
     } catch(e) {}
 
     return `
-      <div class="uhh-receipt-container" style="background:#fff;color:#0F172A;font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,sans-serif;padding:12px 16px;max-width:760px;margin:0 auto;box-sizing:border-box;page-break-inside:auto;break-inside:auto;line-height:1.35;font-size:10.5px;">
+      <div class="uhh-receipt-container" style="background:#fff;color:#0F172A;font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,sans-serif;padding:12px 16px;max-width:760px;margin:0 auto;box-sizing:border-box;page-break-inside:auto;break-inside:auto;line-height:1.35;font-size:10.5px;position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+        <img src="${logoSrc.replace('logo.png', 'logo-transparent.png')}" alt="" style="position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:240px;opacity:0.055;pointer-events:none;z-index:0;" />
+        <div style="position:absolute;left:50%;top:54%;transform:translate(-50%,-50%) rotate(-28deg);font-family:Georgia,serif;font-size:16px;font-weight:700;letter-spacing:2.5px;color:rgba(140,98,24,0.05);white-space:nowrap;pointer-events:none;z-index:0;text-transform:uppercase;">THE UNIQUE HAVEN HOMES · GROUP RECEIPT</div>
         
         <!-- Header Strip -->
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #0F172A;padding-bottom:6px;margin-bottom:6px;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #0F172A;padding-bottom:6px;margin-bottom:6px;gap:12px;position:relative;z-index:1;">
           <div style="display:flex;align-items:center;gap:10px;">
             <img src="${logoSrc}" alt="UHH Logo" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#FAF8F5;border:1px solid #E2E8F0;padding:2px;flex-shrink:0;" />
             <div>
@@ -2574,7 +2578,7 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
                   const room = b.rooms || {};
                   const prop = room.nickname || room.property_name || b.room_id || 'Homestay Property';
                   const unit = room.unit_no ? ` (${room.unit_no})` : '';
-                  const mapLink = room.map_link ? ` <a href="${room.map_link}" target="_blank" style="color:#0284C7;text-decoration:none;font-weight:700;">[📍 Map]</a>` : '';
+                  const mapLink = room.map_link ? ` <a href="${room.map_link}" target="_blank" style="color:#3A071E;text-decoration:none;font-weight:700;">[📍 Map]</a>` : '';
                   const n = calcNights(b.check_in, b.check_out);
                   const ciTime = formatTime(b.check_in_time || '14:00');
                   const coTime = formatTime(b.check_out_time || '11:00');
@@ -2667,7 +2671,7 @@ ${secAmount > 0 ? `▪️ *Refundable Security Deposit:* ₹${secAmount.toLocale
                     <tr style="border-bottom:1px solid #E2E8F0;">
                       <td style="padding:2px 4px;color:#64748B;">${String(idx + 1).padStart(2, '0')}</td>
                       <td style="padding:2px 4px;font-weight:700;">${(p.paid_at || p.created_at) ? formatDateTime(p.paid_at || p.created_at) : formatDate(p.payment_date)}</td>
-                      <td style="padding:2px 4px;font-family:monospace;font-size:9px;color:#0284C7;">${escapeHtml(p.booking_id)}</td>
+                      <td style="padding:2px 4px;font-family:monospace;font-size:9px;color:#3A071E;">${escapeHtml(p.booking_id)}</td>
                       <td style="padding:2px 4px;"><span style="background:#E2E8F0;padding:1px 4px;border-radius:3px;font-size:8.5px;font-weight:700;">${escapeHtml(p.payment_mode || 'Direct')}</span></td>
                       <td style="padding:2px 4px;color:#475569;">${escapeHtml(p.notes || '-')}</td>
                       <td style="padding:2px 4px;color:#475569;">${escapeHtml(p.received_by || 'UHH Team')}</td>
@@ -2921,7 +2925,7 @@ ${propertiesList}
             <button type="button" class="btn-sm" style="background:#B45309;color:#fff;font-weight:700;border:none;padding:7px 14px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" onclick="window.printBookingReceipt('multiReceiptPrintArea', '${escapeHtml(docTitle).replace(/'/g, "\\'")}')">
               🖨️ Print / Save PDF
             </button>
-            <button type="button" class="btn-sm" style="background:#0284C7;color:#fff;font-weight:800;border:none;padding:7px 15px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(2,132,199,0.3);" onclick="window.downloadReceiptPNG('multiReceiptPrintArea', '${escapeHtml(getMultiReceiptFilename(data))}', window._activeMultiReceiptData)" title="Download high-resolution receipt PNG (500 DPI Ultra HD Quality)">
+            <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;font-weight:800;border:none;padding:7px 15px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(58,7,30,0.3);" onclick="window.downloadReceiptPNG('multiReceiptPrintArea', '${escapeHtml(getMultiReceiptFilename(data))}', window._activeMultiReceiptData)" title="Download high-resolution receipt PNG (500 DPI Ultra HD Quality)">
               📥 Download PNG
             </button>
             <div style="position:relative;display:inline-block;">
@@ -3641,7 +3645,7 @@ ${propertiesList}
       const bAdv = Number(b.advance_amount || 0);
 
       html += `
-        <label for="crb_bk_${b.booking_id}" style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:#FFFFFF;border:1.5px solid #E2E8F0;border-radius:10px;cursor:pointer;transition:border-color 0.15s ease;" onmouseenter="this.style.borderColor='#3B82F6'" onmouseleave="this.style.borderColor='#E2E8F0'">
+        <label for="crb_bk_${b.booking_id}" style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:#FFFFFF;border:1.5px solid #E2E8F0;border-radius:10px;cursor:pointer;transition:border-color 0.15s ease;" onmouseenter="this.style.borderColor='#B5892D'" onmouseleave="this.style.borderColor='#E2E8F0'">
           <input type="checkbox" id="crb_bk_${b.booking_id}" class="crb-check-item" value="${b.booking_id}" data-amount="${bTotal}" checked 
             style="width:18px;height:18px;cursor:pointer;accent-color:#0F172A;" 
             onchange="window._onCombinedItemCheckChange()" />
@@ -3756,13 +3760,13 @@ ${propertiesList}
             <button type="button" class="btn-sm" style="background:#B45309;color:#fff;font-weight:700;border:none;padding:7px 14px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" onclick="window.printBookingReceipt('receiptPrintArea', '${escapeHtml(docTitle).replace(/'/g, "\\'")}')">
               🖨️ Print / Save PDF
             </button>
-            <button type="button" class="btn-sm" style="background:#0284C7;color:#fff;font-weight:800;border:none;padding:7px 14px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(2,132,199,0.3);" onclick="window.downloadReceiptPNG('receiptPrintArea', '${escapeHtml(getReceiptFilename(data))}', window._activeSingleReceiptData)" title="Download high-resolution receipt PNG (500 DPI Ultra HD Quality)">
+            <button type="button" class="btn-sm" style="background:#3A071E;color:#FDE68A;font-weight:800;border:none;padding:7px 14px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(58,7,30,0.28);" onclick="window.downloadReceiptPNG('receiptPrintArea', '${escapeHtml(getReceiptFilename(data))}', window._activeSingleReceiptData)" title="Download high-resolution receipt PNG (500 DPI Ultra HD Quality)">
               📥 Download PNG
             </button>
-            <button type="button" class="btn-sm" style="background:#4F46E5;color:#fff;font-weight:700;border:none;padding:7px 12px;border-radius:6px;cursor:pointer;" onclick="this.closest('.modal-overlay').remove();window.openMultiPropertyReceiptModal('${data.booking.stay_group_id || data.booking.phone || data.booking.booking_id}')" title="View Combined Multi-Property Receipt for this guest / group">
+            <button type="button" class="btn-sm" style="background:#5E1438;color:#fff;font-weight:700;border:none;padding:7px 12px;border-radius:6px;cursor:pointer;" onclick="this.closest('.modal-overlay').remove();window.openMultiPropertyReceiptModal('${data.booking.stay_group_id || data.booking.phone || data.booking.booking_id}')" title="View Combined Multi-Property Receipt for this guest / group">
               🏢 Combined Group Receipt
             </button>
-            <button type="button" class="btn-sm outline" style="background:transparent;color:#38BDF8;border:1px solid #0284C7;padding:7px 10px;font-size:11.5px;font-weight:700;" onclick="const m=this.closest('.modal-overlay').remove();if(window.openWithoutGSTInvoiceModal){window.openWithoutGSTInvoiceModal('${data.booking.booking_id}');}">
+            <button type="button" class="btn-sm outline" style="background:transparent;color:#FDE68A;border:1px solid #B5892D;padding:7px 10px;font-size:11.5px;font-weight:700;" onclick="const m=this.closest('.modal-overlay').remove();if(window.openWithoutGSTInvoiceModal){window.openWithoutGSTInvoiceModal('${data.booking.booking_id}');}">
               📄 Without GST Invoice
             </button>
             <button type="button" class="btn-sm outline" style="background:transparent;color:#FDE047;border:1px solid #B45309;padding:7px 10px;font-size:11.5px;font-weight:700;" onclick="const m=this.closest('.modal-overlay').remove();if(window.openGSTInvoiceModal){window.openGSTInvoiceModal('${data.booking.booking_id}');}">
@@ -3799,20 +3803,20 @@ ${propertiesList}
           const totalStay = Number(data.totalAmount || data.booking.total_amount || 0);
           const initNotes = cleanNotes(data.booking.notes || '');
           return `
-            <div style="background:#EFF6FF;border:1.5px solid #3B82F6;border-radius:10px;padding:12px 16px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 2px 4px rgba(59,130,246,0.08);">
+            <div style="background:#FFFBF7;border:1.5px solid #B5892D;border-radius:10px;padding:12px 16px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 2px 4px rgba(58,7,30,0.06);">
               
               <!-- Row 1: Security Deposit & Save Button -->
               <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                  <div style="font-weight:800;font-size:13px;color:#1E3A8A;display:flex;align-items:center;gap:5px;">
+                  <div style="font-weight:800;font-size:13px;color:#3A071E;display:flex;align-items:center;gap:5px;">
                     🛡️ <span>Security Deposit:</span>
                   </div>
                   <div style="display:flex;align-items:center;gap:5px;">
-                    <span style="font-size:13px;font-weight:800;color:#1E3A8A;">₹</span>
-                    <input type="number" id="receiptSecAmtInput" value="${initAmt}" placeholder="0" min="0" step="500" style="width:105px;padding:6px 10px;border:1.5px solid #3B82F6;border-radius:6px;font-size:13px;font-weight:800;color:#0F172A;background:#fff;" oninput="window.updateReceiptSecurityDepositLive()" />
+                    <span style="font-size:13px;font-weight:800;color:#3A071E;">₹</span>
+                    <input type="number" id="receiptSecAmtInput" value="${initAmt}" placeholder="0" min="0" step="500" style="width:105px;padding:6px 10px;border:1.5px solid #B5892D;border-radius:6px;font-size:13px;font-weight:800;color:#0F172A;background:#fff;" oninput="window.updateReceiptSecurityDepositLive()" />
                   </div>
                   <div style="display:flex;align-items:center;gap:6px;">
-                    <select id="receiptSecStatusSelect" style="padding:6px 10px;border:1.5px solid #3B82F6;border-radius:6px;font-size:12px;font-weight:700;color:#0F172A;background:#fff;" onchange="window.updateReceiptSecurityDepositLive()">
+                    <select id="receiptSecStatusSelect" style="padding:6px 10px;border:1.5px solid #B5892D;border-radius:6px;font-size:12px;font-weight:700;color:#0F172A;background:#fff;" onchange="window.updateReceiptSecurityDepositLive()">
                       <option value="collected" ${initSt === 'collected' ? 'selected' : ''}>✅ Deposit Held (जमा है)</option>
                       <option value="pending" ${initSt === 'pending' || (initAmt > 0 && initSt === 'none') ? 'selected' : ''}>🟡 Pending Collection (लेना बाकी)</option>
                       <option value="refunded" ${initSt === 'refunded' ? 'selected' : ''}>🟢 Refunded (वापस किया)</option>
@@ -3820,7 +3824,7 @@ ${propertiesList}
                     </select>
                   </div>
                   <div style="font-size:11.5px;color:#334155;">
-                    (Booking: <strong>₹${totalStay.toLocaleString('en-IN')}</strong> + Security: <strong id="receiptSecAmtBadge" style="color:#2563EB;">₹${initAmt.toLocaleString('en-IN')}</strong>)
+                    (Booking: <strong>₹${totalStay.toLocaleString('en-IN')}</strong> + Security: <strong id="receiptSecAmtBadge" style="color:#3A071E;">₹${initAmt.toLocaleString('en-IN')}</strong>)
                   </div>
                 </div>
 
@@ -3830,20 +3834,20 @@ ${propertiesList}
               </div>
 
               <!-- Row 2: Special Notes & Extra Guest Requests (Gadda, etc.) -->
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px dashed #BFDBFE;padding-top:8px;">
-                <div style="font-weight:800;font-size:12.5px;color:#1E3A8A;display:flex;align-items:center;gap:5px;flex-shrink:0;">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px dashed #D4C5B3;padding-top:8px;">
+                <div style="font-weight:800;font-size:12.5px;color:#3A071E;display:flex;align-items:center;gap:5px;flex-shrink:0;">
                   📝 <span>Guest Requests / Notes:</span>
                 </div>
                 <div style="flex:1;min-width:260px;">
-                  <input type="text" id="receiptCustomNotesInput" value="${escapeHtml(initNotes)}" placeholder="e.g. Extra mattress (gadda) provided, Early check-in requested, etc." style="width:100%;box-sizing:border-box;padding:7px 12px;border:1.5px solid #3B82F6;border-radius:6px;font-size:12.5px;font-weight:600;color:#0F172A;background:#fff;" oninput="window.updateReceiptSecurityDepositLive()" />
+                  <input type="text" id="receiptCustomNotesInput" value="${escapeHtml(initNotes)}" placeholder="e.g. Extra mattress (gadda) provided, Early check-in requested, etc." style="width:100%;box-sizing:border-box;padding:7px 12px;border:1.5px solid #B5892D;border-radius:6px;font-size:12.5px;font-weight:600;color:#0F172A;background:#fff;" oninput="window.updateReceiptSecurityDepositLive()" />
                 </div>
                 <!-- Quick Preset Request Chips -->
                 <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                   <span style="font-size:10.5px;color:#475569;font-weight:700;">Quick add:</span>
-                  <button type="button" class="btn-chip" style="background:#DBEAFE;color:#1E40AF;border:1px solid #BFDBFE;border-radius:12px;font-size:10.5px;font-weight:700;padding:3px 9px;cursor:pointer;" onclick="window.appendReceiptCustomNote('Extra mattress (gadda) provided')">+ Gadda / Mattress</button>
-                  <button type="button" class="btn-chip" style="background:#DBEAFE;color:#1E40AF;border:1px solid #BFDBFE;border-radius:12px;font-size:10.5px;font-weight:700;padding:3px 9px;cursor:pointer;" onclick="window.appendReceiptCustomNote('Extra bedsheets &amp; blanket provided')">+ Blanket/Sheets</button>
-                  <button type="button" class="btn-chip" style="background:#DBEAFE;color:#1E40AF;border:1px solid #BFDBFE;border-radius:12px;font-size:10.5px;font-weight:700;padding:3px 9px;cursor:pointer;" onclick="window.appendReceiptCustomNote('Early check-in approved')">+ Early Check-in</button>
-                  <button type="button" class="btn-chip" style="background:#DBEAFE;color:#1E40AF;border:1px solid #BFDBFE;border-radius:12px;font-size:10.5px;font-weight:700;padding:3px 9px;cursor:pointer;" onclick="window.appendReceiptCustomNote('Late check-out approved')">+ Late Check-out</button>
+                  <button type="button" class="btn-chip" style="background:#FEF3C7;color:#3A071E;border:1px solid #FDE68A;border-radius:12px;font-size:10.5px;font-weight:700;padding:3px 9px;cursor:pointer;" onclick="window.appendReceiptCustomNote('Extra mattress (gadda) provided')">+ Gadda / Mattress</button>
+                  <button type="button" class="btn-chip" style="background:#FEF3C7;color:#3A071E;border:1px solid #FDE68A;border-radius:12px;font-size:10.5px;font-weight:700;padding:3px 9px;cursor:pointer;" onclick="window.appendReceiptCustomNote('Extra bedsheets &amp; blanket provided')">+ Blanket/Sheets</button>
+                  <button type="button" class="btn-chip" style="background:#FEF3C7;color:#3A071E;border:1px solid #FDE68A;border-radius:12px;font-size:10.5px;font-weight:700;padding:3px 9px;cursor:pointer;" onclick="window.appendReceiptCustomNote('Early check-in approved')">+ Early Check-in</button>
+                  <button type="button" class="btn-chip" style="background:#FEF3C7;color:#3A071E;border:1px solid #FDE68A;border-radius:12px;font-size:10.5px;font-weight:700;padding:3px 9px;cursor:pointer;" onclick="window.appendReceiptCustomNote('Late check-out approved')">+ Late Check-out</button>
                 </div>
               </div>
 

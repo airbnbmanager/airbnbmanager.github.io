@@ -8,9 +8,66 @@
 
   const RECENT_STAYS_KEY = 'tuhh_guest_recent_stays_v1';
   const SUPPORT_WA_PRIMARY = '919194109911'; // WhatsApp only (no Call CTA)
+  const BLOCKED_OR_GUEST_ROLES = new Set(['', 'viewer', 'guest', 'suspended', 'banned', 'fired', 'terminated', 'revoked']);
   let _deferredInstallPrompt = null;
   let _activeTab = 'stay';
   let _exploreFilter = 'all';
+  let _hostingSessionState = { checked: false, authorized: false, displayName: '', roleLabel: '' };
+
+  function resolveSupabaseClient() {
+    if (window.sb) return window.sb;
+    try {
+      const factory = window.supabase || (typeof supabase !== 'undefined' ? supabase : null);
+      if (factory && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
+        window.sb = factory.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+        return window.sb;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  async function verifyAuthorizedHostSession(sbOverride) {
+    const sb = sbOverride || resolveSupabaseClient();
+    const failClosed = () => {
+      _hostingSessionState = { checked: true, authorized: false, displayName: '', roleLabel: '' };
+      if (_activeTab === 'passport') renderPassportPanel(window._currentStayBk || null, window._lastGuestBookings || null, window._lastGuestPhone || null);
+      return false;
+    };
+    if (!sb || !sb.auth) return failClosed();
+
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session || !session.user) return failClosed();
+
+      const { data: { user }, error: userErr } = await sb.auth.getUser();
+      if (userErr || !user) return failClosed();
+
+      const { data: profile, error: profErr } = await sb
+        .from('profiles')
+        .select('role, is_approved, display_name')
+        .eq('user_id', user.id)
+        .single();
+
+      if (profErr || !profile || profile.is_approved !== true) return failClosed();
+
+      const rawRole = String(profile.role || '').trim();
+      const baseRole = rawRole.split(':')[0].split('|')[0].trim().toLowerCase();
+      if (BLOCKED_OR_GUEST_ROLES.has(baseRole)) return failClosed();
+
+      _hostingSessionState = {
+        checked: true,
+        authorized: true,
+        displayName: String(profile.display_name || user.email || 'Team Member'),
+        roleLabel: baseRole.toUpperCase()
+      };
+      if (_activeTab === 'passport') {
+        renderPassportPanel(window._currentStayBk || null, window._lastGuestBookings || null, window._lastGuestPhone || null);
+      }
+      return true;
+    } catch (e) {
+      return failClosed();
+    }
+  }
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -379,11 +436,12 @@
         </div>
       </div>
 
+      ${_hostingSessionState.authorized ? `
       <div class="ga-card" style="background:linear-gradient(145deg, #140B04 0%, #2D160B 56%, #3A071E 100%);color:#FFF8F2;border:1px solid #B5892D;">
-        <span class="ga-eyebrow" style="color:#FDE68A;">Airbnb-Style App Mode</span>
+        <span class="ga-eyebrow" style="color:#FDE68A;">Verified Team · ${esc(_hostingSessionState.roleLabel || 'HOST')}</span>
         <h2 class="ga-h2" style="margin-top:3px;color:#FDE68A;">Switch Mode: Travelling &harr; Hosting</h2>
-        <p class="ga-sub" style="margin-top:5px;margin-bottom:14px;color:rgba(255,248,242,0.8);">
-          <b>Travelling Mode</b> is open for all guests. <b>Hosting Mode (CRM)</b> unlocks strictly for authorized owners &amp; approved team logins.
+        <p class="ga-sub" style="margin-top:5px;margin-bottom:14px;color:rgba(255,248,242,0.82);">
+          Signed in as <b>${esc(_hostingSessionState.displayName)}</b>. Verified CRM authorization active for Hosting operations.
         </p>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <button type="button" class="ga-icon-pill primary" style="justify-content:center;min-height:42px;border-color:#FDE68A;" onclick="window.GuestAppUI.switchTab('explore')">
@@ -394,10 +452,11 @@
           </a>
         </div>
       </div>
+      ` : ''}
 
       <div class="ga-card-soft" style="text-align:center;">
         <div style="font-weight:800;font-size:14px;">Install TUHH Guest App</div>
-        <p class="ga-sub" style="margin:4px 0 12px;">Add this Guest App to your home screen (CRM stays separate on local/staff install) for instant Wi-Fi &amp; pass access.</p>
+        <p class="ga-sub" style="margin:4px 0 12px;">Add this Guest App to your home screen for instant Wi-Fi, map directions, and stay pass access.</p>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
           <button type="button" id="gaInstallAppBtn" style="display:${_deferredInstallPrompt ? 'inline-flex' : 'none'};" class="ga-icon-pill primary" onclick="window.GuestAppUI.promptInstall()">Install Guest App</button>
           <a href="index.html" class="ga-icon-pill">Open Main Website ↗</a>
@@ -421,7 +480,10 @@
 
     if (tab === 'explore') renderExplorePanel();
     if (tab === 'concierge') renderConciergePanel(window._currentStayBk || null, window._currentStayRoom || null);
-    if (tab === 'passport') renderPassportPanel(window._currentStayBk || null, window._lastGuestBookings || null, window._lastGuestPhone || null);
+    if (tab === 'passport') {
+      if (!_hostingSessionState.checked) verifyAuthorizedHostSession();
+      renderPassportPanel(window._currentStayBk || null, window._lastGuestBookings || null, window._lastGuestPhone || null);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -433,6 +495,7 @@
 
   window.GuestAppUI = {
     switchTab,
+    checkHostingAccess: verifyAuthorizedHostSession,
     filterExplore: renderExplorePanel,
     renderExplorePanel,
     renderConciergePanel,

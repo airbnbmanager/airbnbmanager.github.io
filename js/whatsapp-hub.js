@@ -1509,7 +1509,7 @@ _The Unique Haven Homes_`;
                 <div style="font-weight:700;margin-bottom:4px;color:#334155;">Available WhatsApp Groups (Click to copy ID):</div>
                 ${gData.groups.map(g => `
                   <div style="padding:4px;border-bottom:1px solid #F1F5F9;cursor:pointer;" onclick="navigator.clipboard.writeText('${g.id}');if(window.fsn)fsn.toast('Copied: ${g.id}');" title="Click to copy Group ID">
-                    👥 <b>${g.subject}</b> — <code style="color:#0284C7;">${g.id}</code>
+                    👥 <b>${g.subject}</b> — <code style="color:#3A071E;">${g.id}</code>
                   </div>
                 `).join('')}
               </div>
@@ -1531,7 +1531,7 @@ _The Unique Haven Homes_`;
           resultDiv.innerHTML = `
             <div style="background:#FEF3C7;border:1.5px solid #F59E0B;padding:10px;border-radius:8px;color:#92400E;font-size:12px;">
               ⚠️ Gateway is running on ${url}, but <b>WhatsApp is not linked yet</b>.<br>
-              👉 <a href="${url}/qr" target="_blank" style="color:#2563EB;font-weight:700;">Click here to open and scan QR Code</a>
+              👉 <a href="${url}/qr" target="_blank" style="color:#3A071E;font-weight:700;">Click here to open and scan QR Code</a>
             </div>
           `;
         }
@@ -1871,7 +1871,7 @@ _The Unique Haven Homes_`;
               <label style="font-size:11px;font-weight:700;display:block;margin-bottom:4px;color:#64748B;">🌐 Or Custom Tunnel URL:</label>
               <div style="display:flex;gap:6px;">
                 <input id="quickCustomGwUrl" type="text" placeholder="https://tuhh-gw.103-169-176-42.sslip.io" value="${gatewayUrl}" style="flex:1;padding:7px 10px;font-size:12px;border:1px solid #CBD5E1;border-radius:6px;">
-                <button onclick="window.setQuickGatewayUrl(document.getElementById('quickCustomGwUrl').value)" style="background:#2563EB;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;">
+                <button onclick="window.setQuickGatewayUrl(document.getElementById('quickCustomGwUrl').value)" style="background:#3A071E;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;">
                   Connect
                 </button>
               </div>
@@ -1893,11 +1893,11 @@ _The Unique Haven Homes_`;
     if (data.qrImage) {
       container.innerHTML = `
         <div style="text-align:center;">
-          <div style="background:#EFF6FF;border:1.5px solid #BFDBFE;padding:14px 16px;border-radius:10px;margin-bottom:16px;text-align:left;">
-            <div style="font-weight:800;color:#1E40AF;font-size:13px;margin-bottom:6px;">
+          <div style="background:#FFFBEB;border:1.5px solid #FDE68A;padding:14px 16px;border-radius:10px;margin-bottom:16px;text-align:left;">
+            <div style="font-weight:800;color:#3A071E;font-size:13px;margin-bottom:6px;">
               📲 Scan with WhatsApp to Link Phone:
             </div>
-            <ol style="margin:0;padding-left:20px;font-size:12.5px;color:#1E3A8A;line-height:1.6;">
+            <ol style="margin:0;padding-left:20px;font-size:12.5px;color:#3A071E;line-height:1.6;">
               <li>Open <b>WhatsApp</b> on the phone you want to send from.</li>
               <li>Tap <b>Settings</b> (iOS) or <b>3 Dots Menu</b> (Android) → <b>Linked Devices</b>.</li>
               <li>Tap <b>Link a Device</b> and point your camera at this QR code.</li>
@@ -2363,14 +2363,14 @@ _The Unique Haven Homes_`;
         <!-- Send Manual Reply Bar (Always Pinned at Bottom) -->
         <div style="flex-shrink:0;background:#fff;padding:12px 16px;border-top:2px solid #E2E8F0;box-shadow:0 -4px 12px rgba(0,0,0,0.04);z-index:5;">
           <form onsubmit="event.preventDefault(); window.sendManualAiReply('${chat.phone}');" style="display:flex;gap:10px;align-items:center;">
-            <input type="text" id="aiManualReplyInput" placeholder="💬 Type your message here to ${escapeHtml(chat.name)}..." style="flex:1;padding:10px 14px;border:2px solid #CBD5E1;border-radius:8px;font-size:13px;outline:none;background:#F8FAFC;transition:border-color 0.2s;" onfocus="this.style.borderColor='#2563EB';this.style.background='#fff';" onblur="this.style.borderColor='#CBD5E1';this.style.background='#F8FAFC';" />
+            <input type="text" id="aiManualReplyInput" placeholder="💬 Type your message here to ${escapeHtml(chat.name)}..." style="flex:1;padding:10px 14px;border:2px solid #CBD5E1;border-radius:8px;font-size:13px;outline:none;background:#F8FAFC;transition:border-color 0.2s;" onfocus="this.style.borderColor='#3A071E';this.style.background='#fff';" onblur="this.style.borderColor='#CBD5E1';this.style.background='#F8FAFC';" />
             <button type="submit" id="btnSendManualReply" style="background:#16A34A;color:#fff;border:none;padding:10px 20px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(22,163,74,0.3);flex-shrink:0;">
               Send 📤
             </button>
           </form>
           <div style="font-size:11px;color:#64748B;margin-top:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;">
             <span>💡 Click <b>AI Mode: ON</b> above anytime to let AI handle guest questions.</span>
-            <a href="https://wa.me/${chat.phone}" target="_blank" style="color:#0284C7;text-decoration:none;font-weight:600;">Open WhatsApp App ↗</a>
+            <a href="https://wa.me/${chat.phone}" target="_blank" style="color:#3A071E;text-decoration:none;font-weight:600;">Open WhatsApp App ↗</a>
           </div>
         </div>
       `;
@@ -2607,7 +2607,7 @@ _The Unique Haven Homes_`;
             </p>
             <div style="font-size:11px;color:#334155;background:rgba(0,0,0,0.04);padding:6px 8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
               <span>Status: <b>${c.ai_auto_reply_enabled === true ? 'Auto-Replying with CRM + PDFs + Maps' : 'OFF — Muted (Staff handles replies manually)'}</b></span>
-              <button type="button" onclick="window.unlockAllAiChatsNow()" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:6px;padding:3px 8px;font-size:10.5px;font-weight:800;cursor:pointer;">🔓 Resume Stuck AI Chats</button>
+              <button type="button" onclick="window.unlockAllAiChatsNow()" style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;border-radius:6px;padding:3px 8px;font-size:10.5px;font-weight:800;cursor:pointer;">🔓 Resume Stuck AI Chats</button>
             </div>
           </div>
 
@@ -3075,7 +3075,7 @@ _The Unique Haven Homes_`;
             <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;">
               <strong style="font-size:12.5px;color:#0F172A;">🛡️ Guest 2:00 PM Schedules (Edit Before Send)</strong>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" id="btnRun6PmVehicle" onclick="window.triggerManual6PmVehicle()" style="flex:1;background:#0284C7;color:#fff;border:none;padding:7px 8px;border-radius:7px;font-weight:700;font-size:11px;cursor:pointer;">🚗 2PM Car Prompt</button>
+                <button type="button" id="btnRun6PmVehicle" onclick="window.triggerManual6PmVehicle()" style="flex:1;background:#3A071E;color:#fff;border:none;padding:7px 8px;border-radius:7px;font-weight:700;font-size:11px;cursor:pointer;">🚗 2PM Car Prompt</button>
                 <button type="button" id="btnRun7PmContacts" onclick="window.triggerManual7PmGuestDetails()" style="flex:1;background:#6D28D9;color:#fff;border:none;padding:7px 8px;border-radius:7px;font-weight:700;font-size:11px;cursor:pointer;">🛡️ 2PM Caretaker</button>
               </div>
             </div>
@@ -3190,8 +3190,8 @@ _The Unique Haven Homes_`;
         </details>
 
         <h4 style="margin:0 0 10px 0;color:#0F172A;">🛡️ Official Meta Cloud API (100% Free & Ban-Proof)</h4>
-        <div style="font-size:12px;color:#64748B;margin-bottom:12px;background:#EFF6FF;padding:10px 14px;border-radius:8px;border:1px solid #BFDBFE;">
-          💡 <strong>Official Meta WhatsApp Cloud API</strong>: 1,000 free conversations/month provided by Meta. Zero phone disconnection, runs 24/7 in cloud. Grab credentials from <a href="https://developers.facebook.com" target="_blank" style="color:#2563EB;font-weight:700;">developers.facebook.com</a>.
+        <div style="font-size:12px;color:#64748B;margin-bottom:12px;background:#FFFBEB;padding:10px 14px;border-radius:8px;border:1px solid #FDE68A;">
+          💡 <strong>Official Meta WhatsApp Cloud API</strong>: 1,000 free conversations/month provided by Meta. Zero phone disconnection, runs 24/7 in cloud. Grab credentials from <a href="https://developers.facebook.com" target="_blank" style="color:#3A071E;font-weight:700;">developers.facebook.com</a>.
         </div>
 
         <div class="form-group" style="margin-bottom:12px;">
@@ -3226,7 +3226,7 @@ _The Unique Haven Homes_`;
         </div>
 
         <div style="display:flex;gap:8px;margin-bottom:18px;">
-          <button type="button" onclick="testMetaWhatsApp()" style="padding:9px 14px;background:#2563EB;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;flex:1;">
+          <button type="button" onclick="testMetaWhatsApp()" style="padding:9px 14px;background:#3A071E;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;flex:1;">
             ⚡ Send Test Official WhatsApp via Meta API
           </button>
         </div>
@@ -3388,7 +3388,7 @@ _The Unique Haven Homes_`;
 
         <div style="padding:14px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;background:#F8FAFC;">
           <!-- Active Rule Strip -->
-          <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:11.5px;color:#1E3A8A;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:11.5px;color:#3A071E;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <span>🛎️ <b>New Booking:</b> ${HUB.config?.send_booking_group === false ? 'Booking Group OFF' : '📒Booking Data Group ON'} · ${HUB.config?.send_welcome === false ? 'Guest Welcome OFF' : 'Guest Welcome ON'}</span>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>⏰ <b>Investors:</b> 11:59 PM + 10 AM · Manual</span>
@@ -3436,17 +3436,17 @@ _The Unique Haven Homes_`;
             </div>
 
             <!-- Card 3: 2 PM + 30m Guest Vehicle Collection -->
-            <div style="background:#fff;border:1.5px solid #BAE6FD;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(2,132,199,0.06);display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div style="background:#fff;border:1.5px solid #FDE68A;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(58,7,30,0.06);display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
               <div>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                   <span style="font-size:14px;font-weight:900;color:#0C4A6E;">🚗 2 PM + 30m Vehicle Collection</span>
-                  <span style="font-size:10px;background:#E0F2FE;color:#0369A1;padding:2px 8px;border-radius:999px;font-weight:800;">2 PM + 30m Auto</span>
+                  <span style="font-size:10px;background:#FEF3C7;color:#5E1438;padding:2px 8px;border-radius:999px;font-weight:800;">2 PM + 30m Auto</span>
                 </div>
                 <div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.45;">
                   Roz 2:00 PM + koi new booking aane ke 30 min baad guest se Car Model aur Registration Number mangwayein.
                 </div>
               </div>
-              <button type="button" onclick="window.triggerManual6PmVehicle?.()" style="width:100%;background:#0284C7;color:#fff;border:none;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;">
+              <button type="button" onclick="window.triggerManual6PmVehicle?.()" style="width:100%;background:#3A071E;color:#fff;border:none;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;">
                 🚗 Preview &amp; Send Vehicle Msg
               </button>
             </div>
@@ -3639,7 +3639,7 @@ _The Unique Haven Homes_`;
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <label style="font-weight:800;font-size:12px;">📅 Date:</label>
             <input type="date" id="invPreviewDateInput" value="${escapeHtml(data.dateStr)}" onchange="window.openInvestorPreviewModal(this.value)" style="padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-weight:700;font-size:12px;" />
-            <button type="button" onclick="window.openInvestorPreviewModal('${escapeHtml(istToday)}')" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:5px 9px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;">Today</button>
+            <button type="button" onclick="window.openInvestorPreviewModal('${escapeHtml(istToday)}')" style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;padding:5px 9px;border-radius:6px;font-weight:800;font-size:11px;cursor:pointer;">Today</button>
             ${(window.isHotelRolloverWindow && window.isHotelRolloverWindow()) ? `<span style="font-size:11px;background:#FEF9C3;color:#854D0E;border:1px solid #FDE047;padding:3px 8px;border-radius:999px;font-weight:800;">🏨 Hotel Day (11 AM tak same date)</span>` : ''}
             <span style="font-size:12px;color:#475569;">· <b>Booked:</b> ${bookedCount} · <b>Khali:</b> ${khaliCount} · <b>Pending:</b> <b style="color:#4F46E5;">${pendingCount}</b> · <b>Skipped:</b> ${skippedCount}</span>
           </div>
@@ -3785,7 +3785,7 @@ _The Unique Haven Homes_`;
 
     const stageLabels = {
       new: { label: '🆕 New Inquiry', bg: '#F1F5F9', fg: '#334155' },
-      browsing: { label: '👀 Browsing Options', bg: '#EFF6FF', fg: '#1D4ED8' },
+      browsing: { label: '👀 Browsing Options', bg: '#FFFBEB', fg: '#3A071E' },
       pdf_sent: { label: '📄 PDF Sent', bg: '#EEF2FF', fg: '#4338CA' },
       visit_or_booking_requested: { label: '🔥 Visit / Dates Requested', bg: '#FEF3C7', fg: '#B45309' },
       follow_up_needed: { label: '⏳ Follow-Up Needed', bg: '#FEE2E2', fg: '#B91C1C' },
@@ -3961,7 +3961,7 @@ _The Unique Haven Homes_`;
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;';
     overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
     overlay.innerHTML = `<div style="background:#fff;width:100%;max-width:780px;max-height:90vh;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);" onclick="event.stopPropagation()">
-      <div style="padding:14px 18px;background:${isVeh ? '#0284C7' : '#6D28D9'};color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <div style="padding:14px 18px;background:${isVeh ? '#3A071E' : '#6D28D9'};color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;">
         <div>
           <strong style="font-size:15px;">${title}</strong>
           <div style="font-size:11.5px;opacity:0.9;">${sub}</div>
@@ -4139,7 +4139,7 @@ _The Unique Haven Homes_`;
                 <div style="font-size:11.5px;color:#64748B;margin-top:2px;">📞 ${s.booking.phone || 'No phone'}</div>
               </div>
               <div style="text-align:right;">
-                <div style="font-size:12px;color:#2563EB;font-weight:700;">🕐 ${whenStr}</div>
+                <div style="font-size:12px;color:#3A071E;font-weight:700;">🕐 ${whenStr}</div>
                 <button onclick="hubSendNow('${s.template}','${s.booking.booking_id}')" class="btn-sm green-btn" style="margin-top:6px;padding:5px 12px;font-size:12px;">📤 Send Now</button>
               </div>
             </div>
@@ -4333,12 +4333,12 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
           </td>
           <td data-label="Automated Action">
             <strong style="font-size:12.5px;color:#0F172A;display:block;">${typeLabel}</strong>
-            ${hasMap ? '<span style="display:inline-block;margin-top:3px;font-size:10.5px;font-weight:700;color:#0284C7;background:#E0F2FE;padding:1px 6px;border-radius:4px;">📍 Google Map Attached</span>' : ''}
+            ${hasMap ? '<span style="display:inline-block;margin-top:3px;font-size:10.5px;font-weight:700;color:#3A071E;background:#FEF3C7;padding:1px 6px;border-radius:4px;">📍 Google Map Attached</span>' : ''}
           </td>
           <td data-label="Recipient">
             <div style="font-weight:800;font-size:13.5px;color:#1E293B;">${escapeHtml(l.guest_name || 'Guest')}</div>
             <div style="font-size:11.5px;color:#64748B;margin-top:2px;">
-              ${isGroup ? '<span style="color:#2563EB;font-weight:700;">👥 Group</span>' : (cleanPhone ? `<a href="https://wa.me/${cleanPhone}" target="_blank" style="color:#059669;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:3px;"><i class="ti ti-brand-whatsapp"></i> +${cleanPhone}</a>` : '—')}
+              ${isGroup ? '<span style="color:#3A071E;font-weight:700;">👥 Group</span>' : (cleanPhone ? `<a href="https://wa.me/${cleanPhone}" target="_blank" style="color:#059669;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:3px;"><i class="ti ti-brand-whatsapp"></i> +${cleanPhone}</a>` : '—')}
             </div>
           </td>
           <td data-label="Property / Reference">
@@ -4407,7 +4407,7 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
             <div>
               <div style="font-weight:800;font-size:14.5px;color:#0F172A;">${escapeHtml(l.guest_name || 'Guest')}</div>
               <div style="font-size:12px;color:#64748B;margin-top:2px;">
-                ${isGroup ? '<span style="color:#2563EB;font-weight:700;">👥 Group</span>' : (cleanPhone ? `<a href="https://wa.me/${cleanPhone}" target="_blank" style="color:#059669;text-decoration:none;font-weight:700;">📞 +${cleanPhone}</a>` : '—')}
+                ${isGroup ? '<span style="color:#3A071E;font-weight:700;">👥 Group</span>' : (cleanPhone ? `<a href="https://wa.me/${cleanPhone}" target="_blank" style="color:#059669;text-decoration:none;font-weight:700;">📞 +${cleanPhone}</a>` : '—')}
               </div>
             </div>
             <div style="text-align:right;">
@@ -4420,7 +4420,7 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
               ${typeLabel}
             </span>
             ${propName ? `<span style="font-size:11.5px;font-weight:600;color:#475569;">🏠 ${escapeHtml(propName)}</span>` : ''}
-            ${hasMap ? '<span style="font-size:10.5px;font-weight:700;color:#0284C7;background:#E0F2FE;padding:1px 6px;border-radius:4px;">📍 Map Attached</span>' : ''}
+            ${hasMap ? '<span style="font-size:10.5px;font-weight:700;color:#3A071E;background:#FEF3C7;padding:1px 6px;border-radius:4px;">📍 Map Attached</span>' : ''}
           </div>
           <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:8px 10px;font-size:12px;color:${l.error_message ? '#DC2626' : '#475569'};line-height:1.4;">
             ${l.error_message ? `<b>Error:</b> ${escapeHtml(l.error_message)}` : escapeHtml((l.message_preview || '').substring(0, 110) + ((l.message_preview || '').length > 110 ? '...' : ''))}
@@ -4471,9 +4471,9 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
             <div style="font-size:11px;font-weight:800;color:#15803D;text-transform:uppercase;letter-spacing:0.5px;">🏨 GUEST PASSES & MAPS</div>
             <div style="font-size:22px;font-weight:900;color:#15803D;margin-top:2px;">${allLogs.filter(l => (l.template_name||'').includes('confirmation') || (l.template_name||'').includes('welcome')).length}</div>
           </div>
-          <div style="background:#EFF6FF;border:1.5px solid #93C5FD;border-radius:10px;padding:12px 14px;text-align:center;">
-            <div style="font-size:11px;font-weight:800;color:#1D4ED8;text-transform:uppercase;letter-spacing:0.5px;">👥 GROUP ALERTS</div>
-            <div style="font-size:22px;font-weight:900;color:#1D4ED8;margin-top:2px;">${allLogs.filter(l => String(l.phone||'').includes('@g.us') || (l.template_name||'').includes('group')).length}</div>
+          <div style="background:#FFFBEB;border:1.5px solid #B5892D;border-radius:10px;padding:12px 14px;text-align:center;">
+            <div style="font-size:11px;font-weight:800;color:#3A071E;text-transform:uppercase;letter-spacing:0.5px;">👥 GROUP ALERTS</div>
+            <div style="font-size:22px;font-weight:900;color:#3A071E;margin-top:2px;">${allLogs.filter(l => String(l.phone||'').includes('@g.us') || (l.template_name||'').includes('group')).length}</div>
           </div>
           <div style="background:#FEF2F2;border:1.5px solid #FCA5A5;border-radius:10px;padding:12px 14px;text-align:center;">
             <div style="font-size:11px;font-weight:800;color:#DC2626;text-transform:uppercase;letter-spacing:0.5px;">🔴 FAILED</div>
@@ -4485,7 +4485,7 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
         <div class="hub-log-toolbar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
           <div class="hub-log-filters" style="display:flex;gap:6px;flex-wrap:wrap;">
             <button onclick="filterHubLogs('all')" class="btn-sm" style="${filter === 'all' ? 'background:#0F172A;color:#fff;font-weight:700;' : 'background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;'}">All Messages (${totalCount})</button>
-            <button onclick="filterHubLogs('passes')" class="btn-sm" style="${filter === 'passes' ? 'background:#0284C7;color:#fff;font-weight:700;' : 'background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;'}">🔑 Guest Passes</button>
+            <button onclick="filterHubLogs('passes')" class="btn-sm" style="${filter === 'passes' ? 'background:#3A071E;color:#fff;font-weight:700;' : 'background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;'}">🔑 Guest Passes</button>
             <button onclick="filterHubLogs('groups')" class="btn-sm" style="${filter === 'groups' ? 'background:#6366F1;color:#fff;font-weight:700;' : 'background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;'}">👥 Group Alerts</button>
             <button onclick="filterHubLogs('failed')" class="btn-sm" style="${filter === 'failed' ? 'background:#DC2626;color:#fff;font-weight:700;' : 'background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;'}">🔴 Failed (${failedCount})</button>
           </div>

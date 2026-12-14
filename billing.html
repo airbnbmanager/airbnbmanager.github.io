@@ -41,7 +41,7 @@
     .sidebar{background:#fff;border-right:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column;}
     .sidebar-head{padding:16px;border-bottom:1px solid var(--border);flex-shrink:0;}
     .sidebar-head-title{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.6px;color:var(--muted);margin-bottom:10px;}
-    .info-pill{background:#dbeafe;color:#1d4ed8;border-radius:8px;padding:10px 12px;font-size:11px;line-height:1.6;margin-bottom:10px;}
+    .info-pill{background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;border-radius:8px;padding:10px 12px;font-size:11px;line-height:1.6;margin-bottom:10px;}
     .info-pill strong{display:block;margin-bottom:2px;font-size:12px;}
     .filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
     .finput{width:100%;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:12px;color:var(--ink);outline:none;}
@@ -55,7 +55,7 @@
     .bcount{font-size:11px;color:var(--muted);margin-bottom:8px;}
     .bcard{border:1.5px solid var(--border);border-radius:10px;padding:11px 13px;margin-bottom:8px;cursor:pointer;transition:all 0.15s;background:#fff;}
     .bcard:hover{border-color:#0f172a;background:#f8fafc;}
-    .bcard.sel{border-color:#0f172a;background:#f0f9ff;box-shadow:0 0 0 3px rgba(15,23,42,0.07);}
+    .bcard.sel{border-color:#3A071E;background:#FFFBEB;box-shadow:0 0 0 3px rgba(58,7,30,0.08);}
     .bcard-name{font-size:13px;font-weight:800;margin-bottom:2px;}
     .bcard-prop{font-size:11px;color:var(--muted);margin-bottom:5px;}
     .bcard-row{display:flex;justify-content:space-between;align-items:center;}
@@ -64,7 +64,7 @@
     .badge{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;}
     .badge-inv{background:#dcfce7;color:#15803d;}
     .badge-draft{background:#fef9c3;color:#854d0e;}
-    .badge-direct{background:#dbeafe;color:#1d4ed8;}
+    .badge-direct{background:#FEF3C7;color:#3A071E;}
 
     /* ── Main area ── */
     .main-area{overflow-y:auto;padding:20px 24px;background:var(--bg);}
@@ -484,7 +484,7 @@ function renderReceiptScreen() {
       </button>
       <button class="abtn" onclick="copyReceiptWhatsAppText()">📋 Copy Text</button>
       ${(b.stay_group_id || (allBookings.filter(x => x.phone && x.phone === b.phone).length > 1)) ? `
-        <button class="abtn" onclick="if(window.openMultiPropertyReceiptModal) window.openMultiPropertyReceiptModal('${b.stay_group_id || b.phone}')" style="border-color:#4F46E5;color:#4F46E5;font-weight:700;">
+        <button class="abtn" onclick="if(window.openMultiPropertyReceiptModal) window.openMultiPropertyReceiptModal('${b.stay_group_id || b.phone}')" style="border-color:#3A071E;color:#3A071E;font-weight:700;">
           🏢 Combined Group Receipt
         </button>
       ` : ''}
@@ -662,8 +662,10 @@ function buildInvoiceHTML(b,n,total,perNight,rate,half,base,cgst,sgst,gstAmt,inv
       </div>
     </div>
 
-    <!-- Main Bordered Box (Standard A4 Print Frame) -->
-    <div style="border:1.5px solid #000;background:#fff;box-sizing:border-box;">
+    <!-- Main Bordered Box (Standard A4 Print Frame with Subtle Crest Watermark) -->
+    <div style="border:1.5px solid #000;background:#fff;box-sizing:border-box;position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+      <img src="https://uniquehavenhomesstay.com/assets/logo-transparent.png?v=626" onerror="this.src='assets/logo-transparent.png?v=626'" alt="" style="position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);width:255px;opacity:0.055;pointer-events:none;z-index:0;"/>
+      <div style="position:absolute;left:50%;top:56%;transform:translate(-50%,-50%) rotate(-30deg);font-family:Georgia,serif;font-size:17px;font-weight:700;letter-spacing:3px;color:rgba(140,98,24,0.05);white-space:nowrap;pointer-events:none;z-index:0;text-transform:uppercase;">THE UNIQUE HAVEN HOMES · OFFICIAL INVOICE</div>
 
       <!-- 1. Header Row (Company Details Left | Invoice Details Right) -->
       <div style="display:flex;border-bottom:1.5px solid #000;">
@@ -1013,6 +1015,62 @@ function numToWords(n) {
   return 'Rupees '+c(r)+(p?' and '+c(p)+' Paise':'');
 }
 
+async function verifyBillingAccessAndLoad() {
+  const blockedRoles = new Set(['', 'viewer', 'guest', 'suspended', 'banned', 'fired', 'terminated', 'revoked']);
+  const renderLocked = (title, desc) => {
+    const blist = document.getElementById('blist');
+    const main = document.getElementById('mainArea');
+    if (blist) {
+      blist.innerHTML = `<div style="padding:24px;text-align:center;color:#991B1B;font-size:12.5px;font-weight:700;">🔒 CRM Login Required</div>`;
+    }
+    if (main) {
+      main.innerHTML = `
+        <div style="max-width:440px;margin:60px auto;background:#FFFBF7;border:1.5px solid #B5892D;border-radius:16px;padding:28px;text-align:center;box-shadow:0 12px 32px rgba(20,11,4,0.08);">
+          <div style="font-size:34px;margin-bottom:8px;">🔐</div>
+          <h2 style="margin:0 0 8px;color:#140B04;font-size:18px;">${title}</h2>
+          <p style="margin:0 0 18px;color:#574B44;font-size:13px;line-height:1.5;">${desc}</p>
+          <a href="admin.html" style="display:inline-flex;align-items:center;justify-content:center;background:#3A071E;color:#FDE68A;text-decoration:none;padding:11px 20px;border-radius:10px;font-weight:800;font-size:13px;">Sign In via CRM Portal →</a>
+        </div>`;
+    }
+  };
+
+  try {
+    let sb = window.sb;
+    const url = (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : window.SUPABASE_URL);
+    const key = (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : window.SUPABASE_ANON_KEY);
+    if (!sb && typeof supabase !== 'undefined' && url && key) {
+      sb = window.sb = supabase.createClient(url, key);
+    }
+    if (!sb || !sb.auth) {
+      renderLocked('CRM Authorization Required', 'Please sign in from the authorized CRM portal to view GST invoices and billing records.');
+      return;
+    }
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session || !session.user) {
+      renderLocked('CRM Authorization Required', 'This billing desk only unlocks for verified & approved Unique Haven Homes team logins.');
+      return;
+    }
+    const { data: { user }, error: uErr } = await sb.auth.getUser();
+    if (uErr || !user) {
+      renderLocked('Session Expired', 'Please sign in again via the CRM portal to continue.');
+      return;
+    }
+    const { data: profile, error: pErr } = await sb
+      .from('profiles')
+      .select('role, is_approved')
+      .eq('user_id', user.id)
+      .single();
+    const baseRole = String(profile?.role || '').split(':')[0].split('|')[0].trim().toLowerCase();
+    if (pErr || !profile || profile.is_approved !== true || blockedRoles.has(baseRole)) {
+      renderLocked('Approval Required', 'Your account is pending owner approval or does not have permission to view billing data.');
+      return;
+    }
+    loadBookings();
+  } catch (e) {
+    renderLocked('CRM Authorization Required', 'Unable to verify CRM authorization. Please sign in through the CRM portal.');
+  }
+}
+
 // Init
 (function(){
   const today = new Date();
@@ -1029,7 +1087,7 @@ function numToWords(n) {
     if (sEl) sEl.value = pPhone;
   }
   setDocMode(pMode === 'gst' ? 'gst' : 'receipt');
-  loadBookings();
+  verifyBillingAccessAndLoad();
 
   // Escape key listener for billing.html
   window.addEventListener('keydown', function(e) {

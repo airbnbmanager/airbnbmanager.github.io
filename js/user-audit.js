@@ -239,12 +239,12 @@
           <div style="font-size:11px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:0.5px;">User Login Detected</div>
           <div style="font-size:14px;font-weight:800;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
             ${alert.user_name} <span style="background:#334155;color:#E2E8F0;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:700;">${badgeText}</span>
-            <span style="background:#1E293B;color:#38BDF8;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:700;">${alert.device || '💻 Desktop'}</span>
+            <span style="background:#1E293B;color:#FDE68A;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:700;">${alert.device || '💻 Desktop'}</span>
           </div>
           <div style="font-size:11.5px;color:#CBD5E1;margin-top:2px;">Logged in at ${alert.time_label || 'Just now'}</div>
         </div>
         <button onclick="window.openUserAuditModal('${alert.user_id}','${(alert.user_name||'').replace(/'/g, "\\'")}', '${alert.user_role}');document.getElementById('devLoginToastBanner')?.remove();"
-          style="background:#0284C7;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;flex-shrink:0;">
+          style="background:#3A071E;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;flex-shrink:0;">
           📊 Audit
         </button>
         <button onclick="this.parentElement.remove()" style="background:transparent;border:none;color:#94A3B8;font-size:14px;cursor:pointer;padding:2px 4px;margin-left:2px;">✕</button>
@@ -533,7 +533,7 @@
         <!-- Header -->
         <div style="padding:14px 18px;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;justify-content:space-between;background:#F8FAFC;flex-wrap:wrap;gap:10px;">
           <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 240px;">
-            <div style="width:42px;height:42px;border-radius:50%;background:#0284C7;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;flex-shrink:0;">
+            <div style="width:42px;height:42px;border-radius:50%;background:#3A071E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;flex-shrink:0;">
               ${(displayName || 'U').charAt(0).toUpperCase()}
             </div>
             <div style="min-width:0;">
@@ -898,9 +898,9 @@
           <div style="font-size:10px;color:#64748B;margin-top:1px;">in this month</div>
         </div>
 
-        <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-left:4px solid #1D4ED8;border-radius:12px;padding:10px;text-align:center;">
-          <div style="font-size:18px;font-weight:900;color:#1D4ED8;">${fmtHoursMins(totalSecondsOnline)}</div>
-          <div style="font-size:10.5px;font-weight:800;color:#1E40AF;text-transform:uppercase;margin-top:2px;">Screen Time</div>
+        <div style="background:#FFFBEB;border:1px solid #FDE68A;border-left:4px solid #3A071E;border-radius:12px;padding:10px;text-align:center;">
+          <div style="font-size:18px;font-weight:900;color:#3A071E;">${fmtHoursMins(totalSecondsOnline)}</div>
+          <div style="font-size:10.5px;font-weight:800;color:#3A071E;text-transform:uppercase;margin-top:2px;">Screen Time</div>
           <div style="font-size:10px;color:#64748B;margin-top:1px;">total active</div>
         </div>
 
@@ -937,7 +937,7 @@
                 <span style="font-size:12.5px;font-weight:700;color:#1E293B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                   ${PAGE_HUMAN_NAMES[pageKey] || pageKey}
                 </span>
-                <span style="background:#0284C7;color:#fff;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;flex-shrink:0;">
+                <span style="background:#3A071E;color:#fff;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;flex-shrink:0;">
                   ${count}
                 </span>
               </div>
@@ -955,7 +955,7 @@
         <div style="margin-bottom:22px;">
           <div style="font-size:13px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
             <span>🕒 Recent Page Navigation Stream (Latest ${recentVisitsStream.length})</span>
-            <span style="font-size:11px;font-weight:700;color:#0284C7;background:#E0F2FE;padding:2px 8px;border-radius:6px;">Live Trace</span>
+            <span style="font-size:11px;font-weight:700;color:#3A071E;background:#FEF3C7;padding:2px 8px;border-radius:6px;">Live Trace</span>
           </div>
           <div style="border:1px solid #E2E8F0;border-radius:10px;max-height:180px;overflow-y:auto;background:#FAFAFA;">
             ${recentVisitsStream.map(v => {
@@ -970,7 +970,7 @@
                       ${PAGE_HUMAN_NAMES[v.page] || v.page}
                     </span>
                   </div>
-                  <span style="font-size:10.5px;color:#0369A1;background:#E0F2FE;padding:1px 6px;border-radius:4px;flex-shrink:0;">
+                  <span style="font-size:10.5px;color:#5E1438;background:#FEF3C7;padding:1px 6px;border-radius:4px;flex-shrink:0;">
                     ${v.device || '💻 Desktop'}
                   </span>
                 </div>
@@ -1274,16 +1274,16 @@
         a.user_role === 'caretaker' ? '🔑 Caretaker' : (a.user_role || 'Staff');
 
       return `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid #F1F5F9;flex-wrap:wrap;${unread ? 'background:#F0F9FF;border-left:3px solid #0284C7;' : 'background:#FFFFFF;'}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid #F1F5F9;flex-wrap:wrap;${unread ? 'background:#FFFBEB;border-left:3px solid #3A071E;' : 'background:#FFFFFF;'}">
           <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 220px;">
-            <div style="width:38px;height:38px;border-radius:50%;background:${unread ? '#0284C7' : '#94A3B8'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;flex-shrink:0;">
+            <div style="width:38px;height:38px;border-radius:50%;background:${unread ? '#3A071E' : '#94A3B8'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;flex-shrink:0;">
               ${(a.user_name || 'U').charAt(0).toUpperCase()}
             </div>
             <div style="min-width:0;">
               <div style="font-size:13.5px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <span>${escapeHtml(a.user_name || 'Unknown')}</span>
                 <span style="background:#E2E8F0;color:#334155;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;">${roleBadge}</span>
-                ${a.device ? `<span style="background:#F1F5F9;color:#0284C7;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;border:1px solid #E2E8F0;">${a.device}</span>` : ''}
+                ${a.device ? `<span style="background:#F1F5F9;color:#3A071E;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;border:1px solid #E2E8F0;">${a.device}</span>` : ''}
                 ${unread ? '<span style="background:#EF4444;color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:10px;">NEW</span>' : ''}
               </div>
               <div style="font-size:11.5px;color:#64748B;margin-top:2px;">
@@ -2205,9 +2205,9 @@
           <div style="font-size:10px;color:#64748B;">purged from register</div>
         </div>
 
-        <div class="stat-card" style="background:#EFF6FF;border:1px solid #BFDBFE;border-left:4px solid #1D4ED8;border-radius:12px;padding:10px;text-align:center;">
-          <div class="stat-num" style="font-size:18px;font-weight:900;color:#1D4ED8;">₹${totalPaymentsAmount.toLocaleString('en-IN')}</div>
-          <div class="stat-label" style="font-size:11px;font-weight:800;color:#1E40AF;text-transform:uppercase;">Payments Collected</div>
+        <div class="stat-card" style="background:#FFFBEB;border:1px solid #FDE68A;border-left:4px solid #3A071E;border-radius:12px;padding:10px;text-align:center;">
+          <div class="stat-num" style="font-size:18px;font-weight:900;color:#3A071E;">₹${totalPaymentsAmount.toLocaleString('en-IN')}</div>
+          <div class="stat-label" style="font-size:11px;font-weight:800;color:#3A071E;text-transform:uppercase;">Payments Collected</div>
           <div style="font-size:10px;color:#64748B;">${payments.length} collections</div>
         </div>
 
@@ -2247,7 +2247,7 @@
                   booking_add: '<span style="background:#DCFCE7;color:#15803D;font-weight:800;font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid #BBF7D0;">➕ Booking Added</span>',
                   booking_modify: '<span style="background:#FEF3C7;color:#B45309;font-weight:800;font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid #FDE68A;">✏️ Modified</span>',
                   booking_delete: '<span style="background:#FEE2E2;color:#DC2626;font-weight:800;font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid #FECACA;">🗑️ Deleted</span>',
-                  payment_add: '<span style="background:#DBEAFE;color:#1D4ED8;font-weight:800;font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid #BFDBFE;">💰 Payment</span>',
+                  payment_add: '<span style="background:#FEF3C7;color:#3A071E;font-weight:800;font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid #FDE68A;">💰 Payment</span>',
                   advance_give: '<span style="background:#FCE7F3;color:#BE185D;font-weight:800;font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid #FBCFE8;">💵 Advance</span>',
                   expense_add: '<span style="background:#EDE9FE;color:#6D28D9;font-weight:800;font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid #DDD6FE;">🧾 Expense</span>'
                 };
@@ -2261,7 +2261,7 @@
                   amtVal = d.totalAmount || 0;
                   descHtml = `
                     <div style="font-weight:700;color:#0F172A;">
-                      Guest: <span style="color:#0284C7;">${escapeHtml(d.guestName || 'Guest')}</span>
+                      Guest: <span style="color:#3A071E;">${escapeHtml(d.guestName || 'Guest')}</span>
                       ${d.bookingId ? ` &middot; <span style="font-family:monospace;font-size:11.5px;color:#475569;">${d.bookingId}</span>` : ''}
                     </div>
                     <div style="font-size:11.5px;color:#64748B;margin-top:2px;">
@@ -2272,7 +2272,7 @@
                   amtVal = d.totalAmount || null;
                   descHtml = `
                     <div style="font-weight:700;color:#0F172A;">
-                      Guest: <span style="color:#0284C7;">${escapeHtml(d.guestName || 'Guest')}</span>
+                      Guest: <span style="color:#3A071E;">${escapeHtml(d.guestName || 'Guest')}</span>
                       ${d.bookingId ? ` &middot; <span style="font-family:monospace;font-size:11.5px;color:#475569;">${d.bookingId}</span>` : ''}
                     </div>
                     <div style="font-size:11.5px;color:#B45309;margin-top:2px;font-style:italic;">

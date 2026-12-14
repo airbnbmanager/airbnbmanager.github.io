@@ -609,7 +609,7 @@ function getSecurityDepositBadge(b) {
 
   const amtStr = '₹' + (sec.amount || 0).toLocaleString('en-IN');
   if (sec.status === 'collected') {
-    return ` <span class="badge" style="background:#0284C7;color:#fff;font-size:9.5px;font-weight:700;cursor:pointer;padding:2px 6px;border-radius:6px;display:inline-flex;align-items:center;gap:3px;" onclick="event.stopPropagation();showSecurityDepositModal('${b.booking_id}')" title="Security Deposit Held: ₹${sec.amount} — Click to manage/refund">🛡️ Sec: ${amtStr} (Held)</span>`;
+    return ` <span class="badge" style="background:#3A071E;color:#fff;font-size:9.5px;font-weight:700;cursor:pointer;padding:2px 6px;border-radius:6px;display:inline-flex;align-items:center;gap:3px;" onclick="event.stopPropagation();showSecurityDepositModal('${b.booking_id}')" title="Security Deposit Held: ₹${sec.amount} — Click to manage/refund">🛡️ Sec: ${amtStr} (Held)</span>`;
   } else if (sec.status === 'pending') {
     return ` <span class="badge yellow" style="font-size:9.5px;font-weight:700;cursor:pointer;padding:2px 6px;border-radius:6px;display:inline-flex;align-items:center;gap:3px;" onclick="event.stopPropagation();showSecurityDepositModal('${b.booking_id}')" title="Security Deposit Pending Collection">🛡️ Sec: ${amtStr} (Pending)</span>`;
   } else if (sec.status === 'refunded') {
@@ -770,7 +770,7 @@ async function showGuestLedger(guestName, bookingId, phone, airbnbCode, initialF
                 <a href="https://wa.me/${displayPhone.length === 10 ? '91' + displayPhone : displayPhone}" target="_blank" style="color:#16A34A;text-decoration:none;font-weight:700;">
                   💬 WhatsApp
                 </a>
-                <a href="tel:${displayPhone}" style="color:#2563EB;text-decoration:none;font-weight:600;">
+                <a href="tel:${displayPhone}" style="color:#3A071E;text-decoration:none;font-weight:600;">
                   📱 Call
                 </a>
               ` : '<span style="color:#94A3B8;">No phone recorded</span>'}
@@ -1084,7 +1084,7 @@ async function showGuestLedger(guestName, bookingId, phone, airbnbCode, initialF
 
       <!-- Stat Cards -->
       <div class="stat-grid" style="grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:10px;margin-bottom:14px;">
-        <div class="stat-card" style="border-left:4px solid #3B82F6;padding:10px 14px;">
+        <div class="stat-card" style="border-left:4px solid #B5892D;padding:10px 14px;">
           <div class="stat-num" style="font-size:22px;color:#1E293B;">${activeBookings.length}${excludedBkIds.size > 0 ? ` <span style="font-size:12px;color:#94A3B8;">(${allBookings.length})</span>` : ''}</div>
           <div class="stat-label" style="font-size:11px;color:#64748B;font-weight:700;text-transform:uppercase;">Stays for Recovery</div>
         </div>
@@ -1225,7 +1225,7 @@ async function showGuestLedger(guestName, bookingId, phone, airbnbCode, initialF
                   </td>
                   <td style="text-align:center;white-space:nowrap;">
                     <button class="btn-sm" style="background:#0F172A;color:#fff;padding:2px 7px;font-size:10.5px;font-weight:700;border:none;border-radius:4px;cursor:pointer;margin-right:2px;" onclick="window.openBookingReceiptModal('${b.booking_id}')" title="Receipt">📄 Receipt</button>
-                    <button class="btn-sm" style="background:#0284C7;color:#fff;padding:2px 7px;font-size:10.5px;font-weight:700;border:none;border-radius:4px;cursor:pointer;margin-right:2px;" onclick="window.openWithoutGSTInvoiceModal('${b.booking_id}')" title="Without GST Bill">📄 Bill (No-GST)</button>
+                    <button class="btn-sm" style="background:#3A071E;color:#fff;padding:2px 7px;font-size:10.5px;font-weight:700;border:none;border-radius:4px;cursor:pointer;margin-right:2px;" onclick="window.openWithoutGSTInvoiceModal('${b.booking_id}')" title="Without GST Bill">📄 Bill (No-GST)</button>
                     <button class="btn-sm" style="background:#B45309;color:#fff;padding:2px 7px;font-size:10.5px;font-weight:700;border:none;border-radius:4px;cursor:pointer;" onclick="window.openGSTInvoiceModal('${b.booking_id}')" title="GST Tax Invoice">🧾 GST Bill</button>
                   </td>
                 </tr>
@@ -1294,7 +1294,7 @@ async function showGuestLedger(guestName, bookingId, phone, airbnbCode, initialF
         <button type="button" onclick="window._glWhatsAppStatement()" style="background:#25D366;color:#fff;font-weight:700;padding:8px 16px;border:none;border-radius:8px;cursor:pointer;">
           📱 WhatsApp Statement (${activeBookings.length})
         </button>
-        <button type="button" onclick="window._glCopyStatement()" style="background:#3B82F6;color:#fff;font-weight:700;padding:8px 16px;border:none;border-radius:8px;cursor:pointer;">
+        <button type="button" onclick="window._glCopyStatement()" style="background:#B5892D;color:#fff;font-weight:700;padding:8px 16px;border:none;border-radius:8px;cursor:pointer;">
           📋 Copy Statement
         </button>
         <button type="button" onclick="window.openCustomPaymentQRModal({ guestName: '${escapeHtml(resolvedGuestName)}', phone: '${escapeHtml(displayPhone)}', amount: ${totalDue > 0 ? totalDue : 0} })" style="background:linear-gradient(135deg, #4F46E5, #6366F1);color:#fff;font-weight:700;padding:8px 16px;border:none;border-radius:8px;cursor:pointer;">
@@ -1703,7 +1703,7 @@ async function printGuestLedger(guestName, phone, passedBookings, passedPayments
         </div>
         <div class="meta-box-item" style="flex:1.4;font-size:11.5px;">
           <div style="color:#64748B;font-size:9.5px;font-weight:700;text-transform:uppercase;">Statement Period (अवधि)</div>
-          <div style="font-size:13px;font-weight:700;color:#2563EB;margin-top:2px;">${periodLabel}</div>
+          <div style="font-size:13px;font-weight:700;color:#3A071E;margin-top:2px;">${periodLabel}</div>
         </div>
         <div class="meta-box-item" style="flex:1.2;font-size:11.5px;text-align:right;">
           <div style="color:#64748B;font-size:9.5px;font-weight:700;text-transform:uppercase;">Tariff Agreement (दर)</div>
@@ -2305,7 +2305,7 @@ window.openBookingIdUploadModal = async function(bkId) {
                 return `
                   <div style="display:inline-flex;align-items:center;gap:6px;background:#F1F5F9;border:1px solid #CBD5E1;border-radius:6px;padding:4px 8px;font-size:11px;">
                     <span style="font-weight:600;">${tag}</span>
-                    <button type="button" class="btn-sm" style="background:#3B82F6;color:#fff;padding:2px 6px;font-size:10px;border:none;border-radius:3px;cursor:pointer;" onclick="dlIdPhoto('${p}')">👁️ View</button>
+                    <button type="button" class="btn-sm" style="background:#B5892D;color:#fff;padding:2px 6px;font-size:10px;border:none;border-radius:3px;cursor:pointer;" onclick="dlIdPhoto('${p}')">👁️ View</button>
                     <button type="button" class="btn-sm" style="background:#EF4444;color:#fff;padding:2px 6px;font-size:10px;border:none;border-radius:3px;cursor:pointer;" onclick="window.deleteBookingIdPhotoDirect('${b.booking_id}','${p}')">🗑️</button>
                   </div>
                 `;
@@ -2360,7 +2360,7 @@ window.openBookingIdUploadModal = async function(bkId) {
               <span id="bIdFrontStatus" style="font-size:11px;color:#64748B;">No file chosen</span>
             </div>
             <div style="display:flex;gap:8px;">
-              <button type="button" class="btn-sm" style="flex:1;background:#0284C7;color:#fff;padding:7px 10px;font-size:12px;border:none;border-radius:6px;cursor:pointer;font-weight:600;" onclick="document.getElementById('bIdFrontCam').click()">📷 Camera</button>
+              <button type="button" class="btn-sm" style="flex:1;background:#3A071E;color:#fff;padding:7px 10px;font-size:12px;border:none;border-radius:6px;cursor:pointer;font-weight:600;" onclick="document.getElementById('bIdFrontCam').click()">📷 Camera</button>
               <button type="button" class="btn-sm" style="flex:1;background:#475569;color:#fff;padding:7px 10px;font-size:12px;border:none;border-radius:6px;cursor:pointer;font-weight:600;" onclick="document.getElementById('bIdFrontGal').click()">🖼️ Gallery</button>
             </div>
             <input id="bIdFrontCam" type="file" accept="image/*" capture="environment" style="display:none;" onchange="window.previewBookingIdFile(this, 'bIdFrontPreview', 'bIdFrontStatus')">
@@ -2375,7 +2375,7 @@ window.openBookingIdUploadModal = async function(bkId) {
               <span id="bIdBackStatus" style="font-size:11px;color:#64748B;">No file chosen</span>
             </div>
             <div style="display:flex;gap:8px;">
-              <button type="button" class="btn-sm" style="flex:1;background:#0284C7;color:#fff;padding:7px 10px;font-size:12px;border:none;border-radius:6px;cursor:pointer;font-weight:600;" onclick="document.getElementById('bIdBackCam').click()">📷 Camera</button>
+              <button type="button" class="btn-sm" style="flex:1;background:#3A071E;color:#fff;padding:7px 10px;font-size:12px;border:none;border-radius:6px;cursor:pointer;font-weight:600;" onclick="document.getElementById('bIdBackCam').click()">📷 Camera</button>
               <button type="button" class="btn-sm" style="flex:1;background:#475569;color:#fff;padding:7px 10px;font-size:12px;border:none;border-radius:6px;cursor:pointer;font-weight:600;" onclick="document.getElementById('bIdBackGal').click()">🖼️ Gallery</button>
             </div>
             <input id="bIdBackCam" type="file" accept="image/*" capture="environment" style="display:none;" onchange="window.previewBookingIdFile(this, 'bIdBackPreview', 'bIdBackStatus')">
@@ -2916,7 +2916,7 @@ async function renderManageBookings() {
               <span class="channel-badge ${b.booking_mode === 'Online-Airbnb' ? 'channel-airbnb' : 'channel-direct'}">${b.booking_mode === 'Online-Airbnb' ? 'Airbnb' : 'Direct'}</span>
               ${b.airbnb_confirmation_code ? `<br><code style="font-size:10px;font-weight:700;background:rgba(255,56,92,0.1);color:#FF385C;padding:2px 5px;border-radius:4px;display:inline-block;margin-top:3px;letter-spacing:0.5px;cursor:pointer;" title="Click to copy confirmation code" onclick="navigator.clipboard.writeText('${b.airbnb_confirmation_code}');if(window.fsn)fsn.toast('Copied: ${b.airbnb_confirmation_code}');">${b.airbnb_confirmation_code}</code>` : ''}
               ${b.is_review_booking ? '<span class="badge" style="background:#722ED1;color:#fff;font-size:9px;">⭐ REVIEW</span>' : ''}
-              ${b.linked_booking_id ? `<span class="badge" style="background:#0EA5E9;color:#fff;font-size:9px;cursor:pointer;" title="Linked to booking ${b.linked_booking_id}" onclick="showLinkedBooking('${b.linked_booking_id}')">🔗 LINKED</span>` : ''}
+              ${b.linked_booking_id ? `<span class="badge" style="background:#3A071E;color:#fff;font-size:9px;cursor:pointer;" title="Linked to booking ${b.linked_booking_id}" onclick="showLinkedBooking('${b.linked_booking_id}')">🔗 LINKED</span>` : ''}
               ${(!b.linked_booking_id && !b.is_review_booking && !b.is_cancelled && !b.parent_booking_id && !b.stay_group_id && window.checkDuplicate && window.checkDuplicate(b, window._rawBookingsList || window._allBookings || [])) ? `<span class="badge" style="background:#F59E0B;color:#fff;font-size:9px;cursor:pointer;" title="Same room + date overlap detected" onclick="showDuplicateOptions('${b.booking_id}')">⚠️ DUPE</span>` : ''}
             </td>
           <td><small>${b.check_in || '-'}</small></td>
@@ -2937,7 +2937,7 @@ async function renderManageBookings() {
             <button class="btn-sm" style="background:#0D9488;color:#fff;" onclick="window.openBookingIdUploadModal('${b.booking_id}')" title="Upload / Manage Guest ID">🪪 ID</button>
             <button class="btn-sm" style="background:#8B5CF6;color:#fff;" onclick="duplicateBooking('${b.booking_id}')" title="Duplicate this booking">📋</button>
             <button class="btn-sm secondary" onclick="showPaymentModal('${b.booking_id}')" title="Pay">💰</button>
-            <button class="btn-sm" style="background:#0284C7;color:#fff;" onclick="showSecurityDepositModal('${b.booking_id}')" title="Security Deposit (सुरक्षा जमा)">🛡️</button>
+            <button class="btn-sm" style="background:#3A071E;color:#fff;" onclick="showSecurityDepositModal('${b.booking_id}')" title="Security Deposit (सुरक्षा जमा)">🛡️</button>
             <button class="btn-sm" style="background:var(--primary);color:#fff;" onclick="quickExtend('${b.booking_id}')" title="Extend">⏭️</button>
             <button class="btn-sm outline" onclick="createOfflineExtension('${b.booking_id}')" title="New Ext">➕</button>
             <button class="btn-sm" style="background:#8B5CF6;color:#fff;" onclick="showGroupBookingModal('${b.booking_id}')" title="Group">🎊</button>
@@ -3029,11 +3029,11 @@ window.searchRepeatGuests = function(query) {
         <div style="padding:10px;background:#fff;border:1px solid #ddd;border-radius:8px;margin-bottom:6px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
-              <strong style="color:#1E40AF;">${guest.guest_name}</strong>
+              <strong style="color:#3A071E;">${guest.guest_name}</strong>
               ${guest.phone ? `<span style="color:#666;font-size:12px;"> · 📱 ${guest.phone}</span>` : ''}
               ${hasId ? '<span style="background:#059669;color:#fff;font-size:10px;padding:2px 6px;border-radius:8px;margin-left:4px;">✓ ID Saved</span>' : ''}
             </div>
-            <button onclick="rebookGuest('${guest.booking_id}')" style="background:#3B82F6;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">🔄 Rebook</button>
+            <button onclick="rebookGuest('${guest.booking_id}')" style="background:#B5892D;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">🔄 Rebook</button>
           </div>
           <div style="font-size:11px;color:#666;margin-top:4px;">
             Last: ${propName} · ${guest.check_in} → ${guest.check_out} · ${bookings.length} total booking${bookings.length>1?'s':''}
@@ -3342,7 +3342,7 @@ async function renderAddBooking(prefillOpts) {
       </div>
 
       ${['developer','admin','manager'].includes(SESSION.role) ? `
-      <div class="form-group" style="padding:12px;background:#F0F7FF;border-radius:8px;border:1px solid #3B82F6;">
+      <div class="form-group" style="padding:12px;background:#F0F7FF;border-radius:8px;border:1px solid #B5892D;">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
           <input type="checkbox" id="showToInvestor" checked onchange="toggleHideReason()" style="width:18px;height:18px;" />
           <span>👁️ Show this booking to Investor</span>
@@ -3467,19 +3467,19 @@ async function renderAddBooking(prefillOpts) {
       <div id="balInfo" style="font-size:13px;font-weight:600;margin:2px 0 8px;"></div>
 
       <!-- 🛡️ SECURITY DEPOSIT -->
-      <div class="form-group" style="padding:14px;background:#F0F9FF;border-radius:10px;border:1.5px solid #0284C7;margin:12px 0;">
+      <div class="form-group" style="padding:14px;background:#FFFBEB;border-radius:10px;border:1.5px solid #3A071E;margin:12px 0;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:8px;">
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:14px;color:#0369A1;margin:0;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:14px;color:#5E1438;margin:0;">
             <input type="checkbox" id="hasSecurityDeposit" onchange="toggleSecurityDepositBox()" style="width:18px;height:18px;" />
             <span>🛡️ Collect Security Deposit? (सुरक्षा जमा राशि)</span>
           </label>
-          <span style="font-size:11px;background:#E0F2FE;color:#0369A1;font-weight:700;padding:2px 8px;border-radius:12px;">Refundable Liability · Not Revenue</span>
+          <span style="font-size:11px;background:#FEF3C7;color:#5E1438;font-weight:700;padding:2px 8px;border-radius:12px;">Refundable Liability · Not Revenue</span>
         </div>
-        <div style="font-size:11.5px;color:#0369A1;margin-bottom:6px;line-height:1.4;">
+        <div style="font-size:11.5px;color:#5E1438;margin-bottom:6px;line-height:1.4;">
           Offline / Direct guests se property damage security lene ke liye. <strong>⚠️ Stay revenue me add nahi hoga.</strong>
         </div>
 
-        <div id="securityDepositBox" style="display:none;margin-top:10px;background:#ffffff;padding:12px;border-radius:8px;border:1px solid #BAE6FD;">
+        <div id="securityDepositBox" style="display:none;margin-top:10px;background:#ffffff;padding:12px;border-radius:8px;border:1px solid #FDE68A;">
           <div class="form-grid">
             <div class="form-group">
               <label>Security Amount ₹ *</label>
@@ -4977,7 +4977,7 @@ window.showCheckoutRatingModal = function(bkId, roomId, bk, nights, calcTotal, t
     <div style="background:#FFFBEB;border:1.5px solid #F59E0B;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong style="color:#B45309;">🛡️ Security Deposit Held: ₹${sec.amount.toLocaleString('en-IN')}</strong>
-        <button type="button" class="btn-sm" style="background:#0284C7;color:#fff;font-size:11px;padding:3px 8px;" onclick="showSecurityDepositModal('${bkId}')">Settle / Refund</button>
+        <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;font-size:11px;padding:3px 8px;" onclick="showSecurityDepositModal('${bkId}')">Settle / Refund</button>
       </div>
       <div style="color:#78350F;margin-top:4px;font-size:11.5px;">
         Guest is checking out. Check flat for any damages. If damage occurred, enter deduction and refund the balance.
@@ -4996,7 +4996,7 @@ window.showCheckoutRatingModal = function(bkId, roomId, bk, nights, calcTotal, t
       ${secAlertHtml}
 
       <div style="margin-bottom:14px;padding:12px;background:#F0F7FF;border-radius:8px;">
-        <div style="font-size:12px;color:#1E40AF;">Nights: <strong>${nights}</strong> · Total: <strong>₹${calcTotal.toLocaleString('en-IN')}</strong></div>
+        <div style="font-size:12px;color:#3A071E;">Nights: <strong>${nights}</strong> · Total: <strong>₹${calcTotal.toLocaleString('en-IN')}</strong></div>
       </div>
       
       <div style="margin-bottom:12px;">
@@ -5306,7 +5306,7 @@ async function editBooking(bkId) {
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
             <label style="margin:0;">Check-in Time</label>
             <div style="display:flex;gap:4px;">
-              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;font-weight:700;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:4px;" onclick="document.getElementById('checkInTime').value='09:30'">🌅 09:30 AM</button>
+              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;font-weight:700;background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;border-radius:4px;" onclick="document.getElementById('checkInTime').value='09:30'">🌅 09:30 AM</button>
               <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:4px;" onclick="document.getElementById('checkInTime').value='13:00'">🕛 01:00 PM</button>
             </div>
           </div>
@@ -5389,7 +5389,7 @@ async function editBooking(bkId) {
       </div>
 
       ${['developer','admin','manager'].includes(SESSION.role) ? `
-      <div class="form-group" style="padding:12px;background:#F0F7FF;border-radius:8px;border:1px solid #3B82F6;">
+      <div class="form-group" style="padding:12px;background:#F0F7FF;border-radius:8px;border:1px solid #B5892D;">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
           <input type="checkbox" id="editShowToInvestor" ${b.show_to_investor !== false ? 'checked' : ''} onchange="toggleEditHideReason()" style="width:18px;height:18px;" />
           <span>👁️ Show this booking to Investor</span>
@@ -5405,19 +5405,19 @@ async function editBooking(bkId) {
       </div>` : ''}
 
       <!-- 🛡️ SECURITY DEPOSIT IN EDIT FORM -->
-      <div class="form-group" style="padding:14px;background:#F0F9FF;border-radius:10px;border:1.5px solid #0284C7;margin:14px 0;">
+      <div class="form-group" style="padding:14px;background:#FFFBEB;border-radius:10px;border:1.5px solid #3A071E;margin:14px 0;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:14px;color:#0369A1;margin:0;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:14px;color:#5E1438;margin:0;">
             <input type="checkbox" id="eHasSecDeposit" onchange="toggleEditSecBox()" style="width:18px;height:18px;" ${sec && sec.status !== 'none' && (sec.amount > 0 || sec.status === 'pending') ? 'checked' : ''} />
             <span>🛡️ Security Deposit (सुरक्षा जमा राशि)</span>
           </label>
           <div style="display:flex;gap:6px;align-items:center;">
-            <span style="font-size:11px;background:#E0F2FE;color:#0369A1;font-weight:700;padding:2px 8px;border-radius:12px;">Not in Revenue</span>
-            <button type="button" class="btn-sm" style="background:#0284C7;color:#fff;font-size:11px;padding:3px 8px;" onclick="showSecurityDepositModal('${bkId}')">Open Settle Modal</button>
+            <span style="font-size:11px;background:#FEF3C7;color:#5E1438;font-weight:700;padding:2px 8px;border-radius:12px;">Not in Revenue</span>
+            <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;font-size:11px;padding:3px 8px;" onclick="showSecurityDepositModal('${bkId}')">Open Settle Modal</button>
           </div>
         </div>
 
-        <div id="eSecBox" style="display:${sec && sec.status !== 'none' && (sec.amount > 0 || sec.status === 'pending') ? 'block' : 'none'};margin-top:10px;background:#fff;padding:12px;border-radius:8px;border:1px solid #BAE6FD;">
+        <div id="eSecBox" style="display:${sec && sec.status !== 'none' && (sec.amount > 0 || sec.status === 'pending') ? 'block' : 'none'};margin-top:10px;background:#fff;padding:12px;border-radius:8px;border:1px solid #FDE68A;">
           <div class="form-grid">
             <div class="form-group">
               <label>Security Amount ₹</label>
@@ -5437,7 +5437,7 @@ async function editBooking(bkId) {
           </div>
 
           <div style="border-top:1px dashed #CBD5E1;margin:10px 0;padding-top:8px;">
-            <div style="font-size:12px;font-weight:700;color:#0369A1;margin-bottom:6px;">📥 Collection Details (कब मिला, कैसे मिला)</div>
+            <div style="font-size:12px;font-weight:700;color:#5E1438;margin-bottom:6px;">📥 Collection Details (कब मिला, कैसे मिला)</div>
             <div class="form-grid">
               <div class="form-group">
                 <label>Received Date</label>
@@ -6612,7 +6612,7 @@ function showPaymentModal(bkId) {
         ${totalCollectible > 0 ? `
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">
             <button type="button" class="btn-sm" onclick="document.getElementById('payAmt').value=${totalCollectible}" style="padding:2px 7px;font-size:10.5px;font-weight:700;background:#DCFCE7;color:#15803D;border:1px solid #86EFAC;border-radius:4px;cursor:pointer;">✓ Full Due (₹${totalCollectible.toLocaleString('en-IN')})</button>
-            <button type="button" class="btn-sm" onclick="document.getElementById('payAmt').value=${Math.round(totalCollectible / 2)}" style="padding:2px 7px;font-size:10.5px;font-weight:700;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:4px;cursor:pointer;">50% (₹${Math.round(totalCollectible / 2).toLocaleString('en-IN')})</button>
+            <button type="button" class="btn-sm" onclick="document.getElementById('payAmt').value=${Math.round(totalCollectible / 2)}" style="padding:2px 7px;font-size:10.5px;font-weight:700;background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;border-radius:4px;cursor:pointer;">50% (₹${Math.round(totalCollectible / 2).toLocaleString('en-IN')})</button>
             <button type="button" class="btn-sm" onclick="document.getElementById('payAmt').value=1000" style="padding:2px 7px;font-size:10.5px;font-weight:700;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:4px;cursor:pointer;">₹1,000</button>
             <button type="button" class="btn-sm" onclick="document.getElementById('payAmt').value=2000" style="padding:2px 7px;font-size:10.5px;font-weight:700;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:4px;cursor:pointer;">₹2,000</button>
           </div>
@@ -7817,7 +7817,7 @@ window.renderPendingApprovals = async function() {
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
         <div class="section-title" style="margin:0;">📅 Pending Bookings (${bkList.length})</div>
         <div id="bulkBookingToolbar" style="display:none;align-items:center;gap:8px;background:#F1F5F9;padding:6px 12px;border-radius:10px;border:1px solid #CBD5E1;">
-          <span style="font-size:13px;font-weight:700;color:#0F172A;">Selected: <strong id="selectedBkCount" style="color:#2563EB;">0</strong></span>
+          <span style="font-size:13px;font-weight:700;color:#0F172A;">Selected: <strong id="selectedBkCount" style="color:#3A071E;">0</strong></span>
           <button class="btn-sm green-btn" style="padding:4px 10px;font-size:12px;font-weight:700;" onclick="bulkApproveBookings()">✅ Approve Selected</button>
           <button class="btn-sm danger" style="padding:4px 10px;font-size:12px;font-weight:700;" onclick="bulkRejectBookings()">❌ Reject Selected</button>
           <button class="btn-sm outline" style="padding:4px 8px;font-size:11px;" onclick="clearBulkApprovals('booking')">✕ Clear</button>
@@ -7839,7 +7839,7 @@ window.renderPendingApprovals = async function() {
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
         <div class="section-title" style="margin:0;">💰 Pending Payments (${payList.length})</div>
         <div id="bulkPaymentToolbar" style="display:none;align-items:center;gap:8px;background:#F1F5F9;padding:6px 12px;border-radius:10px;border:1px solid #CBD5E1;">
-          <span style="font-size:13px;font-weight:700;color:#0F172A;">Selected: <strong id="selectedPayCount" style="color:#2563EB;">0</strong></span>
+          <span style="font-size:13px;font-weight:700;color:#0F172A;">Selected: <strong id="selectedPayCount" style="color:#3A071E;">0</strong></span>
           <button class="btn-sm green-btn" style="padding:4px 10px;font-size:12px;font-weight:700;" onclick="bulkApprovePayments()">✅ Approve Selected</button>
           <button class="btn-sm danger" style="padding:4px 10px;font-size:12px;font-weight:700;" onclick="bulkRejectPayments()">❌ Reject Selected</button>
           <button class="btn-sm outline" style="padding:4px 8px;font-size:11px;" onclick="clearBulkApprovals('payment')">✕ Clear</button>
@@ -8101,7 +8101,7 @@ window.showLinkedBooking = async function(linkedBookingId) {
     <div class="modal-box" style="max-width:450px;">
       <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
       <h2>🔗 Linked Booking</h2>
-      <div style="background:#F0F9FF;padding:14px;border-radius:8px;margin-top:12px;border:1px solid #0EA5E9;">
+      <div style="background:#FFFBEB;padding:14px;border-radius:8px;margin-top:12px;border:1px solid #3A071E;">
         <div style="font-size:16px;font-weight:700;">${bk.guest_name}</div>
         <div style="font-size:12px;color:#666;margin-top:4px;">
           📞 ${bk.phone || '-'} · 🏠 ${bk.room_id}<br>
@@ -8223,21 +8223,21 @@ window.showDuplicateOptions = async function(bookingId) {
         <div style="background:#F9FAFB;padding:12px;border-radius:8px;margin-bottom:8px;border:1px solid #E5E7EB;">
           <div><strong>${b.guest_name}</strong>
             ${b.is_review_booking ? '<span class="badge" style="background:#722ED1;color:#fff;font-size:9px;">⭐ REVIEW</span>' : ''}
-            ${b.linked_booking_id === bookingId ? '<span class="badge" style="background:#0EA5E9;color:#fff;font-size:9px;">🔗 LINKED</span>' : ''}
+            ${b.linked_booking_id === bookingId ? '<span class="badge" style="background:#3A071E;color:#fff;font-size:9px;">🔗 LINKED</span>' : ''}
           </div>
           <div style="font-size:12px;color:#666;margin:4px 0;">
             ${b.check_in} → ${b.check_out || 'Open'} · ${b.booking_mode} · ₹${(b.total_amount || 0).toLocaleString('en-IN')}
           </div>
           ${!b.linked_booking_id ? `
             <button onclick="linkBookings('${bookingId}', '${b.booking_id}')" 
-                    style="background:#0EA5E9;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;margin-top:6px;">
+                    style="background:#3A071E;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;margin-top:6px;">
               🔗 Link These Bookings
             </button>
           ` : `<span style="font-size:11px;color:#059669;">✓ Already linked</span>`}
         </div>
       `).join('') || '<div style="color:#999;">No overlaps found</div>'}
       
-      <div style="margin-top:14px;padding:10px;background:#F0F9FF;border-radius:6px;font-size:12px;color:#0369A1;">
+      <div style="margin-top:14px;padding:10px;background:#FFFBEB;border-radius:6px;font-size:12px;color:#5E1438;">
         💡 <strong>Tip:</strong> Link karo agar dono same guest ki bookings hain (e.g., offline stay + online review booking)
       </div>
     </div>
@@ -9624,18 +9624,18 @@ window.showSecurityDepositModal = async function(bkId) {
         </div>
       </div>
 
-      <div style="background:#F0F9FF;border:1px solid #BAE6FD;border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:12px;color:#0369A1;display:flex;justify-content:space-between;align-items:center;">
+      <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:12px;color:#5E1438;display:flex;justify-content:space-between;align-items:center;">
         <div>
           <strong>Stay Dates:</strong> ${b.check_in || '-'} ➔ ${b.check_out || '-'}<br>
           <strong>Total Stay Bill:</strong> ₹${(b.total_amount || 0).toLocaleString('en-IN')} (Stay Revenue se alag)
         </div>
         <div style="text-align:right;">
-          <span style="font-size:11px;background:#E0F2FE;color:#0369A1;font-weight:700;padding:3px 8px;border-radius:12px;display:inline-block;">Not In Revenue</span>
+          <span style="font-size:11px;background:#FEF3C7;color:#5E1438;font-weight:700;padding:3px 8px;border-radius:12px;display:inline-block;">Not In Revenue</span>
         </div>
       </div>
 
       <!-- Current Status Summary Card -->
-      <div id="secModalCurrentStatus" style="background:${sec.status === 'collected' ? '#EFF6FF' : (sec.status === 'refunded' ? '#F0FDF4' : (sec.status === 'partially_refunded' ? '#FAF5FF' : (sec.status === 'retained' ? '#FEF2F2' : '#FFFBEB')))};border:1.5px solid ${sec.status === 'collected' ? '#3B82F6' : (sec.status === 'refunded' ? '#22C55E' : (sec.status === 'partially_refunded' ? '#A855F7' : (sec.status === 'retained' ? '#EF4444' : '#F59E0B')))};border-radius:10px;padding:14px;margin-bottom:14px;">
+      <div id="secModalCurrentStatus" style="background:${sec.status === 'collected' ? '#FFFBEB' : (sec.status === 'refunded' ? '#F0FDF4' : (sec.status === 'partially_refunded' ? '#FAF5FF' : (sec.status === 'retained' ? '#FEF2F2' : '#FFFBEB')))};border:1.5px solid ${sec.status === 'collected' ? '#B5892D' : (sec.status === 'refunded' ? '#22C55E' : (sec.status === 'partially_refunded' ? '#A855F7' : (sec.status === 'retained' ? '#EF4444' : '#F59E0B')))};border-radius:10px;padding:14px;margin-bottom:14px;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;">
           <div>
             <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:#64748B;">Current Status</div>
@@ -9645,7 +9645,7 @@ window.showSecurityDepositModal = async function(bkId) {
           </div>
           <div style="text-align:right;">
             <div style="font-size:11px;color:#64748B;">Security Amount</div>
-            <div style="font-size:18px;font-weight:800;color:#0284C7;">₹${(sec.amount || 0).toLocaleString('en-IN')}</div>
+            <div style="font-size:18px;font-weight:800;color:#3A071E;">₹${(sec.amount || 0).toLocaleString('en-IN')}</div>
           </div>
         </div>
 
@@ -9713,7 +9713,7 @@ window.showSecurityDepositModal = async function(bkId) {
         </div>
         <div style="display:flex;gap:8px;margin-top:14px;">
           <button type="button" class="outline" onclick="this.closest('.modal-overlay').remove()" style="flex:1;">Close</button>
-          <button type="button" style="background:#0284C7;color:#fff;font-weight:700;flex:2;" onclick="submitSecurityCollection('${bkId}')">💾 Save Collection Details</button>
+          <button type="button" style="background:#3A071E;color:#fff;font-weight:700;flex:2;" onclick="submitSecurityCollection('${bkId}')">💾 Save Collection Details</button>
         </div>
       </div>
 
@@ -9784,7 +9784,7 @@ window.showSecurityDepositModal = async function(bkId) {
       <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:12px;">
         <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:8px;">📱 WhatsApp Notifications to Guest</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <button type="button" class="btn-sm" style="background:#F0F9FF;color:#0284C7;border:1px solid #BAE6FD;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="if(window.sendSecurityDepositReceipt) sendSecurityDepositReceipt('${bkId}')">
+          <button type="button" class="btn-sm" style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="if(window.sendSecurityDepositReceipt) sendSecurityDepositReceipt('${bkId}')">
             <span>🛡️</span> Send Deposit Receipt
           </button>
           <button type="button" class="btn-sm" style="background:#FAF5FF;color:#7C3AED;border:1px solid #DDD6FE;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="if(window.sendSecurityDepositRefund) sendSecurityDepositRefund('${bkId}')">

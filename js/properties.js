@@ -206,9 +206,9 @@ window.copyPropertyPdfLink = function(roomId, btnEl, e) {
       btnEl.style.color = '#15803D';
       setTimeout(() => {
         btnEl.innerHTML = origHtml;
-        btnEl.style.background = '#EFF6FF';
-        btnEl.style.borderColor = '#BFDBFE';
-        btnEl.style.color = '#1D4ED8';
+        btnEl.style.background = '#FFFBEB';
+        btnEl.style.borderColor = '#FDE68A';
+        btnEl.style.color = '#3A071E';
       }, 1800);
     }
     if (window.fsn) {
@@ -486,7 +486,7 @@ async function renderManageRooms() {
         <div>
           <div style="display:flex;align-items:center;gap:8px;">
             <h1 style="margin:0;font-size:clamp(19px, 4.5vw, 24px);font-weight:800;color:#0F172A;letter-spacing:-0.5px;">🏢 Units &amp; Pricing</h1>
-            <span style="background:#EFF6FF;color:#2563EB;border:1px solid #BFDBFE;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:700;">
+            <span style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:700;">
               ${(rooms || []).length} Total Units
             </span>
           </div>
@@ -500,7 +500,7 @@ async function renderManageRooms() {
             <button onclick="window.openPropertyAutoSyncModal()" style="background:linear-gradient(135deg, #10B981 0%, #059669 100%);color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 8px rgba(16,185,129,0.35);" title="Website ya Airbnb par nayi property list hote hi 1-Click me auto-fill karein">
               <span>⚡</span> Fetch Properties
             </button>
-            <button onclick="renderAddRoom()" style="background:#2563EB;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(37,99,235,0.3);">
+            <button onclick="renderAddRoom()" style="background:#3A071E;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(37,99,235,0.3);">
               <span>➕</span> Add Unit
             </button>
             <button onclick="window.AIRBNB_IMPORTER.openModal()" style="background:#FF385C;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(255,56,92,0.3);">
@@ -606,13 +606,13 @@ async function renderManageRooms() {
               <div class="unit-meta-item">
                 <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">🧑‍🔧 Caretaker</div>
                 <div style="font-weight:700;color:#1E293B;font-size:12px;margin-top:1px;">${escapeHtml(careName)}</div>
-                ${carePhone ? `<a href="tel:${carePhone}" style="color:#2563EB;font-weight:700;text-decoration:none;font-size:11px;display:inline-block;margin-top:2px;">📞 ${carePhone}</a>` : '<div style="color:#94A3B8;font-size:10.5px;">No phone</div>'}
+                ${carePhone ? `<a href="tel:${carePhone}" style="color:#3A071E;font-weight:700;text-decoration:none;font-size:11px;display:inline-block;margin-top:2px;">📞 ${carePhone}</a>` : '<div style="color:#94A3B8;font-size:10.5px;">No phone</div>'}
               </div>
 
               <div class="unit-meta-item">
                 <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">👔 Manager</div>
                 <div style="font-weight:700;color:#1E293B;font-size:12px;margin-top:1px;">${escapeHtml(mgrName)}</div>
-                ${mgrPhone ? `<a href="tel:${mgrPhone}" style="color:#2563EB;font-weight:700;text-decoration:none;font-size:11px;display:inline-block;margin-top:2px;">📞 ${mgrPhone}</a>` : '<div style="color:#94A3B8;font-size:10.5px;">No phone</div>'}
+                ${mgrPhone ? `<a href="tel:${mgrPhone}" style="color:#3A071E;font-weight:700;text-decoration:none;font-size:11px;display:inline-block;margin-top:2px;">📞 ${mgrPhone}</a>` : '<div style="color:#94A3B8;font-size:10.5px;">No phone</div>'}
               </div>
 
               <div class="unit-meta-item" style="grid-column: span 2; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
@@ -621,7 +621,7 @@ async function renderManageRooms() {
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   ${r.map_link ? `
-                    <a href="${r.map_link}" target="_blank" style="text-decoration:none;font-weight:700;color:#2563EB;font-size:11.5px;display:inline-flex;align-items:center;gap:3px;" title="Open Google Maps Location">
+                    <a href="${r.map_link}" target="_blank" style="text-decoration:none;font-weight:700;color:#3A071E;font-size:11.5px;display:inline-flex;align-items:center;gap:3px;" title="Open Google Maps Location">
                       📍 Map Pin ↗
                     </a>
                   ` : `
@@ -633,7 +633,7 @@ async function renderManageRooms() {
                     <button type="button" onclick="downloadPropertyPdf('${r.room_id}', event)" style="background:#059669;color:#fff;border:none;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;box-shadow:0 1px 3px rgba(5,150,105,0.25);" title="Direct Download Property PDF Guide">
                       📥 Download PDF
                     </button>
-                    <button type="button" onclick="copyPropertyPdfLink('${r.room_id}', this, event)" style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1D4ED8;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:3px;box-shadow:0 1px 2px rgba(29,78,216,0.15);" title="Copy PDF Link to share on WhatsApp or with guests">
+                    <button type="button" onclick="copyPropertyPdfLink('${r.room_id}', this, event)" style="background:#FFFBEB;border:1px solid #FDE68A;color:#3A071E;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:3px;box-shadow:0 1px 2px rgba(29,78,216,0.15);" title="Copy PDF Link to share on WhatsApp or with guests">
                       📋 Copy PDF Link
                     </button>
                     ${isO ? `
@@ -646,7 +646,7 @@ async function renderManageRooms() {
                       📄 No PDF
                     </span>
                     ${isO ? `
-                      <button type="button" onclick="renderQuickPdfManager('${r.room_id}')" style="background:#EFF6FF;border:1px solid #BFDBFE;color:#2563EB;border-radius:5px;padding:2px 7px;font-size:10.5px;font-weight:700;cursor:pointer;" title="Attach Google Drive PDF Link">
+                      <button type="button" onclick="renderQuickPdfManager('${r.room_id}')" style="background:#FFFBEB;border:1px solid #FDE68A;color:#3A071E;border-radius:5px;padding:2px 7px;font-size:10.5px;font-weight:700;cursor:pointer;" title="Attach Google Drive PDF Link">
                         ➕ Attach PDF
                       </button>
                     ` : ''}
@@ -1313,9 +1313,9 @@ async function renderFlatsStatus() {
         <div class="flats-kpi-num" style="color:#10B981;">${cleanCount}</div>
         <div class="flats-kpi-lbl" style="color:#065F46;">✅ Clean Ready</div>
       </div>
-      <div class="flats-kpi-card" onclick="setFlatsFilter('occupied')" style="border-top:3px solid #3B82F6;${activeFilter === 'occupied' || activeFilter === 'booked' ? 'background:#EFF6FF;border-color:#3B82F6;box-shadow:0 0 0 2px #3B82F6;' : ''}">
-        <div class="flats-kpi-num" style="color:#3B82F6;">${bookedCount}</div>
-        <div class="flats-kpi-lbl" style="color:#1E40AF;">🔵 Occupied</div>
+      <div class="flats-kpi-card" onclick="setFlatsFilter('occupied')" style="border-top:3px solid #B5892D;${activeFilter === 'occupied' || activeFilter === 'booked' ? 'background:#FFFBEB;border-color:#B5892D;box-shadow:0 0 0 2px #B5892D;' : ''}">
+        <div class="flats-kpi-num" style="color:#B5892D;">${bookedCount}</div>
+        <div class="flats-kpi-lbl" style="color:#3A071E;">🔵 Occupied</div>
       </div>
       <div class="flats-kpi-card" onclick="setFlatsFilter('free')" style="border-top:3px solid #059669;${activeFilter === 'free' ? 'background:#F0FDF4;border-color:#059669;box-shadow:0 0 0 2px #059669;' : ''}">
         <div class="flats-kpi-num" style="color:#059669;">${freeCount}</div>
@@ -1415,9 +1415,9 @@ async function renderFlatsStatus() {
                 ` : ''}
 
                 ${f.todayArrival ? `
-                  <div style="padding:6px 10px;border-radius:8px;background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;font-size:12px;margin-bottom:8px;">
+                  <div style="padding:6px 10px;border-radius:8px;background:#FFFBEB;border:1px solid #FDE68A;color:#3A071E;font-size:12px;margin-bottom:8px;">
                     ⚡ <strong>Incoming Guest Today:</strong> ${f.todayArrival.guest_name}
-                    <div style="font-size:11px;color:#3B82F6;margin-top:2px;">
+                    <div style="font-size:11px;color:#B5892D;margin-top:2px;">
                       ${(f.todayArrival.check_in_time && f.todayArrival.check_in_time < '12:00') ? `🌅 <strong>EARLY CHECK-IN: ${f.todayArrival.check_in_time}</strong> (Priority turnaround!)` : `Check-in: ${f.todayArrival.check_in_time || '14:00'}`}
                     </div>
                   </div>
@@ -1446,7 +1446,7 @@ async function renderFlatsStatus() {
                         </div>
                       `}
                     ` : f.isOpenStay ? `
-                      <div style="color:#2563EB;font-weight:700;font-size:11px;margin-top:4px;">
+                      <div style="color:#3A071E;font-weight:700;font-size:11px;margin-top:4px;">
                         🔄 Continuous Open Stay
                       </div>
                     ` : `
@@ -1654,7 +1654,7 @@ function renderKanbanCard(f, can, today) {
           <div style="color:#059669;font-weight:600;">🟢 Currently Vacant</div>
         `}
         ${f.todayArrival ? `
-          <div style="display:flex;align-items:center;gap:4px;color:#2563EB;font-weight:700;">
+          <div style="display:flex;align-items:center;gap:4px;color:#3A071E;font-weight:700;">
             <span>📥</span>
             <span>Next: ${f.todayArrival.guest_name}</span>
           </div>
@@ -1832,7 +1832,7 @@ async function quickClean(roomId, newStatus, btnEl = null) {
       <div style="background:#fff;border-radius:16px;padding:22px 24px;max-width:340px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.25);position:relative;">
         <div style="font-size:18px;font-weight:900;color:#0F172A;margin-bottom:4px;">🧹 Mark as Clean</div>
         <div style="font-size:12.5px;color:#64748B;margin-bottom:16px;">Room <strong>${roomId}</strong> · Select who cleaned it</div>
-        <label style="font-size:12px;font-weight:700;color:#334155;display:block;margin-bottom:6px;">Cleaned By Staff <span style="color:#0284C7;font-size:10px;">(Links to Salary @ ₹133/flat)</span></label>
+        <label style="font-size:12px;font-weight:700;color:#334155;display:block;margin-bottom:6px;">Cleaned By Staff <span style="color:#3A071E;font-size:10px;">(Links to Salary @ ₹133/flat)</span></label>
         <select id="quickCleanerSelect" style="width:100%;padding:9px 12px;border:1.5px solid #CBD5E1;border-radius:9px;font-size:14px;font-weight:600;color:#0F172A;background:#F8FAFC;margin-bottom:16px;">
           ${opts}
         </select>
@@ -2664,7 +2664,7 @@ window.renderQuickPdfManager = async function(focusRoomId) {
                   class="btn-sm"
                   onclick="window.copyRoomPdfFromInput('${r.room_id}', this)"
                   title="Copy PDF Link"
-                  style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;font-size:11.5px;padding:7px 11px;border-radius:6px;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:4px;"
+                  style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;font-size:11.5px;padding:7px 11px;border-radius:6px;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:4px;"
                 >
                   📋 Copy PDF Link
                 </button>

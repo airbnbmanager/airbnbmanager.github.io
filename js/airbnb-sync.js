@@ -264,7 +264,7 @@
           <span class="tab-full-label">Monthly Payouts & Net Earnings</span>
           <span class="tab-short-label">Payouts CSV</span>
         </button>
-        <button onclick="setAirbnbSyncTab('reservations')" class="airbnb-sync-nav-btn" style="${tab==='reservations'?'background:#2563EB;color:#fff;box-shadow:0 2px 8px rgba(37,99,235,0.4);':'background:transparent;color:#94A3B8;'}">
+        <button onclick="setAirbnbSyncTab('reservations')" class="airbnb-sync-nav-btn" style="${tab==='reservations'?'background:#3A071E;color:#fff;box-shadow:0 2px 8px rgba(37,99,235,0.4);':'background:transparent;color:#94A3B8;'}">
           <span style="font-size:15px;">📁</span>
           <span class="tab-full-label">Reservations CSV Sync</span>
           <span class="tab-short-label">Reservations</span>
@@ -343,25 +343,25 @@
             </p>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
-            <span style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+            <span style="background:#FFFBEB;border:1px solid #FDE68A;color:#3A071E;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
               🛡️ Direct & Offline Bookings Protected
             </span>
           </div>
         </div>
 
         <!-- Drag and Drop Upload Card -->
-        <div class="card" style="margin-bottom:16px;border:2px dashed #2563EB;border-radius:12px;background:#EFF6FF;padding:clamp(16px, 4vw, 24px);text-align:center;" id="dropZoneContainer">
+        <div class="card" style="margin-bottom:16px;border:2px dashed #3A071E;border-radius:12px;background:#FFFBEB;padding:clamp(16px, 4vw, 24px);text-align:center;" id="dropZoneContainer">
           <div style="max-width:540px;margin:0 auto;">
             <div style="font-size:36px;margin-bottom:8px;">📁</div>
-            <div style="font-size:16px;font-weight:800;color:#1E40AF;margin-bottom:4px;">Upload Reservations CSV File</div>
-            <div style="font-size:12.5px;color:#1E3A8A;margin-bottom:14px;line-height:1.5;">
+            <div style="font-size:16px;font-weight:800;color:#3A071E;margin-bottom:4px;">Upload Reservations CSV File</div>
+            <div style="font-size:12.5px;color:#3A071E;margin-bottom:14px;line-height:1.5;">
               Export from Airbnb Reservations dashboard and drop here.
             </div>
-            <label for="airbnbCsvFile" style="display:inline-block;background:#2563EB;color:#fff;padding:10px 24px;border-radius:8px;font-size:13.5px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(37,99,235,0.3);">
+            <label for="airbnbCsvFile" style="display:inline-block;background:#3A071E;color:#fff;padding:10px 24px;border-radius:8px;font-size:13.5px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(37,99,235,0.3);">
               📁 Browse CSV File
             </label>
             <input type="file" id="airbnbCsvFile" accept=".csv" onchange="handleAirbnbCSV(this)" style="display:none;" />
-            <div id="fileUploadStatus" style="margin-top:10px;font-size:12px;color:#1E40AF;font-weight:600;"></div>
+            <div id="fileUploadStatus" style="margin-top:10px;font-size:12px;color:#3A071E;font-weight:600;"></div>
           </div>
         </div>
 
@@ -371,7 +371,7 @@
             📖 How to export Reservations CSV from Airbnb (Click to view)
           </summary>
           <div style="margin-top:10px;padding-top:10px;border-top:1px solid #E2E8F0;font-size:12.5px;color:#475569;line-height:1.8;">
-            <div>1. Go to <a href="https://www.airbnb.co.in/hosting/reservations/all" target="_blank" style="color:#2563EB;font-weight:800;text-decoration:underline;">Airbnb Reservations ➔ All ↗</a></div>
+            <div>1. Go to <a href="https://www.airbnb.co.in/hosting/reservations/all" target="_blank" style="color:#3A071E;font-weight:800;text-decoration:underline;">Airbnb Reservations ➔ All ↗</a></div>
             <div>2. Click <strong>"Export" / "Download CSV"</strong> at the top right.</div>
             <div>3. Upload the downloaded CSV here to automatically identify new bookings and sync property assignments!</div>
           </div>
@@ -389,7 +389,7 @@
 
     const statusEl = document.getElementById('fileUploadStatus');
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:#0284C7;">⏳ Reading ${file.name} (${Math.round(file.size / 1024)} KB)...</span>`;
+      statusEl.innerHTML = `<span style="color:#3A071E;">⏳ Reading ${file.name} (${Math.round(file.size / 1024)} KB)...</span>`;
     }
 
     const text = await file.text();
@@ -801,7 +801,7 @@
       <div style="background:#0F172A;border-radius:14px;padding:20px;color:#fff;margin-bottom:16px;box-shadow:0 8px 24px rgba(15,23,42,0.15);">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;">
           <div>
-            <div style="font-size:11px;font-weight:800;color:#38BDF8;letter-spacing:1px;text-transform:uppercase;">Financial Reconciliation</div>
+            <div style="font-size:11px;font-weight:800;color:#FDE68A;letter-spacing:1px;text-transform:uppercase;">Financial Reconciliation</div>
             <div style="font-size:20px;font-weight:800;letter-spacing:-0.5px;">Airbnb Bank Settlements Audit</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -815,7 +815,7 @@
               </div>
             `}
             ${newBookings.length > 0 ? `
-              <button onclick="addAllNewBookings()" style="background:#2563EB;color:#fff;padding:9px 18px;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(37,99,235,0.4);">
+              <button onclick="addAllNewBookings()" style="background:#3A071E;color:#fff;padding:9px 18px;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(37,99,235,0.4);">
                 ➕ Add All ${newBookings.length} to CRM
               </button>
             ` : ''}
@@ -843,8 +843,8 @@
             <div style="font-size:10px;color:${conflicts.length > 0 ? '#FCA5A5' : '#94A3B8'};font-weight:600;text-transform:uppercase;">Mismatch</div>
             <div style="font-size:clamp(16px, 3.8vw, 20px);font-weight:800;color:${conflicts.length > 0 ? '#F87171' : '#34D399'};margin-top:2px;">${conflicts.length}</div>
           </div>
-          <div style="background:${newBookings.length > 0 ? 'rgba(59,130,246,0.15)' : 'rgba(255,255,255,0.05)'};border:${newBookings.length > 0 ? '1px solid #3B82F6' : '1px solid rgba(255,255,255,0.08)'};border-radius:10px;padding:10px 6px;text-align:center;">
-            <div style="font-size:10px;color:${newBookings.length > 0 ? '#93C5FD' : '#94A3B8'};font-weight:600;text-transform:uppercase;">Missing</div>
+          <div style="background:${newBookings.length > 0 ? 'rgba(58,7,30,0.15)' : 'rgba(255,255,255,0.05)'};border:${newBookings.length > 0 ? '1px solid #B5892D' : '1px solid rgba(255,255,255,0.08)'};border-radius:10px;padding:10px 6px;text-align:center;">
+            <div style="font-size:10px;color:${newBookings.length > 0 ? '#B5892D' : '#94A3B8'};font-weight:600;text-transform:uppercase;">Missing</div>
             <div style="font-size:clamp(16px, 3.8vw, 20px);font-weight:800;color:${newBookings.length > 0 ? '#60A5FA' : '#94A3B8'};margin-top:2px;">${newBookings.length}</div>
           </div>
         </div>
@@ -859,7 +859,7 @@
           <button onclick="setSyncFilter('conflicts')" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${conflicts.length>0?'#FCA5A5':'#CBD5E1'};background:${SYNC.activeFilter==='conflicts'?'#DC2626':(conflicts.length>0?'#FEF2F2':'#F8FAFC')};color:${SYNC.activeFilter==='conflicts'?'#fff':(conflicts.length>0?'#991B1B':'#475569')};">
             ⚠️ Mismatches (${conflicts.length})
           </button>
-          <button onclick="setSyncFilter('missing')" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${newBookings.length>0?'#BFDBFE':'#CBD5E1'};background:${SYNC.activeFilter==='missing'?'#2563EB':(newBookings.length>0?'#EFF6FF':'#F8FAFC')};color:${SYNC.activeFilter==='missing'?'#fff':(newBookings.length>0?'#1E40AF':'#475569')};">
+          <button onclick="setSyncFilter('missing')" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${newBookings.length>0?'#FDE68A':'#CBD5E1'};background:${SYNC.activeFilter==='missing'?'#3A071E':(newBookings.length>0?'#FFFBEB':'#F8FAFC')};color:${SYNC.activeFilter==='missing'?'#fff':(newBookings.length>0?'#3A071E':'#475569')};">
             🆕 Missing (${newBookings.length})
           </button>
           <button onclick="setSyncFilter('synced')" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${matched.length>0?'#A7F3D0':'#CBD5E1'};background:${SYNC.activeFilter==='synced'?'#059669':(matched.length>0?'#ECFDF5':'#F8FAFC')};color:${SYNC.activeFilter==='synced'?'#fff':(matched.length>0?'#065F46':'#475569')};">
@@ -906,7 +906,7 @@
                   <tr style="border-bottom:1px solid #F1F5F9;background:${!isMatch && !isMissing ? '#FFFBEB' : (isMissing ? '#F8FAFC' : '#FFFFFF')};transition:background 0.2s;" id="sync-row-${r.confirmation_code}">
                     <td style="padding:10px 14px;vertical-align:middle;">
                       ${isMissing ? `
-                        <span style="background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;display:inline-block;">
+                        <span style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;display:inline-block;">
                           🆕 Missing
                         </span>
                       ` : (isMatch ? `
@@ -939,7 +939,7 @@
                         </div>
                       ` : `
                         <div style="font-size:11px;color:#64748B;margin-top:2px;">
-                          ${r.matched_room_id ? `<strong style="color:#2563EB;">${r.matched_room_id}</strong> • ` : ''}${r.listing_name || '-'}
+                          ${r.matched_room_id ? `<strong style="color:#3A071E;">${r.matched_room_id}</strong> • ` : ''}${r.listing_name || '-'}
                         </div>
                       `}
                     </td>
@@ -960,7 +960,7 @@
                     </td>
                     <td style="padding:10px 14px;text-align:center;vertical-align:middle;white-space:nowrap;">
                       ${isMissing ? `
-                        <button onclick="instantAddBooking('${r.confirmation_code}', this)" style="background:#2563EB;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 1px 4px rgba(37,99,235,0.2);">
+                        <button onclick="instantAddBooking('${r.confirmation_code}', this)" style="background:#3A071E;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 1px 4px rgba(37,99,235,0.2);">
                           ➕ Add to CRM
                         </button>
                       ` : (isMatch ? `

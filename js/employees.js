@@ -65,7 +65,7 @@ function getEmpRoleBadge(role) {
   let bg = '#F1F5F9', color = '#475569', border = '#CBD5E1', icon = '👤';
 
   if (lower.includes('manager')) {
-    bg = '#EFF6FF'; color = '#1D4ED8'; border = '#BFDBFE'; icon = '👑';
+    bg = '#FFFBEB'; color = '#3A071E'; border = '#FDE68A'; icon = '👑';
   } else if (lower.includes('caretaker') || lower.includes('care taker')) {
     bg = '#ECFDF5'; color = '#047857'; border = '#A7F3D0'; icon = '🛡️';
   } else if (lower.includes('clean') || lower.includes('housekeep')) {
@@ -390,7 +390,7 @@ function renderEmployeeCardsView(emps, isO, roomMap) {
                   ${assignedArr.length === 0 ? `
                     <div style="font-size:12px;color:var(--muted);font-style:italic;">No properties assigned</div>
                   ` : (isAllAssigned ? `
-                    <span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:11.5px;background:#EFF6FF;color:#1D4ED8;font-weight:700;border:1px solid #BFDBFE;">
+                    <span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:11.5px;background:#FFFBEB;color:#3A071E;font-weight:700;border:1px solid #FDE68A;">
                       ✓ All Properties Assigned (${totalPropsCount} Units)
                     </span>
                   ` : `
@@ -507,7 +507,7 @@ function renderEmployeeTableView(emps, isO, roomMap) {
                   </td>
                   <td style="max-width:200px;">
                     ${assignedArr.length === 0 ? '<span style="color:var(--muted);font-size:11px;">None</span>' : (
-                      isAllAssigned ? `<span style="font-size:11px;font-weight:700;color:#1D4ED8;">All ${totalPropsCount} Properties</span>` : `
+                      isAllAssigned ? `<span style="font-size:11px;font-weight:700;color:#3A071E;">All ${totalPropsCount} Properties</span>` : `
                         <div style="font-size:11.5px;line-height:1.4;white-space:normal;">
                           ${assignedArr.map(id => escapeHtml(roomMap[id] || id)).join(', ')}
                         </div>
@@ -791,10 +791,10 @@ async function renderAddEmp() {
     </div>
 
     <!-- Manager Specification Note -->
-    <div class="card" style="background:#EFF6FF;border:1px solid #BFDBFE;margin-bottom:14px;padding:12px 16px;">
+    <div class="card" style="background:#FFFBEB;border:1px solid #FDE68A;margin-bottom:14px;padding:12px 16px;">
       <div style="display:flex;align-items:center;gap:10px;">
         <span style="font-size:20px;">ℹ️</span>
-        <div style="font-size:12.5px;color:#1E3A8A;line-height:1.4;">
+        <div style="font-size:12.5px;color:#3A071E;line-height:1.4;">
           <strong>Manager Note:</strong> Operations are overseen by <strong>Mr. Firoz Khan &amp; Mr. Shahanshah Khan</strong>. On-ground staff roles should be assigned as <strong>Caretaker</strong>, <strong>Cleaning Staff</strong>, or <strong>Maid</strong>.
         </div>
       </div>
@@ -994,7 +994,7 @@ async function saveEmp() {
   // Upload Front Photo
   if (window._empIdFrontBlob) {
     if (_btn) _btn.textContent = '⏳ Uploading ID Front photo...';
-    if (progEl) progEl.innerHTML = '<div style="padding:8px 12px;background:#EFF6FF;border-radius:8px;color:#1D4ED8;font-size:12px;font-weight:600;margin-bottom:10px;">📤 Uploading Front ID Photo...</div>';
+    if (progEl) progEl.innerHTML = '<div style="padding:8px 12px;background:#FFFBEB;border-radius:8px;color:#3A071E;font-size:12px;font-weight:600;margin-bottom:10px;">📤 Uploading Front ID Photo...</div>';
 
     const path = `employees/${empId}_front_${Date.now()}.jpg`;
     const res = await robustUploadEmpId(path, window._empIdFrontBlob);
@@ -1011,7 +1011,7 @@ async function saveEmp() {
   // Upload Back Photo
   if (window._empIdBackBlob) {
     if (_btn) _btn.textContent = '⏳ Uploading ID Back photo...';
-    if (progEl) progEl.innerHTML = '<div style="padding:8px 12px;background:#EFF6FF;border-radius:8px;color:#1D4ED8;font-size:12px;font-weight:600;margin-bottom:10px;">📤 Uploading Back ID Photo...</div>';
+    if (progEl) progEl.innerHTML = '<div style="padding:8px 12px;background:#FFFBEB;border-radius:8px;color:#3A071E;font-size:12px;font-weight:600;margin-bottom:10px;">📤 Uploading Back ID Photo...</div>';
 
     const path = `employees/${empId}_back_${Date.now()}.jpg`;
     const res = await robustUploadEmpId(path, window._empIdBackBlob);
@@ -1133,10 +1133,10 @@ async function editEmp(id) {
     </div>
 
     <!-- Manager Note -->
-    <div class="card" style="background:#EFF6FF;border:1px solid #BFDBFE;margin-bottom:14px;padding:12px 16px;">
+    <div class="card" style="background:#FFFBEB;border:1px solid #FDE68A;margin-bottom:14px;padding:12px 16px;">
       <div style="display:flex;align-items:center;gap:10px;">
         <span style="font-size:20px;">ℹ️</span>
-        <div style="font-size:12.5px;color:#1E3A8A;line-height:1.4;">
+        <div style="font-size:12.5px;color:#3A071E;line-height:1.4;">
           <strong>Manager Note:</strong> Operations are overseen by <strong>Mr. Firoz Khan &amp; Mr. Shahanshah Khan</strong>. On-ground staff roles should be assigned as <strong>Caretaker</strong>, <strong>Cleaning Staff</strong>, or <strong>Maid</strong>.
         </div>
       </div>
@@ -1399,7 +1399,7 @@ async function updEmp(id) {
   // Upload New Front Photo if selected
   if (window._empIdFrontBlob) {
     if (_btn) _btn.textContent = '⏳ Uploading ID Front photo...';
-    if (progEl) progEl.innerHTML = '<div style="padding:8px 12px;background:#EFF6FF;border-radius:8px;color:#1D4ED8;font-size:12px;font-weight:600;margin-bottom:10px;">📤 Uploading New Front ID Photo...</div>';
+    if (progEl) progEl.innerHTML = '<div style="padding:8px 12px;background:#FFFBEB;border-radius:8px;color:#3A071E;font-size:12px;font-weight:600;margin-bottom:10px;">📤 Uploading New Front ID Photo...</div>';
 
     const path = `employees/${id}_front_${Date.now()}.jpg`;
     const res = await robustUploadEmpId(path, window._empIdFrontBlob);
@@ -1416,7 +1416,7 @@ async function updEmp(id) {
   // Upload New Back Photo if selected
   if (window._empIdBackBlob) {
     if (_btn) _btn.textContent = '⏳ Uploading ID Back photo...';
-    if (progEl) progEl.innerHTML = '<div style="padding:8px 12px;background:#EFF6FF;border-radius:8px;color:#1D4ED8;font-size:12px;font-weight:600;margin-bottom:10px;">📤 Uploading New Back ID Photo...</div>';
+    if (progEl) progEl.innerHTML = '<div style="padding:8px 12px;background:#FFFBEB;border-radius:8px;color:#3A071E;font-size:12px;font-weight:600;margin-bottom:10px;">📤 Uploading New Back ID Photo...</div>';
 
     const path = `employees/${id}_back_${Date.now()}.jpg`;
     const res = await robustUploadEmpId(path, window._empIdBackBlob);
@@ -1643,7 +1643,7 @@ async function renderEmployeeTasks(viewMode) {
         if (!isDone) {
           if (!isInProg) {
             quickBtn = `
-              <button class="btn-sm" style="background:#0284C7;color:#fff;padding:4px 8px;font-size:11px;font-weight:700;" onclick="quickUpdateTaskStatus(${t.id}, 'In Progress')">
+              <button class="btn-sm" style="background:#3A071E;color:#fff;padding:4px 8px;font-size:11px;font-weight:700;" onclick="quickUpdateTaskStatus(${t.id}, 'In Progress')">
                 🔄 Start
               </button>
               <button class="btn-sm" style="background:#059669;color:#fff;padding:4px 8px;font-size:11px;font-weight:700;margin-left:4px;" onclick="quickUpdateTaskStatus(${t.id}, 'Completed')">
@@ -1888,7 +1888,7 @@ async function renderEmployeeTasks(viewMode) {
         <div style="padding:28px 20px;text-align:center;background:#F8FAFC;border:1.5px dashed #CBD5E1;border-radius:12px;">
           <div style="font-weight:700;font-size:14.5px;color:#0F172A;">⚠️ Selected filter (${activeFilterDesc}) me koi task nahi mila</div>
           <div style="font-size:12.5px;color:#64748B;margin:5px 0 14px;">Total <strong>${totalMonth} tasks</strong> is month (${selectedMonth}) me moujood hain.</div>
-          <button type="button" class="btn-sm" style="background:#0284C7;color:#fff;font-weight:700;padding:7px 16px;border-radius:8px;cursor:pointer;" onclick="window.clearTaskFilters('${viewMode}')">
+          <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;font-weight:700;padding:7px 16px;border-radius:8px;cursor:pointer;" onclick="window.clearTaskFilters('${viewMode}')">
             🔄 Reset Filter & Show All (${totalMonth}) Tasks
           </button>
         </div>
@@ -1968,7 +1968,7 @@ async function renderEmployeeTasks(viewMode) {
 
         <!-- KPI METRIC CARDS -->
         <div class="task-kpi-grid" style="margin-top:14px;">
-          <div class="task-kpi-card" style="border-left:4px solid var(--primary);${statusFilter==='ALL'?'background:#EFF6FF;box-shadow:0 0 0 2px var(--primary);':''}" onclick="window.clearTaskFilters('${viewMode}')" title="Click to show all tasks">
+          <div class="task-kpi-card" style="border-left:4px solid var(--primary);${statusFilter==='ALL'?'background:#FFFBEB;box-shadow:0 0 0 2px var(--primary);':''}" onclick="window.clearTaskFilters('${viewMode}')" title="Click to show all tasks">
             <div class="task-kpi-num" style="color:var(--primary);">${totalPeriod}</div>
             <div class="task-kpi-label">${dateMode==='range' ? '📋 Total Range' : '📋 Total Month'}</div>
           </div>
@@ -1988,8 +1988,8 @@ async function renderEmployeeTasks(viewMode) {
             <div class="task-kpi-num" style="color:#991B1B;">${urgentCount}</div>
             <div class="task-kpi-label">🚨 Urgent</div>
           </div>
-          <div class="task-kpi-card" style="border-left:4px solid #3B82F6;${statusFilter==='Today'?'background:#EFF6FF;box-shadow:0 0 0 2px #3B82F6;':''}" onclick="window._taskStatusFilter='Today';renderEmployeeTasks('${viewMode}');">
-            <div class="task-kpi-num" style="color:#3B82F6;">${todayCount}</div>
+          <div class="task-kpi-card" style="border-left:4px solid #B5892D;${statusFilter==='Today'?'background:#FFFBEB;box-shadow:0 0 0 2px #B5892D;':''}" onclick="window._taskStatusFilter='Today';renderEmployeeTasks('${viewMode}');">
+            <div class="task-kpi-num" style="color:#B5892D;">${todayCount}</div>
             <div class="task-kpi-label">📅 Today</div>
           </div>
         </div>
@@ -2062,11 +2062,11 @@ async function renderEmployeeTasks(viewMode) {
             <!-- Mode Switcher: Month vs Custom Range -->
             <div style="display:inline-flex;align-items:center;gap:2px;background:#F1F5F9;border:1px solid var(--border);border-radius:8px;padding:2px 3px;">
               <button type="button" class="btn-sm" onclick="window.setTaskDateMode('month', '${viewMode}')"
-                style="min-height:26px;padding:2px 8px;font-size:11px;font-weight:700;border-radius:6px;${dateMode==='month'?'background:#0284C7;color:#fff;border:none;box-shadow:0 1px 3px rgba(0,0,0,0.1);':'background:transparent;color:#64748B;border:none;'}">
+                style="min-height:26px;padding:2px 8px;font-size:11px;font-weight:700;border-radius:6px;${dateMode==='month'?'background:#3A071E;color:#fff;border:none;box-shadow:0 1px 3px rgba(0,0,0,0.1);':'background:transparent;color:#64748B;border:none;'}">
                 📅 Month
               </button>
               <button type="button" class="btn-sm" onclick="window.setTaskDateMode('range', '${viewMode}')"
-                style="min-height:26px;padding:2px 8px;font-size:11px;font-weight:700;border-radius:6px;${dateMode==='range'?'background:#0284C7;color:#fff;border:none;box-shadow:0 1px 3px rgba(0,0,0,0.1);':'background:transparent;color:#64748B;border:none;'}">
+                style="min-height:26px;padding:2px 8px;font-size:11px;font-weight:700;border-radius:6px;${dateMode==='range'?'background:#3A071E;color:#fff;border:none;box-shadow:0 1px 3px rgba(0,0,0,0.1);':'background:transparent;color:#64748B;border:none;'}">
                 📆 Range
               </button>
             </div>
@@ -2078,7 +2078,7 @@ async function renderEmployeeTasks(viewMode) {
               </select>
             ` : `
               <!-- Quick Range Preset Dropdown -->
-              <select onchange="window.setTaskDatePreset(this.value, '${viewMode}')" style="padding:5px 8px;border-radius:8px;border:1.5px solid #0284C7;font-size:11.5px;font-weight:700;background:#F0F9FF;color:#0369A1;">
+              <select onchange="window.setTaskDatePreset(this.value, '${viewMode}')" style="padding:5px 8px;border-radius:8px;border:1.5px solid #3A071E;font-size:11.5px;font-weight:700;background:#FFFBEB;color:#5E1438;">
                 <option value="custom" ${window._taskPreset==='custom'?'selected':''}>📆 Custom Range</option>
                 <option value="oct22" ${window._taskPreset==='oct22'?'selected':''}>⭐ 22 Oct ➔ Today</option>
                 <option value="last30" ${window._taskPreset==='last30'?'selected':''}>⏳ Last 30 Days</option>
@@ -2932,10 +2932,10 @@ async function renderAdvanceTracker() {
           <div style="font-size:20px;font-weight:800;color:#0F172A;margin-top:2px;">₹${totalBetweenGiven.toLocaleString('en-IN')}</div>
           <div style="font-size:10px;color:#64748B;">All entries in range</div>
         </div>
-        <div style="text-align:center;padding:12px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;">
-          <div style="font-size:11px;color:#1E40AF;font-weight:700;">⛽ PETROL &amp; RAPIDO (CO.)</div>
-          <div style="font-size:20px;font-weight:800;color:#1D4ED8;margin-top:2px;">₹${totalTravelPetrol.toLocaleString('en-IN')}</div>
-          <div style="font-size:10px;color:#2563EB;font-weight:700;">🛡️ ZERO Salary Deduction</div>
+        <div style="text-align:center;padding:12px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;">
+          <div style="font-size:11px;color:#3A071E;font-weight:700;">⛽ PETROL &amp; RAPIDO (CO.)</div>
+          <div style="font-size:20px;font-weight:800;color:#3A071E;margin-top:2px;">₹${totalTravelPetrol.toLocaleString('en-IN')}</div>
+          <div style="font-size:10px;color:#3A071E;font-weight:700;">🛡️ ZERO Salary Deduction</div>
         </div>
         <div style="text-align:center;padding:12px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;">
           <div style="font-size:11px;color:#92400E;font-weight:700;">💵 SALARY ADVANCES</div>
@@ -2967,12 +2967,12 @@ async function renderAdvanceTracker() {
           <td style="color:var(--green);">₹${(a.repaid_amount || 0).toLocaleString('en-IN')}</td>
           <td style="font-size:12px;">${a.repaid_date || '-'}</td>
           <td style="color:${bal > 0 ? 'var(--red)' : 'var(--green)'};font-weight:700;">
-            ${nonDed ? '<span style="font-size:10px;color:#2563EB;font-weight:700;">₹0 (Company)</span>' : `₹${bal.toLocaleString('en-IN')}`}
+            ${nonDed ? '<span style="font-size:10px;color:#3A071E;font-weight:700;">₹0 (Company)</span>' : `₹${bal.toLocaleString('en-IN')}`}
           </td>
           <td>${window.UHHSODManager ? UHHSODManager.getBadge(a.paid_by) : (a.paid_by || '-')}</td>
           <td style="font-size:12px;">${a.payment_mode || '-'}</td>
           <td style="font-size:12px;">
-            ${nonDed ? `<span style="display:inline-block;margin-bottom:3px;font-size:9.5px;font-weight:800;color:#1E40AF;background:#EFF6FF;padding:2px 6px;border-radius:4px;border:1px solid #BFDBFE;">🛡️ Company Paid (Non-deductible)</span><br>` : ''}
+            ${nonDed ? `<span style="display:inline-block;margin-bottom:3px;font-size:9.5px;font-weight:800;color:#3A071E;background:#FFFBEB;padding:2px 6px;border-radius:4px;border:1px solid #FDE68A;">🛡️ Company Paid (Non-deductible)</span><br>` : ''}
             ${escapeHtml(a.reason || '-')}
           </td>
           ${isO ? `<td class="table-actions">
@@ -4269,7 +4269,7 @@ async function renderEmployeePayReport() {
 
       const typeBadge = item.isPerFlat ?
         `<span style="font-size:10px;font-weight:700;color:#7E22CE;background:#FAF5FF;border:1px solid #E9D5FF;padding:2px 6px;border-radius:12px;">🧹 Per-Flat</span>` :
-        `<span style="font-size:10px;font-weight:700;color:#1D4ED8;background:#EFF6FF;border:1px solid #BFDBFE;padding:2px 6px;border-radius:12px;">💼 Fixed Monthly</span>`;
+        `<span style="font-size:10px;font-weight:700;color:#3A071E;background:#FFFBEB;border:1px solid #FDE68A;padding:2px 6px;border-radius:12px;">💼 Fixed Monthly</span>`;
 
       return `
         <tr style="border-bottom:1px solid var(--border);background:${item.isActive ? 'transparent' : '#FFF1F2'};">
@@ -4291,7 +4291,7 @@ async function renderEmployeePayReport() {
             `}
           </td>
           <td style="text-align:center;padding:10px 8px;color:#64748B;font-weight:700;font-size:12.5px;">${item.rateDisplay}</td>
-          <td style="text-align:right;padding:10px 8px;font-weight:800;color:#1D4ED8;font-size:14px;">₹${item.earned.toLocaleString('en-IN')}</td>
+          <td style="text-align:right;padding:10px 8px;font-weight:800;color:#3A071E;font-size:14px;">₹${item.earned.toLocaleString('en-IN')}</td>
           <td style="text-align:right;padding:10px 8px;color:#059669;font-weight:700;font-size:13px;">₹${item.paid.toLocaleString('en-IN')}</td>
           <td style="text-align:right;padding:10px 8px;color:#B45309;font-weight:700;font-size:13px;">₹${item.advance.toLocaleString('en-IN')}</td>
           <td style="text-align:right;padding:10px 8px;font-weight:800;color:${balColor};font-size:13px;">${balLabel}</td>
@@ -4318,7 +4318,7 @@ async function renderEmployeePayReport() {
 
       const typeBadge = item.isPerFlat ?
         `<span style="font-size:10px;font-weight:700;color:#7E22CE;background:#FAF5FF;border:1px solid #E9D5FF;padding:2px 6px;border-radius:12px;">🧹 Per-Flat</span>` :
-        `<span style="font-size:10px;font-weight:700;color:#1D4ED8;background:#EFF6FF;border:1px solid #BFDBFE;padding:2px 6px;border-radius:12px;">💼 Fixed</span>`;
+        `<span style="font-size:10px;font-weight:700;color:#3A071E;background:#FFFBEB;border:1px solid #FDE68A;padding:2px 6px;border-radius:12px;">💼 Fixed</span>`;
 
       return `
         <div class="card" style="padding:14px;border-radius:14px;border-left:4px solid ${item.balance > 0 ? '#EF4444' : item.balance < 0 ? '#F59E0B' : '#10B981'};margin-bottom:10px;background:${item.isActive ? '#fff' : '#FFF1F2'};">
@@ -4343,7 +4343,7 @@ async function renderEmployeePayReport() {
             </div>
             <div>
               <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Gross Earned</div>
-              <div style="font-size:14px;font-weight:900;color:#1D4ED8;margin-top:2px;">₹${item.earned.toLocaleString('en-IN')}</div>
+              <div style="font-size:14px;font-weight:900;color:#3A071E;margin-top:2px;">₹${item.earned.toLocaleString('en-IN')}</div>
             </div>
             <div>
               <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Salary Paid</div>
@@ -4416,7 +4416,7 @@ async function renderEmployeePayReport() {
               onchange="sessionStorage.setItem('tuhh_epr_to',this.value);renderEmployeePayReport();" />
 
             <div style="display:flex;gap:4px;flex-wrap:wrap;">
-              <button class="btn-sm" style="font-size:11px;background:#0284C7;color:#fff;padding:5px 9px;border-radius:6px;border:none;"
+              <button class="btn-sm" style="font-size:11px;background:#3A071E;color:#fff;padding:5px 9px;border-radius:6px;border:none;"
                 onclick="sessionStorage.setItem('tuhh_epr_from','${today.slice(0,7)}-01');sessionStorage.setItem('tuhh_epr_to','${today}');renderEmployeePayReport();">This Month</button>
               <button class="btn-sm" style="font-size:11px;background:#7C3AED;color:#fff;padding:5px 9px;border-radius:6px;border:none;"
                 onclick="sessionStorage.setItem('tuhh_epr_from','${new Date(new Date().setDate(new Date().getDate()-29)).toISOString().slice(0,10)}');sessionStorage.setItem('tuhh_epr_to','${today}');renderEmployeePayReport();">Last 30 Days</button>
@@ -4451,8 +4451,8 @@ async function renderEmployeePayReport() {
           <div style="font-size:22px;font-weight:800;color:#7E22CE;">${grandFlats}</div>
           <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Flats Cleaned</div>
         </div>
-        <div class="card" style="padding:10px;text-align:center;border-left:4px solid #1D4ED8;">
-          <div style="font-size:18px;font-weight:800;color:#1D4ED8;">₹${grandEarned.toLocaleString('en-IN')}</div>
+        <div class="card" style="padding:10px;text-align:center;border-left:4px solid #3A071E;">
+          <div style="font-size:18px;font-weight:800;color:#3A071E;">₹${grandEarned.toLocaleString('en-IN')}</div>
           <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Total Earned</div>
         </div>
         <div class="card" style="padding:10px;text-align:center;border-left:4px solid #059669;">
@@ -4498,7 +4498,7 @@ async function renderEmployeePayReport() {
                 <td style="padding:10px 8px;font-size:13px;">📊 GRAND TOTAL (${countedEmployees} Staff)</td>
                 <td style="text-align:center;padding:10px 8px;color:#7E22CE;font-size:16px;">${grandFlats > 0 ? `${grandFlats} flats` : '-'}</td>
                 <td></td>
-                <td style="text-align:right;padding:10px 8px;color:#1D4ED8;font-size:14px;">₹${grandEarned.toLocaleString('en-IN')}</td>
+                <td style="text-align:right;padding:10px 8px;color:#3A071E;font-size:14px;">₹${grandEarned.toLocaleString('en-IN')}</td>
                 <td style="text-align:right;padding:10px 8px;color:#059669;font-size:13px;">₹${grandPaid.toLocaleString('en-IN')}</td>
                 <td style="text-align:right;padding:10px 8px;color:#B45309;font-size:13px;">₹${grandAdv.toLocaleString('en-IN')}</td>
                 <td style="text-align:right;padding:10px 8px;color:${grandBalColor};font-size:14px;">
@@ -4754,7 +4754,7 @@ window.printEmployeePaySlip = function(empId) {
               <td style="text-align:center;font-weight:700;color:#64748B;">
                 ${item.rateDisplay}
               </td>
-              <td class="amt-col" style="color:#1D4ED8;font-size:14px;">
+              <td class="amt-col" style="color:#3A071E;font-size:14px;">
                 ₹${item.earned.toLocaleString('en-IN')}
               </td>
             </tr>
@@ -4771,7 +4771,7 @@ window.printEmployeePaySlip = function(empId) {
           <tbody>
             <tr>
               <td><strong>Gross Salary Earned</strong></td>
-              <td class="amt-col" style="color:#1D4ED8;">+ ₹${item.earned.toLocaleString('en-IN')}</td>
+              <td class="amt-col" style="color:#3A071E;">+ ₹${item.earned.toLocaleString('en-IN')}</td>
             </tr>
             <tr>
               <td>Direct Salary Disbursed / Paid</td>
@@ -4878,7 +4878,7 @@ window.printEmployeePayReportConsolidated = function() {
         </td>
         <td style="padding:8px 6px;text-align:center;">${i.isPerFlat ? `${i.doneFlats} flats` : i.workDetails}</td>
         <td style="padding:8px 6px;text-align:center;color:#64748B;">${i.rateDisplay}</td>
-        <td style="padding:8px 6px;text-align:right;font-weight:700;color:#1D4ED8;">₹${i.earned.toLocaleString('en-IN')}</td>
+        <td style="padding:8px 6px;text-align:right;font-weight:700;color:#3A071E;">₹${i.earned.toLocaleString('en-IN')}</td>
         <td style="padding:8px 6px;text-align:right;color:#059669;">₹${i.paid.toLocaleString('en-IN')}</td>
         <td style="padding:8px 6px;text-align:right;color:#B45309;">₹${i.advance.toLocaleString('en-IN')}</td>
         <td style="padding:8px 6px;text-align:right;font-weight:800;color:${bColor};">${bLabel}</td>
@@ -4945,7 +4945,7 @@ window.printEmployeePayReportConsolidated = function() {
 
       <div class="kpi-row">
         <div class="kpi-box"><div class="kpi-lbl">Total Flats</div><div class="kpi-val" style="color:#7E22CE;">${totalFlats}</div></div>
-        <div class="kpi-box"><div class="kpi-lbl">Gross Earned</div><div class="kpi-val" style="color:#1D4ED8;">₹${totalEarned.toLocaleString('en-IN')}</div></div>
+        <div class="kpi-box"><div class="kpi-lbl">Gross Earned</div><div class="kpi-val" style="color:#3A071E;">₹${totalEarned.toLocaleString('en-IN')}</div></div>
         <div class="kpi-box"><div class="kpi-lbl">Salary Paid</div><div class="kpi-val" style="color:#059669;">₹${totalPaid.toLocaleString('en-IN')}</div></div>
         <div class="kpi-box"><div class="kpi-lbl">Advance Given</div><div class="kpi-val" style="color:#B45309;">₹${totalAdv.toLocaleString('en-IN')}</div></div>
         <div class="kpi-box"><div class="kpi-lbl">Net Balance</div><div class="kpi-val" style="color:${balColor};">${totalBal > 0 ? `₹${totalBal.toLocaleString('en-IN')} बाकी` : totalBal < 0 ? `₹${Math.abs(totalBal).toLocaleString('en-IN')} ज़्यादा` : 'Clear'}</div></div>
@@ -4974,7 +4974,7 @@ window.printEmployeePayReportConsolidated = function() {
               <td colspan="2" style="padding:10px 6px;">TOTAL (${data.items.length} Staff)</td>
               <td style="text-align:center;padding:10px 6px;color:#7E22CE;">${totalFlats} flats</td>
               <td></td>
-              <td style="text-align:right;padding:10px 6px;color:#1D4ED8;">₹${totalEarned.toLocaleString('en-IN')}</td>
+              <td style="text-align:right;padding:10px 6px;color:#3A071E;">₹${totalEarned.toLocaleString('en-IN')}</td>
               <td style="text-align:right;padding:10px 6px;color:#059669;">₹${totalPaid.toLocaleString('en-IN')}</td>
               <td style="text-align:right;padding:10px 6px;color:#B45309;">₹${totalAdv.toLocaleString('en-IN')}</td>
               <td style="text-align:right;padding:10px 6px;color:${balColor};">${totalBal > 0 ? `₹${totalBal.toLocaleString('en-IN')} बाकी` : totalBal < 0 ? `₹${Math.abs(totalBal).toLocaleString('en-IN')} ज़्यादा` : 'Clear'}</td>
@@ -4987,7 +4987,7 @@ window.printEmployeePayReportConsolidated = function() {
             <td colspan="2" style="padding:10px 6px;">TOTAL (${data.items.length} Staff)</td>
             <td style="text-align:center;padding:10px 6px;color:#7E22CE;">${totalFlats} flats</td>
             <td></td>
-            <td style="text-align:right;padding:10px 6px;color:#1D4ED8;">₹${totalEarned.toLocaleString('en-IN')}</td>
+            <td style="text-align:right;padding:10px 6px;color:#3A071E;">₹${totalEarned.toLocaleString('en-IN')}</td>
             <td style="text-align:right;padding:10px 6px;color:#059669;">₹${totalPaid.toLocaleString('en-IN')}</td>
             <td style="text-align:right;padding:10px 6px;color:#B45309;">₹${totalAdv.toLocaleString('en-IN')}</td>
             <td style="text-align:right;padding:10px 6px;color:${balColor};">

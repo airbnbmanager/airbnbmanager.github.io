@@ -154,7 +154,7 @@
 
             <!-- External Live Portal Pills -->
             <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-              <a href="https://uniquehavenhomesstay.com/staff.html" target="_blank" style="display: inline-flex; align-items: center; gap: 7px; background: rgba(2,132,199,0.18); border: 1px solid #0284C7; color: #38BDF8; padding: 8px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 700; text-decoration: none;">
+              <a href="https://uniquehavenhomesstay.com/staff.html" target="_blank" style="display: inline-flex; align-items: center; gap: 7px; background: rgba(58,7,30,0.18); border: 1px solid #3A071E; color: #FDE68A; padding: 8px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 700; text-decoration: none;">
                 <i class="ti ti-users"></i> Live staff.html <i class="ti ti-external-link" style="font-size: 13px;"></i>
               </a>
               <a href="https://uniquehavenhomesstay.com/vendors.html" target="_blank" style="display: inline-flex; align-items: center; gap: 7px; background: rgba(217,119,6,0.18); border: 1px solid #D97706; color: #FBBF24; padding: 8px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 700; text-decoration: none;">
@@ -170,7 +170,7 @@
           <div style="display: flex; gap: 8px;">
             <button type="button" onclick="window.switchDirectoryTab('staff')" style="padding: 10px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 800; cursor: pointer; border: none; display: flex; align-items: center; gap: 8px; transition: all 0.2s; background: ${state.activeTab === 'staff' ? '#0F172A' : '#F1F5F9'}; color: ${state.activeTab === 'staff' ? '#FFFFFF' : '#475569'}; box-shadow: ${state.activeTab === 'staff' ? '0 4px 12px rgba(15,23,42,0.2)' : 'none'};">
               <span>👥 Staff &amp; Caretakers</span>
-              <span style="background: ${state.activeTab === 'staff' ? '#2563EB' : '#CBD5E1'}; color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 12px;">${state.staffList.length}</span>
+              <span style="background: ${state.activeTab === 'staff' ? '#3A071E' : '#CBD5E1'}; color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 12px;">${state.staffList.length}</span>
             </button>
             <button type="button" onclick="window.switchDirectoryTab('vendors')" style="padding: 10px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 800; cursor: pointer; border: none; display: flex; align-items: center; gap: 8px; transition: all 0.2s; background: ${state.activeTab === 'vendors' ? '#0F172A' : '#F1F5F9'}; color: ${state.activeTab === 'vendors' ? '#FFFFFF' : '#475569'}; box-shadow: ${state.activeTab === 'vendors' ? '0 4px 12px rgba(15,23,42,0.2)' : 'none'};">
               <span>🔧 Emergency Vendors</span>
@@ -198,7 +198,7 @@
             const isSel = state.clusterFilter === cl;
             const label = cl === 'all' ? 'All Clusters' : (cl === 'central' ? 'Central HQ' : (cl === 'vikalp' ? 'Vikalp Khand' : (cl === 'vishesh' ? 'Vishesh Khand' : 'Shaheed Path')));
             return `
-              <button type="button" onclick="window.setDirectoryClusterFilter('${cl}')" style="padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1.5px solid ${isSel ? '#2563EB' : '#E2E8F0'}; background: ${isSel ? '#EFF6FF' : '#FFFFFF'}; color: ${isSel ? '#1D4ED8' : '#64748B'};">
+              <button type="button" onclick="window.setDirectoryClusterFilter('${cl}')" style="padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1.5px solid ${isSel ? '#3A071E' : '#E2E8F0'}; background: ${isSel ? '#FFFBEB' : '#FFFFFF'}; color: ${isSel ? '#3A071E' : '#64748B'};">
                 ${label}
               </button>
             `;
@@ -243,7 +243,7 @@
               </div>
               <div>
                 <h4 style="margin: 0 0 3px 0; font-size: 16px; font-weight: 800; color: #0F172A;">${escape(item.name)}</h4>
-                <span style="display: inline-block; background: #EFF6FF; color: #2563EB; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px;">${escape(item.roleBadge || 'Staff')}</span>
+                <span style="display: inline-block; background: #FFFBEB; color: #3A071E; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px;">${escape(item.roleBadge || 'Staff')}</span>
               </div>
             </div>
             
@@ -265,7 +265,7 @@
         <div style="border-top: 1px solid #F1F5F9; padding-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
           <!-- Quick Call & WA -->
           <div style="display: flex; gap: 6px;">
-            <a href="tel:${escape(item.phone)}" style="display: inline-flex; align-items: center; gap: 4px; background: #0284C7; color: #FFFFFF; text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700;">
+            <a href="tel:${escape(item.phone)}" style="display: inline-flex; align-items: center; gap: 4px; background: #3A071E; color: #FFFFFF; text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700;">
               📞 Call
             </a>
             <a href="https://wa.me/${escape(item.whatsapp)}" target="_blank" style="display: inline-flex; align-items: center; gap: 4px; background: #10B981; color: #FFFFFF; text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700;">
@@ -437,7 +437,7 @@
           <button type="button" onclick="window.closeDirectoryModal()" style="background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer;">
             Cancel
           </button>
-          <button type="submit" style="background: #2563EB; color: #FFFFFF; border: none; padding: 10px 22px; border-radius: 8px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(37,99,235,0.3);">
+          <button type="submit" style="background: #3A071E; color: #FFFFFF; border: none; padding: 10px 22px; border-radius: 8px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(37,99,235,0.3);">
             💾 Save &amp; Sync to Cloud
           </button>
         </div>

@@ -66,7 +66,7 @@ async function renderMaintenanceLog() {
           </h1>
           <div class="sub" style="margin-top:2px;font-size:12.5px;color:#64748B;">${filtered.length} of ${(logs||[]).length} entries recorded</div>
         </div>
-        <button onclick="renderAddMaintenance()" style="background:#0284C7;color:#fff;font-weight:700;font-size:12.5px;padding:7px 14px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+        <button onclick="renderAddMaintenance()" style="background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;padding:7px 14px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
           <span>➕</span> Add Issue
         </button>
       </div>
@@ -75,9 +75,9 @@ async function renderMaintenanceLog() {
     <!-- COMPACT RESPONSIVE KPI METRICS -->
     <div class="card" style="margin-bottom:12px;padding:12px 14px;">
       <div class="maint-kpi-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px;">
-        <div style="text-align:center;padding:10px 6px;background:#EFF6FF;border-radius:10px;border:1px solid #DBEAFE;">
-          <div style="font-size:18px;font-weight:900;color:#1E40AF;">₹${totalCost.toLocaleString('en-IN')}</div>
-          <div style="font-size:11px;font-weight:700;color:#3B82F6;margin-top:2px;">Total Cost</div>
+        <div style="text-align:center;padding:10px 6px;background:#FFFBEB;border-radius:10px;border:1px solid #FEF3C7;">
+          <div style="font-size:18px;font-weight:900;color:#3A071E;">₹${totalCost.toLocaleString('en-IN')}</div>
+          <div style="font-size:11px;font-weight:700;color:#B5892D;margin-top:2px;">Total Cost</div>
         </div>
         <div style="text-align:center;padding:10px 6px;background:#FEF2F2;border-radius:10px;border:1px solid #FEE2E2;">
           <div style="font-size:18px;font-weight:900;color:#DC2626;">${pending}</div>
@@ -152,7 +152,7 @@ async function renderMaintenanceLog() {
                 btns.push(`<button class="btn-sm" style="background:#F59E0B;color:#fff;padding:3px 8px;font-size:10px;margin:1px 0;display:block;" onclick="dlIdPhoto('${getPath(l.photo_before)}')" title="Bill">🧾 Bill</button>`);
               }
               if (l.payment_photo) {
-                btns.push(`<button class="btn-sm" style="background:#3B82F6;color:#fff;padding:3px 8px;font-size:10px;margin:1px 0;display:block;" onclick="dlIdPhoto('${getPath(l.payment_photo)}')" title="Payment">💳 Pay</button>`);
+                btns.push(`<button class="btn-sm" style="background:#B5892D;color:#fff;padding:3px 8px;font-size:10px;margin:1px 0;display:block;" onclick="dlIdPhoto('${getPath(l.payment_photo)}')" title="Payment">💳 Pay</button>`);
               }
               if (l.photo_after) {
                 btns.push(`<button class="btn-sm" style="background:#10B981;color:#fff;padding:3px 8px;font-size:10px;margin:1px 0;display:block;" onclick="dlIdPhoto('${getPath(l.photo_after)}')" title="After">✅ After</button>`);
@@ -271,7 +271,7 @@ async function renderAddMaintenance() {
       <div class="form-group">
         <label>🧾 Bill Photo (Vendor Receipt)</label>
         <div style="display:flex;gap:8px;margin-bottom:8px;">
-          <button type="button" class="btn-sm" style="background:#3B82F6;color:#fff;padding:8px 14px;" onclick="document.getElementById('mBillCam').click()">📷 Camera</button>
+          <button type="button" class="btn-sm" style="background:#B5892D;color:#fff;padding:8px 14px;" onclick="document.getElementById('mBillCam').click()">📷 Camera</button>
           <button type="button" class="btn-sm" style="background:#6B7280;color:#fff;padding:8px 14px;" onclick="document.getElementById('mBillGal').click()">🖼️ Gallery</button>
         </div>
         <input id="mBillCam" type="file" accept="image/*" capture="environment" style="display:none;">
@@ -591,7 +591,7 @@ async function editMaintenance(id) {
           <button type="button" class="btn-sm" style="background:#10B981;color:#fff;padding:6px 12px;" onclick="dlIdPhoto('${m.photo_after.includes('/id-proofs/') ? m.photo_after.split('/id-proofs/')[1] : m.photo_after}')">📷 View Existing</button>
         </div>` : ''}
         <div style="display:flex;gap:8px;margin-bottom:8px;">
-          <button type="button" class="btn-sm" style="background:#3B82F6;color:#fff;padding:8px 14px;" onclick="document.getElementById('mPhotoAfterCam').click()">📷 Camera</button>
+          <button type="button" class="btn-sm" style="background:#B5892D;color:#fff;padding:8px 14px;" onclick="document.getElementById('mPhotoAfterCam').click()">📷 Camera</button>
           <button type="button" class="btn-sm" style="background:#6B7280;color:#fff;padding:8px 14px;" onclick="document.getElementById('mPhotoAfterGal').click()">🖼️ Gallery</button>
         </div>
         <input id="mPhotoAfterCam" type="file" accept="image/*" capture="environment" style="display:none;">
@@ -601,8 +601,8 @@ async function editMaintenance(id) {
 
       <div class="form-group">
         <label>💳 Payment Screenshot</label>
-        ${m.payment_photo ? `<div style="margin-bottom:8px;padding:8px;background:#EFF6FF;border-radius:6px;">
-          <button type="button" class="btn-sm" style="background:#3B82F6;color:#fff;padding:6px 12px;" onclick="dlIdPhoto('${m.payment_photo.includes('/id-proofs/') ? m.payment_photo.split('/id-proofs/')[1] : m.payment_photo}')">💳 View Existing</button>
+        ${m.payment_photo ? `<div style="margin-bottom:8px;padding:8px;background:#FFFBEB;border-radius:6px;">
+          <button type="button" class="btn-sm" style="background:#B5892D;color:#fff;padding:6px 12px;" onclick="dlIdPhoto('${m.payment_photo.includes('/id-proofs/') ? m.payment_photo.split('/id-proofs/')[1] : m.payment_photo}')">💳 View Existing</button>
         </div>` : ''}
         <div style="display:flex;gap:8px;margin-bottom:8px;">
           <button type="button" class="btn-sm" style="background:#10B981;color:#fff;padding:8px 14px;" onclick="document.getElementById('mPhotoPayCam').click()">📷 Camera</button>

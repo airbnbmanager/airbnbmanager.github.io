@@ -269,7 +269,7 @@
                 <button type="button" class="bk-lhmode-btn" data-lhmode="digital" style="min-height:38px;padding:6px 14px;border-radius:999px;font-weight:700;font-size:12px;cursor:pointer;${letterheadMode === 'digital' ? 'background:#3A071E;color:#FDE68A;border:1px solid #B5892D;' : 'background:#fff;color:#140B04;border:1px solid #D9CCBD;'}">Digital Letter (Ref 002+)</button>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="bk-dl-btn" data-url="assets/TUHH-Blank-Letterhead-A4-Print.pdf?v=624" data-name="TUHH-Blank-Letterhead-A4-Print.pdf" style="min-height:42px;padding:8px 16px;border:none;border-radius:10px;background:#140B04;color:#FDE68A;border:1px solid #B5892D;font-weight:700;font-size:12.5px;cursor:pointer;">Download Press PDF</button>
+                <button type="button" class="bk-dl-btn" data-url="assets/TUHH-Blank-Letterhead-A4-Print.pdf?v=626" data-name="TUHH-Blank-Letterhead-A4-Print.pdf" style="min-height:42px;padding:8px 16px;border:none;border-radius:10px;background:#140B04;color:#FDE68A;border:1px solid #B5892D;font-weight:700;font-size:12.5px;cursor:pointer;">Download Press PDF</button>
                 <button type="button" id="bkPrintLetterheadBtn" style="min-height:42px;padding:8px 16px;border:none;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Print / Save A4 PDF</button>
                 <button type="button" id="bkPngLetterheadBtn" style="min-height:42px;padding:8px 16px;border:1px solid #D9CCBD;border-radius:10px;background:#fff;color:#140B04;font-weight:700;font-size:12.5px;cursor:pointer;">Download PNG</button>
               </div>
@@ -279,7 +279,7 @@
               <div>
                 <!-- Header Band (Matches lettehead_corrected.pdf + Espresso-Gold Crest) -->
                 <div style="display:flex;align-items:center;gap:16px;">
-                  <img src="assets/logo-emblem.png?v=623" alt="TUHH Logo" style="width:72px;height:72px;border-radius:14px;object-fit:cover;border:1px solid #B5892D;flex-shrink:0;" />
+                  <img src="assets/logo-emblem.png?v=626" alt="TUHH Logo" style="width:72px;height:72px;border-radius:14px;object-fit:cover;border:1px solid #B5892D;flex-shrink:0;" />
                   <div>
                     <div style="font-family:'Fraunces',Georgia,serif;font-size:21px;font-weight:700;color:#140B04;letter-spacing:0.4px;line-height:1.15;">THE UNIQUE HAVEN HOMES</div>
                     <div style="font-size:11px;font-weight:800;color:#8C6218;letter-spacing:1.6px;text-transform:uppercase;margin-top:2px;">PRIVATE LIMITED &middot; LUXURY VILLAS &amp; HOMESTAYS</div>
@@ -309,9 +309,12 @@
                 `}
               </div>
 
-              <!-- Subtle Watermark Crest + Optional Editable Body -->
+              <!-- Subtle Crest + Anti-Forgery Diagonal Security Watermark -->
               <div style="position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:400px;">
-                <img src="assets/logo-transparent.png" alt="" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:220px;opacity:0.045;pointer-events:none;" />
+                <img src="assets/logo-transparent.png?v=626" alt="" style="position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:300px;opacity:0.065;pointer-events:none;z-index:0;" />
+                <div style="position:absolute;left:50%;top:48%;transform:translate(-50%,-50%) rotate(-30deg);font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:700;letter-spacing:3.5px;color:rgba(140,98,24,0.055);white-space:nowrap;pointer-events:none;z-index:0;text-transform:uppercase;">
+                  THE UNIQUE HAVEN HOMES PVT. LTD.
+                </div>
                 ${letterheadMode === 'digital' ? `
                   <div contenteditable="true" style="width:100%;min-height:320px;font-size:13.5px;line-height:1.75;color:#140B04;outline:none;position:relative;z-index:1;align-self:flex-start;">
                     <p style="margin:0 0 14px;"><strong>To Whomsoever It May Concern,</strong></p>

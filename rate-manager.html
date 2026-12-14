@@ -834,6 +834,27 @@ function getSB() {
 }
 
 // ── AUTH ──────────────────────────────────────────────────
+const ALLOWED_RATE_ROLES = new Set(['developer', 'admin', 'owner', 'moderator', 'subowner']);
+
+async function verifyApprovedRateAdmin() {
+  try {
+    const { data: { user }, error: uErr } = await getSB().auth.getUser();
+    if (uErr || !user) return { ok: false, reason: 'Session expired. Please sign in again.' };
+    const { data: prof, error: pErr } = await getSB()
+      .from('profiles')
+      .select('role, is_approved')
+      .eq('user_id', user.id)
+      .single();
+    const baseRole = String(prof?.role || '').split(':')[0].split('|')[0].trim().toLowerCase();
+    if (pErr || !prof || prof.is_approved !== true || !ALLOWED_RATE_ROLES.has(baseRole)) {
+      return { ok: false, reason: 'Access denied: Only approved CRM Admins/Owners can manage rates.' };
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, reason: 'Unable to verify CRM approval status.' };
+  }
+}
+
 async function doLogin() {
   const email = document.getElementById('login-email').value.trim();
   const pass  = document.getElementById('login-pass').value;
@@ -850,6 +871,16 @@ async function doLogin() {
 
   if (error) {
     err.textContent = error.message || 'Login failed.';
+    err.style.display = 'block';
+    btn.textContent = 'Sign In →';
+    btn.disabled = false;
+    return;
+  }
+
+  const check = await verifyApprovedRateAdmin();
+  if (!check.ok) {
+    await getSB().auth.signOut();
+    err.textContent = check.reason;
     err.style.display = 'block';
     btn.textContent = 'Sign In →';
     btn.disabled = false;
@@ -874,13 +905,19 @@ document.addEventListener('keydown', e => {
   }
 });
 
-// Auto-restore session if already logged in
+// Auto-restore session if already logged in AND CRM-approved
 (async () => {
   const { data: { session } } = await getSB().auth.getSession();
   if (session) {
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    loadRates();
+    const check = await verifyApprovedRateAdmin();
+    if (check.ok) {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      loadRates();
+    } else {
+      const err = document.getElementById('login-err');
+      if (err) { err.textContent = check.reason; err.style.display = 'block'; }
+    }
   }
 })();
 

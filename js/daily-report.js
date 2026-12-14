@@ -116,7 +116,7 @@ async function renderDailyReport(selectedDate) {
           <button onclick="printDailyReportWindow()" class="btn-sm" style="background:#0F172A;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;height:38px;box-shadow:0 1px 3px rgba(15,23,42,0.15);">
             🖨️ Print / PDF
           </button>
-          <button onclick="exportDailyReportCSV('${repDate}')" class="btn-sm" style="background:#0284C7;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;height:38px;box-shadow:0 1px 3px rgba(2,132,199,0.2);">
+          <button onclick="exportDailyReportCSV('${repDate}')" class="btn-sm" style="background:#3A071E;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;height:38px;box-shadow:0 1px 3px rgba(58,7,30,0.2);">
             📥 Export CSV
           </button>
           <button onclick="whatsappDailyReport('${repDate}')" class="btn-sm" style="background:#059669;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;height:38px;box-shadow:0 1px 3px rgba(5,150,105,0.2);">
@@ -181,7 +181,7 @@ async function renderDailyReport(selectedDate) {
           <div style="font-size:24px;font-weight:800;color:${totalDueOverall > 0 ? '#DC2626' : '#059669'};margin-top:2px;">₹${totalDueOverall.toLocaleString('en-IN')}</div>
           <div style="font-size:11.5px;color:#64748B;margin-top:2px;">Active guest accounts</div>
         </div>
-        <div style="background:#fff;border:1px solid #E2E8F0;border-left:4px solid #0284C7;padding:14px 16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+        <div style="background:#fff;border:1px solid #E2E8F0;border-left:4px solid #3A071E;padding:14px 16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
           <div style="font-size:10.5px;color:#64748B;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">🏠 Currently Staying</div>
           <div style="font-size:24px;font-weight:800;color:#0F172A;margin-top:2px;">${staying.length} guests</div>
           <div style="font-size:11.5px;color:#64748B;margin-top:2px;">In-house right now</div>
@@ -1515,7 +1515,7 @@ function renderCaretakerDeskModalUI(repDate) {
             <button onclick="printCaretakerDeskSheet('portrait')" class="btn-sm" style="background:linear-gradient(135deg, #0F172A 0%, #1E293B 100%);color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(15,23,42,0.25);" title="Print 1-Page Vertical (Portrait 4x5 - Vector 1000+ DPI)">
               🖨️ Print Vertical
             </button>
-            <button onclick="printCaretakerDeskSheet('landscape')" class="btn-sm" style="background:linear-gradient(135deg, #1E40AF 0%, #1D4ED8 100%);color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(29,78,216,0.25);" title="Print 1-Page Horizontal (Landscape 5x4 - Vector 1000+ DPI)">
+            <button onclick="printCaretakerDeskSheet('landscape')" class="btn-sm" style="background:linear-gradient(135deg, #3A071E 0%, #3A071E 100%);color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(29,78,216,0.25);" title="Print 1-Page Horizontal (Landscape 5x4 - Vector 1000+ DPI)">
               🖨️ Print Horizontal
             </button>
             <div style="display:inline-flex;align-items:center;background:#F0FDFA;border:1px solid #0F766E;border-radius:8px;overflow:hidden;">
@@ -1616,7 +1616,7 @@ function renderCaretakerDeskModalUI(repDate) {
                       </div>
                       <div style="display:flex;justify-content:space-between;align-items:center;">
                         <span style="color:#64748B;font-weight:600;">Mobile No:</span>
-                        <strong style="color:#0284C7;">${it.mobile && it.mobile !== '—' ? `<a href="tel:${it.mobile.replace(/[^0-9+]/g,'')}" style="color:#0284C7;text-decoration:none;">${escapeHtml(it.mobile)}</a>` : '—'}</strong>
+                        <strong style="color:#3A071E;">${it.mobile && it.mobile !== '—' ? `<a href="tel:${it.mobile.replace(/[^0-9+]/g,'')}" style="color:#3A071E;text-decoration:none;">${escapeHtml(it.mobile)}</a>` : '—'}</strong>
                       </div>
                       <div style="display:flex;justify-content:space-between;align-items:center;">
                         <span style="color:#64748B;font-weight:600;">Total Guest:</span>
@@ -1855,7 +1855,7 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
                   </div>
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
                     <span style="color:#334155;font-weight:600;flex-shrink:0;">Mobile:</span>
-                    <strong style="color:#0369A1;font-weight:800;white-space:nowrap;">${escapeHtml(it.mobile)}</strong>
+                    <strong style="color:#5E1438;font-weight:800;white-space:nowrap;">${escapeHtml(it.mobile)}</strong>
                   </div>
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
                     <span style="color:#334155;font-weight:600;flex-shrink:0;">Guests:</span>

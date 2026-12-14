@@ -595,9 +595,9 @@
           if (this.checkIn && !this.checkOut) {
             conflictAlert.innerHTML = `ℹ️ Check-in selected: <strong>${this.formatDisplayDate(this.checkIn)}</strong>. Kripya Check-out date chunein.`;
             conflictAlert.style.display = 'flex';
-            conflictAlert.style.background = '#f0f9ff';
-            conflictAlert.style.border = '1px solid #bae6fd';
-            conflictAlert.style.color = '#0369a1';
+            conflictAlert.style.background = '#FFFBEB';
+            conflictAlert.style.border = '1px solid #FDE68A';
+            conflictAlert.style.color = '#5E1438';
           } else {
             conflictAlert.style.display = 'none';
           }
@@ -1579,7 +1579,7 @@
               </div>
             </div>
             <div class="luxe-map-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
-              <a class="luxe-btn-map-primary" href="${mapLink}" target="_blank" rel="noopener" style="padding:8px 16px;background:#2563EB;color:#fff;border-radius:8px;font-size:12.5px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+              <a class="luxe-btn-map-primary" href="${mapLink}" target="_blank" rel="noopener" style="padding:8px 16px;background:#3A071E;color:#fff;border-radius:8px;font-size:12.5px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
                 📍 Open in Google Maps ↗
               </a>
               <a class="luxe-btn-map-dir" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapLink)}" target="_blank" rel="noopener" style="padding:8px 16px;background:#f1f5f9;color:#334155;border-radius:8px;font-size:12.5px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
@@ -1843,7 +1843,7 @@
               <span>Base Room Tariff:</span>
               <b id="luxe-calc-base">₹${baseTotal.toLocaleString('en-IN')}</b>
             </div>
-            <div class="luxe-nights-calc" style="color:#0369a1;">
+            <div class="luxe-nights-calc" style="color:#5E1438;">
               <span id="luxe-calc-gst-label">GST (${gstRate}% · SAC 996311):</span>
               <b id="luxe-calc-gst">+₹${gstAmount.toLocaleString('en-IN')}</b>
             </div>
@@ -2026,7 +2026,7 @@
               <span style="color:#64748b;">Base Room Tariff (${this.nights}N × ₹${base.toLocaleString('en-IN')}):</span>
               <strong style="color:#0f172a;">₹${baseTotal.toLocaleString('en-IN')}</strong>
             </div>
-            <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:12.5px; color:#0369a1;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:12.5px; color:#5E1438;">
               <span>GST (${gstRate}% · SAC 996311):</span>
               <strong>+₹${gstAmount.toLocaleString('en-IN')}</strong>
             </div>
@@ -2121,7 +2121,7 @@
                 Pay securely with Debit/Credit Card (Visa, Mastercard, RuPay), Google Pay, PhonePe, Paytm, or NetBanking. Booking is instantly confirmed in CRM.
               </div>
             </div>
-            <button type="button" class="razorpay-cta-btn" onclick="window.luxeEngine.initiateRazorpayPayment()" style="width:100%; background:linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color:#fff; border:none; border-radius:12px; padding:15px; font-size:14.5px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(2, 132, 199, 0.35);">
+            <button type="button" class="razorpay-cta-btn" onclick="window.luxeEngine.initiateRazorpayPayment()" style="width:100%; background:linear-gradient(135deg, #3A071E 0%, #5E1438 100%); color:#fff; border:none; border-radius:12px; padding:15px; font-size:14.5px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(58,7,30, 0.35);">
               <span>💳 Pay ₹${amount.toLocaleString('en-IN')} Online Now</span>
             </button>
             <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-top:10px; font-size:11px; color:#64748b;">
@@ -2657,12 +2657,12 @@ _Please confirm room allotment and issue official GST Tax Invoice. Thank you!_`;
                 <td style="padding:8px 10px; text-align:center;">996311</td>
                 <td style="padding:8px 10px; text-align:right; font-weight:600;">₹${details.baseTariff.toLocaleString('en-IN')}</td>
               </tr>
-              <tr style="border-bottom:1px solid #f1f5f9; color:#0369a1;">
+              <tr style="border-bottom:1px solid #f1f5f9; color:#5E1438;">
                 <td style="padding:8px 10px;">Central GST (CGST @ ${details.gstRate/2}%)</td>
                 <td style="padding:8px 10px; text-align:center;">996311</td>
                 <td style="padding:8px 10px; text-align:right; font-weight:600;">₹${details.cgstAmount.toLocaleString('en-IN')}</td>
               </tr>
-              <tr style="border-bottom:1px solid #e2e8f0; color:#0369a1;">
+              <tr style="border-bottom:1px solid #e2e8f0; color:#5E1438;">
                 <td style="padding:8px 10px;">State GST (SGST @ ${details.gstRate/2}%)</td>
                 <td style="padding:8px 10px; text-align:center;">996311</td>
                 <td style="padding:8px 10px; text-align:right; font-weight:600;">₹${details.sgstAmount.toLocaleString('en-IN')}</td>
@@ -2675,13 +2675,13 @@ _Please confirm room allotment and issue official GST Tax Invoice. Thank you!_`;
           </table>
 
           <div style="font-size:11.5px; color:#64748b; margin-bottom:18px; line-height:1.5;">
-            📍 <strong>Property Location:</strong> <a href="${details.mapLink}" target="_blank" style="color:#0284c7; text-decoration:underline;">Open Pinpoint on Google Maps ↗</a><br>
+            📍 <strong>Property Location:</strong> <a href="${details.mapLink}" target="_blank" style="color:#3A071E; text-decoration:underline;">Open Pinpoint on Google Maps ↗</a><br>
             👑 <strong>Superhosts &amp; Owners:</strong> Firoz Khan (+91 82996 00709) &amp; Shahanshah (+91 94500 55554)<br>
             👤 <strong>Manager:</strong> Praveen Singh (+91 91941 09911) · Office: 10:00 AM – 09:00 PM
           </div>
 
           <div class="luxe-voucher-actions" style="display:flex; flex-direction:column; gap:10px;">
-            <button type="button" class="luxe-btn-map-dir" style="width:100%; justify-content:center; padding:12px; font-weight:700; background:#0284c7; color:#fff;" onclick="window.luxeEngine.emailGstInvoice(window.luxeEngine.lastBookingDetails)">
+            <button type="button" class="luxe-btn-map-dir" style="width:100%; justify-content:center; padding:12px; font-weight:700; background:#3A071E; color:#fff;" onclick="window.luxeEngine.emailGstInvoice(window.luxeEngine.lastBookingDetails)">
               📧 Email My Official GST Bill (${details.email || 'Direct Email'})
             </button>
             <a class="upi-btn-confirm" href="${details.waUrl}" target="_blank">

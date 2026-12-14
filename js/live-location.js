@@ -236,12 +236,12 @@
     const badgeStyle = (kind) => {
       if (kind === 'caretaker') return 'background:#DCFCE7;color:#15803D;border:1px solid #86EFAC;';
       if (kind === 'guest') return 'background:#FEF3C7;color:#B45309;border:1px solid #FDE68A;';
-      return 'background:#DBEAFE;color:#1D4ED8;border:1px solid #93C5FD;';
+      return 'background:#FEF3C7;color:#3A071E;border:1px solid #B5892D;';
     };
 
     const listHtml = list.length
       ? list.map(item => `
-        <div class="live-loc-item" data-loc-id="${esc(item.id)}" style="padding:10px 12px;border-radius:12px;border:1.5px solid ${item.id === active.id ? '#0284C7' : '#E2E8F0'};background:${item.id === active.id ? '#F0F9FF' : '#FFFFFF'};cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:all .15s;">
+        <div class="live-loc-item" data-loc-id="${esc(item.id)}" style="padding:10px 12px;border-radius:12px;border:1.5px solid ${item.id === active.id ? '#3A071E' : '#E2E8F0'};background:${item.id === active.id ? '#FFFBEB' : '#FFFFFF'};cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:all .15s;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <strong style="font-size:13px;color:#0F172A;">${esc(item.name)}</strong>
             <span style="font-size:10px;font-weight:800;text-transform:uppercase;padding:2px 7px;border-radius:999px;${badgeStyle(item.kind)}">${esc(item.kind || 'user')}</span>
@@ -249,7 +249,7 @@
           ${item.propertyName ? `<div style="font-size:11.5px;color:#334155;font-weight:600;">🏠 ${esc(item.propertyName)}</div>` : ''}
           <div style="font-size:11px;color:#64748B;">${item.deviceType ? `${esc(item.deviceType)} · ` : ''}📍 ${esc(item.label || `${item.lat}, ${item.lng}`)} · <strong>${esc(formatTimeAgo(item.updatedAt))}</strong></div>
           <div style="display:flex;gap:8px;margin-top:4px;">
-            <a href="${esc(item.mapsUrl || `https://maps.google.com/?q=${item.lat},${item.lng}`)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="font-size:11px;font-weight:700;color:#0284C7;text-decoration:none;">🗺️ Google Maps ↗</a>
+            <a href="${esc(item.mapsUrl || `https://maps.google.com/?q=${item.lat},${item.lng}`)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="font-size:11px;font-weight:700;color:#3A071E;text-decoration:none;">🗺️ Google Maps ↗</a>
             ${item.phone ? `<a href="tel:+91${esc(String(item.phone).replace(/\D/g, '').slice(-10))}" onclick="event.stopPropagation();" style="font-size:11px;font-weight:700;color:#16A34A;text-decoration:none;">📞 Call</a>` : ''}
           </div>
         </div>
@@ -270,7 +270,7 @@
     modalBody.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <button type="button" id="btnShareMyLiveGps" style="background:#0284C7;color:#fff;border:none;border-radius:9px;padding:7px 13px;font-size:12px;font-weight:800;cursor:pointer;">📍 Share My GPS Now</button>
+          <button type="button" id="btnShareMyLiveGps" style="background:#3A071E;color:#fff;border:none;border-radius:9px;padding:7px 13px;font-size:12px;font-weight:800;cursor:pointer;">📍 Share My GPS Now</button>
           <button type="button" id="btnRefreshLiveMap" style="background:#F1F5F9;color:#0F172A;border:1px solid #CBD5E1;border-radius:9px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">🔄 Refresh Pins</button>
           <span style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:${data.botVersion ? '#DCFCE7;color:#15803D' : '#FEF3C7;color:#B45309'};">
             Gateway: ${data.botVersion ? 'Updated & Online' : 'Restart Needed'}
@@ -278,7 +278,7 @@
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
           <button type="button" class="btnCaretakerSlotNow" data-slot="morning_checkout" style="background:#FFFBEB;color:#B45309;border:1px solid #FDE68A;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;">☀️ 9AM Checkout Alert</button>
-          <button type="button" class="btnCaretakerSlotNow" data-slot="kiosk_checkin" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;">🛎️ 12:30PM Check-In Kiosk</button>
+          <button type="button" class="btnCaretakerSlotNow" data-slot="kiosk_checkin" style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;">🛎️ 12:30PM Check-In Kiosk</button>
           <button type="button" class="btnCaretakerSlotNow" data-slot="night_due" style="background:#F5F3FF;color:#6D28D9;border:1px solid #DDD6FE;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;">🌙 9PM Night Due Alert</button>
         </div>
       </div>

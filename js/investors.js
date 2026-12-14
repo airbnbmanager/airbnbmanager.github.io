@@ -121,12 +121,12 @@ async function renderManageInvestors() {
 
   const AVATAR_GRADIENTS = [
     'linear-gradient(135deg, #4f46e5, #7c3aed)',
-    'linear-gradient(135deg, #0284c7, #2563eb)',
+    'linear-gradient(135deg, #3A071E, #3A071E)',
     'linear-gradient(135deg, #0d9488, #059669)',
     'linear-gradient(135deg, #d97706, #b45309)',
     'linear-gradient(135deg, #e11d48, #be123c)',
     'linear-gradient(135deg, #7c3aed, #c026d3)',
-    'linear-gradient(135deg, #2563eb, #1d4ed8)'
+    'linear-gradient(135deg, #3A071E, #3A071E)'
   ];
 
   const getAvatarGradient = (name) => {
@@ -1006,7 +1006,7 @@ async function renderInvestorReport(investorId, roomId, month) {
           </thead>
           <tbody>
             <tr>
-              <td style="padding:6px 10px;border:1px solid #CBD5E1;font-weight:600;color:#1E3A8A;">🌐 Online (Airbnb OTA)</td>
+              <td style="padding:6px 10px;border:1px solid #CBD5E1;font-weight:600;color:#3A071E;">🌐 Online (Airbnb OTA)</td>
               <td style="padding:6px 10px;border:1px solid #CBD5E1;text-align:center;">${onBks.length}</td>
               <td style="padding:6px 10px;border:1px solid #CBD5E1;text-align:center;">${onNights}</td>
               <td style="padding:6px 10px;border:1px solid #CBD5E1;text-align:right;font-weight:700;">₹${onRev.toLocaleString('en-IN')}</td>
@@ -1031,7 +1031,7 @@ async function renderInvestorReport(investorId, roomId, month) {
               <td style="padding:7px 10px;border:1px solid #94A3B8;">Consolidated Total</td>
               <td style="padding:7px 10px;border:1px solid #94A3B8;text-align:center;">${activeBookings.length}</td>
               <td style="padding:7px 10px;border:1px solid #94A3B8;text-align:center;">${totalNights}</td>
-              <td style="padding:7px 10px;border:1px solid #94A3B8;text-align:right;font-size:11px;color:#0284C7;">₹${totalRev.toLocaleString('en-IN')}</td>
+              <td style="padding:7px 10px;border:1px solid #94A3B8;text-align:right;font-size:11px;color:#3A071E;">₹${totalRev.toLocaleString('en-IN')}</td>
               <td style="padding:7px 10px;border:1px solid #94A3B8;text-align:center;">100%</td>
             </tr>
           </tbody>
@@ -1059,7 +1059,7 @@ async function renderInvestorReport(investorId, roomId, month) {
 
         <!-- ONLY 3 REQUESTED BUTTONS: DOWNLOAD PDF, PRINT REPORT, CLOSE -->
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn-sm" style="background:#0284C7;color:#fff;font-weight:700;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;box-shadow:0 1px 3px rgba(2,132,199,0.3);" onclick="downloadInvestorReport('${safeInvName}','${safeRoomName}','${monthYear}')">
+          <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;font-weight:700;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;box-shadow:0 1px 3px rgba(58,7,30,0.3);" onclick="downloadInvestorReport('${safeInvName}','${safeRoomName}','${monthYear}')">
             <span>📥</span> Download PDF
           </button>
           <button type="button" class="btn-sm" style="background:#0F172A;color:#fff;font-weight:700;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;box-shadow:0 1px 3px rgba(15,23,42,0.2);" onclick="printInvestorReport('${safeInvName}','${safeRoomName}','${monthYear}')">
@@ -1082,20 +1082,22 @@ async function renderInvestorReport(investorId, roomId, month) {
     <!-- ═══════════════════════════════════════════════════════════ -->
     <!-- 📄 BEAUTIFUL CONTINUOUS AUDITED STATEMENT (.report-doc)     -->
     <!-- ═══════════════════════════════════════════════════════════ -->
-    <div class="card report-doc" id="investorReportDoc" style="max-width:880px;margin:0 auto;padding:26px 30px;background:#FFFFFF;box-shadow:0 10px 30px rgba(15,23,42,0.06);border:1px solid #E2E8F0;border-radius:12px;color:#0F172A;">
+    <div class="card report-doc" id="investorReportDoc" style="max-width:880px;margin:0 auto;padding:26px 30px;background:#FFFFFF;box-shadow:0 10px 30px rgba(15,23,42,0.06);border:1px solid #E2E8F0;border-radius:12px;color:#0F172A;position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+      <img src="https://uniquehavenhomesstay.com/assets/logo-transparent.png?v=626" onerror="this.src='assets/logo-transparent.png?v=626'" alt="" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:280px;opacity:0.05;pointer-events:none;z-index:0;" />
+      <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-30deg);font-family:Georgia,serif;font-size:18px;font-weight:700;letter-spacing:3px;color:rgba(140,98,24,0.045);white-space:nowrap;pointer-events:none;z-index:0;text-transform:uppercase;">THE UNIQUE HAVEN HOMES · INVESTOR STATEMENT</div>
 
-      <!-- Top Accent Stripe (Royal Blue Palette) -->
-      <div style="height:4px;background:linear-gradient(90deg,#0284C7 0%,#0369A1 60%,#0F172A 100%);border-radius:2px;margin-bottom:18px;"></div>
+      <!-- Top Accent Stripe (Espresso-Burgundy & Gold Palette) -->
+      <div style="height:4px;background:linear-gradient(90deg,#140B04 0%,#3A071E 60%,#B5892D 100%);border-radius:2px;margin-bottom:18px;position:relative;z-index:1;"></div>
 
       <!-- Header Banner -->
       <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:16px;">
         <div style="display:flex;align-items:center;gap:12px;">
-          <img src="https://uniquehavenhomesstay.com/assets/logo.png" onerror="this.src='assets/logo.png'" alt="TUHH Logo" style="width:48px;height:48px;border-radius:10px;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,0.08);background:#fff;padding:2px;border:1px solid #E2E8F0;" />
+          <img src="https://uniquehavenhomesstay.com/assets/logo.png?v=626" onerror="this.src='assets/logo.png?v=626'" alt="TUHH Logo" style="width:48px;height:48px;border-radius:10px;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,0.08);background:#fff;padding:2px;border:1px solid #B5892D;" />
           <div>
             <div style="font-size:15px;font-weight:900;color:#0F172A;letter-spacing:0.8px;text-transform:uppercase;line-height:1.2;">
               THE UNIQUE HAVEN HOMES PRIVATE LIMITED
             </div>
-            <div style="font-size:11px;font-weight:800;color:#0284C7;letter-spacing:0.8px;text-transform:uppercase;margin-top:3px;">
+            <div style="font-size:11px;font-weight:800;color:#3A071E;letter-spacing:0.8px;text-transform:uppercase;margin-top:3px;">
               OFFICIAL INVESTOR EARNINGS &amp; SETTLEMENT STATEMENT
             </div>
             <div style="font-size:9px;color:#64748B;margin-top:2px;font-weight:500;">
@@ -1104,7 +1106,7 @@ async function renderInvestorReport(investorId, roomId, month) {
           </div>
         </div>
         <div style="text-align:right;font-size:10px;line-height:1.45;color:#475569;background:#F8FAFC;padding:8px 12px;border-radius:8px;border:1px solid #E2E8F0;">
-          <div><strong style="color:#0F172A;">Statement Period:</strong> <span style="color:#0284C7;font-weight:800;">${monthYear.toUpperCase()}</span></div>
+          <div><strong style="color:#0F172A;">Statement Period:</strong> <span style="color:#3A071E;font-weight:800;">${monthYear.toUpperCase()}</span></div>
           <div><strong style="color:#0F172A;">Property:</strong> ${room?.nickname || room?.property_name || '-'}</div>
           <div><strong style="color:#0F172A;">Investor:</strong> ${inv?.name || '-'}</div>
           <div style="color:#94A3B8;font-size:9px;margin-top:2px;">Generated: ${today}</div>
@@ -1114,14 +1116,14 @@ async function renderInvestorReport(investorId, roomId, month) {
       <!-- 3 TOP SUMMARY KPI CARDS (Matching Reference Screenshot) -->
       <div class="inv-report-kpi-grid">
         <!-- Card 1: Revenue -->
-        <div style="background:#F0F9FF;border:1.5px solid #BAE6FD;border-radius:10px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,0.02);">
-          <div style="font-size:10px;font-weight:800;color:#0369A1;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">
+        <div style="background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:10px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+          <div style="font-size:10px;font-weight:800;color:#5E1438;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">
             TOTAL REALIZED REVENUE
           </div>
-          <div style="font-size:22px;font-weight:900;color:#0284C7;line-height:1.2;">
+          <div style="font-size:22px;font-weight:900;color:#3A071E;line-height:1.2;">
             ₹${totalRev.toLocaleString('en-IN')}
           </div>
-          <div style="font-size:10px;color:#0369A1;font-weight:600;margin-top:4px;">
+          <div style="font-size:10px;color:#5E1438;font-weight:600;margin-top:4px;">
             ${activeBookings.length} total stays &bull; ${totalNights} nights
           </div>
         </div>
@@ -1159,7 +1161,7 @@ async function renderInvestorReport(investorId, roomId, month) {
           CATEGORY BREAKDOWN
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <span style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:20px;padding:4px 10px;font-size:10px;font-weight:700;color:#1E3A8A;">
+          <span style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:20px;padding:4px 10px;font-size:10px;font-weight:700;color:#3A071E;">
             🌐 Airbnb: ₹${onRev.toLocaleString('en-IN')} <span style="font-weight:500;color:#64748B;">(${onNights}n)</span>
           </span>
           <span style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:20px;padding:4px 10px;font-size:10px;font-weight:700;color:#065F46;">
@@ -1179,12 +1181,12 @@ async function renderInvestorReport(investorId, roomId, month) {
       </div>
 
       <!-- INVESTOR PAYOUT DUE HIGHLIGHT BANNER -->
-      <div style="background:linear-gradient(135deg,#EFF6FF 0%,#DBEAFE 100%);border:1.5px solid #93C5FD;border-radius:10px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div style="background:linear-gradient(135deg,#FFFBEB 0%,#FEF3C7 100%);border:1.5px solid #B5892D;border-radius:10px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
         <div>
-          <div style="font-size:10px;font-weight:800;color:#1D4ED8;text-transform:uppercase;letter-spacing:0.8px;">
+          <div style="font-size:10px;font-weight:800;color:#3A071E;text-transform:uppercase;letter-spacing:0.8px;">
             ${isMultiPerson ? 'TOTAL INVESTOR POOL (70%)' : 'NET PAYOUT DUE TO INVESTOR'}
           </div>
-          <div style="font-size:24px;font-weight:900;color:#1E3A8A;margin-top:2px;line-height:1.2;">
+          <div style="font-size:24px;font-weight:900;color:#3A071E;margin-top:2px;line-height:1.2;">
             ₹${investorPool.toLocaleString('en-IN')}
           </div>
           <div style="font-size:10.5px;color:#334155;margin-top:3px;">
@@ -1242,7 +1244,7 @@ async function renderInvestorReport(investorId, roomId, month) {
               if (isRev) {
                 channelBadge = '<span style="background:#F5F3FF;color:#6D28D9;padding:2px 7px;border-radius:10px;font-weight:700;font-size:9.5px;border:1px solid #DDD6FE;">⭐ Review</span>';
               } else if (isAir) {
-                channelBadge = '<span style="background:#EFF6FF;color:#1D4ED8;padding:2px 7px;border-radius:10px;font-weight:700;font-size:9.5px;border:1px solid #BFDBFE;">🌐 Airbnb</span>';
+                channelBadge = '<span style="background:#FFFBEB;color:#3A071E;padding:2px 7px;border-radius:10px;font-weight:700;font-size:9.5px;border:1px solid #FDE68A;">🌐 Airbnb</span>';
               } else {
                 channelBadge = '<span style="background:#ECFDF5;color:#047857;padding:2px 7px;border-radius:10px;font-weight:700;font-size:9.5px;border:1px solid #A7F3D0;">🏠 Direct</span>';
               }
@@ -1268,13 +1270,13 @@ async function renderInvestorReport(investorId, roomId, month) {
                 </tr>
               `;
             }).join('')}
-            <tr style="background:#F0F9FF;font-weight:800;color:#0369A1;border-top:2px solid #0284C7;">
-              <td colspan="4" style="padding:7px 10px;border:1px solid #BAE6FD;text-align:right;text-transform:uppercase;font-size:10.5px;letter-spacing:0.5px;">
+            <tr style="background:#FFFBEB;font-weight:800;color:#5E1438;border-top:2px solid #3A071E;">
+              <td colspan="4" style="padding:7px 10px;border:1px solid #FDE68A;text-align:right;text-transform:uppercase;font-size:10.5px;letter-spacing:0.5px;">
                 Total Booking Revenue:
               </td>
-              <td style="padding:7px 8px;border:1px solid #BAE6FD;text-align:center;font-size:11.5px;font-weight:900;">${totalNights}</td>
-              <td style="padding:7px 8px;border:1px solid #BAE6FD;text-align:center;font-size:10px;color:#047857;font-weight:700;">${activeBookings.length} Stays</td>
-              <td style="padding:7px 10px;border:1px solid #BAE6FD;text-align:right;font-size:12px;font-weight:900;color:#0284C7;">
+              <td style="padding:7px 8px;border:1px solid #FDE68A;text-align:center;font-size:11.5px;font-weight:900;">${totalNights}</td>
+              <td style="padding:7px 8px;border:1px solid #FDE68A;text-align:center;font-size:10px;color:#047857;font-weight:700;">${activeBookings.length} Stays</td>
+              <td style="padding:7px 10px;border:1px solid #FDE68A;text-align:right;font-size:12px;font-weight:900;color:#3A071E;">
                 ₹${totalRev.toLocaleString('en-IN')}
               </td>
             </tr>
@@ -1439,7 +1441,7 @@ async function renderInvestorReport(investorId, roomId, month) {
             <div style="font-size:8.5px;color:#64748B;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:12px;">
               Prepared &amp; Audited By:
             </div>
-            <div style="font-family:'Brush Script MT', cursive, sans-serif;font-size:18px;color:#1E3A8A;margin-bottom:2px;line-height:1.1;">Nisha Khan</div>
+            <div style="font-family:'Brush Script MT', cursive, sans-serif;font-size:18px;color:#3A071E;margin-bottom:2px;line-height:1.1;">Nisha Khan</div>
             <div style="font-weight:800;font-size:10px;color:#0F172A;letter-spacing:0.3px;">NISHA KHAN</div>
             <div style="font-size:8.5px;color:#475569;font-weight:500;">Accounts &amp; Audit Controller</div>
             <div style="font-size:7.5px;color:#64748B;">The Unique Haven Homes Pvt. Ltd.</div>
@@ -1450,7 +1452,7 @@ async function renderInvestorReport(investorId, roomId, month) {
             <div style="font-size:8.5px;color:#64748B;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:12px;">
               Partner Approval &amp; Operations:
             </div>
-            <div style="font-family:'Brush Script MT', cursive, sans-serif;font-size:18px;color:#1E3A8A;margin-bottom:2px;line-height:1.1;">Shahanshah</div>
+            <div style="font-family:'Brush Script MT', cursive, sans-serif;font-size:18px;color:#3A071E;margin-bottom:2px;line-height:1.1;">Shahanshah</div>
             <div style="font-weight:800;font-size:10px;color:#0F172A;letter-spacing:0.3px;">MR. SHAHANSHAH</div>
             <div style="font-size:8.5px;color:#475569;font-weight:600;">Managing Partner &amp; Co-Founder</div>
             <div style="font-size:7.5px;color:#64748B;">The Unique Haven Homes Pvt. Ltd.</div>
@@ -1458,8 +1460,8 @@ async function renderInvestorReport(investorId, roomId, month) {
 
           <!-- Official Corporate Seal Stamp (Guaranteed 100% inside circular border) -->
           <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
-            <div style="width:118px;height:118px;border:2px dashed #0284C7;border-radius:50%;padding:6px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#FFFFFF;box-shadow:0 2px 8px rgba(2,132,199,0.06);overflow:hidden;text-align:center;">
-              <div style="font-size:6.8px;font-weight:900;color:#0284C7;text-transform:uppercase;letter-spacing:0.3px;text-align:center;line-height:1.15;max-width:96px;">
+            <div style="width:118px;height:118px;border:2px dashed #3A071E;border-radius:50%;padding:6px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#FFFFFF;box-shadow:0 2px 8px rgba(58,7,30,0.06);overflow:hidden;text-align:center;">
+              <div style="font-size:6.8px;font-weight:900;color:#3A071E;text-transform:uppercase;letter-spacing:0.3px;text-align:center;line-height:1.15;max-width:96px;">
                 ★ THE UNIQUE HAVEN HOMES ★
               </div>
               <div style="font-size:5.8px;color:#64748B;font-weight:600;margin:1.5px 0 2px 0;letter-spacing:0.2px;">PVT. LTD. &bull; LUCKNOW</div>
@@ -1477,7 +1479,7 @@ async function renderInvestorReport(investorId, roomId, month) {
             <div style="font-size:8.5px;color:#64748B;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:12px;">
               Partner Approval &amp; Disbursement:
             </div>
-            <div style="font-family:'Brush Script MT', cursive, sans-serif;font-size:18px;color:#1E3A8A;margin-bottom:2px;line-height:1.1;">Firoz Khan</div>
+            <div style="font-family:'Brush Script MT', cursive, sans-serif;font-size:18px;color:#3A071E;margin-bottom:2px;line-height:1.1;">Firoz Khan</div>
             <div style="font-weight:800;font-size:10px;color:#0F172A;letter-spacing:0.3px;">FIROZ KHAN</div>
             <div style="font-size:8.5px;color:#475569;font-weight:600;">Managing Partner &amp; Director</div>
             <div style="font-size:7.5px;color:#64748B;">The Unique Haven Homes Pvt. Ltd.</div>
@@ -1497,10 +1499,10 @@ async function renderInvestorReport(investorId, roomId, month) {
           Regd. Office: P NO 39 &amp; 40 RADHIKAPURI, INDIRA NAGAR TAKROHI, Lucknow, Uttar Pradesh - 226016
         </div>
         <div style="color:#94A3B8;font-size:8.5px;margin-top:2px;">
-          Official Portal: <span style="color:#38BDF8;">uniquehavenhomesstay.com</span> &bull; Direct Phone / WhatsApp: <span style="color:#FFFFFF;">+91 9450055554</span>
+          Official Portal: <span style="color:#FDE68A;">uniquehavenhomesstay.com</span> &bull; Direct Phone / WhatsApp: <span style="color:#FFFFFF;">+91 9450055554</span>
         </div>
         <div style="margin-top:6px;border-top:1px solid rgba(255,255,255,0.12);padding-top:6px;font-size:9.5px;color:#CBD5E1;">
-          System Architecture &amp; Core Automation Developed by <strong style="color:#38BDF8;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;background:rgba(56,189,248,0.12);padding:2px 8px;border-radius:4px;border:0.5px solid rgba(56,189,248,0.35);display:inline-block;">PRAVEEN SINGH</strong>
+          System Architecture &amp; Core Automation Developed by <strong style="color:#FDE68A;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;background:rgba(253,230,138,0.12);padding:2px 8px;border-radius:4px;border:0.5px solid rgba(253,230,138,0.35);display:inline-block;">PRAVEEN SINGH</strong>
         </div>
       </div>
 
@@ -1988,7 +1990,7 @@ function buildInvestorReportHTML(reportHTML, filename) {
       align-items: center;
       gap: 4px;
     }
-    .btn-print { background: #0284C7; color: #fff; }
+    .btn-print { background: #3A071E; color: #fff; }
     .btn-download { background: #0F172A; color: #fff; }
     .btn-close { background: #64748B; color: #fff; }
 
@@ -2398,7 +2400,7 @@ async function _unusedModalFunction(investorId) {
         </div>
       </div>
       
-      <div style="margin-bottom:16px;padding:12px;background:#F0F7FF;border-radius:8px;border-left:3px solid #3B82F6;font-size:12px;">
+      <div style="margin-bottom:16px;padding:12px;background:#F0F7FF;border-radius:8px;border-left:3px solid #B5892D;font-size:12px;">
         <strong>Message will include:</strong><br>
         • Investor name<br>
         • Selected month<br>

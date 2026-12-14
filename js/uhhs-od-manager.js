@@ -129,7 +129,7 @@ window.openOdDecOpeningBalanceModal = function() {
                 <button type="button" onclick="this.closest('.modal-overlay').remove()" style="background:#f1f5f9;border:none;border-radius:50%;width:32px;height:32px;font-size:18px;cursor:pointer;color:#64748b;display:flex;align-items:center;justify-content:center;font-weight:700;">✕</button>
             </div>
 
-            <div style="background:#EFF6FF;border:1px solid #BFDBFE;padding:12px;border-radius:10px;font-size:12.5px;color:#1E40AF;margin-bottom:16px;line-height:1.45;">
+            <div style="background:#FFFBEB;border:1px solid #FDE68A;padding:12px;border-radius:10px;font-size:12.5px;color:#3A071E;margin-bottom:16px;line-height:1.45;">
                 <strong>Cycle 2 Accounts:</strong> Effective from <strong>1 December 2026</strong>. Standard settings: TUHH-OD <strong>₹11,217</strong> and Company <strong>₹0</strong>.
             </div>
 
@@ -139,8 +139,8 @@ window.openOdDecOpeningBalanceModal = function() {
             </div>
 
             <div style="margin-bottom:14px;">
-                <label style="font-weight:700;font-size:13px;display:block;margin-bottom:5px;color:#0284C7;">🏦 TUHH-OD Opening Balance (₹) *</label>
-                <input id="odDecBalInput" type="number" step="any" value="${curBal}" placeholder="11217" style="width:100%;padding:10px 12px;border:1.5px solid #0284C7;border-radius:8px;font-size:16px;box-sizing:border-box;font-weight:800;" />
+                <label style="font-weight:700;font-size:13px;display:block;margin-bottom:5px;color:#3A071E;">🏦 TUHH-OD Opening Balance (₹) *</label>
+                <input id="odDecBalInput" type="number" step="any" value="${curBal}" placeholder="11217" style="width:100%;padding:10px 12px;border:1.5px solid #3A071E;border-radius:8px;font-size:16px;box-sizing:border-box;font-weight:800;" />
             </div>
 
             <div style="margin-bottom:14px;">
@@ -1064,9 +1064,9 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
     const btnOd = document.getElementById('proofAccBtnOd');
     const btnComp = document.getElementById('proofAccBtnCompany');
     if (btnOd && btnComp) {
-        btnOd.style.background = !isCompany ? '#0284C7' : '#F1F5F9';
+        btnOd.style.background = !isCompany ? '#3A071E' : '#F1F5F9';
         btnOd.style.color = !isCompany ? '#FFFFFF' : '#475569';
-        btnOd.style.borderColor = !isCompany ? '#0284C7' : '#CBD5E1';
+        btnOd.style.borderColor = !isCompany ? '#3A071E' : '#CBD5E1';
         btnComp.style.background = isCompany ? '#EA580C' : '#F1F5F9';
         btnComp.style.color = isCompany ? '#FFFFFF' : '#475569';
         btnComp.style.borderColor = isCompany ? '#EA580C' : '#CBD5E1';
@@ -1077,7 +1077,7 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
     }
     const cardWrap = document.getElementById('todayBalanceProofCard');
     if (cardWrap) {
-        cardWrap.style.borderColor = isCompany ? '#EA580C' : '#0284C7';
+        cardWrap.style.borderColor = isCompany ? '#EA580C' : '#3A071E';
     }
 
     // Update DOM - Opening Balance
@@ -1247,7 +1247,7 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
     const bToday = document.getElementById('proofBtnToday');
     const cInput = document.getElementById('proofCustomDate');
 
-    const activeAccent = isCompany ? '#EA580C' : '#0284C7';
+    const activeAccent = isCompany ? '#EA580C' : '#3A071E';
     if (bRange) {
         bRange.style.background = isRange ? activeAccent : '#F1F5F9';
         bRange.style.color = isRange ? '#FFFFFF' : '#475569';
@@ -1687,7 +1687,7 @@ window.cbDepositToODModal = function(defaultSender = 'Aniket', defaultAmount = '
             <div class="form-group" style="margin-bottom:12px;">
                 <label style="font-weight:700;font-size:13px;display:block;margin-bottom:5px;color:#1e293b;">Sender / Deposited By *</label>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px;">
-                    <button type="button" onclick="document.getElementById('odDepFrom').value='Aniket'" style="padding:4px 10px;background:#eff6ff;border:1px solid #93c5fd;border-radius:14px;font-size:12px;font-weight:700;cursor:pointer;color:#1d4ed8;">👤 Aniket</button>
+                    <button type="button" onclick="document.getElementById('odDepFrom').value='Aniket'" style="padding:4px 10px;background:#FFFBEB;border:1px solid #B5892D;border-radius:14px;font-size:12px;font-weight:700;cursor:pointer;color:#3A071E;">👤 Aniket</button>
                     <button type="button" onclick="document.getElementById('odDepFrom').value='Firoz'" style="padding:4px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;font-size:12px;font-weight:600;cursor:pointer;color:#334155;">👤 Firoz</button>
                     <button type="button" onclick="document.getElementById('odDepFrom').value='Shahenshah'" style="padding:4px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;font-size:12px;font-weight:600;cursor:pointer;color:#334155;">👤 Shahenshah</button>
                     <button type="button" onclick="document.getElementById('odDepFrom').value='Yash'" style="padding:4px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;font-size:12px;font-weight:600;cursor:pointer;color:#334155;">👤 Yash</button>
@@ -1994,7 +1994,7 @@ window.cbEditODDeposit = async function(id) {
                   <div><strong>Guest:</strong> <strong>${guestName}</strong> ${p.guest_register?.phone ? `(${p.guest_register.phone})` : ''}</div>
                   <div><strong>Property:</strong> ${roomName}</div>
                   <div><strong>Amount:</strong> <span style="font-weight:800;color:#059669;font-size:15px;">₹${(p.amount || 0).toLocaleString('en-IN')}</span> via <strong>${p.payment_mode || 'UPI'}</strong></div>
-                  <div><strong>Current Receiver:</strong> <span style="background:#EFF6FF;color:#1D4ED8;padding:2px 8px;border-radius:4px;font-weight:700;border:1px solid #BFDBFE;">🏦 ${p.received_by || ''}</span></div>
+                  <div><strong>Current Receiver:</strong> <span style="background:#FFFBEB;color:#3A071E;padding:2px 8px;border-radius:4px;font-weight:700;border:1px solid #FDE68A;">🏦 ${p.received_by || ''}</span></div>
                   <div style="border-top:1px dashed #CBD5E1;margin-top:6px;padding-top:6px;">
                     <div>🕒 <strong>Entry Timestamp:</strong> <span style="font-weight:700;color:#0F172A;">${timeStr}</span></div>
                     <div>✍️ <strong>Logged By:</strong> <span style="background:#FEF3C7;color:#92400E;padding:2px 6px;border-radius:4px;font-weight:700;">👤 ${loggedBy}</span></div>
@@ -2002,7 +2002,7 @@ window.cbEditODDeposit = async function(id) {
                   ${p.notes ? `<div style="margin-top:4px;font-size:11.5px;color:#64748B;font-style:italic;background:#fff;padding:4px 8px;border-radius:4px;border-left:2px solid #CBD5E1;">"${p.notes}"</div>` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;gap:8px;">
-                  <button type="button" onclick="this.closest('.modal-overlay').remove(); if(window.openBookingDrawer) window.openBookingDrawer('${p.booking_id}');" style="padding:11px;background:#2563EB;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;">
+                  <button type="button" onclick="this.closest('.modal-overlay').remove(); if(window.openBookingDrawer) window.openBookingDrawer('${p.booking_id}');" style="padding:11px;background:#3A071E;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;">
                     📂 Open Booking Drawer
                   </button>
                   <button type="button" onclick="this.closest('.modal-overlay').remove(); if(window.editPayment) window.editPayment(${p.id}, '${p.booking_id}');" style="padding:11px;background:#F59E0B;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;">
@@ -2081,7 +2081,7 @@ window.cbEditODDeposit = async function(id) {
     modal.innerHTML = `
         <div class="modal-box" style="background:#fff;border-radius:12px;padding:22px;max-width:450px;width:100%;box-shadow:0 10px 25px rgba(0,0,0,0.2);" onclick="event.stopPropagation()">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid #eee;padding-bottom:10px;">
-                <h3 style="margin:0;font-size:18px;color:#3B82F6;font-weight:800;">✏️ Edit TUHH-OD Deposit</h3>
+                <h3 style="margin:0;font-size:18px;color:#B5892D;font-weight:800;">✏️ Edit TUHH-OD Deposit</h3>
                 <button onclick="this.closest('.modal-overlay').remove()" style="background:none;border:none;font-size:22px;cursor:pointer;color:#888;">✕</button>
             </div>
 
@@ -2115,7 +2115,7 @@ window.cbEditODDeposit = async function(id) {
             </div>
 
             <div style="display:flex;gap:8px;">
-                <button onclick="window.cbSaveODEditDeposit('${id}')" style="flex:1;padding:12px;background:#3B82F6;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;">💾 Save Changes</button>
+                <button onclick="window.cbSaveODEditDeposit('${id}')" style="flex:1;padding:12px;background:#B5892D;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;">💾 Save Changes</button>
                 <button onclick="window.cbDeleteODDeposit('${id}')" style="flex:1;padding:12px;background:#DC2626;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;">🗑️ Delete</button>
             </div>
             <div id="odEditErr" style="margin-top:10px;color:#dc3545;font-size:12px;font-weight:600;text-align:center;"></div>

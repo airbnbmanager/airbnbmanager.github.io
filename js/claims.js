@@ -101,7 +101,7 @@ window.renderClaims = async function () {
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed #CBD5E1;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-size:11.5px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:0.5px;">🏦 OD Cycle:</span>
-          <button type="button" onclick="window.setOdCycle('dec2026')" style="padding:4px 10px;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;background:${isDec ? '#0284C7' : '#F1F5F9'};color:${isDec ? '#fff' : '#475569'};border:1px solid ${isDec ? '#0284C7' : '#CBD5E1'};box-shadow:${isDec ? '0 1px 3px rgba(2,132,199,0.3)' : 'none'};">
+          <button type="button" onclick="window.setOdCycle('dec2026')" style="padding:4px 10px;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;background:${isDec ? '#3A071E' : '#F1F5F9'};color:${isDec ? '#fff' : '#475569'};border:1px solid ${isDec ? '#3A071E' : '#CBD5E1'};box-shadow:${isDec ? '0 1px 3px rgba(58,7,30,0.3)' : 'none'};">
             ⭐ New Account (1 Dec Onwards)
           </button>
           <button type="button" onclick="window.setOdCycle('sep2026')" style="padding:4px 10px;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;background:${!isDec ? '#0F766E' : '#F1F5F9'};color:${!isDec ? '#fff' : '#475569'};border:1px solid ${!isDec ? '#0F766E' : '#CBD5E1'};box-shadow:${!isDec ? '0 1px 3px rgba(15,118,110,0.3)' : 'none'};">
@@ -137,18 +137,18 @@ window.renderClaims = async function () {
         </div>
         <div class="claims-od-stats-row" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
           ${isDec ? `
-            <div class="claims-od-stat-box" style="text-align:right;background:#EFF6FF;border:1px solid #BFDBFE;padding:6px 10px;border-radius:8px;">
-              <div style="font-size:10px;color:#1D4ED8;font-weight:800;">💼 1-DEC OPENING</div>
-              <div style="font-size:16px;font-weight:800;color:#2563EB;" id="claims-od-opening">₹${Number(window._tuhhDecOpeningBalance ?? 11217).toLocaleString('en-IN')}</div>
+            <div class="claims-od-stat-box" style="text-align:right;background:#FFFBEB;border:1px solid #FDE68A;padding:6px 10px;border-radius:8px;">
+              <div style="font-size:10px;color:#3A071E;font-weight:800;">💼 1-DEC OPENING</div>
+              <div style="font-size:16px;font-weight:800;color:#3A071E;" id="claims-od-opening">₹${Number(window._tuhhDecOpeningBalance ?? 11217).toLocaleString('en-IN')}</div>
             </div>
           ` : ''}
           <div class="claims-od-stat-box" style="text-align:right;background:#ECFDF5;border:1px solid #A7F3D0;padding:6px 10px;border-radius:8px;">
             <div style="font-size:10px;color:#166534;font-weight:800;" title="Excludes Security Deposits (Record Only)">📥 PAISA MILA (+)</div>
             <div style="font-size:16px;font-weight:800;color:#059669;" id="claims-od-inflow">₹0</div>
           </div>
-          <div class="claims-od-stat-box" style="text-align:right;background:#F0F9FF;border:1px solid #BAE6FD;padding:6px 10px;border-radius:8px;">
-            <div style="font-size:10px;color:#0369A1;font-weight:800;" title="Opening + Paisa Mila">🔢 TOTAL AVAILABLE</div>
-            <div style="font-size:16px;font-weight:800;color:#0284C7;" id="claims-od-total-avail">₹0</div>
+          <div class="claims-od-stat-box" style="text-align:right;background:#FFFBEB;border:1px solid #FDE68A;padding:6px 10px;border-radius:8px;">
+            <div style="font-size:10px;color:#5E1438;font-weight:800;" title="Opening + Paisa Mila">🔢 TOTAL AVAILABLE</div>
+            <div style="font-size:16px;font-weight:800;color:#3A071E;" id="claims-od-total-avail">₹0</div>
           </div>
           <div class="claims-od-stat-box" style="text-align:right;background:#FEF2F2;border:1px solid #FECACA;padding:6px 10px;border-radius:8px;">
             <div style="font-size:10px;color:#991B1B;font-weight:800;" title="Excludes Security Refunds (Record Only)">📤 EXPENSES HUA (-)</div>
@@ -203,11 +203,11 @@ window.renderClaims = async function () {
         }
       }
     </style>
-    <div class="card" id="todayBalanceProofCard" style="background:#FFFFFF;border:1.5px solid #0284C7;box-shadow:0 8px 24px -4px rgba(2,132,199,0.12);padding:18px;margin-bottom:14px;border-radius:12px;">
+    <div class="card" id="todayBalanceProofCard" style="background:#FFFFFF;border:1.5px solid #3A071E;box-shadow:0 8px 24px -4px rgba(58,7,30,0.12);padding:18px;margin-bottom:14px;border-radius:12px;">
       <!-- Header with Account Switcher & Actions -->
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:1px solid #E2E8F0;padding-bottom:12px;margin-bottom:14px;">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div style="width:42px;height:42px;border-radius:10px;background:#E0F2FE;color:#0284C7;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;">
+          <div style="width:42px;height:42px;border-radius:10px;background:#FEF3C7;color:#3A071E;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;">
             📅
           </div>
           <div>
@@ -220,7 +220,7 @@ window.renderClaims = async function () {
           </div>
           <!-- Account Switcher: TUHH-OD vs Company -->
           <div data-html2canvas-ignore="true" style="display:inline-flex;gap:4px;background:#F1F5F9;padding:3px;border-radius:8px;border:1px solid #E2E8F0;margin-left:4px;">
-            <button id="proofAccBtnOd" type="button" onclick="window.setProofStatementAccount && window.setProofStatementAccount('od')" style="padding:5px 11px;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;background:#0284C7;color:#FFFFFF;border:1px solid #0284C7;">
+            <button id="proofAccBtnOd" type="button" onclick="window.setProofStatementAccount && window.setProofStatementAccount('od')" style="padding:5px 11px;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;background:#3A071E;color:#FFFFFF;border:1px solid #3A071E;">
               🏦 TUHH-OD
             </button>
             <button id="proofAccBtnCompany" type="button" onclick="window.setProofStatementAccount && window.setProofStatementAccount('company')" style="padding:5px 11px;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">
@@ -231,7 +231,7 @@ window.renderClaims = async function () {
 
         <!-- ACTION BUTTONS: SCREENSHOT & WHATSAPP (HIDDEN IN EXPORTED PROOF) -->
         <div id="todayProofActions" data-html2canvas-ignore="true" style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" onclick="downloadTodayBalanceScreenshot(event)" style="padding:8px 14px;background:#0284C7;color:#ffffff;border:none;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(2,132,199,0.25);">
+          <button type="button" onclick="downloadTodayBalanceScreenshot(event)" style="padding:8px 14px;background:#3A071E;color:#ffffff;border:none;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(58,7,30,0.25);">
             <span>📸</span>
             <span>Download Mobile Proof</span>
           </button>
@@ -255,7 +255,7 @@ window.renderClaims = async function () {
           <button id="proofBtnRange" type="button" onclick="if(window.renderClosingStatementForDate) window.renderClosingStatementForDate('range')" style="padding:5px 12px;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;">
             📅 Active Filter Range
           </button>
-          <button id="proofBtnToday" type="button" onclick="if(window.renderClosingStatementForDate) window.renderClosingStatementForDate('today')" style="padding:5px 12px;background:#0284C7;color:#fff;border:1px solid #0284C7;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(2,132,199,0.25);">
+          <button id="proofBtnToday" type="button" onclick="if(window.renderClosingStatementForDate) window.renderClosingStatementForDate('today')" style="padding:5px 12px;background:#3A071E;color:#fff;border:1px solid #3A071E;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(58,7,30,0.25);">
             📅 Today (${todayStr.slice(-2)}-Oct)
           </button>
           <button id="proofBtnLatest" type="button" onclick="if(window.renderClosingStatementForDate) window.renderClosingStatementForDate('latest')" style="padding:5px 12px;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;border-radius:6px;font-size:11.5px;font-weight:600;cursor:pointer;">
@@ -271,10 +271,10 @@ window.renderClaims = async function () {
       <!-- METRIC KPI GRID FOR STATEMENT (Opening, Today's Credit, Today's Debit, Closing Balance) -->
       <div class="today-proof-grid">
         <!-- Opening Balance -->
-        <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:12px 14px;">
-          <div style="font-size:11px;font-weight:700;color:#1E40AF;text-transform:uppercase;">💼 Opening Balance</div>
+        <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:12px 14px;">
+          <div style="font-size:11px;font-weight:700;color:#3A071E;text-transform:uppercase;">💼 Opening Balance</div>
           <div style="font-size:22px;font-weight:900;color:#1E293B;margin-top:4px;" id="today-proof-opening-bal">₹0</div>
-          <div style="font-size:11px;color:#3B82F6;margin-top:2px;" id="today-proof-opening-sub">Start of day</div>
+          <div style="font-size:11px;color:#B5892D;margin-top:2px;" id="today-proof-opening-sub">Start of day</div>
         </div>
 
         <!-- Credit (Inflow) -->
@@ -312,7 +312,7 @@ window.renderClaims = async function () {
         <div>
           🛡️ <strong>Owner Assurance:</strong> Automatically compiled from TUHH-OD bank receipts and verified vendor claims. Zero manual adjustments.
         </div>
-        <div style="color:#0284C7;font-weight:600;">
+        <div style="color:#3A071E;font-weight:600;">
           The Unique Haven Homes Private Limited
         </div>
       </div>
@@ -812,7 +812,7 @@ function renderClaimsTable() {
     const sourceBadge = window.UHHSODManager ? UHHSODManager.getBadge(item.paidBy) : item.paidBy;
 
     return `
-            <tr style="border-bottom:1px solid #E2E8F0;background:${isChecked ? '#EFF6FF' : '#fff'};">
+            <tr style="border-bottom:1px solid #E2E8F0;background:${isChecked ? '#FFFBEB' : '#fff'};">
               <td style="padding:10px;"><input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectClaim('${item.uniqKey}')" /></td>
               <td style="padding:10px;font-weight:600;">${item.moduleLabel}</td>
               <td style="padding:10px;white-space:nowrap;">${item.dateStr}</td>
@@ -826,7 +826,7 @@ function renderClaimsTable() {
                 <span style="padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;${badgeClass}">${badgeLabel}</span>
               </td>
               <td style="padding:10px;text-align:center;">
-                ${item.photo ? `<button onclick="dlIdPhoto('${item.photo.includes('/id-proofs/') ? item.photo.split('/id-proofs/')[1] : item.photo}')" class="btn-sm" style="background:#3B82F6;color:#fff;padding:2px 6px;font-size:10px;">💳 View</button>` : '-'}
+                ${item.photo ? `<button onclick="dlIdPhoto('${item.photo.includes('/id-proofs/') ? item.photo.split('/id-proofs/')[1] : item.photo}')" class="btn-sm" style="background:#B5892D;color:#fff;padding:2px 6px;font-size:10px;">💳 View</button>` : '-'}
               </td>
               <td style="padding:10px;text-align:center;white-space:nowrap;">
                 ${item.status !== 'claimed' ? `
@@ -1194,7 +1194,7 @@ window.showUhhsStatementModal = async function () {
             <input type="date" id="odFilterFromDate" value="${fDate}" style="padding:3px 6px;border:1px solid #CBD5E1;border-radius:6px;font-size:11px;">
             <span style="font-size:11px;color:#64748B;">→</span>
             <input type="date" id="odFilterToDate" value="${tDate}" style="padding:3px 6px;border:1px solid #CBD5E1;border-radius:6px;font-size:11px;">
-            <button type="button" onclick="window.showUhhsStatementModal(document.getElementById('odFilterFromDate').value, document.getElementById('odFilterToDate').value)" style="padding:4px 9px;background:#2563EB;color:#fff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">Filter</button>
+            <button type="button" onclick="window.showUhhsStatementModal(document.getElementById('odFilterFromDate').value, document.getElementById('odFilterToDate').value)" style="padding:4px 9px;background:#3A071E;color:#fff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">Filter</button>
           </div>
         </div>
 
@@ -1203,18 +1203,18 @@ window.showUhhsStatementModal = async function () {
           <!-- KPI SUMMARY ROW (Operational Paisa Mila vs Expenses Hua + Live Bank Bal) -->
           <div class="uhhs-od-kpi-row" style="display:flex;flex-direction:row;gap:6px;margin-bottom:8px;width:100%;flex-wrap:wrap;">
             ${openingBalance !== 0 ? `
-              <div class="uhhs-od-kpi-card" style="flex:1 1 115px;min-width:0;padding:8px 6px;background:${openingBalance >= 0 ? '#EFF6FF' : '#FFF1F2'};border:1px solid ${openingBalance >= 0 ? '#BFDBFE' : '#FECDD3'};border-radius:8px;text-align:center;">
-                <div class="kpi-label" style="font-size:9px;color:${openingBalance >= 0 ? '#1D4ED8' : '#991B1B'};font-weight:700;">OPENING BAL (B/F)</div>
-                <div class="kpi-val" style="font-size:14px;font-weight:800;color:${openingBalance >= 0 ? '#2563EB' : '#DC2626'};margin-top:2px;">${openingBalance < 0 ? '-₹' : '₹'}${Math.abs(openingBalance).toLocaleString('en-IN')}</div>
+              <div class="uhhs-od-kpi-card" style="flex:1 1 115px;min-width:0;padding:8px 6px;background:${openingBalance >= 0 ? '#FFFBEB' : '#FFF1F2'};border:1px solid ${openingBalance >= 0 ? '#FDE68A' : '#FECDD3'};border-radius:8px;text-align:center;">
+                <div class="kpi-label" style="font-size:9px;color:${openingBalance >= 0 ? '#3A071E' : '#991B1B'};font-weight:700;">OPENING BAL (B/F)</div>
+                <div class="kpi-val" style="font-size:14px;font-weight:800;color:${openingBalance >= 0 ? '#3A071E' : '#DC2626'};margin-top:2px;">${openingBalance < 0 ? '-₹' : '₹'}${Math.abs(openingBalance).toLocaleString('en-IN')}</div>
               </div>
             ` : ''}
             <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;text-align:center;">
               <div class="kpi-label" style="font-size:9px;color:#166534;font-weight:700;">📥 PAISA MILA (+)</div>
               <div class="kpi-val" style="font-size:14.5px;font-weight:800;color:#059669;margin-top:2px;">₹${totalInflow.toLocaleString('en-IN')}</div>
             </div>
-            <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:#F0F9FF;border:1px solid #BAE6FD;border-radius:8px;text-align:center;">
-              <div class="kpi-label" style="font-size:9px;color:#0369A1;font-weight:700;">🔢 TOTAL AVAILABLE</div>
-              <div class="kpi-val" style="font-size:14.5px;font-weight:800;color:#0284C7;margin-top:2px;">₹${(openingBalance + totalInflow).toLocaleString('en-IN')}</div>
+            <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;text-align:center;">
+              <div class="kpi-label" style="font-size:9px;color:#5E1438;font-weight:700;">🔢 TOTAL AVAILABLE</div>
+              <div class="kpi-val" style="font-size:14.5px;font-weight:800;color:#3A071E;margin-top:2px;">₹${(openingBalance + totalInflow).toLocaleString('en-IN')}</div>
             </div>
             <div class="uhhs-od-kpi-card" style="flex:1 1 130px;min-width:0;padding:8px 6px;background:#FEF2F2;border:1px solid #FECDD3;border-radius:8px;text-align:center;">
               <div class="kpi-label" style="font-size:9px;color:#991B1B;font-weight:700;">📤 EXPENSES HUA (-)</div>
@@ -1252,8 +1252,8 @@ window.showUhhsStatementModal = async function () {
                 ${txns.length === 0 ? '<tr><td colspan="5" style="padding:24px;text-align:center;color:#94A3B8;">No transactions found in selected period</td></tr>' : ''}
                 ${txns.map(t => {
                   const isSec = !!(t.isSecurityDeposit || t.isSecurityRefund);
-                  const badgeBg = t.isOpening ? '#EFF6FF' : (isSec ? '#ECFEFF' : (t.isDep ? '#DCFCE7' : '#FEE2E2'));
-                  const badgeClr = t.isOpening ? '#1D4ED8' : (isSec ? '#0E7490' : (t.isDep ? '#15803D' : '#B91C1C'));
+                  const badgeBg = t.isOpening ? '#FFFBEB' : (isSec ? '#ECFEFF' : (t.isDep ? '#DCFCE7' : '#FEE2E2'));
+                  const badgeClr = t.isOpening ? '#3A071E' : (isSec ? '#0E7490' : (t.isDep ? '#15803D' : '#B91C1C'));
                   const badgeTxt = t.isOpening
                     ? '💼 OPENING BAL'
                     : (t.isSecurityDeposit ? '🛡️ SEC DEP (RECORD)' : (t.isSecurityRefund ? '🛡️ SEC REFUND (RECORD)' : (t.isDep ? '📥 MILA / DEP' : '📤 EXPENSE')));
@@ -1265,12 +1265,12 @@ window.showUhhsStatementModal = async function () {
                     <td style="padding:8px 10px;text-align:right;font-weight:700;color:${isSec ? '#0E7490' : (t.isDep ? '#15803D' : '#B91C1C')};white-space:nowrap;min-width:115px;">${t.isDep ? '+' : '-'}₹${t.amount.toLocaleString('en-IN')}</td>
                     <td style="padding:8px 10px;text-align:center;white-space:nowrap;min-width:135px;">
                       ${(t.isSecurityDeposit || t.isSecurityRefund) && t.booking_id ? `
-                        <button onclick="window.showSecurityDepositModal('${t.booking_id}')" class="btn-sm" style="background:#0284C7;color:#fff;padding:4px 9px;font-size:10.5px;font-weight:600;border:none;border-radius:4px;cursor:pointer;" title="Manage Security Deposit">🛡️ Manage</button>
+                        <button onclick="window.showSecurityDepositModal('${t.booking_id}')" class="btn-sm" style="background:#3A071E;color:#fff;padding:4px 9px;font-size:10.5px;font-weight:600;border:none;border-radius:4px;cursor:pointer;" title="Manage Security Deposit">🛡️ Manage</button>
                       ` : (t.isDep ? `
-                        <button onclick="window.cbEditODDeposit('${t.id}')" class="btn-sm" style="background:#3B82F6;color:#fff;padding:4px 8px;font-size:10.5px;font-weight:600;border:none;border-radius:4px;cursor:pointer;margin-right:4px;">✏️ Edit</button>
+                        <button onclick="window.cbEditODDeposit('${t.id}')" class="btn-sm" style="background:#B5892D;color:#fff;padding:4px 8px;font-size:10.5px;font-weight:600;border:none;border-radius:4px;cursor:pointer;margin-right:4px;">✏️ Edit</button>
                         <button onclick="window.cbDeleteODDeposit('${t.id}')" class="btn-sm" style="background:#DC2626;color:#fff;padding:4px 8px;font-size:10.5px;font-weight:600;border:none;border-radius:4px;cursor:pointer;">🗑️ Delete</button>
                       ` : (t.source === 'reimbursements' && t.id ? `
-                        <button onclick="window.openReimbursementEditModal('${t.id}')" class="btn-sm" style="background:#3B82F6;color:#fff;padding:4px 8px;font-size:10.5px;font-weight:600;border:none;border-radius:4px;cursor:pointer;margin-right:4px;" title="Edit Daily Expense">✏️ Edit</button>
+                        <button onclick="window.openReimbursementEditModal('${t.id}')" class="btn-sm" style="background:#B5892D;color:#fff;padding:4px 8px;font-size:10.5px;font-weight:600;border:none;border-radius:4px;cursor:pointer;margin-right:4px;" title="Edit Daily Expense">✏️ Edit</button>
                         <button onclick="window.deleteReimbursementFromLedger('${t.id}')" class="btn-sm" style="background:#DC2626;color:#fff;padding:4px 8px;font-size:10.5px;font-weight:600;border:none;border-radius:4px;cursor:pointer;" title="Delete Daily Expense">🗑️ Delete</button>
                       ` : '<span style="color:#94A3B8;font-size:11px;">Auto</span>'))}
                     </td>
@@ -1602,9 +1602,9 @@ window.showEmployeeAdvanceAnalysisModal = async function (preselectedEmp = null)
             <div style="font-size:20px;font-weight:800;color:#991B1B;margin-top:2px;">₹${totalAllTime.toLocaleString('en-IN')}</div>
             <div style="font-size:10px;color:#64748B;">All dates combined</div>
           </div>
-          <div style="padding:12px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;text-align:center;">
-            <div style="font-size:10.5px;color:#1E40AF;font-weight:700;">📅 MONTHLY (${currMonthPrefix})</div>
-            <div style="font-size:20px;font-weight:800;color:#1D4ED8;margin-top:2px;">₹${monthlyTotal.toLocaleString('en-IN')}</div>
+          <div style="padding:12px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;text-align:center;">
+            <div style="font-size:10.5px;color:#3A071E;font-weight:700;">📅 MONTHLY (${currMonthPrefix})</div>
+            <div style="font-size:20px;font-weight:800;color:#3A071E;margin-top:2px;">₹${monthlyTotal.toLocaleString('en-IN')}</div>
             <div style="font-size:10px;color:#64748B;">In current month</div>
           </div>
           <div style="padding:12px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;text-align:center;">
@@ -2175,7 +2175,7 @@ window.showCompanyLedgerModal = function () {
           <button id="btnGenCompLedger" onclick="window.exportCompanyLedgerPDF(document.getElementById('compLedgerFrom').value,document.getElementById('compLedgerTo').value)" style="flex:1 1 180px;padding:11px;background:#EA580C;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
             📄 PDF Statement
           </button>
-          <button type="button" onclick="document.getElementById('companyLedgerModalOverlay')?.remove(); window.setProofStatementAccount && window.setProofStatementAccount('company').then(() => window.downloadTodayBalanceScreenshot && window.downloadTodayBalanceScreenshot());" style="flex:1 1 180px;padding:11px;background:#0284C7;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
+          <button type="button" onclick="document.getElementById('companyLedgerModalOverlay')?.remove(); window.setProofStatementAccount && window.setProofStatementAccount('company').then(() => window.downloadTodayBalanceScreenshot && window.downloadTodayBalanceScreenshot());" style="flex:1 1 180px;padding:11px;background:#3A071E;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
             📸 Mobile Proof (Company)
           </button>
           <button type="button" onclick="document.getElementById('companyLedgerModalOverlay')?.remove(); window.setProofStatementAccount && window.setProofStatementAccount('company').then(() => window.shareTodayBalanceWhatsApp && window.shareTodayBalanceWhatsApp());" style="flex:1 1 180px;padding:11px;background:#25D366;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
@@ -2401,8 +2401,8 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
 
           <!-- 4-Box Summary: Opening | Today Credit | Today Debit | Closing -->
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:9px;">
-            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;padding:8px 10px;">
-              <div style="font-size:9px;font-weight:800;color:#1e40af;text-transform:uppercase;">💼 Opening Balance</div>
+            <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:9px;padding:8px 10px;">
+              <div style="font-size:9px;font-weight:800;color:#3A071E;text-transform:uppercase;">💼 Opening Balance</div>
               <div style="font-size:16px;font-weight:900;color:${openNeg ? '#dc2626' : '#0f172a'};margin-top:2px;">${fmtProofRs(summary.openingBalance)}</div>
             </div>
             <div style="background:${closeNeg ? '#2d1518' : '#0f172a'};border:1.5px solid ${closeNeg ? '#ef4444' : '#334155'};border-radius:9px;padding:8px 10px;">
@@ -2440,7 +2440,7 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
       'background: #ffffff',
       'color: #0f172a',
       'border-radius: 20px',
-      'border: 2px solid #0284c7',
+      'border: 2px solid #3A071E',
       'box-shadow: 0 16px 40px rgba(15,23,42,0.15)',
       'padding: 18px',
       'box-sizing: border-box',
@@ -2451,12 +2451,12 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
       <!-- Header -->
       <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:9px;">
-          <div style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#0284c7,#0f172a);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;">
+          <div style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#3A071E,#0f172a);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;">
             🏛️
           </div>
           <div>
             <div style="font-size:14px;font-weight:900;color:#0f172a;letter-spacing:0.2px;">THE UNIQUE HAVEN HOMES</div>
-            <div style="font-size:10px;font-weight:800;color:#0284c7;text-transform:uppercase;">
+            <div style="font-size:10px;font-weight:800;color:#3A071E;text-transform:uppercase;">
               DAILY ACCOUNTS STATEMENT · OD &amp; COMPANY
             </div>
           </div>
@@ -2467,13 +2467,13 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
         </div>
       </div>
 
-      ${renderSection({ title: 'TUHH-OD ACCOUNT', icon: '🏦', accent: '#0284c7', accentBg: '#0284c7', summary: odSummary })}
+      ${renderSection({ title: 'TUHH-OD ACCOUNT', icon: '🏦', accent: '#3A071E', accentBg: '#3A071E', summary: odSummary })}
       ${renderSection({ title: 'COMPANY ACCOUNT', icon: '🏢', accent: '#ea580c', accentBg: '#ea580c', summary: companySummary })}
 
       <!-- Footer -->
       <div style="border-top:1.5px dashed #cbd5e1;padding-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:#64748b;">
         <div>🛡️ <strong>System Reconciled</strong> · Same-day opening, credit, debit &amp; closing</div>
-        <div><strong style="color:#0284c7;">The Unique Haven Homes Pvt Ltd</strong></div>
+        <div><strong style="color:#3A071E;">The Unique Haven Homes Pvt Ltd</strong></div>
       </div>
     `;
 

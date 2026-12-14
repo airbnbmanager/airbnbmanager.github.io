@@ -572,8 +572,8 @@
       gap: 6px;
     }
     .receipt-btn.print-btn {
-      background: #2563EB;
-      color: #fff;
+      background: #3A071E;
+      color: #FDE68A;
     }
     .receipt-btn.close-btn {
       background: #E2E8F0;
@@ -618,10 +618,10 @@
     }
   </style>
   <link rel="stylesheet" href="css/internal-pages.css?v=2" />
-  <link rel="stylesheet" href="css/guest-app.css?v=622" />
+  <link rel="stylesheet" href="css/guest-app.css?v=626" />
   <script src="js/showcase-data.js?v=492"></script>
   <script src="js/sms-service.js?v=618"></script>
-  <script src="js/guest-app-ui.js?v=623"></script>
+  <script src="js/guest-app-ui.js?v=626"></script>
 </head>
 <body>
 
@@ -766,6 +766,9 @@
       if (sb && window.ShowcaseData && typeof window.ShowcaseData.syncFromDatabase === 'function') {
         window.sb = window.sb || sb;
         window.ShowcaseData.syncFromDatabase().catch(() => {});
+      }
+      if (window.GuestAppUI && typeof window.GuestAppUI.checkHostingAccess === 'function') {
+        window.GuestAppUI.checkHostingAccess(sb);
       }
 
       if (bId) {
@@ -1332,7 +1335,9 @@
       overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
 
       overlay.innerHTML = `
-        <div class="receipt-print-container">
+        <div class="receipt-print-container" style="position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+          <img src="assets/logo-transparent.png?v=626" alt="" style="position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:240px;opacity:0.055;pointer-events:none;z-index:0;" />
+          <div style="position:absolute;left:50%;top:54%;transform:translate(-50%,-50%) rotate(-28deg);font-family:'Fraunces',Georgia,serif;font-size:16px;font-weight:700;letter-spacing:2.5px;color:rgba(140,98,24,0.05);white-space:nowrap;pointer-events:none;z-index:0;text-transform:uppercase;">THE UNIQUE HAVEN HOMES · VERIFIED STAY VOUCHER</div>
           <!-- Non-print action header -->
           <div class="receipt-actions no-print">
             <button type="button" class="receipt-btn print-btn" onclick="window.print()">
@@ -1381,7 +1386,7 @@
             </div>
             <div style="text-align:right;">
               <div style="font-size:10.5px;font-weight:700;color:#64748B;text-transform:uppercase;margin-bottom:3px;">Reservation Details</div>
-              <div style="font-size:12.5px;font-weight:700;color:#0F172A;">Voucher No: <span style="font-family:monospace;color:#2563EB;">${escapeHtml(bk.booking_id)}</span></div>
+              <div style="font-size:12.5px;font-weight:700;color:#0F172A;">Voucher No: <span style="font-family:monospace;color:#3A071E;">${escapeHtml(bk.booking_id)}</span></div>
               <div style="color:#475569;margin-top:2px;">Issue Date: ${new Date().toLocaleDateString('en-IN', {day:'2-digit',month:'short',year:'numeric'})}</div>
               <div style="color:#475569;margin-top:2px;">Guests: ${bk.guests || 2} Person(s)</div>
             </div>
@@ -1403,7 +1408,7 @@
                 <td style="padding:10px;">
                   <div style="font-weight:700;color:#0F172A;">${escapeHtml(pName)}</div>
                   <div style="font-size:11px;color:#64748B;">${escapeHtml(unitNo)} &middot; Boutique Serviced Residence</div>
-                  <div style="font-size:10.5px;color:#2563EB;margin-top:2px;">Includes: High-Speed WiFi, Housekeeping, Power Backup</div>
+                  <div style="font-size:10.5px;color:#8C6218;margin-top:2px;">Includes: High-Speed WiFi, Housekeeping, Power Backup</div>
                 </td>
                 <td style="padding:10px;text-align:center;color:#334155;">${fmtDate(bk.check_in)}<br><small style="color:#64748B;">1:00 PM</small></td>
                 <td style="padding:10px;text-align:center;color:#334155;">${fmtDate(bk.check_out)}<br><small style="color:#64748B;">11:00 AM</small></td>
@@ -1420,9 +1425,9 @@
                 <td colspan="4" style="padding:7px 10px;text-align:right;font-size:11px;color:#64748B;">Applicable Luxury Taxes &amp; GST:</td>
                 <td style="padding:7px 10px;text-align:right;font-size:11px;color:#64748B;">Included in Tariff</td>
               </tr>
-              <tr style="background:#EFF6FF;font-weight:800;font-size:13.5px;color:#1E3A8A;">
+              <tr style="background:#FFFBEB;font-weight:800;font-size:13.5px;color:#140B04;">
                 <td colspan="4" style="padding:10px;text-align:right;">Grand Total Amount:</td>
-                <td style="padding:10px;text-align:right;color:#2563EB;">₹${totalVal.toLocaleString('en-IN')}</td>
+                <td style="padding:10px;text-align:right;color:#3A071E;">₹${totalVal.toLocaleString('en-IN')}</td>
               </tr>
             </tfoot>
           </table>

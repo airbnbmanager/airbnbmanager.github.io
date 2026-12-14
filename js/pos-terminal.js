@@ -345,7 +345,7 @@ window.renderPOSModal = function() {
               <div style="font-size:11px;color:#94A3B8;text-transform:uppercase;font-weight:700;">Total Settlement Due</div>
               <div style="font-size:11px;color:#34D399;margin-top:2px;">Subtotal ₹${subtotal.toLocaleString('en-IN')} + Sec ₹${window._posState.securityStatus === 'collected' ? window._posState.securityDeposit : 0}</div>
             </div>
-            <div style="font-size:26px;font-weight:900;color:#38BDF8;">
+            <div style="font-size:26px;font-weight:900;color:#FDE68A;">
               ₹${grandTotal.toLocaleString('en-IN')}
             </div>
           </div>

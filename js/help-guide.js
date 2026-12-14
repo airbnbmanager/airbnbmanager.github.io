@@ -56,7 +56,7 @@
           <!-- Search & Filter Bar inside Help -->
           <div class="tuhh-help-search-row">
             <div class="tuhh-help-search-box">
-              <i class="ti ti-search" style="font-size:18px;color:#0284C7;"></i>
+              <i class="ti ti-search" style="font-size:18px;color:#3A071E;"></i>
               <input type="text" id="helpGuideSearch" placeholder="Search guide: e.g. 'booking kaise kare', 'upi sync', 'advance', 'shortcut', 'wifi', 'adr'..." oninput="window.filterHelpGuideContent(this.value)" autocomplete="off" />
               <button type="button" class="tuhh-help-search-clear" onclick="const i=document.getElementById('helpGuideSearch');i.value='';i.dispatchEvent(new Event('input'));" title="Clear Search">✕</button>
             </div>
@@ -121,7 +121,7 @@
           <!-- SECTION 1: QUICK START WORKFLOW -->
           <div class="tuhh-help-section-block" data-category="overview" id="section-overview">
             <div class="tuhh-section-header">
-              <div class="tuhh-section-icon" style="background:#EFF6FF;color:#0284C7;"><i class="ti ti-rocket"></i></div>
+              <div class="tuhh-section-icon" style="background:#FFFBEB;color:#3A071E;"><i class="ti ti-rocket"></i></div>
               <div>
                 <h2 class="tuhh-section-title">1. Daily Manager Routine (5-Minute Quick Start)</h2>
                 <p class="tuhh-section-subtitle">Rozana subah CRM open karke sabse pehle ye 4 steps follow karein across 20 properties:</p>
@@ -269,7 +269,7 @@
             <div class="tuhh-grid-2">
               <div class="tuhh-info-box">
                 <h4><i class="ti ti-palette"></i> Calendar Color Legend</h4>
-                <div class="tuhh-legend-item"><span class="tuhh-dot" style="background:#0284C7;"></span> <strong>Blue Bar:</strong> Direct / Offline Walk-in reservation.</div>
+                <div class="tuhh-legend-item"><span class="tuhh-dot" style="background:#3A071E;"></span> <strong>Espresso Bar:</strong> Direct / Offline Walk-in reservation.</div>
                 <div class="tuhh-legend-item"><span class="tuhh-dot" style="background:#FF385C;"></span> <strong>Red/Pink Bar:</strong> Airbnb confirmed reservation.</div>
                 <div class="tuhh-legend-item"><span class="tuhh-dot" style="background:#003580;"></span> <strong>Dark Blue:</strong> Booking.com reservation.</div>
                 <div class="tuhh-legend-item"><span class="tuhh-dot" style="background:#64748B;"></span> <strong>Grey Hatched Bar:</strong> Maintenance / Owner Blocked dates.</div>
@@ -303,7 +303,7 @@
 
             <div class="tuhh-grid-3">
               <div class="tuhh-card-compact">
-                <div class="tuhh-card-icon" style="background:#EFF6FF;color:#0284C7;"><i class="ti ti-currency-rupee"></i></div>
+                <div class="tuhh-card-icon" style="background:#FFFBEB;color:#3A071E;"><i class="ti ti-currency-rupee"></i></div>
                 <h4>Net Revenue &amp; NOI</h4>
                 <p><strong>Net Revenue</strong> total room earnings minus OTA commissions hai. <strong>Net Operating Income (NOI)</strong> actual profit hai jo Wi-Fi, electricity, staff salary aur laundry kharche deduct karne ke baad bachta hai.</p>
               </div>
@@ -353,7 +353,7 @@
               </div>
 
               <div class="tuhh-wf-card">
-                <div class="tuhh-wf-badge" style="background:#0284C7;color:#fff;">12-Digit UTR Bank Auto-Match</div>
+                <div class="tuhh-wf-badge" style="background:#3A071E;color:#fff;">12-Digit UTR Bank Auto-Match</div>
                 <div class="tuhh-wf-content">
                   <h4>Kaise Kaam Karta Hai?</h4>
                   <ul>
@@ -412,7 +412,7 @@
 
             <div class="tuhh-grid-3">
               <div class="tuhh-card-compact">
-                <div class="tuhh-card-icon" style="background:#EFF6FF;color:#0284C7;"><i class="ti ti-receipt"></i></div>
+                <div class="tuhh-card-icon" style="background:#FFFBEB;color:#3A071E;"><i class="ti ti-receipt"></i></div>
                 <h4>Add Expense &amp; Outflow</h4>
                 <p>Kisi bhi flat ka kharcha direct log karein. Keyboard par <strong>${altSymbol}⇧E</strong> dabakar instant modal kholein aur bill receipt photo attach karein.</p>
                 <div class="tuhh-card-link"><kbd>${altSymbol}E</kbd> Expenses Hub</div>
@@ -504,7 +504,7 @@
           <!-- SECTION 10: INTERACTIVE KEYBOARD SHORTCUTS MATRIX -->
           <div class="tuhh-help-section-block" data-category="shortcuts" id="section-shortcuts">
             <div class="tuhh-section-header">
-              <div class="tuhh-section-icon" style="background:#F0F9FF;color:#0284C7;"><i class="ti ti-command"></i></div>
+              <div class="tuhh-section-icon" style="background:#FFFBEB;color:#3A071E;"><i class="ti ti-command"></i></div>
               <div>
                 <h2 class="tuhh-section-title">10. High-Speed Keyboard Shortcuts Matrix</h2>
                 <p class="tuhh-section-subtitle">Mouse use kiye bina super-fast speed se CRM chalayein (Click 'Run' to test any shortcut now):</p>

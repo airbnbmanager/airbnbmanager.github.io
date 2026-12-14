@@ -740,7 +740,7 @@
                   </div>
                 </div>
                 <button type="button" class="btn-sm" onclick="window.openUserAuditModal('${a.user_id}','${(a.user_name||'').replace(/'/g, "\\'")}', '${a.user_role}');this.closest('.notif-panel-overlay')?.remove();"
-                  style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;font-weight:700;padding:4px 8px;font-size:11px;flex-shrink:0;">
+                  style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;font-weight:700;padding:4px 8px;font-size:11px;flex-shrink:0;">
                   📊 Audit
                 </button>
               </div>
