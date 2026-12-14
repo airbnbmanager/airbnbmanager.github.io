@@ -2851,7 +2851,7 @@ app.post('/api/pairing-code', async (req, res) => {
       cleanPhone = '91' + cleanPhone;
     }
     if (!sock) {
-      await startBaileys();
+      await startWhatsApp();
       await new Promise(r => setTimeout(r, 2000));
     }
     if (!sock) {

@@ -34,7 +34,7 @@ echo "[INFO] To link WhatsApp: Open http://localhost:3000/qr in Chrome/Safari"
 echo "[INFO] To stop: Press Ctrl + C"
 echo ""
 
-trap "echo; echo "[INFO] Stopping WhatsApp Gateway."; exit 0" INT TERM
+trap 'echo ""; echo "[INFO] Stopping WhatsApp Gateway."; exit 0' INT TERM
 while true; do
   node server.js
   echo ""
