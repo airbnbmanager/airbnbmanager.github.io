@@ -53,7 +53,7 @@ app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v609';
+const BOT_VERSION = 'v610';
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_HOST_LABEL =
   os.platform() === 'darwin'
@@ -2687,16 +2687,47 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', connected: connectionStatus === 'connected' });
 });
 
-// 1. Connection Status
+// 1. Connection Status (Includes Host, Uptime, PID & Default Gateway Telemetry)
 app.get('/status', (req, res) => {
+  const cfg = loadPersistentConfig() || {};
   res.json({
     botVersion: BOT_VERSION,
     status: connectionStatus,
     connected: connectionStatus === 'connected',
+    hostLabel: GATEWAY_HOST_LABEL,
+    platform: os.platform(),
+    arch: os.arch(),
+    hostname: os.hostname(),
+    pid: process.pid,
+    uptimeSec: Math.round(process.uptime()),
+    bootTime: new Date(botBootTimestamp * 1000).toISOString(),
+    aiAutoReply: cfg.ai_auto_reply_enabled === true,
     user: sock?.user || null,
     activeChats: chatsStore.size,
     authExists: fs.existsSync(AUTH_FOLDER)
   });
+});
+
+// 1b. Clean 1-Click Server Restart (PM2 / systemd auto-respawns cleanly without losing WhatsApp QR session)
+app.post('/api/server/restart', (req, res) => {
+  try {
+    saveChatsStore();
+    saveAuditLogs();
+    saveLeadsStore();
+  } catch (e) {}
+  console.log(`🔄 [RESTART REQUESTED] Exiting cleanly so PM2 respawns fresh ${BOT_VERSION} worker (PID ${process.pid})...`);
+  res.json({
+    ok: true,
+    restarting: true,
+    pid: process.pid,
+    botVersion: BOT_VERSION,
+    hostLabel: GATEWAY_HOST_LABEL,
+    message: 'Server is restarting via process manager (1-3 seconds)...'
+  });
+  setTimeout(() => {
+    try { sock?.end?.(); } catch (e) {}
+    process.exit(0);
+  }, 450);
 });
 
 // 2. JSON QR Status & Data (For In-CRM QR Modal)

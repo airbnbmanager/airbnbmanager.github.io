@@ -1881,19 +1881,88 @@ _The Unique Haven Homes_`;
 
   async function updateHeaderSenderBadge() {
     const badge = document.getElementById('hubSenderHeaderBadge');
-    if (!badge) return;
+    const panelBadge = document.getElementById('waPanelGwBadge');
+    const healthCard = document.getElementById('vpsServerHealthBar');
+    const t0 = performance.now();
+
+    const activeCfgUrl = String(HUB.config?.gateway_url || DEFAULT_GATEWAY_URL).trim().replace(/\/+$/, '');
+    const isVpsDefault = !activeCfgUrl.includes('localhost');
 
     try {
-      const { data, url } = await gatewayFetch('/status', {}, { timeoutMs: 4000, requireConnected: true });
-      if (data.connected) {
-        const userJid = data.user?.id || '';
-        const phone = userJid.split(':')[0] || userJid.split('@')[0] || 'Linked';
-        badge.innerHTML = `<span style="color:#15803D;cursor:pointer;font-weight:800;" onclick="setHubTab('device')" title="Active: ${url} (Click to manage)">🟢 +${phone} · ${formatGatewayBadgeText(url)}</span>`;
-      } else {
-        badge.innerHTML = `<button onclick="setHubTab('device')" style="background:#DC2626;color:#fff;border:none;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;">🔴 Not Linked [Scan QR]</button>`;
+      const { data, url } = await gatewayFetch('/status', {}, { timeoutMs: 4500, requireConnected: false });
+      const latencyMs = Math.max(1, Math.round(performance.now() - t0));
+      const userJid = data.user?.id || '';
+      const phone = userJid.split(':')[0] || userJid.split('@')[0] || 'Linked';
+      const isConnected = !!data.connected;
+      const ver = data.botVersion || 'pre-v610';
+      const upSec = Number(data.uptimeSec || 0);
+      const upStr = upSec >= 3600
+        ? `${Math.floor(upSec / 3600)}h ${Math.floor((upSec % 3600) / 60)}m`
+        : (upSec >= 60 ? `${Math.floor(upSec / 60)}m ${upSec % 60}s` : (upSec > 0 ? `${upSec}s` : 'Active'));
+      const hostTag = String(url).includes('sslip.io') || String(url).includes('103-169-176-42')
+        ? '☁️ Cloud VPS (103.169.176.42)'
+        : (String(url).includes('localhost') ? '💻 Local Backup' : formatGatewayBadgeText(url));
+
+      if (badge) {
+        badge.innerHTML = isConnected
+          ? `<span style="color:#15803D;cursor:pointer;font-weight:800;" onclick="setHubTab('device')" title="Active: ${url}">🟢 +${phone} · ${hostTag}</span>`
+          : `<button onclick="setHubTab('device')" style="background:#DC2626;color:#fff;border:none;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;">🔴 Not Linked [Scan QR]</button>`;
       }
-    } catch(e) {
-      badge.innerHTML = `<span style="color:#94A3B8;font-size:12px;">Offline</span>`;
+      if (panelBadge) {
+        panelBadge.textContent = `${isConnected ? '🟢' : '🟡'} ${hostTag} · ${latencyMs}ms`;
+      }
+      if (healthCard) {
+        const dotColor = isConnected ? '#16A34A' : '#D97706';
+        const stateText = isConnected ? 'WORKING &amp; CONNECTED' : 'SERVER ONLINE (WA RECONNECTING)';
+        healthCard.innerHTML = `
+          <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:240px;">
+            <span class="tuhh-sonar-wrap" style="--dot-color:${dotColor};">
+              <span class="tuhh-sonar-ring"></span>
+              <span class="tuhh-sonar-dot"></span>
+            </span>
+            <div style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:13px;color:#0F172A;">${hostTag}</strong>
+                <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:${isConnected ? '#DCFCE7' : '#FEF3C7'};color:${isConnected ? '#15803D' : '#B45309'};">${stateText}</span>
+                <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:${isVpsDefault ? '#DBEAFE' : '#FEF3C7'};color:${isVpsDefault ? '#1D4ED8' : '#92400E'};">Default: ${isVpsDefault ? '☁️ Cloud VPS' : '💻 Local'}</span>
+              </div>
+              <div style="font-size:11.5px;color:#475569;margin-top:3px;display:flex;gap:10px;flex-wrap:wrap;">
+                <span>⚡ Latency: <b>${latencyMs} ms</b></span>
+                <span>⏱️ Uptime: <b>${upStr}</b></span>
+                <span>📦 Build: <b style="color:${ver.startsWith('v61') ? '#15803D' : '#D97706'};">${ver}</b></span>
+                ${isConnected ? `<span>📱 WA: <b>+${phone}</b></span>` : ''}
+                ${data.pid ? `<span>🆔 PID: <b>${data.pid}</b></span>` : ''}
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            ${!isVpsDefault ? `<button type="button" onclick="window.setVpsAsDefaultServer()" style="background:#EFF6FF;color:#1D4ED8;border:1.5px solid #93C5FD;padding:7px 11px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">☁️ Set VPS Default</button>` : ''}
+            <button type="button" onclick="window.checkVpsLiveStatus(this)" style="background:#FFFFFF;color:#0F172A;border:1.5px solid #CBD5E1;padding:7px 12px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">🔍 Check Health</button>
+            <button type="button" id="btnRestartVpsServer" onclick="window.restartVpsServer(this)" style="background:linear-gradient(135deg,#0F172A,#334155);color:#FFFFFF;border:none;padding:7px 13px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">🔄 Restart VPS</button>
+          </div>
+        `;
+      }
+    } catch (e) {
+      if (badge) badge.innerHTML = `<span style="color:#DC2626;font-size:12px;font-weight:800;">🔴 Offline</span>`;
+      if (panelBadge) panelBadge.textContent = '🔴 Gateway Offline';
+      if (healthCard) {
+        healthCard.innerHTML = `
+          <div style="display:flex;align-items:center;gap:12px;flex:1;">
+            <span class="tuhh-sonar-wrap" style="--dot-color:#DC2626;">
+              <span class="tuhh-sonar-ring"></span>
+              <span class="tuhh-sonar-dot"></span>
+            </span>
+            <div>
+              <strong style="font-size:13px;color:#991B1B;">⚠️ Cloud VPS Gateway Unreachable</strong>
+              <div style="font-size:11.5px;color:#7F1D1D;margin-top:2px;">Default: ${isVpsDefault ? '☁️ Cloud VPS' : '💻 Local'} · Error: ${escapeHtml(e.message || 'Timeout')}</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${!isVpsDefault ? `<button type="button" onclick="window.setVpsAsDefaultServer()" style="background:#EFF6FF;color:#1D4ED8;border:1.5px solid #93C5FD;padding:7px 11px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">☁️ Switch to VPS Default</button>` : ''}
+            <button type="button" onclick="window.checkVpsLiveStatus(this)" style="background:#DC2626;color:#fff;border:none;padding:7px 13px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">🔍 Retry Check</button>
+          </div>
+        `;
+      }
     }
   }
 
@@ -2373,6 +2442,23 @@ _The Unique Haven Homes_`;
               <div class="hub-stat-val" style="color:#2563EB;">${HUB.logs.filter(l => l.status === 'sent').length}</div>
             </div>
           </div>
+        </div>
+
+        <!-- Live Server Heartbeat & Restart Telemetry Card -->
+        <style>
+          @keyframes tuhhSonar { 0% { transform: scale(0.95); opacity: 0.75; } 70% { transform: scale(2.2); opacity: 0; } 100% { transform: scale(2.2); opacity: 0; } }
+          @keyframes tuhhSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+          .tuhh-sonar-wrap { position: relative; display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; flex-shrink: 0; }
+          .tuhh-sonar-ring { position: absolute; inset: 0; border-radius: 50%; background: var(--dot-color, #16A34A); animation: tuhhSonar 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+          .tuhh-sonar-dot { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--dot-color, #16A34A); box-shadow: 0 0 0 2px #fff; }
+          .tuhh-spin-icon { display: inline-block; animation: tuhhSpin 0.9s linear infinite; }
+        </style>
+        <div id="vpsServerHealthBar" style="margin-bottom:14px;padding:12px 16px;background:linear-gradient(135deg,#F8FAFC,#EFF6FF);border:1.5px solid #BFDBFE;border-radius:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;box-shadow:0 2px 8px rgba(37,99,235,0.06);">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="tuhh-sonar-wrap" style="--dot-color:#0284C7;"><span class="tuhh-sonar-ring"></span><span class="tuhh-sonar-dot"></span></span>
+            <strong style="font-size:12.5px;color:#0F172A;">⏳ Checking Live Cloud VPS Server Status...</strong>
+          </div>
+          <button type="button" onclick="window.checkVpsLiveStatus(this)" style="background:#0F172A;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;">🔍 Check Now</button>
         </div>
 
         <!-- Navigation Tabs -->
@@ -3225,7 +3311,10 @@ _The Unique Haven Homes_`;
           <!-- Active Rule Strip -->
           <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:11.5px;color:#1E3A8A;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <span>🛎️ <b>New Booking:</b> ${HUB.config?.send_booking_group === false ? 'Booking Group OFF' : '📒Booking Data Group ON'} · ${HUB.config?.send_welcome === false ? 'Guest Welcome OFF' : 'Guest Welcome ON'}</span>
-            <span>⏰ <b>Investors:</b> 11 PM Night + 10 AM Morning (Manual)</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>⏰ <b>Investors:</b> 11:59 PM + 10 AM · Manual</span>
+              <button type="button" onclick="window.restartVpsServer?.(this)" style="background:#0F172A;color:#fff;border:none;border-radius:6px;padding:3px 9px;font-size:10.5px;font-weight:800;cursor:pointer;">🔄 Restart VPS</button>
+            </div>
           </div>
 
           <!-- 4 Clean Action Cards -->
@@ -5268,6 +5357,70 @@ The Unique Haven Homes Property Management`;
       if (HUB.activeTab === 'inbox') renderWhatsAppHub(document.getElementById('pageContent'));
     } catch (err) {
       alert('⚠️ Gateway restart required for v608 (/api/chats/unlock-all): ' + err.message);
+    }
+  };
+
+  window.setVpsAsDefaultServer = async function() {
+    HUB.config = HUB.config || {};
+    HUB.config.gateway_mode = 'raspberry';
+    HUB.config.gateway_url = VPS_GATEWAY_URL;
+    await saveCloudAndLocalConfig(HUB.config);
+    if (window.fsn?.success) fsn.success('Default Server Updated', '☁️ Cloud VPS (24×7) ab Default server set hai!');
+    updateHeaderSenderBadge();
+    if (document.getElementById('cfgGatewayUrl')) {
+      document.getElementById('cfgGatewayUrl').value = VPS_GATEWAY_URL;
+    }
+  };
+
+  window.checkVpsLiveStatus = async function(btn) {
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="tuhh-spin-icon">⏳</span> Checking...'; }
+    await updateHeaderSenderBadge();
+    if (btn && document.body.contains(btn)) { btn.disabled = false; }
+  };
+
+  window.restartVpsServer = async function(btn) {
+    if (!confirm('Kya aap Cloud VPS WhatsApp Server ko cleanly restart karna chahte hain? (2–4 second me PM2 auto-start karega, WhatsApp connected rahega.)')) return;
+    const healthCard = document.getElementById('vpsServerHealthBar');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="tuhh-spin-icon">🔄</span> Restarting...'; }
+    if (healthCard) {
+      healthCard.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="tuhh-sonar-wrap" style="--dot-color:#D97706;"><span class="tuhh-sonar-ring"></span><span class="tuhh-sonar-dot"></span></span>
+          <div>
+            <strong style="font-size:13px;color:#92400E;">⏳ Restarting Cloud VPS Server (PM2)...</strong>
+            <div style="font-size:11.5px;color:#B45309;">Auto-checking live heartbeat until server comes back online...</div>
+          </div>
+        </div>
+      `;
+    }
+    try {
+      const { data } = await gatewayFetch('/api/server/restart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      }, { timeoutMs: 8000 });
+      if (!data?.ok) throw new Error(data?.error || 'Restart endpoint failed');
+
+      // Poll every 1.5s up to 12 times until new PID answers connected
+      let recovered = false;
+      for (let i = 0; i < 12; i++) {
+        await new Promise(r => setTimeout(r, 1500));
+        try {
+          const st = await gatewayFetch('/status', {}, { timeoutMs: 3500 });
+          if (st?.data?.status) {
+            recovered = true;
+            await updateHeaderSenderBadge();
+            if (window.fsn?.success) fsn.success('VPS Restarted', `✅ Server live (PID ${st.data.pid || '-'}, Build ${st.data.botVersion || 'v610'})!`);
+            break;
+          }
+        } catch (e) {}
+      }
+      if (!recovered) await updateHeaderSenderBadge();
+    } catch (err) {
+      await updateHeaderSenderBadge();
+      const sshCmd = 'tar --exclude="node_modules" --exclude="auth_session" --exclude="*.log" -czf /tmp/wb-code.tar.gz -C /Users/praveen/Developer/airbnbmanager.github.io whatsapp-bot && scp /tmp/wb-code.tar.gz root@103.169.176.42:/tmp/wb-code.tar.gz && ssh root@103.169.176.42 "tar -xzf /tmp/wb-code.tar.gz -C /root && rm -f /tmp/wb-code.tar.gz && cd /root/whatsapp-bot && npm install --omit=dev && pm2 restart tuhh-whatsapp"';
+      try { navigator.clipboard?.writeText(sshCmd); } catch (e) {}
+      alert('⚠️ VPS abhi purane build (pre-v610) par hai isliye remote Restart API abhi active nahi hui hai.\n\n1-Line Terminal Restart Command clipboard par copy kar diya gaya hai — bas Mac Terminal me paste karke VPS password daalein; uske baad yeh CRM Restart button har baar 1-click me chalega!');
     }
   };
 
