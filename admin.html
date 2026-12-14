@@ -24,7 +24,7 @@
     rel="stylesheet">
   <!-- Tabler Icons Webfont (HomeyIndia CRM Vector Icons) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-  <link rel="stylesheet" href="style.css?v=602" />
+  <link rel="stylesheet" href="style.css?v=615" />
   <!-- HomeyIndia CRM Design System Overhaul -->
   <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=602" />
   <!-- AppCrafting Native UI & Motion Layer -->
@@ -114,7 +114,7 @@
   <script src="js/my-ledger.js?v=492"></script>
   <script src="js/employee-ledger.js?v=583"></script>
   <script src="js/analytics.js?v=492"></script>
-  <script src="js/whatsapp-hub.js?v=611"></script>
+  <script src="js/whatsapp-hub.js?v=615"></script>
   <script src="js/showcase-admin.js?v=490"></script>
   <script src="js/property-sync-engine.js?v=539"></script>
   <script src="js/review-followup.js?v=598"></script>
@@ -128,7 +128,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=613').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=615').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

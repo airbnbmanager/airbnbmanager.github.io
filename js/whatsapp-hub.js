@@ -1905,15 +1905,22 @@ _The Unique Haven Homes_`;
 
       if (badge) {
         badge.innerHTML = isConnected
-          ? `<span style="color:#15803D;cursor:pointer;font-weight:800;" onclick="setHubTab('device')" title="Active: ${url}">🟢 +${phone} · ${hostTag}</span>`
-          : `<button onclick="setHubTab('device')" style="background:#DC2626;color:#fff;border:none;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;">🔴 Not Linked [Scan QR]</button>`;
+          ? `<button type="button" onclick="setHubTab('device')" style="background:#ECFDF5;color:#15803D;border:1px solid #BBF7D0;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" title="Active: ${url}"><span style="width:7px;height:7px;border-radius:50%;background:#16A34A;display:inline-block;"></span>+${phone}</button>`
+          : `<button type="button" onclick="setHubTab('device')" style="background:#FFFBEB;color:#B45309;border:1px solid #FDE68A;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" title="Server online — syncing WhatsApp session"><span style="width:7px;height:7px;border-radius:50%;background:#D97706;display:inline-block;"></span>Syncing on VPS…</button>`;
       }
       if (panelBadge) {
-        panelBadge.textContent = `${isConnected ? '🟢' : '🟡'} ${hostTag} · ${latencyMs}ms`;
+        panelBadge.textContent = `${isConnected ? 'Connected' : 'Syncing'} · ${latencyMs}ms`;
+      }
+      if (!isConnected && typeof window._hubReconnTries !== 'number') window._hubReconnTries = 0;
+      if (!isConnected && window._hubReconnTries < 5) {
+        window._hubReconnTries += 1;
+        setTimeout(() => { if (document.getElementById('vpsServerHealthBar')) updateHeaderSenderBadge(); }, 4000);
+      } else if (isConnected) {
+        window._hubReconnTries = 0;
       }
       if (healthCard) {
         const dotColor = isConnected ? '#16A34A' : '#D97706';
-        const stateText = isConnected ? 'WORKING &amp; CONNECTED' : 'SERVER ONLINE (WA RECONNECTING)';
+        const stateText = isConnected ? 'Connected' : 'Syncing WA Session…';
         healthCard.innerHTML = `
           <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:240px;">
             <span class="tuhh-sonar-wrap" style="--dot-color:${dotColor};">
@@ -1921,24 +1928,24 @@ _The Unique Haven Homes_`;
               <span class="tuhh-sonar-dot"></span>
             </span>
             <div style="min-width:0;">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <strong style="font-size:13px;color:#0F172A;">${hostTag}</strong>
-                <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:${isConnected ? '#DCFCE7' : '#FEF3C7'};color:${isConnected ? '#15803D' : '#B45309'};">${stateText}</span>
-                <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:${isVpsDefault ? '#DBEAFE' : '#FEF3C7'};color:${isVpsDefault ? '#1D4ED8' : '#92400E'};">Default: ${isVpsDefault ? '☁️ Cloud VPS' : '💻 Local'}</span>
+              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                <strong style="font-size:13px;color:#0F172A;">Cloud VPS (103.169.176.42)</strong>
+                <span style="font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:${isConnected ? '#ECFDF5' : '#FFFBEB'};color:${isConnected ? '#15803D' : '#B45309'};border:1px solid ${isConnected ? '#BBF7D0' : '#FDE68A'};">${stateText}</span>
+                <span style="font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:#FAF5EF;color:#5E1438;border:1px solid #EAE2D7;">Default: ${isVpsDefault ? 'Cloud VPS' : 'Local Backup'}</span>
               </div>
-              <div style="font-size:11.5px;color:#475569;margin-top:3px;display:flex;gap:10px;flex-wrap:wrap;">
-                <span>⚡ Latency: <b>${latencyMs} ms</b></span>
-                <span>⏱️ Uptime: <b>${upStr}</b></span>
-                <span>⚙️ Engine: <b style="color:${hasLiveRestart ? '#15803D' : '#D97706'};">${hasLiveRestart ? 'Latest Live' : 'Restart Pending'}</b></span>
-                ${isConnected ? `<span>📱 WA: <b>+${phone}</b></span>` : ''}
-                ${data.pid ? `<span>🆔 PID: <b>${data.pid}</b></span>` : ''}
+              <div style="font-size:11.5px;color:#64748B;margin-top:4px;display:flex;gap:12px;flex-wrap:wrap;">
+                <span>Latency: <b style="color:#0F172A;">${latencyMs} ms</b></span>
+                <span>Uptime: <b style="color:#0F172A;">${upStr}</b></span>
+                <span>Engine: <b style="color:${hasLiveRestart ? '#15803D' : '#B45309'};">${hasLiveRestart ? 'Latest Live' : 'Restart Pending'}</b></span>
+                ${isConnected ? `<span>Sender: <b style="color:#0F172A;">+${phone}</b></span>` : ''}
+                ${data.pid ? `<span>PID: <b style="color:#0F172A;">${data.pid}</b></span>` : ''}
               </div>
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            ${!isVpsDefault ? `<button type="button" onclick="window.setVpsAsDefaultServer()" style="background:#EFF6FF;color:#1D4ED8;border:1.5px solid #93C5FD;padding:7px 11px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">☁️ Set VPS Default</button>` : ''}
-            <button type="button" onclick="window.checkVpsLiveStatus(this)" style="background:#FFFFFF;color:#0F172A;border:1.5px solid #CBD5E1;padding:7px 12px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">🔍 Check Health</button>
-            <button type="button" id="btnRestartVpsServer" onclick="window.restartVpsServer(this)" style="background:linear-gradient(135deg,#0F172A,#334155);color:#FFFFFF;border:none;padding:7px 13px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">🔄 Restart VPS</button>
+            ${!isVpsDefault ? `<button type="button" onclick="window.setVpsAsDefaultServer()" style="background:#FAF5EF;color:#5E1438;border:1px solid #D9CCBD;padding:7px 12px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">Use Cloud VPS</button>` : ''}
+            <button type="button" onclick="window.checkVpsLiveStatus(this)" style="background:#FFFFFF;color:#334155;border:1px solid #CBD5E1;padding:7px 13px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><i class="ti ti-activity"></i> Check Health</button>
+            <button type="button" id="btnRestartVpsServer" onclick="window.restartVpsServer(this)" style="background:#1E293B;color:#FFFFFF;border:none;padding:7px 14px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><i class="ti ti-refresh"></i> Restart VPS</button>
           </div>
         `;
       }
@@ -2349,97 +2356,58 @@ _The Unique Haven Homes_`;
       <div class="wrap hub-wrapper">
         <div class="hub-header-container">
           <div class="hub-header-text">
-            <h1>
-              📱 WhatsApp Automation Hub
+            <h1 style="display:flex;align-items:center;gap:9px;font-size:21px;color:#0F172A;">
+              <span style="width:34px;height:34px;border-radius:10px;background:#ECFDF5;color:#16A34A;display:inline-flex;align-items:center;justify-content:center;border:1px solid #BBF7D0;"><i class="ti ti-brand-whatsapp" style="font-size:19px;"></i></span>
+              WhatsApp Automation Hub
             </h1>
-            <p>
-              Zero-cost automated alerts for Booking Groups, Cleaning Staff, Investor Groups & Guests
+            <p style="color:#64748B;font-size:12.5px;">
+              Automated alerts, 24×7 AI Guest Concierge &amp; Investor updates across your properties
             </p>
           </div>
           <div class="hub-header-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button onclick="setHubTab('device')" style="background:#2563EB;color:#fff;padding:9px 16px;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(37,99,235,0.25);">
-              📱 Link WhatsApp / Scan QR
+            <button onclick="window.toggleAiAutoReply()" style="background:${c.ai_auto_reply_enabled === true ? '#ECFDF5' : '#F8FAFC'};color:${c.ai_auto_reply_enabled === true ? '#15803D' : '#475569'};border:1px solid ${c.ai_auto_reply_enabled === true ? '#BBF7D0' : '#CBD5E1'};padding:8px 14px;border-radius:10px;font-weight:700;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" title="Toggle AI Concierge replies">
+              <i class="ti ti-sparkles"></i> ${c.ai_auto_reply_enabled === true ? 'AI Auto-Reply: ON' : 'AI Auto-Reply: OFF'}
             </button>
-            <button onclick="window.toggleAiAutoReply()" style="background:${c.ai_auto_reply_enabled === true ? '#DC2626' : '#16A34A'};color:#fff;padding:9px 16px;border:none;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.15);display:inline-flex;align-items:center;gap:6px;" title="Guest incoming WhatsApp message par AI greeting menu ON / OFF karein">
-              <span>🤖</span> ${c.ai_auto_reply_enabled === true ? '🛑 Turn OFF AI Auto-Reply' : '▶️ Turn ON AI Auto-Reply'}
-            </button>
-            <button onclick="toggleAutoSend()" style="background:${enabled ? '#DC2626' : '#16A34A'};color:#fff;padding:9px 18px;border:none;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
-              ${enabled ? '⏸ Pause Master Automation' : '▶️ Resume Master Automation'}
+            <button onclick="toggleAutoSend()" style="background:${enabled ? '#1E293B' : '#FEF2F2'};color:${enabled ? '#FFFFFF' : '#B91C1C'};border:1px solid ${enabled ? '#1E293B' : '#FECACA'};padding:8px 15px;border-radius:10px;font-weight:700;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+              <i class="ti ${enabled ? 'ti-player-pause' : 'ti-player-play'}"></i> ${enabled ? 'Pause Automation' : 'Resume Automation'}
             </button>
           </div>
         </div>
 
-        <!-- Master Status Banner -->
-        <div class="card" style="border-left:5px solid ${enabled ? '#16A34A' : '#DC2626'};background:${enabled ? '#F0FDF4' : '#FEF2F2'};margin-bottom:14px;padding:14px 18px;">
+        <!-- Clean Single-Row Overview Strip (5 Aligned Tiles) -->
+        <div class="card" style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;margin-bottom:14px;padding:14px 18px;box-shadow:0 2px 10px rgba(15,23,42,0.03);">
           <div class="hub-stats-grid">
             <div class="hub-stat-tile">
               <div class="hub-stat-label">MASTER AUTOMATION</div>
-              <div class="hub-stat-val" style="margin-top:3px;">
-                <button onclick="toggleAutoSend()" style="
-                  background:${enabled ? '#DCFCE7' : '#FEE2E2'};
-                  color:${enabled ? '#15803D' : '#991B1B'};
-                  border:1.5px solid ${enabled ? '#86EFAC' : '#FCA5A5'};
-                  padding:5px 14px;
-                  border-radius:20px;
-                  font-size:12px;
-                  font-weight:800;
-                  cursor:pointer;
-                  display:inline-flex;
-                  align-items:center;
-                  gap:6px;
-                  box-shadow:0 1px 3px rgba(0,0,0,0.06);
-                " title="Click to toggle Master Automation ON / OFF">
-                  ${enabled ? '🟢 AUTOMATION ON' : '🔴 AUTOMATION OFF'}
+              <div class="hub-stat-val" style="margin-top:5px;">
+                <button onclick="toggleAutoSend()" style="background:${enabled ? '#ECFDF5' : '#FEF2F2'};color:${enabled ? '#15803D' : '#B91C1C'};border:1px solid ${enabled ? '#BBF7D0' : '#FECACA'};padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                  <span style="width:7px;height:7px;border-radius:50%;background:${enabled ? '#16A34A' : '#DC2626'};display:inline-block;"></span>
+                  ${enabled ? 'Active' : 'Paused'}
                 </button>
               </div>
             </div>
-            <div class="hub-stat-tile" style="border-left:1.5px solid #E2E8F0;padding-left:12px;">
-              <div class="hub-stat-label">AI GUEST AUTO-REPLY</div>
-              <div class="hub-stat-val" style="margin-top:3px;">
-                <button onclick="window.toggleAiAutoReply()" style="
-                  background:${c.ai_auto_reply_enabled === true ? '#DCFCE7' : '#FEE2E2'};
-                  color:${c.ai_auto_reply_enabled === true ? '#15803D' : '#991B1B'};
-                  border:1.5px solid ${c.ai_auto_reply_enabled === true ? '#86EFAC' : '#FCA5A5'};
-                  padding:5px 12px;
-                  border-radius:20px;
-                  font-size:12px;
-                  font-weight:800;
-                  cursor:pointer;
-                  display:inline-flex;
-                  align-items:center;
-                  gap:6px;
-                  box-shadow:0 1px 3px rgba(0,0,0,0.06);
-                " title="Toggle AI Greeting & Menu Auto-Reply ON / OFF">
-                  ${c.ai_auto_reply_enabled === true ? '🤖 AI AUTO-REPLY ON' : '🛑 AI AUTO-REPLY OFF'}
+            <div class="hub-stat-tile" style="border-left:1px solid #F1F5F9;padding-left:14px;">
+              <div class="hub-stat-label">AI CONCIERGE</div>
+              <div class="hub-stat-val" style="margin-top:5px;">
+                <button onclick="window.toggleAiAutoReply()" style="background:${c.ai_auto_reply_enabled === true ? '#ECFDF5' : '#F8FAFC'};color:${c.ai_auto_reply_enabled === true ? '#15803D' : '#64748B'};border:1px solid ${c.ai_auto_reply_enabled === true ? '#BBF7D0' : '#CBD5E1'};padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                  <span style="width:7px;height:7px;border-radius:50%;background:${c.ai_auto_reply_enabled === true ? '#16A34A' : '#94A3B8'};display:inline-block;"></span>
+                  ${c.ai_auto_reply_enabled === true ? 'Auto-Reply ON' : 'Paused'}
                 </button>
               </div>
             </div>
-            <div class="hub-stat-tile">
-              <div class="hub-stat-label">ACTIVE SUB-AUTOMATIONS</div>
-              <div class="hub-stat-val" style="color:#15803D;font-size:12.5px;font-weight:700;margin-top:5px;line-height:1.3;">
-                ${
-                  [
-                    c.ai_auto_reply_enabled === true ? '🤖 AI Auto-Reply' : null,
-                    c.send_welcome === true ? '🔑 Guest Pass' : null,
-                    c.send_booking_group === true ? '📒 Booking Group' : null,
-                    c.send_investor_booking === true ? '💼 Investor' : null
-                  ].filter(Boolean).join(' • ') || 'None Active'
-                }
+            <div class="hub-stat-tile" style="border-left:1px solid #F1F5F9;padding-left:14px;">
+              <div class="hub-stat-label">WHATSAPP SENDER</div>
+              <div id="hubSenderHeaderBadge" class="hub-stat-val" style="font-size:12.5px;margin-top:5px;color:#475569;">
+                Checking…
               </div>
             </div>
-            <div class="hub-stat-tile">
-              <div class="hub-stat-label">CONNECTED SENDER</div>
-              <div id="hubSenderHeaderBadge" class="hub-stat-val" style="color:#2563EB;font-size:14.5px;margin-top:4px;">
-                Checking...
-              </div>
-            </div>
-            <div class="hub-stat-tile">
+            <div class="hub-stat-tile" style="border-left:1px solid #F1F5F9;padding-left:14px;">
               <div class="hub-stat-label">SENT TODAY</div>
-              <div class="hub-stat-val" style="color:#0F172A;">${sentToday}</div>
+              <div class="hub-stat-val" style="color:#0F172A;font-variant-numeric:tabular-nums;">${sentToday}</div>
             </div>
-            <div class="hub-stat-tile">
+            <div class="hub-stat-tile" style="border-left:1px solid #F1F5F9;padding-left:14px;">
               <div class="hub-stat-label">TOTAL DELIVERED</div>
-              <div class="hub-stat-val" style="color:#2563EB;">${HUB.logs.filter(l => l.status === 'sent').length}</div>
+              <div class="hub-stat-val" style="color:#5E1438;font-variant-numeric:tabular-nums;">${HUB.logs.filter(l => l.status === 'sent').length}</div>
             </div>
           </div>
         </div>
@@ -2453,26 +2421,26 @@ _The Unique Haven Homes_`;
           .tuhh-sonar-dot { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--dot-color, #16A34A); box-shadow: 0 0 0 2px #fff; }
           .tuhh-spin-icon { display: inline-block; animation: tuhhSpin 0.9s linear infinite; }
         </style>
-        <div id="vpsServerHealthBar" style="margin-bottom:14px;padding:12px 16px;background:linear-gradient(135deg,#F8FAFC,#EFF6FF);border:1.5px solid #BFDBFE;border-radius:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;box-shadow:0 2px 8px rgba(37,99,235,0.06);">
+        <div id="vpsServerHealthBar" style="margin-bottom:14px;padding:13px 18px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;box-shadow:0 2px 8px rgba(15,23,42,0.03);">
           <div style="display:flex;align-items:center;gap:10px;">
-            <span class="tuhh-sonar-wrap" style="--dot-color:#0284C7;"><span class="tuhh-sonar-ring"></span><span class="tuhh-sonar-dot"></span></span>
-            <strong style="font-size:12.5px;color:#0F172A;">⏳ Checking Live Cloud VPS Server Status...</strong>
+            <span class="tuhh-sonar-wrap" style="--dot-color:#5E1438;"><span class="tuhh-sonar-ring"></span><span class="tuhh-sonar-dot"></span></span>
+            <strong style="font-size:12.5px;color:#0F172A;">Checking Live Cloud VPS Status…</strong>
           </div>
-          <button type="button" onclick="window.checkVpsLiveStatus(this)" style="background:#0F172A;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;">🔍 Check Now</button>
+          <button type="button" onclick="window.checkVpsLiveStatus(this)" style="background:#FFFFFF;color:#334155;border:1px solid #CBD5E1;padding:6px 12px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">Check Now</button>
         </div>
 
         <!-- Navigation Tabs -->
         <div class="hub-tabs-scroller" id="hubTabsScroller">
           ${[
-            { key: 'settings', label: '⚙️ WhatsApp Automation & Groups' },
-            { key: 'leads', label: '🎯 AI Leads & Inquiries' },
-            { key: 'device', label: '📱 Link WhatsApp / QR Setting' },
-            { key: 'log', label: '📊 Message Delivery Logs' }
+            { key: 'settings', label: '<i class="ti ti-settings"></i> Automation &amp; Groups' },
+            { key: 'leads', label: '<i class="ti ti-target-arrow"></i> AI Leads' },
+            { key: 'device', label: '<i class="ti ti-qrcode"></i> Device &amp; QR' },
+            { key: 'log', label: '<i class="ti ti-list-details"></i> Delivery Logs' }
           ].map(t => {
             const active = HUB.activeTab === t.key;
             return `<button class="hub-tab-pill ${active ? 'active' : ''}" data-tab="${t.key}" onclick="setHubTab('${t.key}')">${t.label}</button>`;
           }).join('')}
-          <button class="hub-tab-pill" style="background:linear-gradient(135deg,#4F46E5,#4338CA);color:#fff;border-color:#4F46E5;font-weight:800;" onclick="window.openInvestorPreviewModal()">📤 Send to Investors</button>
+          <button class="hub-tab-pill" style="background:#FAF5EF;color:#5E1438;border:1px solid #DFD5C8;font-weight:700;" onclick="window.openInvestorPreviewModal()"><i class="ti ti-send"></i> Send to Investors</button>
         </div>
 
         <div id="hubBody"></div>
@@ -2601,14 +2569,14 @@ _The Unique Haven Homes_`;
 
   function renderSwitchCard({ id, checked, title, subtitle }) {
     const isChecked = !!checked;
-    const bg = isChecked ? '#ECFDF5' : '#FFFFFF';
-    const borderColor = isChecked ? '#10B981' : '#E2E8F0';
-    const knobBg = isChecked ? '#10B981' : '#CBD5E1';
+    const bg = '#FFFFFF';
+    const borderColor = isChecked ? '#CBD5E1' : '#E2E8F0';
+    const knobBg = isChecked ? '#16A34A' : '#CBD5E1';
     const knobLeft = isChecked ? '25px' : '3px';
     const badgeText = isChecked ? 'ON' : 'OFF';
-    const badgeBg = isChecked ? '#DCFCE7' : '#F1F5F9';
+    const badgeBg = isChecked ? '#ECFDF5' : '#F1F5F9';
     const badgeColor = isChecked ? '#15803D' : '#64748B';
-    const badgeBorder = isChecked ? '#86EFAC' : '#CBD5E1';
+    const badgeBorder = isChecked ? '#BBF7D0' : '#E2E8F0';
 
     return `
       <div id="card_${id}" onclick="toggleHubSwitch('${id}', event)" style="
@@ -2679,14 +2647,14 @@ _The Unique Haven Homes_`;
 
     const isChecked = input.checked;
     if (isChecked) {
-      card.style.background = '#ECFDF5';
-      card.style.borderColor = '#10B981';
-      card.style.boxShadow = '0 3px 12px rgba(16,185,129,0.15)';
+      card.style.background = '#FFFFFF';
+      card.style.borderColor = '#CBD5E1';
+      card.style.boxShadow = '0 2px 8px rgba(15,23,42,0.04)';
       badge.innerText = 'ON';
-      badge.style.background = '#DCFCE7';
+      badge.style.background = '#ECFDF5';
       badge.style.color = '#15803D';
-      badge.style.borderColor = '#86EFAC';
-      knob.style.background = '#10B981';
+      badge.style.borderColor = '#BBF7D0';
+      knob.style.background = '#16A34A';
       thumb.style.left = '25px';
     } else {
       card.style.background = '#FFFFFF';
@@ -2910,7 +2878,7 @@ _The Unique Haven Homes_`;
           })}
         </div>
 
-        <h4 style="margin:0 0 8px 0;color:#0F172A;font-size:13.5px;">🔘 Active Automation Rules (Compact View — Unwanted Duplicates Removed)</h4>
+        <h4 style="margin:0 0 10px 0;color:#0F172A;font-size:13.5px;font-weight:800;">Automation Rules &amp; Daily Schedules</h4>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:9px;margin-bottom:14px;">
           ${renderSwitchCard({
             id: 'cfgAiAutoReply',
