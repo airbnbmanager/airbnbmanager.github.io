@@ -1538,8 +1538,6 @@ function renderLogin() {
           <div class="uhh-footer">
             <strong style="color:#0F172A;font-size:10px;">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</strong><br>
             <span style="color:#64748B;font-size:9.5px;">CIN: U55101UP2026PTC244637</span>
-            &nbsp;&bull;&nbsp;
-            <span style="color:#0284C7;font-size:9.5px;font-weight:700;">Build ${APP_VERSION}</span>
           </div>
 
         </div>
@@ -2265,10 +2263,11 @@ function renderShell(content, activePage = 'dashboard') {
                 <span class="topbar-new-booking-icon"><i class="ti ti-plus"></i></span> <span class="topbar-new-booking-text">New Booking</span>
               </button>
 
-              <!-- Live Staff & Guest Location Map Button (Non-caretaker only) -->
-              <button class="topbar-icon-btn" id="topbarLiveMapBtn" onclick="if(window.openLiveLocationsMapModal) openLiveLocationsMapModal();" title="Live Team, Caretaker & WhatsApp Location Map" aria-label="Live Location Map">
+              ${(window.isPraveenUser && window.isPraveenUser()) ? `
+              <!-- Live Staff, Mobile App & Guest Location Map Button (STRICTLY Praveen Only) -->
+              <button class="topbar-icon-btn" id="topbarLiveMapBtn" onclick="if(window.openLiveLocationsMapModal) openLiveLocationsMapModal();" title="Live Team, Installed App &amp; Location Map (Praveen Only)" aria-label="Live Location Map">
                 <span><i class="ti ti-map-pin" style="font-size:1.15rem;color:#E11D48;"></i></span>
-              </button>
+              </button>` : ''}
 
               <!-- Help Center Button (Non-caretaker only) -->
               <button class="topbar-icon-btn" onclick="navigate('help')" title="Help & User Operating Guide (Press ? or F1)" aria-label="Help & Guide">
