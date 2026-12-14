@@ -54,7 +54,7 @@ app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v618';
+const BOT_VERSION = 'v620';
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
   os.platform() === 'darwin'
@@ -547,13 +547,20 @@ async function startWhatsApp() {
           if (global._waReconnectTimer) clearTimeout(global._waReconnectTimer);
           global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, 1500);
         } else {
-          // Reconnect with safe backoff (on Reason 440 Stream Replaced, wait 60s so two instances don't thrash)
+          // Anti-ban reconnect backoff: fast for transient 1-3 drops, then exponential jittered backoff (keeps 440 at 60s+)
           const isReplaced = (statusCode === 440);
-          const delay = isReplaced ? 60000 : ((statusCode === 515 || statusCode === 408) ? 3000 : 5000);
+          let delay;
+          if (isReplaced) {
+            delay = 60000 + Math.floor(Math.random() * 5000);
+          } else if (consecutiveCloseCount <= 3) {
+            delay = ((statusCode === 515 || statusCode === 408) ? 3000 : 5000) + Math.floor(Math.random() * 1200);
+          } else {
+            delay = Math.min(90000, 6000 * Math.pow(2, Math.min(consecutiveCloseCount - 4, 4))) + Math.floor(Math.random() * 3000);
+          }
           if (isReplaced) {
             console.warn('⚠️ [WhatsApp Session Conflict Reason 440] Another bot instance is using this session! Waiting 60s before retry — stop duplicate instance to prevent double messages.');
           } else {
-            console.log(`🔄 Reconnecting WhatsApp in ${delay}ms...`);
+            console.log(`🔄 Reconnecting WhatsApp in ${delay}ms (attempt #${consecutiveCloseCount})...`);
           }
           if (global._waReconnectTimer) clearTimeout(global._waReconnectTimer);
           global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, delay);
@@ -591,7 +598,7 @@ async function startWhatsApp() {
       for (const msg of messages) {
         if (!msg.message) continue;
         const from = msg.key.remoteJid;
-        if (!from || from === 'status@broadcast' || from.endsWith('@g.us')) continue; // Ignore groups and status
+        if (!from || from === 'status@broadcast' || from.endsWith('@g.us') || from.endsWith('@broadcast') || from.endsWith('@newsletter')) continue; // Ignore groups, channels, broadcasts and status
 
         // 🛡️ STRICT RULE 1: Never act on historical backlog (with 5s handshake grace)
         const msgTime = Number(msg.messageTimestamp || 0);
@@ -925,8 +932,8 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
     return decision;
   }
 
-  // Never auto-send PDF/location on simple acknowledgements ("ji", "ok", "haan") unless user explicitly asked for it
-  const isBareAck = /^(ji|haan|han|ok|okay|hmm|hm|hello|hi|hey|namaste|thk|theek)\.?$/i.test(userLower);
+  // Never auto-send PDF/location on simple acknowledgements or casual chat ("ji", "ok", "thanks", "kaise ho") unless explicitly asked
+  const isBareAck = /^(ji|haan|han|ok|okay|okk|hmm|hm|hi+|hy+|hlo|hello|hey+|namaste|नमस्ते|जी|हां|thank(\s*you)?|thanks(\s*a\s*lot)?|thnx|tysm|shukriya|dhanyawad|welcome|bye+|good\s*(morning|afternoon|evening|night)|gm|gn|nice|great|awesome|mast|badhiya|super|perfect|cool|got it|noted|samajh\s*gaya|thk|theek(\s*hai)?|kaise\s*ho|how\s*are\s*you)\b[!.\s🙏👍❤️😊]*$/i.test(userLower);
   if (isBareAck && decision.action === 'none') {
     return decision;
   }
@@ -1135,6 +1142,24 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
     ((lower.includes('staff') || lower.includes('bhaiya') || lower.includes('key') || /\bno\.?\b|number/.test(lower)) && (chat?.pendingIntent === 'ask_caretaker_property' || /\b(vishesh\s*khand|visheshkhand|chinhat|vikalp\s*khand|blossom|madhav\s*kunj|madhavkunj|lulu|golf\s*city|white\s*house|grand\s*villa|celebrity)\b/.test(lower)));
   if (!asksCaretaker && chat?.pendingIntent !== 'ask_caretaker_property') return null;
 
+  const explicitProp = findPropertyMatch(userText);
+  const alsoWantsMap = /\b(location|loc|map|maps|pin|direction|directions|address)\b/.test(lower);
+
+  // 1B. Specific property match first (so "Madhavkunj velvet caretaker & map" gets exact VIL-107 pin + caretaker)
+  if (explicitProp) {
+    const live = (crmCtx?.allRooms || STATIC_PROPERTIES).find(r => r.roomId === explicitProp.roomId) || explicitProp;
+    const rawPhone = String(live.caretaker?.phone || '9194109911').split('/').map(p => {
+      const d = p.replace(/\D/g, '');
+      return d.length === 10 ? `+91 ${d}` : p.trim();
+    }).join(' / ');
+    return {
+      reply: `${jiOpen}! *${live.name}* (${live.roomId}) ke verified caretaker *${live.caretaker?.name || 'Staff'}* hain — 📞 ${rawPhone}.${alsoWantsMap ? '\nSaath me Google Maps location pin bhi bhej raha hoon 📍' : '\nCheck-in, keys ya madad ke liye direct call kar sakte hain.'}`,
+      action: alsoWantsMap ? 'send_location' : 'none',
+      roomId: live.roomId,
+      funnelMeta: { pendingIntent: null }
+    };
+  }
+
   // 2. Cluster match (Visheshkhand / Chinhat / Vikalp Khand / Madhav Kunj / Lulu)
   if (/\b(vishesh\s*khand|visheshkhand|gomti\s*grand)\b/.test(lower)) {
     const aniketPhone = saved.aniket || '9214246820';
@@ -1168,22 +1193,202 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
     const k1 = saved.kanchan || '7398004157';
     const k2 = saved.kanchan_alt || '7307298408';
     return {
-      reply: `${jiOpen}! *Royal White House (VIL-102)* ke verified caretaker *Kanchan ji* hain:\n• 📞 *Kanchan:* +91 ${k1.replace(/\D/g, '').slice(-10)} / +91 ${k2.replace(/\D/g, '').slice(-10)}`,
-      action: 'none',
+      reply: `${jiOpen}! *Royal White House (VIL-102)* ke verified caretaker *Kanchan ji* hain:\n• 📞 *Kanchan:* +91 ${k1.replace(/\D/g, '').slice(-10)} / +91 ${k2.replace(/\D/g, '').slice(-10)}${alsoWantsMap ? '\nSaath me Google Maps location pin bhi bhej raha hoon 📍' : ''}`,
+      action: alsoWantsMap ? 'send_location' : 'none',
       roomId: 'VIL-102',
       funnelMeta: { pendingIntent: null }
     };
   }
 
-  // 2. Specific property match
-  const explicit = findPropertyMatch(userText);
-  if (explicit) {
-    const live = (crmCtx?.allRooms || STATIC_PROPERTIES).find(r => r.roomId === explicit.roomId) || explicit;
+  return null;
+}
+
+function hasExplicitHospitalityIntent(text = '') {
+  const lower = String(text || '').toLowerCase().trim();
+  if (!lower) return false;
+  if (findPropertyMatch(text)) return true;
+  if (detectCategoryPreference(text) || detectLocationPreference(text)) return true;
+  const textWithoutTimeGreet = text.replace(/\bgood\s*(morning|afternoon|evening|night)\b/gi, '').trim();
+  if (extractDateFromText(textWithoutTimeGreet) || extractTimeFromText(textWithoutTimeGreet)) return true;
+  return /\b(pdf|photo|photos|pic|pics|picture|brochure|catalogue|catalog|location|loc|map|maps|pin|direction|directions|address|rasta|route|wifi|wi-fi|password|internet|caretaker|care\s*taker|guard|chabi|keeper|price|rate|rent|cost|charge|charges|kitna|kitne|budget|discount|book|booking|reserve|reschedule|visit|site\s*visit|availab|khali|room|rooms|stay|flats?|villas?|bhk|check[\s\-]?in|check[\s\-]?out|balance|due|pending|payment|paid|bill|invoice|gst|refund|complaint|cancel|cancellation|aadhaar|aadhar|couple|kitchen|cooking|parking|owner|firoz|shahanshah|praveen|manager|human|agent|number|phone|call)\b/i.test(lower);
+}
+
+function getGuestAddressing(crmCtx, chat) {
+  const booking = crmCtx?.primaryBooking || null;
+  const past = crmCtx?.pastBooking || null;
+  const first = booking?.guest_name
+    ? booking.guest_name.split(/\s+/)[0]
+    : (past?.guest_name
+        ? past.guest_name.split(/\s+/)[0]
+        : (chat?.name && !String(chat.name).startsWith('Guest ') ? String(chat.name).split(/\s+/)[0] : ''));
+  return {
+    booking,
+    past,
+    first,
+    jiName: first ? `${first} ji` : 'ji',
+    jiOpen: first ? `Ji ${first} ji` : 'Ji',
+    haanjiOpen: first ? `Haanji ${first} ji!` : 'Haanji!'
+  };
+}
+
+// Handles natural everyday conversation (thanks, greetings, how are you, presence checks, acks, compliments, goodbyes, apologies)
+function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { preGeminiOnly = false } = {}) {
+  const raw = String(userText || '').trim();
+  if (!raw) return null;
+  const lower = raw.toLowerCase().replace(/\s+/g, ' ').trim();
+  const clean = lower.replace(/[^\p{L}\p{N}\s?]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const wordCount = clean ? clean.split(/\s+/).length : 0;
+  const { booking, first, jiName, jiOpen } = getGuestAddressing(crmCtx, chat);
+  const lastProp = chat?.lastPropertyId
+    ? STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(chat.lastPropertyId).toLowerCase())
+    : null;
+  const ctxProp = booking?.property || lastProp || null;
+  const ctxPropName = ctxProp?.name || booking?.room_id || '';
+  const pendingPropAsk = ['ask_pdf_property', 'ask_location_property', 'ask_caretaker_property', 'ask_wifi_property', 'ask_visit_property'].includes(chat?.pendingIntent || '');
+
+  // If guest wrote a specific hospitality/property request alongside chat, let the AI/property handlers handle it
+  if (hasExplicitHospitalityIntent(raw)) return null;
+
+  // 1. Gratitude / Thanks ("Thank you", "Thanks a lot ji 🙏", "Shukriya bhai", "Dhanyawad")
+  const isPureThanks =
+    (!raw.includes('?') && wordCount <= 8 && /\b(thank\s*you|thanks|thankyou|thank\s*u|thnx+|thx+|tysm|tyvm|shukriya|dhanyawad|dhanyavad|appreciated|appreciate\s+it)\b/i.test(clean)) ||
+    /^[🙏🤝👍👌❤️💕]+$/.test(raw);
+  if (isPureThanks) {
+    const propMention = ctxPropName ? ` *${ctxPropName}* ke liye` : '';
     return {
-      reply: `${jiOpen}! *${live.name}* (${live.roomId}) ke verified caretaker *${live.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(live.caretaker?.phone)}.\nCheck-in, keys ya madad ke liye direct call kar sakte hain.`,
+      reply: booking
+        ? `You're most welcome ${jiName}! 😊${propMention} Wi-Fi, caretaker ya kisi bhi aur cheez me help chahiye ho toh bas ek message kar dijiyega. Happy to help! 🙏`
+        : `You're most welcome ${jiName}! 😊 Agar${propMention || ' kisi property ki'} details, PDF photos ya booking help chahiye ho toh kabhi bhi message karein. Have a great day! 🙏`,
       action: 'none',
-      roomId: live.roomId,
+      roomId: ctxProp?.roomId || null,
       funnelMeta: { pendingIntent: null }
+    };
+  }
+
+  // 2. Presence / "Where did you go?" pings ("Kaha chale jate ho aap", "Are you there?", "Koi hai?", "Reply do")
+  const isPresencePing =
+    /\b(kaha|kahan|kidhar)\s+(chale\s+ja(?:te|ti)?|chale\s+gaye|gaye|rehte|reh\s+gaye|ho\s+aap|gaya)\b/i.test(clean) ||
+    /^(?:are\s+you\s+there|u\s+there|koi\s+hai|reply(?:\s+do|\s+karo|\s+plz|\s+please)?|sun\s+rahe\s+ho|busy\s+ho(?:\s+kya)?|hello\?+|bolo(?:\s+bhai|\s+ji)?|wake\s+up)\?*$/i.test(clean);
+  if (isPresencePing) {
+    return {
+      reply: `${first ? `Haanji ${jiName}` : 'Haanji'}, bilkul yahin hoon! 😊 Maaf kijiye agar thoda sa wait karna pada — bataiye aapko kaunsi property ki detail, location pin ya stay help chahiye?`,
+      action: 'none',
+      roomId: ctxProp?.roomId || null
+    };
+  }
+
+  // 3. Goodbyes & Good Night ("Bye", "Good night", "Ok bye take care", "See you")
+  const isGoodNight = !raw.includes('?') && wordCount <= 5 && /\b(good\s*night|gn|gud\s*nyt|shubh\s*ratri)\b/i.test(clean);
+  if (isGoodNight) {
+    return {
+      reply: `Good night ${jiName}, take care & rest well! 🌙 Stay ya booking se judi kisi bhi help ke liye kabhi bhi message kar dijiyega 😊`,
+      action: 'none',
+      roomId: ctxProp?.roomId || null,
+      funnelMeta: { pendingIntent: null }
+    };
+  }
+  const isGoodbye = !raw.includes('?') && wordCount <= 7 && /\b(bye+|bye\s*bye|see\s+(?:you|u)|talk\s+(?:to\s+you\s+)?later|ttyl|take\s+care|chalta\s+hoon|chalte\s+hain)\b/i.test(clean);
+  if (isGoodbye) {
+    return {
+      reply: `Bilkul ${jiName}, take care! 🙏 Lucknow me stay ke liye jab bhi zaroorat ho The Unique Haven Homes hamesha ready hai. Have a wonderful day! 😊`,
+      action: 'none',
+      roomId: ctxProp?.roomId || null,
+      funnelMeta: { pendingIntent: null }
+    };
+  }
+
+  // 4. How are you / Identity ("How are you", "Kaise ho", "Kya haal hai", "Who are you")
+  const isHowAreYou = wordCount <= 8 && /\b(how\s+(?:are|r)\s+(?:you|u)|how\s+(?:you|u)\s+doing|hru|kaise\s+(?:ho|hain)|kya\s+(?:haal|hal)|sab\s+badhiya|aur\s+batao|what'?s\s+up|wassup)\b/i.test(clean);
+  if (isHowAreYou) {
+    return {
+      reply: `Main bilkul badhiya hoon ${jiName}, shukriya poochne ke liye! 😊 Umeed hai aap bhi khush aur swasth honge. Bataiye stay, availability ya kisi property ke baare me koi help chahiye?`,
+      action: 'none',
+      roomId: ctxProp?.roomId || null
+    };
+  }
+  const isWhoAreYou = wordCount <= 8 && /\b(who\s+(?:are|r)\s+(?:you|u)|aap\s+kaun|kaun\s+(?:bol\s+raha|hai)|bot\s+ho\s+kya|kya\s+kaam\s+karte\s+ho)\b/i.test(clean);
+  if (isWhoAreYou) {
+    return {
+      reply: `Namaste ${jiName}! Main *The Unique Haven Homes (TUHH), Lucknow* ka Hospitality Assistant hoon 😊 Luxury Flats, Private Villas, photos/PDF, Google Maps pins aur check-in help ke liye aap mujhse kabhi bhi baat kar sakte hain!`,
+      action: 'none',
+      roomId: ctxProp?.roomId || null
+    };
+  }
+
+  // 5. Bare / Time-of-day Greetings ("Hi", "Hello", "Good morning", "Assalamualaikum", "Radhe radhe")
+  const isBareGreeting =
+    !pendingPropAsk &&
+    wordCount <= 6 &&
+    /^(?:(?:ji|haan|han)\s+)?(?:ji|haan|han|hi+|hy+|hlo|hello+|he+y+|namaste|namaskar|नमस्ते|जी|हां|good\s*(?:morning|afternoon|evening)|gm|assalam(?:u\s*alaikum)?|aslam\s*alaikum|walaikum\s*assalam|salam|radhe\s*radhe|jai\s*shri\s*ram|ram\s*ram|sat\s*sri\s*akal|har\s*har\s*mahadev)(?:\s+(?:ji|sir|ma'?am|bro|bhai|everyone|all))*\?*$/i.test(clean);
+  if (isBareGreeting) {
+    if (booking) {
+      const pName = booking.property?.name || booking.room_id;
+      return {
+        reply: `${jiOpen}! The Unique Haven Homes me aapka swagat hai 😊 Aapki *${pName}* ki booking (${booking.check_in} se ${booking.check_out}) confirmed hai. Bataiye location pin, Wi-Fi, caretaker ya kisi aur cheez me madad chahiye?`,
+        action: 'none',
+        roomId: booking.room_id
+      };
+    }
+    if (/assalam|aslam|salam/.test(clean)) {
+      return {
+        reply: `Walaikum Assalam ${jiName}! 🙏 The Unique Haven Homes, Lucknow me aapka swagat hai. Bataiye aapko kis area (Gomti Nagar / Lulu Mall) ya kis property ki details, photos ya rate chahiye?`,
+        action: 'none',
+        roomId: null
+      };
+    }
+    const timeGreet = /good\s*morning|^gm\b/.test(clean)
+      ? 'Good morning'
+      : (/good\s*afternoon/.test(clean)
+          ? 'Good afternoon'
+          : (/good\s*evening/.test(clean) ? 'Good evening' : 'Namaste'));
+    return {
+      reply: `${timeGreet} ${jiName}! The Unique Haven Homes, Lucknow me aapka swagat hai 😊 Bataiye aaj stay, availability ya kisi property ke baare me kya madad karoon?`,
+      action: 'none',
+      roomId: null
+    };
+  }
+
+  // 6. Bare Acknowledgements ("Ok", "Okay", "Hmm", "Theek hai", "Samajh gaya", "Got it", "Noted", "Done")
+  const isBareAck =
+    !pendingPropAsk &&
+    !raw.includes('?') &&
+    wordCount <= 5 &&
+    /^(?:ok+|okay+|kk|k|hmm+|hm+|aha+|achha|acha|accha|thik(?:\s*hai)?|theek(?:\s*hai)?|thk(?:\s*hai)?|samajh\s*gaya|got\s*it|noted|sure|alright|fine|done|np|no\s*problem|no\s*worries|koi\s*baat\s*nahi|welcome|you'?re\s*welcome|my\s*pleasure)(?:\s+(?:ji|bro|bhai|sir))*$/i.test(clean);
+  if (isBareAck) {
+    return {
+      reply: ctxPropName
+        ? `Ji bilkul ${jiName}! 😊 *${ctxPropName}* ya kisi aur cheez ke baare me kuch bhi poochna ho toh message kar dijiyega.`
+        : `Ji bilkul ${jiName}! 😊 Kisi bhi property ki details, PDF photos ya booking help chahiye ho toh kabhi bhi message kar dein.`,
+      action: 'none',
+      roomId: ctxProp?.roomId || null
+    };
+  }
+
+  // 7. Compliments & Apologies
+  const isCompliment = !raw.includes('?') && wordCount <= 6 && /^(?:(?:it(?:'?s|\s+is)|that(?:'?s|\s+was)|very|so|really|bahut|bohot|looking|looks|sounds)\s+)*(?:nice|great|awesome|amazing|superb?|good|mast|badhiya|shandar|wonderful|fantastic|loved\s+it|cool|perfect|helpful)(?:\s+(?:ji|bro|bhai|sir|place|service))*$/i.test(clean);
+  if (isCompliment) {
+    return {
+      reply: `Shukriya ${jiName}! 😊 Sun kar bahut accha laga. Jab bhi photos/PDF ya booking dates check karni hon, bas batayein!`,
+      action: 'none',
+      roomId: ctxProp?.roomId || null
+    };
+  }
+  const isSorry = wordCount <= 8 && /\b(sorry|sry|my\s*bad|by\s*mistake|galti\s*se|wrong\s*message|oops)\b/i.test(clean);
+  if (isSorry) {
+    return {
+      reply: `Arrey koi baat nahi ${jiName}, bilkul chinta mat kijiye! 😊 Bataiye agar kisi cheez me madad chahiye ho.`,
+      action: 'none',
+      roomId: ctxProp?.roomId || null
+    };
+  }
+
+  if (preGeminiOnly) return null;
+
+  if (!clean && raw.length <= 12) {
+    return {
+      reply: `Ji ${jiName}! 😊 Bataiye kya madad kar sakta hoon — stay booking, property PDF, location map ya caretaker support?`,
+      action: 'none',
+      roomId: ctxProp?.roomId || null
     };
   }
 
@@ -1195,23 +1400,10 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
   const lowerTrim = String(userText || '').toLowerCase().trim();
   const booking = crmCtx?.primaryBooking || null;
 
-  // Guard 0: Bare greeting / acknowledgement ("ji", "ok", "haan", "hy", "hii") never triggers random PDF/property lookup
-  if (/^(ji|haan|han|ok|okay|hmm|hm|hi+|hy+|hlo|hello|hey+|namaste|नमस्ते|जी|हां)(\s+ji)?[.!?]*$/i.test(lowerTrim) && !['ask_pdf_property', 'ask_location_property', 'ask_caretaker_property', 'ask_wifi_property'].includes(chat?.pendingIntent || '')) {
-    const first = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : '';
-    const greetName = first ? `${first} ji` : 'ji';
-    if (booking) {
-      const pName = booking.property?.name || booking.room_id;
-      return {
-        reply: `Ji ${greetName}! Aapki *${pName}* ki booking (${booking.check_in} se ${booking.check_out}) confirmed hai. Batayein location, Wi-Fi, caretaker number ya kisi aur cheez me madad chahiye?`,
-        action: 'none',
-        roomId: booking.room_id
-      };
-    }
-    return {
-      reply: `Ji namaste! The Unique Haven Homes, Lucknow me aapka swagat hai. Batayein aapko kis area (Gomti Nagar / Lulu Mall) ya kis property ki details, photos ya rate chahiye?`,
-      action: 'none',
-      roomId: null
-    };
+  // Guard 0: Fast natural reply for pure greetings, thanks, acknowledgements, presence checks & casual closes
+  const fastGeneral = resolveGeneralConversationReply(userText, crmCtx, chat, { preGeminiOnly: true });
+  if (fastGeneral) {
+    return fastGeneral;
   }
 
   // Guard 1: Standalone "2 BHK / 2BHK" query -> deterministically confirm Whitehouse 2 BHK (VIL-103 3rd Floor in Vishesh Khand 3)
@@ -1246,6 +1438,9 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
 Talk EXACTLY like an attentive Indian hospitality manager chatting on WhatsApp — NEVER like an IVR menu!
 Rules:
 1. NEVER send "Reply 1, 2, 3, 4, 5" menus! Write natural, warm, concise Hinglish/English (1–4 short sentences max, polite phrases like "Namaste ji", "Bilkul ji", "Zaroor").
+1B. GENERAL CONVERSATION & SMALL TALK:
+   - You handle normal human conversation warmly! If a guest says "Thank you", "Ok", "Kaise ho", "How are you", "Good morning/night", "Kaha chale jate ho", compliments, apologies, light banter, or asks general Lucknow travel questions (Airport ~20-25 min, Charbagh Station, Lulu Mall, Medanta, Ekana Stadium, Hazratganj, local food/Swiggy/Zomato): respond naturally and politely in Hinglish/English with action="none"!
+   - NEVER say "Maaf kijiye main samajh nahi paya" on casual talk, greetings, thanks, or acknowledgements.
 2. If the guest is RECOGNIZED in CRM (active or upcoming booking), greet them warmly by their first name and immediately use/reference their booked property context when helpful (e.g. if they ask "Hi" or about check-in/Wi-Fi/location/balance, answer specifically for their booked unit!).
 3. PHOTOS / PDF FLOW:
    - If the guest asks for photos/images/PDF/brochure of ONE SPECIFIC property by name (or confirms the exact property from the prior turn WITHOUT naming a different area/cluster): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short like "Bilkul ji! <Property Name> ka complete PDF abhi bhej raha hoon jisme saare rooms ki photos aur details hain 👇".
@@ -1307,12 +1502,13 @@ ${ragContext}`;
         }
       });
 
-      const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+      const models = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
       for (const model of models) {
         const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: postData
+          body: postData,
+          signal: AbortSignal.timeout(12000)
         });
         if (resp.ok) {
           const data = await resp.json();
@@ -1559,9 +1755,16 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     };
   }
 
-  // Typo-tolerant intent detectors
+  // Handle casual/general conversation cleanly before property keyword detectors
+  const generalConv = resolveGeneralConversationReply(userText, crmCtx, chat, { preGeminiOnly: false });
+  if (generalConv) {
+    return generalConv;
+  }
+
+  // Typo-tolerant intent detectors (avoid mistaking conversational "kaha chale jate ho" for property location)
+  const isConversationalWhere = /\b(kaha|kahan|kidhar)\s+(chale\s+ja(?:te|ti)?|chale\s+gaye|gaye|rehte|reh\s+gaye|ho\s+aap|gaya)\b/.test(lower);
   const wantsPdf = /\b(pdf|fline|photo|photos|pic|pics|picture|pictures|image|images|brochure|catalogue|catalog|dekha|dekhna|dikhao|video|more detail|more details|details|detail)\b/.test(lower);
-  const wantsLocation = /\b(location|loc|map|maps|pin|direction|directions|address|kaha|kahan|rasta|route)\b/.test(lower);
+  const wantsLocation = !isConversationalWhere && /\b(location|loc|map|maps|pin|direction|directions|address|kaha|kahan|rasta|route)\b/.test(lower);
   const wantsWifi = /\b(wifi|wi-fi|password|pass|internet|net)\b/.test(lower);
   const wantsCaretaker = /\b(caretaker|care taker|caretkr|guard|chabi|keeper)\b/.test(lower) || ((lower.includes('staff') || lower.includes('bhaiya') || lower.includes('key')) && /\b(number|no\.?|phone|call|contact|share|bhej|do|de|bata)\b/.test(lower));
   const wantsBalance = /\b(due|balance|pending|payment|paid|amount|kitna baki|bill)\b/.test(lower);
@@ -1955,10 +2158,9 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }
 
   return {
-    reply: `Maaf kijiye ${jiName}, main aapki baat poori tarah samajh nahi paya.\nDirect help ke liye aap hamare owners se abhi baat kar sakte hain:\n\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554\n\nYa fir likh dein: *Flats*, *Villas*, property ka naam, ya *Google Map / Caretaker*`,
+    reply: `Ji ${jiName}! Thoda clear batayein aap kis cheez ke baare me pooch rahe hain — stay booking, property photos/PDF, location map, ya caretaker help? 😊\n_(Direct urgent call ke liye: *Mr. Firoz Khan:* +91 82996 00709 / *Mr. Shahanshah:* +91 94500 55554)_`,
     action: 'none',
-    roomId: null,
-    funnelMeta: { leadStage: 'follow_up_needed' }
+    roomId: null
   };
 }
 
@@ -2165,6 +2367,13 @@ function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
 
   pendingNightTimers.set(key, { timer, triggeredAt, targetStage: 'missed_call' });
   return true;
+}
+
+// Anti-ban randomized human pacing helper between outbound batch sends
+function humanPaceDelay(minMs = 1800, maxMs = 3800) {
+  const span = Math.max(0, maxMs - minMs);
+  const ms = minMs + Math.floor(Math.random() * (span + 1));
+  return new Promise(r => setTimeout(r, ms));
 }
 
 // ─── TYPING INDICATOR + HUMAN CONCIERGE DISPATCHER ───
@@ -5077,7 +5286,7 @@ async function runDaily6PmVehicleDispatch({ force = false, triggerSource = 'auto
         });
         appendOutgoingToChatStore(item.phone, item.guest_name, sent?.key?.id, item.message);
         sentCount++;
-        await new Promise(r => setTimeout(r, 900));
+        await humanPaceDelay(2000, 4200);
       } catch (err) {
         errors.push(`${item.guest_name}: ${err.message}`);
       }
@@ -5134,7 +5343,7 @@ async function runDaily7PmGuestDetailsDispatch({ force = false, triggerSource = 
         });
         appendOutgoingToChatStore(item.phone, item.guest_name, sent?.key?.id, item.message);
         sentCount++;
-        await new Promise(r => setTimeout(r, 900));
+        await humanPaceDelay(2000, 4200);
       } catch (err) {
         errors.push(`${item.guest_name}: ${err.message}`);
       }
@@ -6795,7 +7004,7 @@ app.post('/api/send-approved-investor-batch', async (req, res) => {
         gateway: 'Send to Investors (+91 9194109911)'
       });
       results.push({ ok: true, room_id: item.room_id, isKhali: !!item.isKhali, upgradedFromKhali: prevSt === 'khali' && !item.isKhali, group: item.groupSubject || item.targetGroup, messageId: sent?.key?.id });
-      await new Promise(r => setTimeout(r, 1200));
+      await humanPaceDelay(1500, 3000);
     } catch (err) {
       results.push({ ok: false, room_id: item.room_id, group: item.groupSubject || item.targetGroup, error: err.message });
     }
@@ -6842,7 +7051,7 @@ app.post('/api/send-investors-smart', async (req, res) => {
           gateway: '1-Click Send to Investors (+91 9194109911)'
         });
         results.push({ ok: true, room_id: item.room_id, isKhali: !!item.isKhali, upgradedFromKhali: !!item.upgradedFromKhali, group: item.groupSubject || item.targetGroup, messageId: sent?.key?.id });
-        await new Promise(r => setTimeout(r, 1200));
+        await humanPaceDelay(1500, 3000);
       } catch (err) {
         results.push({ ok: false, room_id: item.room_id, isKhali: !!item.isKhali, group: item.groupSubject || item.targetGroup, error: err.message });
       }
@@ -6928,7 +7137,7 @@ app.post('/api/send-approved-6pm-vehicle', async (req, res) => {
       });
       sentCount++;
       results.push({ ok: true, guest: item.guest_name, phone: item.phone });
-      await new Promise(r => setTimeout(r, 1200));
+      await humanPaceDelay(2000, 4200);
     } catch (err) {
       results.push({ ok: false, guest: item.guest_name, phone: item.phone, error: err.message });
     }
@@ -6993,7 +7202,7 @@ app.post('/api/send-approved-7pm-guest-details', async (req, res) => {
       appendOutgoingToChatStore(item.phone, item.guest_name, sent?.key?.id, item.message);
       sentCount++;
       results.push({ ok: true, guest: item.guest_name, phone: item.phone });
-      await new Promise(r => setTimeout(r, 800));
+      await humanPaceDelay(2000, 4200);
     } catch (err) {
       results.push({ ok: false, guest: item.guest_name, phone: item.phone, error: err.message });
     }
