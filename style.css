@@ -522,10 +522,10 @@ body,
 }
 
 .sidebar-action-btn.pref-btn.active {
-  background: var(--primary, #0EA5E9) !important;
-  color: #FFFFFF !important;
-  border-color: var(--primary, #0EA5E9) !important;
-  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.4) !important;
+  background: var(--primary, #3A071E) !important;
+  color: #FDE68A !important;
+  border-color: var(--primary, #3A071E) !important;
+  box-shadow: 0 2px 8px rgba(58, 7, 30, 0.35) !important;
 }
 
 .sidebar-action-btn.logout-btn {
@@ -7989,15 +7989,15 @@ textarea:focus {
 }
 
 .sbk-action-btn.call {
-  background: #0284C7;
-  color: #ffffff;
-  border-color: #0284C7;
+  background: #3A071E;
+  color: #FDE68A;
+  border-color: #3A071E;
   flex: 0 0 36px;
   padding: 0;
 }
 
 .sbk-action-btn.call:hover {
-  background: #0369A1;
+  background: #5E1438;
 }
 
 .sbk-action-btn.primary {
@@ -8902,9 +8902,9 @@ textarea:focus {
 }
 
 .airbnb-action-circle.call:hover {
-  background: #0284C7;
-  color: #fff;
-  border-color: #0284C7;
+  background: #3A071E;
+  color: #FDE68A;
+  border-color: #3A071E;
 }
 
 /* Follow-ups Section (like Airbnb screenshot) */
@@ -9524,13 +9524,13 @@ textarea:focus {
 .voice-wave-bar {
   width: 4px;
   border-radius: 4px;
-  background: #38BDF8;
+  background: #B5892D;
   animation: waveBarAnim 1.2s ease-in-out infinite;
 }
 
 .voice-wave-bar:nth-child(2) {
   animation-delay: 0.15s;
-  background: #818CF8;
+  background: #3A071E;
 }
 
 .voice-wave-bar:nth-child(3) {

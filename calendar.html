@@ -6,11 +6,11 @@
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
   <title>Availability Calendar | The Unique Haven Homes</title>
   <meta name="description" content="Check real-time availability of all 17 luxury homestays in Gomti Nagar, Lucknow. Live booking calendar synced with TUHH CRM."/>
-  <link rel="icon" href="assets/logo.png?v=3" type="image/png"/>
+  <link rel="icon" href="assets/logo.png?v=625" type="image/png"/>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="css/property-luxe.css" rel="stylesheet"/>
+  <link href="css/property-luxe.css?v=625" rel="stylesheet"/>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <style>
@@ -24,7 +24,7 @@
   <header class="cal-header">
     <div class="cal-header-left">
       <a href="index.html">
-        <img src="assets/logo.png" alt="UHH Logo" class="cal-logo"/>
+        <img src="assets/logo.png?v=625" alt="UHH Logo" class="cal-logo"/>
       </a>
       <div>
         <div class="cal-title">📅 Availability Calendar</div>
@@ -369,7 +369,7 @@
         row.className = 'cal-row';
 
         // Property name cell
-        row.innerHTML = '<div class="cal-prop-cell"><img class="cal-prop-thumb" src="'+prop.img+'" onerror="this.src=\'assets/logo.png\'"/><div><div class="cal-prop-name">'+prop.name+'</div><div class="cal-prop-type">'+prop.type+'</div></div></div>';
+        row.innerHTML = '<div class="cal-prop-cell"><img class="cal-prop-thumb" src="'+prop.img+'" onerror="this.src=\'assets/logo.png?v=625\'"/><div><div class="cal-prop-name">'+prop.name+'</div><div class="cal-prop-type">'+prop.type+'</div></div></div>';
 
         days.forEach(function(ds) {
           const bookings = getBookingsForDay(ds, prop.id);

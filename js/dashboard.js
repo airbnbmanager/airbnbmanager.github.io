@@ -692,7 +692,7 @@ async function renderDashboard() {
       <tr>
         <td class="hh-prop-cell-name">
           <div class="hh-prop-cell-inner" style="display:flex;align-items:center;gap:10px;min-width:0;max-width:210px;">
-            ${p.thumb ? `<img src="${p.thumb}" alt="${escapeHtml(p.rName)}" style="width:32px;height:32px;border-radius:8px;object-fit:cover;border:1px solid #E2E8F0;flex-shrink:0;">` : `<div style="width:32px;height:32px;border-radius:8px;background:#E0F2FE;color:#0284C7;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex-shrink:0;">${escapeHtml(p.unit || p.rId)}</div>`}
+            ${p.thumb ? `<img src="${p.thumb}" alt="${escapeHtml(p.rName)}" style="width:32px;height:32px;border-radius:8px;object-fit:cover;border:1px solid #E2E8F0;flex-shrink:0;">` : `<div style="width:32px;height:32px;border-radius:8px;background:#FEF3C7;color:#3A071E;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex-shrink:0;">${escapeHtml(p.unit || p.rId)}</div>`}
             <div style="min-width:0;flex:1;overflow:hidden;">
               <div style="font-weight:700;color:#0F172A;font-size:12.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(p.rName)}">${escapeHtml(p.rName)}</div>
               <div style="font-size:11px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.unit || '')}</div>
@@ -1508,7 +1508,7 @@ async function renderDashboard() {
         text-decoration: none;
       }
       .dash-guest-name:hover {
-        color: #0284C7;
+        color: #3A071E;
         text-decoration: underline;
       }
       .dash-guest-name:hover { text-decoration: underline; }
@@ -1741,7 +1741,7 @@ async function renderDashboard() {
         <!-- OHSM-Grade 2x4 Module Launchpad (2 Columns on Mobile, 4 Columns on Desktop) -->
         <div class="ac-quick-grid">
           <button type="button" class="ac-quick-tile" onclick="window.openOHSMAvailabilityModal ? window.openOHSMAvailabilityModal() : navigate('calendar')">
-            <span class="ac-quick-icon" style="background:#EEF4FF;color:#2563EB;"><i class="ti ti-calendar-event"></i></span>
+            <span class="ac-quick-icon" style="background:#FEF3C7;color:#3A071E;"><i class="ti ti-calendar-event"></i></span>
             <div>
               <div class="ac-quick-label">Reservations</div>
               <div class="ac-quick-sub">Availability Calendar, Bookings &amp; Enquiries</div>
@@ -1853,7 +1853,7 @@ async function renderDashboard() {
                 <span style="font-size:11.5px;font-weight:700;background:#ECFDF5;color:#059669;padding:4px 10px;border-radius:999px;border:1px solid #A7F3D0;">
                   🔑 ${realCheckins.length} In
                 </span>
-                <span style="font-size:11.5px;font-weight:700;background:#F0F9FF;color:#0284C7;padding:4px 10px;border-radius:999px;border:1px solid #BAE6FD;">
+                <span style="font-size:11.5px;font-weight:700;background:#FFFBEB;color:#3A071E;padding:4px 10px;border-radius:999px;border:1px solid #FDE68A;">
                   🏠 ${activeNow.length} Stay
                 </span>
               </div>
@@ -1884,7 +1884,7 @@ async function renderDashboard() {
               ` : ''}
 
               ${activeNow.length > 0 ? `
-                <div style="font-size:11.5px;font-weight:800;color:#0284C7;text-transform:uppercase;letter-spacing:0.8px;margin:14px 0 2px 4px;display:flex;align-items:center;gap:6px;">
+                <div style="font-size:11.5px;font-weight:800;color:#3A071E;text-transform:uppercase;letter-spacing:0.8px;margin:14px 0 2px 4px;display:flex;align-items:center;gap:6px;">
                   <span>🏠</span> Currently In-House (${activeNow.length})
                 </div>
                 ${activeNow.slice(0, 6).map(b => window.renderAirbnbResCard(b, 'inhouse')).join('')}
@@ -1893,7 +1893,7 @@ async function renderDashboard() {
                     ${activeNow.slice(6).map(b => window.renderAirbnbResCard(b, 'inhouse')).join('')}
                   </div>
                   <div style="text-align:center;margin-top:4px;">
-                    <button type="button" onclick="document.getElementById('airbnbInHouseExpandedList').style.display='flex';this.style.display='none';" style="background:#F0F9FF;border:1px solid #BAE6FD;color:#0284C7;font-size:12px;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer;">
+                    <button type="button" onclick="document.getElementById('airbnbInHouseExpandedList').style.display='flex';this.style.display='none';" style="background:#FFFBEB;border:1px solid #FDE68A;color:#3A071E;font-size:12px;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer;">
                       + View all ${activeNow.length} in-house guests &darr;
                     </button>
                   </div>
@@ -1954,7 +1954,7 @@ async function renderDashboard() {
             <div style="font-size:13px;color:#64748B;font-weight:600;">
               Showing all confirmed upcoming arrivals starting tomorrow
             </div>
-            <button type="button" onclick="navigate('calendar')" style="background:none;border:none;color:#0284C7;font-size:12.5px;font-weight:700;cursor:pointer;padding:0;">
+            <button type="button" onclick="navigate('calendar')" style="background:none;border:none;color:#3A071E;font-size:12.5px;font-weight:700;cursor:pointer;padding:0;">
               View in Calendar &rarr;
             </button>
           </div>
@@ -1973,7 +1973,7 @@ async function renderDashboard() {
                   ${upcomingReservations.slice(10).map(b => window.renderAirbnbResCard(b, 'upcoming')).join('')}
                 </div>
                 <div style="text-align:center;margin-top:8px;">
-                  <button type="button" onclick="document.getElementById('airbnbUpcomingExpandedList').style.display='flex';this.style.display='none';" style="background:#FFFFFF;border:1.5px solid #CBD5E1;color:#0284C7;font-size:13px;font-weight:700;padding:9px 20px;border-radius:999px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                  <button type="button" onclick="document.getElementById('airbnbUpcomingExpandedList').style.display='flex';this.style.display='none';" style="background:#FFFFFF;border:1.5px solid #D4C5B3;color:#3A071E;font-size:13px;font-weight:700;padding:9px 20px;border-radius:999px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
                     + View all ${upcomingReservations.length} upcoming reservations &darr;
                   </button>
                 </div>
@@ -2343,7 +2343,7 @@ window.renderExecutiveDashboard = async function () {
                   <div style="font-weight:700;color:#0F172A;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(p.rName)}">${escapeHtml(p.rName)}</div>
                   <div style="font-size:10.5px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px;">
                     <span>${escapeHtml(p.unit || '')}</span>
-                    ${isCurSelected ? `<span style="background:#2563EB;color:#ffffff;font-size:9px;font-weight:800;padding:1px 4px;border-radius:3px;">FILTERED</span>` : ''}
+                    ${isCurSelected ? `<span style="background:#3A071E;color:#FDE68A;font-size:9px;font-weight:800;padding:1px 4px;border-radius:3px;">FILTERED</span>` : ''}
                   </div>
                 </div>
               </div>
@@ -2530,9 +2530,9 @@ window.renderExecutiveDashboard = async function () {
                 <div class="hh-analytics-filters-left" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                   
                   <!-- Dynamic Property Selector Pill -->
-                  <div class="hh-analytics-pill-select ${globalProp ? 'active-filter' : ''}" style="position:relative;cursor:pointer;display:inline-flex;align-items:center;gap:6px;background:${globalProp ? '#EFF6FF' : '#F8FAFC'};border:1px solid ${globalProp ? '#3B82F6' : '#CBD5E1'};padding:6px 14px;border-radius:999px;" title="Filter analytics by specific property or view all">
-                    <span style="color:${globalProp ? '#2563EB' : '#0284C7'};font-weight:900;">@</span>
-                    <span style="font-weight:700;color:${globalProp ? '#1E40AF' : '#0F172A'};max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(selectedPropDisplay)}</span>
+                  <div class="hh-analytics-pill-select ${globalProp ? 'active-filter' : ''}" style="position:relative;cursor:pointer;display:inline-flex;align-items:center;gap:6px;background:${globalProp ? '#FFFBEB' : '#F8FAFC'};border:1px solid ${globalProp ? '#B5892D' : '#CBD5E1'};padding:6px 14px;border-radius:999px;" title="Filter analytics by specific property or view all">
+                    <span style="color:${globalProp ? '#3A071E' : '#5E1438'};font-weight:900;">@</span>
+                    <span style="font-weight:700;color:${globalProp ? '#3A071E' : '#0F172A'};max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(selectedPropDisplay)}</span>
                     <i class="ti ti-chevron-down" style="font-size:12px;color:#64748B;"></i>
                     <select onchange="window.setAnalyticsPropertyFilter(this.value)" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;z-index:3;">
                       <option value="" ${!globalProp ? 'selected' : ''}>All Properties (${allFlatsRaw.length})</option>
@@ -2575,7 +2575,7 @@ window.renderExecutiveDashboard = async function () {
 
                   <!-- 📅 SPECIFIC MONTH SELECTOR DROPDOWN -->
                   <div class="hh-analytics-pill-select" style="position:relative;cursor:pointer;background:#F8FAFC;border:1px solid #CBD5E1;padding:6px 14px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;" title="Pick any specific month in 2026">
-                    <i class="ti ti-calendar" style="color:#0284C7;font-size:13px;"></i>
+                    <i class="ti ti-calendar" style="color:#3A071E;font-size:13px;"></i>
                     <span style="font-weight:800;color:#0F172A;font-size:12px;">${escapeHtml(periodDisplayLabel)}</span>
                     <i class="ti ti-chevron-down" style="font-size:11px;color:#64748B;"></i>
                     <select onchange="window.setDashboardCustomMonth(this.value)" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;z-index:3;">
@@ -2596,7 +2596,7 @@ window.renderExecutiveDashboard = async function () {
                   </div>
 
                   <!-- 📆 CUSTOM DATE RANGE TOGGLE BUTTON -->
-                  <button type="button" onclick="window.toggleDashboardCustomDateRangeModal()" style="background:${periodMode === 'custom_range' ? '#EFF6FF' : '#FFFFFF'};border:1px solid ${periodMode === 'custom_range' ? '#3B82F6' : '#CBD5E1'};color:${periodMode === 'custom_range' ? '#1E40AF' : '#0F172A'};border-radius:999px;padding:6px 14px;font-size:11.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s ease;">
+                  <button type="button" onclick="window.toggleDashboardCustomDateRangeModal()" style="background:${periodMode === 'custom_range' ? '#FFFBEB' : '#FFFFFF'};border:1px solid ${periodMode === 'custom_range' ? '#B5892D' : '#CBD5E1'};color:${periodMode === 'custom_range' ? '#3A071E' : '#0F172A'};border-radius:999px;padding:6px 14px;font-size:11.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.15s ease;">
                     <i class="ti ti-adjustments-horizontal"></i>
                     <span>Custom Range</span>
                   </button>
@@ -2617,8 +2617,8 @@ window.renderExecutiveDashboard = async function () {
               </div>
 
               <!-- 📅 CUSTOM DATE RANGE INLINE DRAWER -->
-              <div id="dashCustomRangeDrawer" style="display:${periodMode === 'custom_range' ? 'flex' : 'none'};align-items:center;gap:12px;margin-bottom:18px;background:#F8FAFC;border:1.5px solid #93C5FD;border-radius:12px;padding:12px 18px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(59,130,246,0.06);">
-                <div style="font-size:12px;font-weight:800;color:#1E3A8A;display:flex;align-items:center;gap:6px;">
+              <div id="dashCustomRangeDrawer" style="display:${periodMode === 'custom_range' ? 'flex' : 'none'};align-items:center;gap:12px;margin-bottom:18px;background:#FFFBF7;border:1.5px solid #B5892D;border-radius:12px;padding:12px 18px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(58,7,30,0.06);">
+                <div style="font-size:12px;font-weight:800;color:#3A071E;display:flex;align-items:center;gap:6px;">
                   <i class="ti ti-calendar-event"></i> Filter by Exact Dates:
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;">
@@ -2629,7 +2629,7 @@ window.renderExecutiveDashboard = async function () {
                   <span style="font-size:12px;font-weight:700;color:#475569;">To:</span>
                   <input type="date" id="dashRangeEndInput" value="${periodEnd}" style="border:1px solid #CBD5E1;border-radius:6px;padding:5px 8px;font-size:12px;font-weight:700;color:#0F172A;" />
                 </div>
-                <button type="button" onclick="window.applyDashboardCustomDateRange()" style="background:#2563EB;color:#FFFFFF;border:none;border-radius:6px;padding:6px 16px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+                <button type="button" onclick="window.applyDashboardCustomDateRange()" style="background:#3A071E;color:#FDE68A;border:none;border-radius:6px;padding:6px 16px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
                   <span>Apply Range</span> <span>→</span>
                 </button>
                 <button type="button" onclick="window.toggleDashboardCustomDateRangeModal(false)" style="background:transparent;border:none;color:#64748B;font-size:12px;font-weight:700;cursor:pointer;">
@@ -2675,7 +2675,7 @@ window.renderExecutiveDashboard = async function () {
                     <div class="hh-kpi-main-val">${periodOccupancyPct > 0 ? periodOccupancyPct : occupancyPct}%</div>
                     ${formatDeltaTag(occDiffPts, true)}
                   </div>
-                  ${sparklineSvg(parseFloat(occDiffPts) >= 0, '#0284C7')}
+                  ${sparklineSvg(parseFloat(occDiffPts) >= 0, '#5E1438')}
                 </div>
 
                 <!-- KPI 4: ADR -->
@@ -3999,7 +3999,7 @@ function initExecutiveDashboardCharts(data) {
         labels: ['Occupied', 'Ready Clean', 'Turnover / Dirty', 'Maintenance'],
         datasets: [{
           data: [occupied, clean, dirty, maint],
-          backgroundColor: ['#0EA5E9', '#10B981', '#F59E0B', '#94A3B8'],
+          backgroundColor: ['#3A071E', '#10B981', '#B5892D', '#94A3B8'],
           borderWidth: 3,
           borderColor: '#FFFFFF',
           hoverOffset: 4

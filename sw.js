@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v624';
-const RUNTIME_CACHE = 'tuhh-runtime-v624';
+const CACHE_NAME = 'tuhh-live-v625';
+const RUNTIME_CACHE = 'tuhh-runtime-v625';
 
 const CORE_ASSETS = [
   '/admin.html',
@@ -164,9 +164,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // JS Scripts & Versioned code assets: Network-first to always run latest logic (exclude static images/media)
-  const isImageOrMedia = url.pathname.match(/\.(png|jpg|jpeg|gif|svg|ico|webp|mp3|wav|ogg)$/i);
-  if (url.pathname.endsWith('.js') || (url.search.includes('v=') && !isImageOrMedia)) {
+  // Versioned assets (?v=), JS scripts, and brand logos/icons: ALWAYS Network-first (respect ?v= query!)
+  const isBrandIcon = /\/(assets\/(logo|icon|favicon)|favicon\.ico|apple-touch-icon\.png)/i.test(url.pathname);
+  if (url.pathname.endsWith('.js') || url.search.includes('v=') || isBrandIcon) {
     event.respondWith(
       fetch(req)
         .then(res => {
@@ -178,14 +178,14 @@ self.addEventListener('fetch', event => {
           }
           return res;
         })
-        .catch(() => caches.match(req, { ignoreSearch: true }).then(cached => cached || new Response('Offline', { status: 503 })))
+        .catch(() => caches.match(req).then(cached => cached || new Response('Offline', { status: 503 })))
     );
     return;
   }
 
-  // Other static assets (images, css): cache first
+  // Other static assets (property photos, unversioned css): cache first
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(cached => {
+    caches.match(req).then(cached => {
       const fetchPromise = fetch(req)
         .then(res => {
           if (res && res.status === 200) {

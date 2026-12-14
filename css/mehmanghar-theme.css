@@ -774,6 +774,7 @@ a { color: inherit; }
   .mg-grid-3 { grid-template-columns: 1fr; }
   .mg-footer-grid { grid-template-columns: 1fr; gap: 24px; }
   .mg-hero { min-height: 390px; padding: 36px 16px 76px; border-radius: 18px; }
+  .mg-hero-eyebrow { font-size: 9.5px; letter-spacing: 0.06em; padding: 5px 11px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mg-search-dock-wrap { margin-top: -36px; }
   .mg-search-dock { grid-template-columns: 1fr; }
   .mg-wa-float { display: none; }

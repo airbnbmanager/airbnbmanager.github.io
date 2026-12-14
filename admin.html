@@ -7,16 +7,16 @@
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>The Unique Haven Homes</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png?v=622" />
-  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png?v=622" />
-  <link rel="shortcut icon" href="favicon.ico?v=622" />
-  <link rel="manifest" href="manifest.json?v=622" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png?v=625" />
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png?v=625" />
+  <link rel="shortcut icon" href="favicon.ico?v=625" />
+  <link rel="manifest" href="manifest.json?v=625" />
   <meta name="theme-color" content="#140B04" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Unique Haven Homes" />
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=622" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=625" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -24,11 +24,11 @@
     rel="stylesheet">
   <!-- Tabler Icons Webfont (HomeyIndia CRM Vector Icons) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-  <link rel="stylesheet" href="style.css?v=623" />
+  <link rel="stylesheet" href="style.css?v=625" />
   <!-- HomeyIndia CRM Design System Overhaul -->
-  <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=623" />
+  <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=625" />
   <!-- AppCrafting Native UI & Motion Layer -->
-  <link rel="stylesheet" href="css/appcrafting-ui.css?v=623" />
+  <link rel="stylesheet" href="css/appcrafting-ui.css?v=625" />
   <script>
     (function () {
       try {
@@ -53,7 +53,7 @@
   <!-- 🎯 Splash Screen -->
   <div id="splashScreen">
     <div class="splash-logo">
-      <img src="assets/logo-emblem.png" onerror="this.onerror=null;this.src='assets/logo.png';"
+      <img src="assets/logo-emblem.png?v=625" onerror="this.onerror=null;this.src='assets/logo.png?v=625';"
         alt="THE UNIQUE HAVEN HOMES" />
     </div>
     <div class="splash-title">THE UNIQUE HAVEN HOMES</div>
@@ -71,11 +71,11 @@
   <script src="config.js"></script>
 
   <!-- App Modules — order matters -->
-  <script src="js/core.js?v=623"></script>
+  <script src="js/core.js?v=625"></script>
   <script src="js/user-audit.js?v=506"></script>
   <script src="js/notifications.js?v=611"></script>
   <script src="js/live-location.js?v=611"></script>
-  <script src="js/dashboard.js?v=613"></script>
+  <script src="js/dashboard.js?v=625"></script>
   <script src="js/daily-report.js?v=592"></script>
   <script src="js/reminders.js?v=492"></script>
   <script src="js/showcase-data.js?v=492"></script>
@@ -88,7 +88,7 @@
   <script src="js/booking-receipt.js?v=603"></script>
   <script src="js/gst-invoice.js?v=603"></script>
   <script src="js/ohsm-suite.js?v=613"></script>
-  <script src="js/brand-kit.js?v=624"></script>
+  <script src="js/brand-kit.js?v=625"></script>
   <script src="js/airbnb-audit-data.js?v=492"></script>
   <script src="js/ca-audit-pack.js?v=492"></script>
   <script src="js/per-day-calc.js?v=492"></script>
@@ -128,7 +128,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=624').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=625').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

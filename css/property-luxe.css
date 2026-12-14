@@ -2599,9 +2599,9 @@ body.luxe-property-page .hero-frame {
 }
 
 .luxe-floating-toast.info {
-  background: #0c4a6e;
-  border: 1.5px solid #38bdf8;
-  color: #f0f9ff;
+  background: #140B04;
+  border: 1.5px solid #B5892D;
+  color: #FDE68A;
 }
 
 
@@ -3762,8 +3762,8 @@ body.luxe-property-page .hero-frame {
 }
 
 .bank-copy-btn:hover {
-  background: #0284c7;
-  color: #ffffff;
+  background: #3A071E;
+  color: #FDE68A;
 }
 
 /* B2B / Corporate GST Toggle Box */
@@ -4596,13 +4596,13 @@ body.luxe-property-page .hero-frame {
 }
 
 .airbnb-btn-action-sm.primary {
-  background: #0284c7;
-  color: #ffffff;
-  border-color: #0284c7;
+  background: #3A071E;
+  color: #FDE68A;
+  border-color: #3A071E;
 }
 
 .airbnb-btn-action-sm.primary:hover {
-  background: #0369a1;
+  background: #5E1438;
 }
 
 .airbnb-btn-action-sm.whatsapp {

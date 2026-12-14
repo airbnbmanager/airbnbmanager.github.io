@@ -1643,7 +1643,7 @@ body.properties-directory-page {
 }
 
 .dir-card-praveen .dir-card-top-accent {
-  background: linear-gradient(90deg, #38bdf8, #0284c7);
+  background: linear-gradient(90deg, #B5892D, #3A071E);
 }
 
 .dir-host-card:hover {
@@ -1677,8 +1677,8 @@ body.properties-directory-page {
 }
 
 .dir-founder-photo-wrap.praveen {
-  background: linear-gradient(135deg, #38bdf8, #0284c7, #0369a1);
-  box-shadow: 0 8px 24px rgba(2, 132, 199, 0.28);
+  background: linear-gradient(135deg, #D4AF37, #B5892D, #3A071E);
+  box-shadow: 0 8px 24px rgba(58, 7, 30, 0.24);
 }
 
 .dir-host-card:hover .dir-founder-photo-wrap {
@@ -1742,7 +1742,7 @@ body.properties-directory-page {
 }
 
 .dir-founder-photo-wrap.praveen .dir-founder-verified-badge {
-  background: linear-gradient(135deg, #0284c7, #0369a1);
+  background: linear-gradient(135deg, #5E1438, #3A071E);
 }
 
 .dir-host-badge.firoz-badge,
@@ -1863,7 +1863,7 @@ body.properties-directory-page {
 }
 
 .dir-host-avatar.praveen {
-  background: linear-gradient(135deg, #0284c7, #0369a1);
+  background: linear-gradient(135deg, #5E1438, #3A071E);
 }
 
 .dir-host-badge {
@@ -2444,8 +2444,8 @@ body.properties-directory-page {
   display: inline-block;
   font-size: 11px;
   font-weight: 700;
-  color: #0284C7;
-  background: #E0F2FE;
+  color: #3A071E;
+  background: #FEF3C7;
   padding: 3px 8px;
   border-radius: 6px;
   margin-bottom: 8px;

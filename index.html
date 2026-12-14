@@ -31,10 +31,10 @@
 <meta content="https://uniquehavenhomesstay.com/assets/og-tuhh-preview.jpg?v=2" name="twitter:image"/>
 <meta content="en_IN" property="og:locale"/>
 <!-- Favicon & App Icons -->
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png?v=622" />
-<link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png?v=622" />
-<link rel="shortcut icon" href="favicon.ico?v=622" />
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=622" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png?v=625" />
+<link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png?v=625" />
+<link rel="shortcut icon" href="favicon.ico?v=625" />
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=625" />
 <link rel="preload" as="image" href="assets/properties/royal-white-house/cover.jpg" fetchpriority="high">
 
 <!-- Fonts: Editorial Serif + Clean Geometric Sans -->
@@ -43,7 +43,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
 
 <!-- Warm Boutique Hospitality Design System -->
-<link href="css/mehmanghar-theme.css?v=622" rel="stylesheet"/>
+<link href="css/mehmanghar-theme.css?v=625" rel="stylesheet"/>
 
 <!-- Supabase Client & Config (Deferred) -->
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -62,7 +62,7 @@
       "identifier": "U55101UP2026PTC244637",
       "taxID": "09AAMCT8448C1ZX",
       "url": "https://uniquehavenhomesstay.com",
-      "logo": { "@type": "ImageObject", "url": "https://uniquehavenhomesstay.com/assets/logo.png" },
+      "logo": { "@type": "ImageObject", "url": "https://uniquehavenhomesstay.com/assets/logo.png?v=625" },
       "description": "Lucknow's curated collection of luxury villas, penthouses, and boutique homestays in Gomti Nagar and near Lulu Mall.",
       "email": "hello@uniquehavenhomes.com",
       "telephone": ["+91-9450055554", "+91-8299600709", "+91-9194109911"],
@@ -91,7 +91,7 @@
   <header class="mg-header">
     <div class="mg-container mg-header-inner">
       <a class="mg-brand" href="index.html">
-        <img src="assets/logo-emblem.png?v=622" alt="The Unique Haven Homes" width="38" height="38" />
+        <img src="assets/logo-emblem.png?v=625" alt="The Unique Haven Homes" width="38" height="38" />
         <div class="mg-brand-text">
           <span class="mg-brand-name">The Unique Haven Homes</span>
           <span class="mg-brand-sub">Curated Stays · Lucknow</span>
@@ -666,6 +666,13 @@
           navigator.clipboard.writeText(siteUrl).then(onCopied).catch(() => {});
         }
       };
+
+      // Flush any stale legacy Service Worker cache on public site without re-hijacking scope
+      if ('serviceWorker' in navigator) {
+        try {
+          navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.update()));
+        } catch (e) {}
+      }
     })();
   </script>
 
