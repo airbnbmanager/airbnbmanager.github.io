@@ -1730,6 +1730,10 @@ async function renderDashboard() {
                 <i class="ti ti-brand-whatsapp" style="font-size:14px;color:#4ADE80;"></i>
                 <span>WA Status</span>
               </button>
+              <button type="button" class="ac-hero-sub-btn" onclick="if(window.openTUHHBrandKitModal) window.openTUHHBrandKitModal('logos');" title="Download Official Logos, A4 Letterhead & Visiting Card">
+                <i class="ti ti-palette" style="font-size:14px;color:#FDE68A;"></i>
+                <span>Brand Kit</span>
+              </button>
             </div>
           </div>
         </section>

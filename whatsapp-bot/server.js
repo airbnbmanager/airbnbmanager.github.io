@@ -12,6 +12,7 @@ const pino = require('pino');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 let webpush = null;
 try { webpush = require('web-push'); } catch (e) { console.warn('web-push not installed yet (run npm install inside whatsapp-bot):', e.message); }
 const {
@@ -3206,7 +3207,7 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg) {
   const cfg = loadPersistentConfig();
   if (!cfg) return { allowed: true };
 
-  if (type === 'laptop_startup_status' || type === 'manual_chat') {
+  if (type === 'laptop_startup_status' || type === 'manual_chat' || type === 'whatsapp_otp') {
     return { allowed: true };
   }
 
@@ -3440,6 +3441,121 @@ app.post('/send-message', async (req, res) => {
     }
 
     res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ─── 9B. WHATSAPP OTP VERIFICATION ENGINE (Guest Portal & Direct Booking) ───
+const _waOtpStore = new Map();
+
+function normalizeOtpPhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  if (d.length === 10) d = '91' + d;
+  return d;
+}
+
+app.post('/api/otp/send', async (req, res) => {
+  try {
+    const phone = normalizeOtpPhone(req.body?.phone);
+    if (!phone || phone.length < 10 || phone.length > 15) {
+      return res.status(400).json({ ok: false, error: 'Valid 10-digit mobile number required.' });
+    }
+
+    const now = Date.now();
+    const prev = _waOtpStore.get(phone);
+    const windowStart = now - 10 * 60 * 1000;
+    const recentSends = (prev?.sentTimestamps || []).filter(ts => ts > windowStart);
+    if (recentSends.length >= 5) {
+      return res.status(429).json({ ok: false, error: 'Too many OTP requests. Please wait a few minutes.' });
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    _waOtpStore.set(phone, {
+      code,
+      expiresAt: now + 5 * 60 * 1000,
+      attempts: 0,
+      sentTimestamps: [...recentSends, now]
+    });
+
+    const guestName = String(req.body?.guestName || 'Guest').trim().slice(0, 60);
+    const purpose = String(req.body?.purpose || 'Guest Stay Portal').trim().slice(0, 60);
+    const otpText =
+      `🔐 *THE UNIQUE HAVEN HOMES*\n` +
+      `Namaste ${guestName},\n\n` +
+      `Your verification OTP for *${purpose}* is:\n` +
+      `*${code}*\n\n` +
+      `⏱️ Valid for 5 minutes. Never share this code with anyone.`;
+
+    if (connectionStatus === 'connected' && sock) {
+      const jid = formatJid(phone);
+      const sent = await sock.sendMessage(jid, { text: otpText });
+      rememberSentMessage(sent);
+      recordAuditLog({
+        id: sent?.key?.id,
+        to: phone,
+        isGroup: false,
+        text: `[OTP] Verification code sent (${purpose})`,
+        type: 'whatsapp_otp',
+        guestName,
+        status: 'sent',
+        gateway: GATEWAY_HOST_LABEL
+      });
+      return res.json({ ok: true, channel: 'whatsapp', phone, expiresIn: 300 });
+    }
+
+    if (META_ACCESS_TOKEN) {
+      const metaRes = await sendMetaMessage(phone, otpText);
+      recordAuditLog({
+        id: metaRes?.messages?.[0]?.id,
+        to: phone,
+        isGroup: false,
+        text: `[OTP] Verification code sent via Meta (${purpose})`,
+        type: 'whatsapp_otp',
+        guestName,
+        status: 'sent',
+        gateway: 'Meta Cloud API'
+      });
+      return res.json({ ok: true, channel: 'whatsapp_meta', phone, expiresIn: 300 });
+    }
+
+    return res.status(503).json({ ok: false, error: 'WhatsApp Gateway offline right now.' });
+  } catch (err) {
+    console.error('❌ /api/otp/send error:', err);
+    return res.status(500).json({ ok: false, error: err.message || 'Failed to send WhatsApp OTP' });
+  }
+});
+
+app.post('/api/otp/verify', (req, res) => {
+  try {
+    const phone = normalizeOtpPhone(req.body?.phone);
+    const entered = String(req.body?.otp || '').replace(/\D/g, '').trim();
+    if (!phone || entered.length !== 6) {
+      return res.status(400).json({ ok: false, verified: false, error: 'Enter the 6-digit OTP.' });
+    }
+
+    const record = _waOtpStore.get(phone);
+    if (!record) {
+      return res.status(400).json({ ok: false, verified: false, error: 'OTP expired or not requested. Please resend.' });
+    }
+    if (Date.now() > record.expiresAt) {
+      _waOtpStore.delete(phone);
+      return res.status(400).json({ ok: false, verified: false, error: 'OTP expired. Please request a new code.' });
+    }
+
+    record.attempts += 1;
+    if (record.attempts > 5) {
+      _waOtpStore.delete(phone);
+      return res.status(429).json({ ok: false, verified: false, error: 'Too many wrong attempts. Request a fresh OTP.' });
+    }
+
+    if (entered !== record.code) {
+      return res.status(400).json({ ok: false, verified: false, error: 'Invalid OTP code. Please check WhatsApp & retry.' });
+    }
+
+    _waOtpStore.delete(phone);
+    return res.json({ ok: true, verified: true, phone });
+  } catch (err) {
+    return res.status(500).json({ ok: false, verified: false, error: err.message || 'Verification failed' });
   }
 });
 

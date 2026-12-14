@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v612';
-const RUNTIME_CACHE = 'tuhh-runtime-v612';
+const CACHE_NAME = 'tuhh-live-v613';
+const RUNTIME_CACHE = 'tuhh-runtime-v613';
 
 const CORE_ASSETS = [
   '/admin.html',
@@ -16,6 +16,7 @@ const CORE_ASSETS = [
   '/style.css',
   '/css/homeyindia-crm-theme.css',
   '/css/appcrafting-ui.css',
+  '/css/internal-pages.css',
   '/config.js',
   '/manifest.json',
   '/assets/logo.png',
@@ -34,6 +35,7 @@ const CORE_ASSETS = [
   '/js/airbnb-audit-data.js',
   '/js/dashboard.js',
   '/js/ohsm-suite.js',
+  '/js/brand-kit.js',
   '/js/calendar.js',
   '/js/bookings.js',
   '/js/smart-bookings.js',

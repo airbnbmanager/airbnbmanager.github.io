@@ -1,0 +1,415 @@
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ * THE UNIQUE HAVEN HOMES — OFFICIAL BRAND KIT STUDIO
+ * Official Logo Pack (PNG + Vector SVG), Printable A4 Company Letterhead &
+ * Executive Visiting Card (Front & Back Print / PNG Export)
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+(function (window) {
+  'use strict';
+
+  const OFFICIAL_VECTOR_MARK = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+      <defs>
+        <linearGradient id="tuhhGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#D4AF37"/>
+          <stop offset="50%" stop-color="#B5892D"/>
+          <stop offset="100%" stop-color="#8C6218"/>
+        </linearGradient>
+      </defs>
+      <!-- Outer House Roof & Gables -->
+      <path d="M24 114 L120 34 L216 114" fill="none" stroke="url(#tuhhGoldGrad)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M48 106 V202 H92 M148 202 H192 V106" fill="none" stroke="url(#tuhhGoldGrad)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M164 68 V42 H184 V86" fill="none" stroke="url(#tuhhGoldGrad)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Monogram U & H Core -->
+      <path d="M88 102 V154 C88 176 102 192 120 192 C138 192 152 176 152 154 V102" fill="none" stroke="url(#tuhhGoldGrad)" stroke-width="11" stroke-linecap="round"/>
+      <line x1="88" y1="144" x2="152" y2="144" stroke="url(#tuhhGoldGrad)" stroke-width="10" stroke-linecap="round"/>
+      <line x1="120" y1="100" x2="120" y2="144" stroke="url(#tuhhGoldGrad)" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="120" cy="78" r="6" fill="url(#tuhhGoldGrad)"/>
+    </svg>
+  `.trim();
+
+  const CARD_HOLDERS = {
+    praveen: {
+      name: 'Praveen Singh',
+      role: 'Developer & Operations Manager',
+      phone: '+91 91941 09911',
+      email: 'hello@uniquehavenhomes.com',
+      tag: 'Operations · Systems · Hospitality'
+    },
+    shahanshah: {
+      name: 'Mr. Shahanshah',
+      role: 'Co-Founder & Director',
+      phone: '+91 94500 55554',
+      email: 'hello@uniquehavenhomes.com',
+      tag: 'THE UNIQUE HAVEN HOMES PRIVATE LIMITED'
+    },
+    firoz: {
+      name: 'Mr. Firoz Khan',
+      role: 'Co-Founder & Director',
+      phone: '+91 82996 00709',
+      email: 'hello@uniquehavenhomes.com',
+      tag: 'THE UNIQUE HAVEN HOMES PRIVATE LIMITED'
+    }
+  };
+
+  function downloadBlobFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
+  }
+
+  function downloadAssetUrl(url, filename) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function buildHorizontalLockupSvg() {
+    return `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 220" width="920" height="220">
+        <rect width="920" height="220" fill="#FFFFFF" rx="18"/>
+        <g transform="translate(26, 22) scale(0.74)">
+          ${OFFICIAL_VECTOR_MARK.replace(/<\/?svg[^>]*>/g, '')}
+        </g>
+        <text x="232" y="98" font-family="Georgia, 'Times New Roman', serif" font-size="38" font-weight="700" fill="#140B04" letter-spacing="1.5">THE UNIQUE HAVEN HOMES</text>
+        <text x="234" y="132" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#B5892D" letter-spacing="4">PRIVATE LIMITED · LUXURY STAYS LUCKNOW</text>
+        <line x1="234" y1="150" x2="875" y2="150" stroke="#E5D7C3" stroke-width="2"/>
+        <text x="234" y="176" font-family="Arial, sans-serif" font-size="13.5" fill="#5C4D42">CIN: U55101UP2026PTC244637  |  GSTIN: 09AAMCT8448C1ZX  |  uniquehavenhomesstay.com</text>
+      </svg>
+    `.trim();
+  }
+
+  function exportElementAsPng(elId, filename) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    if (typeof window.html2canvas !== 'function') {
+      if (window.fsn) window.fsn.info('Use Print / PDF', 'Printing view ready for high-resolution PDF export.');
+      return;
+    }
+    window.html2canvas(el, { scale: 3, useCORS: true, backgroundColor: null }).then(canvas => {
+      canvas.toBlob(blob => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        if (window.fsn) window.fsn.success('Downloaded', `${filename} saved ready for print!`);
+      }, 'image/png');
+    }).catch(() => {
+      if (window.fsn) window.fsn.warning('Export Tip', 'Use the Print button to save as high-resolution PDF.');
+    });
+  }
+
+  function printBrandDocument(innerHtml, title, pageCss) {
+    const win = window.open('', '_blank', 'width=900,height=780');
+    if (!win) {
+      if (window.fsn) window.fsn.warning('Popup Blocked', 'Allow popups to open the print preview sheet.');
+      return;
+    }
+    win.document.write(`<!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>${title}</title>
+        <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+        <style>
+          * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          body { margin: 0; padding: 16px; background: #fff; font-family: 'Plus Jakarta Sans', sans-serif; }
+          ${pageCss || '@page { size: A4; margin: 10mm; }'}
+        </style>
+      </head>
+      <body>${innerHtml}<script>setTimeout(() => { window.print(); }, 450);</script></body>
+      </html>`);
+    win.document.close();
+  }
+
+  window.openTUHHBrandKitModal = function openTUHHBrandKitModal(initialTab) {
+    document.getElementById('tuhhBrandKitOverlay')?.remove();
+
+    let activeTab = initialTab || 'logos';
+    let cardHolderKey = 'praveen';
+
+    const overlay = document.createElement('div');
+    overlay.id = 'tuhhBrandKitOverlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(6px);z-index:99998;display:flex;align-items:center;justify-content:center;padding:12px;';
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+
+    const modal = document.createElement('div');
+    modal.style.cssText = 'width:100%;max-width:960px;max-height:92vh;overflow-y:auto;background:#FFF8F2;border-radius:22px;box-shadow:0 28px 70px rgba(0,0,0,0.35);border:1px solid #EAE2D7;font-family:"Plus Jakarta Sans",-apple-system,sans-serif;';
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+
+    function renderModal() {
+      const holder = CARD_HOLDERS[cardHolderKey] || CARD_HOLDERS.praveen;
+      const todayStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+
+      modal.innerHTML = `
+        <div style="background:linear-gradient(155deg,#3A071E 0%,#5E1438 62%,#7D1B4A 100%);color:#fff;padding:18px 22px;border-radius:22px 22px 0 0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img src="assets/logo-emblem.png" alt="TUHH" style="width:40px;height:40px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.28);object-fit:cover;" />
+              <div>
+                <h2 style="margin:0;font-size:18px;font-weight:800;color:#fff;">Official Brand Kit &amp; Print Studio</h2>
+                <div style="font-size:12px;color:rgba(255,248,242,0.8);">Download Official Logos, A4 Letterhead &amp; Executive Visiting Cards</div>
+              </div>
+            </div>
+            <button type="button" id="bkCloseBtn" style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.24);color:#fff;font-size:16px;font-weight:700;cursor:pointer;">✕</button>
+          </div>
+
+          <div style="display:flex;gap:6px;margin-top:14px;background:rgba(0,0,0,0.22);padding:4px;border-radius:12px;flex-wrap:wrap;">
+            <button type="button" data-bktab="logos" style="flex:1;min-height:40px;border:none;border-radius:9px;font-weight:700;font-size:12.5px;cursor:pointer;${activeTab === 'logos' ? 'background:#fff;color:#3A071E;' : 'background:transparent;color:rgba(255,255,255,0.85);'}">Official Logos</button>
+            <button type="button" data-bktab="letterhead" style="flex:1;min-height:40px;border:none;border-radius:9px;font-weight:700;font-size:12.5px;cursor:pointer;${activeTab === 'letterhead' ? 'background:#fff;color:#3A071E;' : 'background:transparent;color:rgba(255,255,255,0.85);'}">A4 Letterhead Sample</button>
+            <button type="button" data-bktab="visiting" style="flex:1;min-height:40px;border:none;border-radius:9px;font-weight:700;font-size:12.5px;cursor:pointer;${activeTab === 'visiting' ? 'background:#fff;color:#3A071E;' : 'background:transparent;color:rgba(255,255,255,0.85);'}">Visiting Card Sample</button>
+          </div>
+        </div>
+
+        <div style="padding:20px;">
+          ${activeTab === 'logos' ? `
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;">
+              <!-- 1. Transparent Gold Emblem PNG -->
+              <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;">
+                <div style="height:120px;border-radius:12px;background:repeating-conic-gradient(#FAF5EF 0% 25%,#F0E7DB 0% 50%) 50% / 16px 16px;display:flex;align-items:center;justify-content:center;padding:10px;">
+                  <img src="assets/logo-transparent.png" alt="Gold Transparent Emblem" style="max-height:96px;max-width:100%;object-fit:contain;" />
+                </div>
+                <div>
+                  <div style="font-weight:800;font-size:13.5px;color:#140B04;">Gold Emblem (Transparent)</div>
+                  <div style="font-size:11.5px;color:#6B5C50;">Best for Letterhead, Visiting Card &amp; Seals</div>
+                </div>
+                <button type="button" class="bk-dl-btn" data-url="assets/logo-transparent.png" data-name="TUHH-Logo-Gold-Transparent.png" style="min-height:40px;border:none;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Download PNG</button>
+              </div>
+
+              <!-- 2. Gold Crest on White -->
+              <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;">
+                <div style="height:120px;border-radius:12px;background:#FFFFFF;border:1px solid #EAE2D7;display:flex;align-items:center;justify-content:center;padding:10px;">
+                  <img src="assets/logo-gold-white.png" alt="Gold White Crest" style="max-height:96px;max-width:100%;object-fit:contain;" />
+                </div>
+                <div>
+                  <div style="font-weight:800;font-size:13.5px;color:#140B04;">Gold Crest (White BG)</div>
+                  <div style="font-size:11.5px;color:#6B5C50;">Ready for Official Documents &amp; Portals</div>
+                </div>
+                <button type="button" class="bk-dl-btn" data-url="assets/logo-gold-white.png" data-name="TUHH-Crest-White-BG.png" style="min-height:40px;border:none;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Download PNG</button>
+              </div>
+
+              <!-- 3. White Emblem (For Dark Visiting Card / Signboards) -->
+              <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;">
+                <div style="height:120px;border-radius:12px;background:#140B04;display:flex;align-items:center;justify-content:center;padding:10px;">
+                  <img src="assets/logo-white.png" alt="White Emblem" style="max-height:96px;max-width:100%;object-fit:contain;" />
+                </div>
+                <div>
+                  <div style="font-weight:800;font-size:13.5px;color:#140B04;">White Emblem (Dark Print)</div>
+                  <div style="font-size:11.5px;color:#6B5C50;">For Dark Signboards, Foil Stamp &amp; Uniforms</div>
+                </div>
+                <button type="button" class="bk-dl-btn" data-url="assets/logo-white.png" data-name="TUHH-Logo-White.png" style="min-height:40px;border:none;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Download PNG</button>
+              </div>
+
+              <!-- 4. Brand App Square Icon -->
+              <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;">
+                <div style="height:120px;border-radius:12px;background:#FAF5EF;display:flex;align-items:center;justify-content:center;padding:10px;">
+                  <img src="assets/logo-emblem.png" alt="Square App Icon" style="max-height:96px;border-radius:14px;object-fit:cover;" />
+                </div>
+                <div>
+                  <div style="font-weight:800;font-size:13.5px;color:#140B04;">Digital Square Mark</div>
+                  <div style="font-size:11.5px;color:#6B5C50;">WhatsApp DP, App Icon &amp; Social Profile</div>
+                </div>
+                <button type="button" class="bk-dl-btn" data-url="assets/logo-emblem.png" data-name="TUHH-Square-Icon.png" style="min-height:40px;border:none;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Download PNG</button>
+              </div>
+
+              <!-- 5. Pure Vector SVG (For Printers / Corel / Flex) -->
+              <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;">
+                <div style="height:120px;border-radius:12px;background:#FAF5EF;display:flex;align-items:center;justify-content:center;padding:10px;">
+                  <div style="width:92px;height:92px;">${OFFICIAL_VECTOR_MARK}</div>
+                </div>
+                <div>
+                  <div style="font-weight:800;font-size:13.5px;color:#140B04;">Print Vector File (SVG)</div>
+                  <div style="font-size:11.5px;color:#6B5C50;">Zero Pixel Loss for Visiting Cards &amp; Flex</div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                  <button type="button" id="bkDlMarkSvgBtn" style="min-height:40px;border:none;border-radius:10px;background:#E05A34;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Emblem SVG</button>
+                  <button type="button" id="bkDlLockupSvgBtn" style="min-height:40px;border:1px solid #D9CCBD;border-radius:10px;background:#fff;color:#140B04;font-weight:700;font-size:12px;cursor:pointer;">Header SVG</button>
+                </div>
+              </div>
+
+              <!-- 6. Official Seal & Director Stamp -->
+              <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;">
+                <div style="height:120px;border-radius:12px;background:#FFFFFF;border:1px solid #EAE2D7;display:flex;align-items:center;justify-content:center;padding:10px;">
+                  <img src="assets/signature-stamp.svg" alt="Company Seal" style="max-height:92px;max-width:100%;object-fit:contain;" />
+                </div>
+                <div>
+                  <div style="font-weight:800;font-size:13.5px;color:#140B04;">Company Seal &amp; Stamp</div>
+                  <div style="font-size:11.5px;color:#6B5C50;">ROC Authenticated Stamp Vector (SVG)</div>
+                </div>
+                <button type="button" class="bk-dl-btn" data-url="assets/signature-stamp.svg" data-name="TUHH-Company-Seal-Stamp.svg" style="min-height:40px;border:none;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Download SVG</button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${activeTab === 'letterhead' ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+              <div style="font-size:12.5px;color:#5C4D42;">Edit text directly on the sheet if needed, then save PDF or PNG for official correspondence.</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="bkPrintLetterheadBtn" style="min-height:42px;padding:8px 16px;border:none;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Print / Save A4 PDF</button>
+                <button type="button" id="bkPngLetterheadBtn" style="min-height:42px;padding:8px 16px;border:1px solid #D9CCBD;border-radius:10px;background:#fff;color:#140B04;font-weight:700;font-size:12.5px;cursor:pointer;">Download PNG</button>
+              </div>
+            </div>
+
+            <div id="bkLetterheadSheet" style="background:#FFFFFF;border:1px solid #DFD5C8;border-radius:10px;padding:34px 36px;color:#140B04;position:relative;overflow:hidden;box-shadow:0 8px 28px rgba(20,11,4,0.08);">
+              <!-- Top Gold Accent Rule -->
+              <div style="position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,#3A071E,#B5892D,#E05A34);"></div>
+
+              <!-- Header Band -->
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:16px;border-bottom:2px solid #B5892D;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:14px;">
+                  <img src="assets/logo-transparent.png" alt="TUHH Logo" style="width:66px;height:66px;object-fit:contain;" />
+                  <div>
+                    <div style="font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:700;color:#140B04;letter-spacing:0.4px;">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</div>
+                    <div style="font-size:11px;font-weight:700;color:#8C6218;letter-spacing:0.8px;text-transform:uppercase;margin-top:2px;">Luxury Serviced Villas, Penthouses &amp; Boutique Stays</div>
+                    <div style="font-size:10.5px;color:#5C4D42;margin-top:4px;">CIN: <strong>U55101UP2026PTC244637</strong> &nbsp;|&nbsp; GSTIN: <strong>09AAMCT8448C1ZX</strong> &nbsp;|&nbsp; ROC: Kanpur</div>
+                  </div>
+                </div>
+                <div style="text-align:right;font-size:11px;color:#5C4D42;line-height:1.55;">
+                  <div><strong>+91 94500 55554</strong> &middot; <strong>+91 82996 00709</strong></div>
+                  <div>hello@uniquehavenhomes.com</div>
+                  <div>uniquehavenhomesstay.com</div>
+                </div>
+              </div>
+
+              <!-- Reference & Date -->
+              <div style="display:flex;justify-content:space-between;margin:18px 0 20px;font-size:12px;color:#5C4D42;">
+                <div><strong>Ref No.:</strong> <span contenteditable="true" style="outline:none;border-bottom:1px dashed #DFD5C8;">TUHH/LKO/2026/001</span></div>
+                <div><strong>Date:</strong> <span contenteditable="true" style="outline:none;border-bottom:1px dashed #DFD5C8;">${todayStr}</span></div>
+              </div>
+
+              <!-- Subtle Watermark Crest -->
+              <img src="assets/logo-transparent.png" alt="" style="position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:240px;opacity:0.05;pointer-events:none;" />
+
+              <!-- Editable Official Letter Body -->
+              <div contenteditable="true" style="min-height:260px;font-size:13.5px;line-height:1.75;color:#140B04;outline:none;position:relative;z-index:1;">
+                <p style="margin:0 0 14px;"><strong>To Whomsoever It May Concern,</strong></p>
+                <p style="margin:0 0 12px;"><strong>Subject:</strong> Official Corporate Authorisation &amp; Hospitality Operations Letter</p>
+                <p style="margin:0 0 12px;">This letter is issued on behalf of <strong>The Unique Haven Homes Private Limited</strong> (CIN: U55101UP2026PTC244637), operating luxury villas and serviced residences across Gomti Nagar and Shaheed Path, Lucknow.</p>
+                <p style="margin:0 0 16px;">Kindly verify the enclosed details for vendor registration, corporate billing, or municipal / society permissions.</p>
+              </div>
+
+              <!-- Signatory Stamp -->
+              <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;padding-top:16px;border-top:1px solid #EAE2D7;position:relative;z-index:1;">
+                <div style="font-size:11px;color:#6B5C50;">
+                  <div><strong>Registered Office:</strong></div>
+                  <div>Plot No. 39 &amp; 40, Radhikapuri Colony, Takrohi,</div>
+                  <div>Indira Nagar, Lucknow, Uttar Pradesh – 226016</div>
+                </div>
+                <div style="text-align:right;">
+                  <img src="assets/signature-stamp.svg" alt="Seal" style="height:68px;display:block;margin-left:auto;" />
+                  <div style="font-size:12px;font-weight:800;color:#140B04;">For The Unique Haven Homes Pvt. Ltd.</div>
+                  <div style="font-size:11px;color:#5C4D42;">Authorised Signatory</div>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          ${activeTab === 'visiting' ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="bk-holder-btn" data-holder="praveen" style="min-height:38px;padding:6px 14px;border-radius:999px;font-weight:700;font-size:12px;cursor:pointer;${cardHolderKey === 'praveen' ? 'background:#3A071E;color:#fff;border:1px solid #3A071E;' : 'background:#fff;color:#140B04;border:1px solid #D9CCBD;'}">Praveen Singh (Manager)</button>
+                <button type="button" class="bk-holder-btn" data-holder="shahanshah" style="min-height:38px;padding:6px 14px;border-radius:999px;font-weight:700;font-size:12px;cursor:pointer;${cardHolderKey === 'shahanshah' ? 'background:#3A071E;color:#fff;border:1px solid #3A071E;' : 'background:#fff;color:#140B04;border:1px solid #D9CCBD;'}">Mr. Shahanshah (Director)</button>
+                <button type="button" class="bk-holder-btn" data-holder="firoz" style="min-height:38px;padding:6px 14px;border-radius:999px;font-weight:700;font-size:12px;cursor:pointer;${cardHolderKey === 'firoz' ? 'background:#3A071E;color:#fff;border:1px solid #3A071E;' : 'background:#fff;color:#140B04;border:1px solid #D9CCBD;'}">Mr. Firoz Khan (Director)</button>
+              </div>
+              <button type="button" id="bkPrintVisitingBtn" style="min-height:40px;padding:8px 16px;border:none;border-radius:10px;background:#E05A34;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Print Card (Front + Back)</button>
+            </div>
+
+            <div id="bkVisitingSheet" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;">
+              <!-- FRONT SIDE (3.5 x 2 luxury proportion) -->
+              <div>
+                <div style="font-size:11px;font-weight:700;color:#6B5C50;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;">Front Side (Print Foil Look)</div>
+                <div id="bkCardFront" style="aspect-ratio:1.75 / 1;background:linear-gradient(145deg,#140B04 0%,#2D160B 60%,#3A071E 100%);border-radius:14px;padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#FFF8F2;position:relative;box-shadow:0 14px 32px rgba(20,11,4,0.22);border:1px solid #B5892D;">
+                  <div style="position:absolute;inset:8px;border:1px solid rgba(212,175,55,0.38);border-radius:10px;pointer-events:none;"></div>
+                  <img src="assets/logo-transparent.png" alt="TUHH Gold" style="width:74px;height:74px;object-fit:contain;margin-bottom:8px;" />
+                  <div style="font-family:'Fraunces',Georgia,serif;font-size:16px;font-weight:700;letter-spacing:1.2px;color:#FDE68A;">THE UNIQUE HAVEN HOMES</div>
+                  <div style="font-size:9.5px;font-weight:700;letter-spacing:2.4px;color:rgba(255,248,242,0.75);text-transform:uppercase;margin-top:4px;">PRIVATE LIMITED &middot; LUCKNOW</div>
+                </div>
+                <button type="button" id="bkDlFrontBtn" style="width:100%;margin-top:8px;min-height:38px;border:1px solid #D9CCBD;border-radius:10px;background:#fff;color:#140B04;font-weight:700;font-size:12px;cursor:pointer;">Download Front PNG</button>
+              </div>
+
+              <!-- BACK SIDE -->
+              <div>
+                <div style="font-size:11px;font-weight:700;color:#6B5C50;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;">Back Side (Contact Details)</div>
+                <div id="bkCardBack" style="aspect-ratio:1.75 / 1;background:#FFFFFF;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between;color:#140B04;position:relative;box-shadow:0 14px 32px rgba(20,11,4,0.12);border:1px solid #DFD5C8;overflow:hidden;">
+                  <div style="position:absolute;top:0;left:0;bottom:0;width:7px;background:linear-gradient(180deg,#3A071E,#B5892D,#E05A34);"></div>
+                  <div style="padding-left:8px;display:flex;justify-content:space-between;align-items:flex-start;">
+                    <div>
+                      <div style="font-family:'Fraunces',Georgia,serif;font-size:18px;font-weight:700;color:#140B04;">${holder.name}</div>
+                      <div style="font-size:11px;font-weight:700;color:#B5892D;text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;">${holder.role}</div>
+                    </div>
+                    <img src="assets/logo-transparent.png" alt="" style="width:36px;height:36px;object-fit:contain;" />
+                  </div>
+                  <div style="padding-left:8px;font-size:11.5px;line-height:1.55;color:#3E3229;">
+                    <div><strong>Mobile:</strong> ${holder.phone}</div>
+                    <div><strong>Email:</strong> ${holder.email}</div>
+                    <div><strong>Web:</strong> uniquehavenhomesstay.com</div>
+                    <div style="font-size:10px;color:#6B5C50;margin-top:4px;">39 &amp; 40 Radhikapuri, Takrohi, Gomti Nagar &amp; Shaheed Path, Lucknow</div>
+                  </div>
+                </div>
+                <button type="button" id="bkDlBackBtn" style="width:100%;margin-top:8px;min-height:38px;border:1px solid #D9CCBD;border-radius:10px;background:#fff;color:#140B04;font-weight:700;font-size:12px;cursor:pointer;">Download Back PNG</button>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      modal.querySelector('#bkCloseBtn')?.addEventListener('click', () => overlay.remove());
+      modal.querySelectorAll('[data-bktab]').forEach(btn => {
+        btn.onclick = () => { activeTab = btn.getAttribute('data-bktab'); renderModal(); };
+      });
+      modal.querySelectorAll('.bk-dl-btn').forEach(btn => {
+        btn.onclick = () => downloadAssetUrl(btn.getAttribute('data-url'), btn.getAttribute('data-name'));
+      });
+      modal.querySelector('#bkDlMarkSvgBtn')?.addEventListener('click', () => {
+        downloadBlobFile('TUHH-Official-Emblem-Vector.svg', OFFICIAL_VECTOR_MARK, 'image/svg+xml');
+      });
+      modal.querySelector('#bkDlLockupSvgBtn')?.addEventListener('click', () => {
+        downloadBlobFile('TUHH-Official-Letterhead-Lockup.svg', buildHorizontalLockupSvg(), 'image/svg+xml');
+      });
+      modal.querySelector('#bkPrintLetterheadBtn')?.addEventListener('click', () => {
+        const el = document.getElementById('bkLetterheadSheet');
+        if (el) printBrandDocument(el.outerHTML, 'TUHH Official Letterhead');
+      });
+      modal.querySelector('#bkPngLetterheadBtn')?.addEventListener('click', () => {
+        exportElementAsPng('bkLetterheadSheet', 'TUHH-Official-Letterhead.png');
+      });
+      modal.querySelectorAll('.bk-holder-btn').forEach(btn => {
+        btn.onclick = () => { cardHolderKey = btn.getAttribute('data-holder'); renderModal(); };
+      });
+      modal.querySelector('#bkDlFrontBtn')?.addEventListener('click', () => {
+        exportElementAsPng('bkCardFront', `TUHH-VisitingCard-Front-${cardHolderKey}.png`);
+      });
+      modal.querySelector('#bkDlBackBtn')?.addEventListener('click', () => {
+        exportElementAsPng('bkCardBack', `TUHH-VisitingCard-Back-${cardHolderKey}.png`);
+      });
+      modal.querySelector('#bkPrintVisitingBtn')?.addEventListener('click', () => {
+        const el = document.getElementById('bkVisitingSheet');
+        if (el) {
+          printBrandDocument(
+            `<div style="max-width:740px;margin:20px auto;display:grid;gap:24px;">${el.innerHTML}</div>`,
+            `TUHH Visiting Card — ${holder.name}`,
+            '@page { size: A4; margin: 14mm; } button { display:none !important; }'
+          );
+        }
+      });
+    }
+
+    renderModal();
+  };
+})(window);

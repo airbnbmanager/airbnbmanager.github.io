@@ -1,52 +1,53 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
- * 📲 THE UNIQUE HAVEN HOMES — SMS & OTP AUTHENTICATION ENGINE
+ * THE UNIQUE HAVEN HOMES — 24x7 VPS WHATSAPP OTP & SMS VERIFICATION ENGINE
  * ═══════════════════════════════════════════════════════════════════════════
- * Integrates with:
- *   1. OpenSMS Android Gateway (self-hosted local or cloud webhook)
- *   2. WhatsApp Fallback Verification
- *   3. Client-side cryptographic OTP generation with strict 5-minute expiry
- *   4. Guest session authentication for self-service booking portal
+ * Connects cleanly to our 24x7 Cloud VPS WhatsApp Gateway:
+ *   1. Primary: POST /api/otp/send & /api/otp/verify (Server-verified WhatsApp OTP)
+ *   2. Safe transition fallback: POST /send-message if VPS is mid-update
+ *   3. Optional OpenSMS Android Gateway fallback
  */
 
 (function (window) {
   'use strict';
 
-  // Config: Can be updated dynamically or via localStorage
+  const DEFAULT_WA_GATEWAY = 'https://tuhh-gw.103-169-176-42.sslip.io';
+
+  const WA_SVG_SM = '<svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M16.001 3C9.373 3 4 8.373 4 15c0 2.634.86 5.08 2.32 7.06L4 29l7.2-2.28A11.93 11.93 0 0 0 16 27c6.627 0 12-5.373 12-12S22.628 3 16.001 3zm0 21.6c-1.98 0-3.84-.55-5.43-1.5l-.39-.23-4.27 1.35 1.39-4.16-.25-.4A9.55 9.55 0 0 1 5.4 15c0-5.85 4.76-10.6 10.6-10.6S26.6 9.15 26.6 15 21.85 24.6 16 24.6zm5.86-7.9c-.32-.16-1.9-.94-2.19-1.05-.29-.11-.5-.16-.72.16-.21.32-.82 1.05-1.01 1.26-.19.21-.37.24-.69.08-.32-.16-1.34-.49-2.55-1.57-.94-.84-1.58-1.87-1.76-2.19-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.55.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.55-.08-.16-.72-1.74-.98-2.38-.26-.63-.53-.54-.72-.55-.19-.01-.4-.01-.61-.01-.21 0-.55.08-.84.4-.29.32-1.1 1.08-1.1 2.63 0 1.55 1.13 3.05 1.29 3.26.16.21 2.22 3.39 5.39 4.76.75.32 1.34.51 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37z"/></svg>';
+  const WA_SVG_LG = '<svg viewBox="0 0 32 32" width="28" height="28" fill="#FFFFFF" aria-hidden="true"><path d="M16.001 3C9.373 3 4 8.373 4 15c0 2.634.86 5.08 2.32 7.06L4 29l7.2-2.28A11.93 11.93 0 0 0 16 27c6.627 0 12-5.373 12-12S22.628 3 16.001 3zm0 21.6c-1.98 0-3.84-.55-5.43-1.5l-.39-.23-4.27 1.35 1.39-4.16-.25-.4A9.55 9.55 0 0 1 5.4 15c0-5.85 4.76-10.6 10.6-10.6S26.6 9.15 26.6 15 21.85 24.6 16 24.6zm5.86-7.9c-.32-.16-1.9-.94-2.19-1.05-.29-.11-.5-.16-.72.16-.21.32-.82 1.05-1.01 1.26-.19.21-.37.24-.69.08-.32-.16-1.34-.49-2.55-1.57-.94-.84-1.58-1.87-1.76-2.19-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.55.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.55-.08-.16-.72-1.74-.98-2.38-.26-.63-.53-.54-.72-.55-.19-.01-.4-.01-.61-.01-.21 0-.55.08-.84.4-.29.32-1.1 1.08-1.1 2.63 0 1.55 1.13 3.05 1.29 3.26.16.21 2.22 3.39 5.39 4.76.75.32 1.34.51 1.8.66.76.24 1.44.21 1.99.13.61-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37z"/></svg>';
+
   const SMS_CONFIG = {
-    // OpenSMS Gateway URL (e.g. http://192.168.1.50:8080 or https://gateway.yourdomain.com)
-    gatewayUrl: localStorage.getItem('tuhh_opensms_url') || window.OPENSMS_GATEWAY_URL || '',
-    gatewayApiKey: localStorage.getItem('tuhh_opensms_key') || window.OPENSMS_API_KEY || '',
-    hostWaNumber: '919450055554', // Mr. Shahanshah & Mr. Firoz Khan
+    waGatewayUrl: (function () {
+      try {
+        const stored = localStorage.getItem('tuhh_wa_gateway_url');
+        if (stored && !stored.includes('localhost')) return stored.replace(/\/+$/, '');
+      } catch (e) {}
+      return (window.WA_GATEWAY_URL || DEFAULT_WA_GATEWAY).replace(/\/+$/, '');
+    })(),
+    gatewayUrl: (function () {
+      try { return localStorage.getItem('tuhh_opensms_url') || window.OPENSMS_GATEWAY_URL || ''; } catch (e) { return ''; }
+    })(),
+    gatewayApiKey: (function () {
+      try { return localStorage.getItem('tuhh_opensms_key') || window.OPENSMS_API_KEY || ''; } catch (e) { return ''; }
+    })(),
+    hostWaNumber: '919450055554',
     companyName: 'The Unique Haven Homes'
   };
 
-  const OTP_EXPIRY_SECONDS = 300; // 5 minutes
+  const OTP_EXPIRY_SECONDS = 300;
 
   const TuhhSmsService = {
     config: SMS_CONFIG,
 
-    /**
-     * Clean and format phone number to 10-digit Indian standard or full E.164
-     */
     cleanPhone: function (raw) {
       if (!raw) return '';
       let digits = String(raw).replace(/\D/g, '');
-      if (digits.length === 11 && digits.startsWith('0')) {
-        digits = digits.slice(1);
-      }
-      if (digits.length === 10) {
-        return '91' + digits;
-      }
-      if (digits.length === 12 && digits.startsWith('91')) {
-        return digits;
-      }
+      if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+      if (digits.length === 10) return '91' + digits;
+      if (digits.length === 12 && digits.startsWith('91')) return digits;
       return digits;
     },
 
-    /**
-     * Format phone for display e.g. +91 94500 55554
-     */
     displayPhone: function (phone) {
       const p = this.cleanPhone(phone);
       if (p.length === 12 && p.startsWith('91')) {
@@ -55,9 +56,6 @@
       return `+${p}`;
     },
 
-    /**
-     * Generate a cryptographically strong 6-digit OTP
-     */
     generateOtp: function () {
       if (window.crypto && window.crypto.getRandomValues) {
         const arr = new Uint32Array(1);
@@ -68,82 +66,147 @@
     },
 
     /**
-     * Send OTP via OpenSMS Android Gateway / WhatsApp fallback
+     * Send 6-digit verification code via 24x7 VPS WhatsApp Gateway
      */
-    sendOtp: async function (rawPhone, guestName) {
+    sendOtp: async function (rawPhone, guestName, purpose) {
       const phone = this.cleanPhone(rawPhone);
       if (!phone || phone.length < 10) {
         throw new Error('Please enter a valid 10-digit mobile number.');
       }
 
-      const otp = this.generateOtp();
-      const expiresAt = Date.now() + (OTP_EXPIRY_SECONDS * 1000);
       const name = (guestName || 'Guest').trim();
-
-      // Store in secure session
-      const state = {
-        phone: phone,
-        otp: otp,
-        expiresAt: expiresAt,
-        verified: false,
-        name: name
-      };
-      sessionStorage.setItem('tuhh_otp_state_' + phone, JSON.stringify(state));
-
-      const messageText = `Your ${SMS_CONFIG.companyName} verification code is: ${otp}. Valid for 5 minutes. Do not share this code with anyone.`;
-
-      let sentViaGateway = false;
+      const otpPurpose = purpose || 'Guest Stay Portal';
+      let sentViaWhatsApp = false;
+      let serverVerifiedMode = false;
+      let channel = 'whatsapp';
       let gatewayError = null;
 
-      // 1. Try sending via OpenSMS Android Gateway if configured
-      if (SMS_CONFIG.gatewayUrl) {
+      // 1. Primary: Dedicated VPS WhatsApp OTP Endpoint
+      try {
+        const resp = await fetch(`${SMS_CONFIG.waGatewayUrl}/api/otp/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, guestName: name, purpose: otpPurpose })
+        });
+        if (resp.ok) {
+          const data = await resp.json().catch(() => ({}));
+          if (data && data.ok) {
+            sentViaWhatsApp = true;
+            serverVerifiedMode = true;
+            channel = data.channel || 'whatsapp';
+            sessionStorage.setItem('tuhh_otp_state_' + phone, JSON.stringify({
+              phone,
+              serverVerifiedMode: true,
+              expiresAt: Date.now() + (OTP_EXPIRY_SECONDS * 1000),
+              verified: false,
+              name
+            }));
+            return {
+              success: true,
+              phone,
+              sentViaWhatsApp: true,
+              serverVerifiedMode: true,
+              channel,
+              expiresIn: OTP_EXPIRY_SECONDS
+            };
+          }
+          gatewayError = data?.error || `Gateway ${resp.status}`;
+        } else if (resp.status !== 404) {
+          const errBody = await resp.json().catch(() => ({}));
+          gatewayError = errBody?.error || `Gateway returned ${resp.status}`;
+        } else {
+          gatewayError = 'route_404';
+        }
+      } catch (e) {
+        gatewayError = e?.message || 'WhatsApp VPS unreachable';
+      }
+
+      // 2. Transition fallback if /api/otp/send isn't deployed to VPS yet -> send directly via /send-message
+      const otp = this.generateOtp();
+      sessionStorage.setItem('tuhh_otp_state_' + phone, JSON.stringify({
+        phone,
+        otp,
+        serverVerifiedMode: false,
+        expiresAt: Date.now() + (OTP_EXPIRY_SECONDS * 1000),
+        verified: false,
+        name
+      }));
+
+      const waText =
+        `🔐 *THE UNIQUE HAVEN HOMES*\n` +
+        `Namaste ${name},\n\n` +
+        `Your verification OTP for *${otpPurpose}* is:\n` +
+        `*${otp}*\n\n` +
+        `⏱️ Valid for 5 minutes. Never share this code with anyone.`;
+
+      if (!sentViaWhatsApp) {
+        try {
+          const fallbackResp = await fetch(`${SMS_CONFIG.waGatewayUrl}/send-message`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              to: phone,
+              message: waText,
+              type: 'whatsapp_otp',
+              guestName: name,
+              force: true
+            })
+          });
+          const fData = await fallbackResp.json().catch(() => ({}));
+          if (fallbackResp.ok && fData?.ok) {
+            sentViaWhatsApp = true;
+            gatewayError = null;
+          } else {
+            gatewayError = fData?.error || gatewayError || 'WhatsApp delivery unavailable';
+          }
+        } catch (err) {
+          gatewayError = err?.message || gatewayError;
+        }
+      }
+
+      // 3. Optional OpenSMS Android Gateway fallback if configured
+      let sentViaGateway = false;
+      if (!sentViaWhatsApp && SMS_CONFIG.gatewayUrl) {
         try {
           const endpoint = SMS_CONFIG.gatewayUrl.replace(/\/+$/, '') + '/v1/messages';
+          const smsText = `Your ${SMS_CONFIG.companyName} verification code is: ${otp}. Valid for 5 minutes.`;
           const resp = await fetch(endpoint, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               ...(SMS_CONFIG.gatewayApiKey ? { 'Authorization': 'Bearer ' + SMS_CONFIG.gatewayApiKey } : {})
             },
-            body: JSON.stringify({
-              phoneNumber: '+' + phone,
-              message: messageText
-            })
+            body: JSON.stringify({ phoneNumber: '+' + phone, message: smsText })
           });
-
           if (resp.ok) {
             sentViaGateway = true;
-            console.log('✅ OTP successfully dispatched via OpenSMS Android Gateway');
-          } else {
-            gatewayError = `Gateway returned ${resp.status}`;
+            channel = 'sms';
           }
-        } catch (e) {
-          gatewayError = e.message || 'Gateway unreachable';
-          console.warn('⚠️ OpenSMS Gateway offline or unreachable:', e);
-        }
+        } catch (e) {}
       }
 
-      // Log for developer & testing visibility
-      console.log(`[TUHH SMS Auth] Verification OTP for +${phone}: ${otp}`);
-
       return {
-        success: true,
-        phone: phone,
-        otp: otp, // surfaced for simulation/test UI
-        sentViaGateway: sentViaGateway,
-        gatewayError: gatewayError,
+        success: sentViaWhatsApp || sentViaGateway,
+        phone,
+        sentViaWhatsApp,
+        sentViaGateway,
+        serverVerifiedMode,
+        channel,
+        gatewayError,
         expiresIn: OTP_EXPIRY_SECONDS
       };
     },
 
-    /**
-     * Verify the entered 6-digit OTP
-     */
-    verifyOtp: function (rawPhone, enteredCode) {
+    verifyOtp: async function (rawPhone, enteredCode) {
       const phone = this.cleanPhone(rawPhone);
+      const cleanInput = String(enteredCode || '').trim().replace(/\D/g, '');
+      if (cleanInput.length !== 6) {
+        return { success: false, error: 'Please enter all 6 digits of your OTP.' };
+      }
+
       const stored = sessionStorage.getItem('tuhh_otp_state_' + phone);
       if (!stored) {
-        return { success: false, error: 'No verification code found. Please request a new OTP.' };
+        return { success: false, error: 'No verification code found. Please tap Resend OTP.' };
       }
 
       try {
@@ -153,63 +216,57 @@
           return { success: false, error: 'OTP has expired. Please request a new code.' };
         }
 
-        const cleanInput = String(enteredCode || '').trim().replace(/\D/g, '');
-        if (cleanInput !== String(state.otp).trim()) {
-          return { success: false, error: 'Invalid verification code. Please check and re-enter.' };
+        if (state.serverVerifiedMode) {
+          const resp = await fetch(`${SMS_CONFIG.waGatewayUrl}/api/otp/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone, otp: cleanInput })
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data?.verified) {
+            return { success: false, error: data?.error || 'Invalid OTP code. Check WhatsApp & try again.' };
+          }
+        } else {
+          if (cleanInput !== String(state.otp).trim()) {
+            return { success: false, error: 'Invalid OTP code. Check your WhatsApp message & try again.' };
+          }
         }
 
-        // Mark verified in session and local persistent guest auth
         state.verified = true;
         sessionStorage.setItem('tuhh_otp_state_' + phone, JSON.stringify(state));
-
-        const guestAuth = {
-          phone: phone,
+        localStorage.setItem('tuhh_verified_guest', JSON.stringify({
+          phone,
           verifiedAt: new Date().toISOString(),
           name: state.name
-        };
-        localStorage.setItem('tuhh_verified_guest', JSON.stringify(guestAuth));
-
-        return { success: true, phone: phone };
+        }));
+        return { success: true, phone };
       } catch (e) {
         return { success: false, error: 'Verification error: ' + e.message };
       }
     },
 
-    /**
-     * Check if a phone is currently verified in session
-     */
     isPhoneVerified: function (rawPhone) {
       const phone = this.cleanPhone(rawPhone);
       if (!phone) return false;
 
-      // 1. Check session state
       const stored = sessionStorage.getItem('tuhh_otp_state_' + phone);
       if (stored) {
         try {
           const state = JSON.parse(stored);
-          if (state.verified && Date.now() <= state.expiresAt + (3600 * 1000)) {
-            return true;
-          }
+          if (state.verified && Date.now() <= state.expiresAt + (3600 * 1000)) return true;
         } catch (e) {}
       }
 
-      // 2. Check local storage persistent guest auth
       const local = localStorage.getItem('tuhh_verified_guest');
       if (local) {
         try {
           const auth = JSON.parse(local);
-          if (auth.phone === phone) {
-            return true;
-          }
+          if (auth.phone === phone) return true;
         } catch (e) {}
       }
-
       return false;
     },
 
-    /**
-     * Send reservation confirmation SMS to guest
-     */
     sendBookingConfirmationSms: async function (booking) {
       if (!booking || !booking.phone) return false;
       const phone = this.cleanPhone(booking.phone);
@@ -218,7 +275,6 @@
       const pName = booking.property_name || 'Luxury Stay';
       const ci = booking.check_in || '';
       const portalUrl = `https://uniquehavenhomesstay.com/guest.html?b=${encodeURIComponent(bId)}`;
-
       const text = `Dear ${guestName}, your reservation #${bId} for ${pName} (${ci}) is confirmed! Access your Digital Stay Pass, WiFi & Tax Receipt here: ${portalUrl} - The Unique Haven Homes`;
 
       if (SMS_CONFIG.gatewayUrl) {
@@ -229,110 +285,96 @@
               'Content-Type': 'application/json',
               ...(SMS_CONFIG.gatewayApiKey ? { 'Authorization': 'Bearer ' + SMS_CONFIG.gatewayApiKey } : {})
             },
-            body: JSON.stringify({
-              phoneNumber: '+' + phone,
-              message: text
-            })
+            body: JSON.stringify({ phoneNumber: '+' + phone, message: text })
           });
           return true;
-        } catch (e) {
-          console.warn('SMS dispatch error:', e);
-        }
+        } catch (e) {}
       }
       return false;
     },
 
     /**
-     * Open sleek luxury OTP verification modal
+     * Warm Boutique Hospitality WhatsApp OTP Modal
      */
-    showOtpModal: function (phone, guestName, onVerified) {
-      // Remove any existing modal
+    showOtpModal: function (phone, guestName, onVerified, purpose) {
       const existing = document.getElementById('tuhhOtpModalOverlay');
       if (existing) existing.remove();
 
       const overlay = document.createElement('div');
       overlay.id = 'tuhhOtpModalOverlay';
       overlay.style.cssText = `
-        position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75);
+        position: fixed; inset: 0; background: rgba(20, 11, 4, 0.72);
         backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
         z-index: 99999; display: flex; align-items: center; justify-content: center;
-        padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        padding: 16px; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       `;
 
       const displayPhone = this.displayPhone(phone);
 
       overlay.innerHTML = `
-        <div style="background: #ffffff; width: 100%; max-width: 440px; border-radius: 24px; padding: 32px 28px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); border: 1px solid #E2E8F0; position: relative; animation: tuhhModalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1);">
-          <button type="button" id="tuhhOtpCloseBtn" style="position: absolute; top: 18px; right: 18px; background: #F1F5F9; border: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; color: #475569; font-weight: 700;">✕</button>
+        <div style="background: #FFFFFF; width: 100%; max-width: 430px; border-radius: 24px; padding: 30px 26px; box-shadow: 0 28px 60px rgba(20, 11, 4, 0.28); border: 1px solid #EAE2D7; position: relative;">
+          <button type="button" id="tuhhOtpCloseBtn" aria-label="Close" style="position: absolute; top: 16px; right: 16px; background: #FAF5EF; border: 1px solid #EAE2D7; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; color: #5C4D42; font-weight: 700;">✕</button>
 
-          <div style="text-align: center; margin-bottom: 22px;">
-            <div style="width: 56px; height: 56px; border-radius: 16px; background: #EEF2FF; color: #4F46E5; display: inline-flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.15);">📱</div>
-            <h3 style="font-size: 20px; font-weight: 800; color: #0F172A; margin: 0 0 6px 0;">Verify Your Mobile Number</h3>
-            <p style="font-size: 13.5px; color: #64748B; margin: 0; line-height: 1.4;">
-              We sent a 6-digit verification code via SMS to<br>
-              <strong style="color: #0F172A; font-size: 14.5px;">${displayPhone}</strong>
+          <div style="text-align: center; margin-bottom: 20px;">
+            <div style="width: 56px; height: 56px; border-radius: 16px; background: linear-gradient(135deg, #16A34A, #15803D); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; box-shadow: 0 10px 22px rgba(22, 163, 74, 0.28);">
+              ${WA_SVG_LG}
+            </div>
+            <h3 style="font-family: 'Fraunces', Georgia, serif; font-size: 21px; font-weight: 700; color: #140B04; margin: 0 0 6px 0;">WhatsApp OTP Verification</h3>
+            <p style="font-size: 13.5px; color: #6B5C50; margin: 0; line-height: 1.5;">
+              We are sending a 6-digit verification code on WhatsApp to<br>
+              <strong style="color: #140B04; font-size: 14.5px;">${displayPhone}</strong>
             </p>
           </div>
 
-          <!-- Simulation / Dev Note Badge -->
-          <div id="tuhhOtpDevBadge" style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 10px 14px; margin-bottom: 20px; font-size: 12px; color: #475569; text-align: center;">
-            <span>SMS sent to your phone!</span>
-            <span id="tuhhOtpSimCode" style="display: block; font-size: 13.5px; font-weight: 800; color: #059669; margin-top: 3px;"></span>
+          <div id="tuhhOtpStatusBanner" style="background: #FFF8F2; border: 1px solid #EAE2D7; border-radius: 12px; padding: 10px 14px; margin-bottom: 18px; font-size: 12.5px; color: #5C4D42; text-align: center; font-weight: 600;">
+            Sending verification code to your WhatsApp...
           </div>
 
-          <!-- 6-Digit Code Inputs -->
-          <div style="display: flex; gap: 8px; justify-content: center; margin-bottom: 20px;">
-            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 48px; height: 56px; text-align: center; font-size: 22px; font-weight: 800; border: 2px solid #E2E8F0; border-radius: 12px; outline: none; background: #F8FAFC; color: #0F172A; transition: all 0.15s ease;" />
-            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 48px; height: 56px; text-align: center; font-size: 22px; font-weight: 800; border: 2px solid #E2E8F0; border-radius: 12px; outline: none; background: #F8FAFC; color: #0F172A; transition: all 0.15s ease;" />
-            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 48px; height: 56px; text-align: center; font-size: 22px; font-weight: 800; border: 2px solid #E2E8F0; border-radius: 12px; outline: none; background: #F8FAFC; color: #0F172A; transition: all 0.15s ease;" />
-            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 48px; height: 56px; text-align: center; font-size: 22px; font-weight: 800; border: 2px solid #E2E8F0; border-radius: 12px; outline: none; background: #F8FAFC; color: #0F172A; transition: all 0.15s ease;" />
-            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 48px; height: 56px; text-align: center; font-size: 22px; font-weight: 800; border: 2px solid #E2E8F0; border-radius: 12px; outline: none; background: #F8FAFC; color: #0F172A; transition: all 0.15s ease;" />
-            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 48px; height: 56px; text-align: center; font-size: 22px; font-weight: 800; border: 2px solid #E2E8F0; border-radius: 12px; outline: none; background: #F8FAFC; color: #0F172A; transition: all 0.15s ease;" />
+          <div style="display: flex; gap: 8px; justify-content: center; margin-bottom: 18px;">
+            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 46px; height: 54px; text-align: center; font-size: 21px; font-weight: 800; border: 1.5px solid #DFD5C8; border-radius: 12px; outline: none; background: #FAF5EF; color: #140B04; transition: all 0.15s ease;" />
+            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 46px; height: 54px; text-align: center; font-size: 21px; font-weight: 800; border: 1.5px solid #DFD5C8; border-radius: 12px; outline: none; background: #FAF5EF; color: #140B04; transition: all 0.15s ease;" />
+            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 46px; height: 54px; text-align: center; font-size: 21px; font-weight: 800; border: 1.5px solid #DFD5C8; border-radius: 12px; outline: none; background: #FAF5EF; color: #140B04; transition: all 0.15s ease;" />
+            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 46px; height: 54px; text-align: center; font-size: 21px; font-weight: 800; border: 1.5px solid #DFD5C8; border-radius: 12px; outline: none; background: #FAF5EF; color: #140B04; transition: all 0.15s ease;" />
+            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 46px; height: 54px; text-align: center; font-size: 21px; font-weight: 800; border: 1.5px solid #DFD5C8; border-radius: 12px; outline: none; background: #FAF5EF; color: #140B04; transition: all 0.15s ease;" />
+            <input type="text" maxlength="1" class="tuhh-otp-box" inputmode="numeric" style="width: 46px; height: 54px; text-align: center; font-size: 21px; font-weight: 800; border: 1.5px solid #DFD5C8; border-radius: 12px; outline: none; background: #FAF5EF; color: #140B04; transition: all 0.15s ease;" />
           </div>
 
-          <div id="tuhhOtpError" style="display: none; color: #DC2626; font-size: 12.5px; font-weight: 700; text-align: center; margin-bottom: 14px;"></div>
+          <div id="tuhhOtpError" style="display: none; color: #B91C1C; background: #FEF2F2; border: 1px solid #FECACA; padding: 8px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 700; text-align: center; margin-bottom: 14px;"></div>
 
-          <button type="button" id="tuhhOtpVerifyBtn" style="width: 100%; background: #0F172A; color: #ffffff; border: none; padding: 14px; border-radius: 14px; font-size: 15px; font-weight: 800; cursor: pointer; transition: all 0.15s ease; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);">
+          <button type="button" id="tuhhOtpVerifyBtn" style="width: 100%; min-height: 48px; background: linear-gradient(135deg, #FF7B54, #E05A34); color: #FFFFFF; border: none; padding: 13px; border-radius: 14px; font-size: 15px; font-weight: 800; cursor: pointer; box-shadow: 0 8px 20px rgba(224, 90, 52, 0.28);">
             Verify &amp; Continue
           </button>
 
-          <!-- Resend Section -->
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 18px; font-size: 12.5px; color: #64748B;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 16px; font-size: 12.5px; color: #6B5C50;">
             <span id="tuhhOtpTimer">Resend code in <strong>55s</strong></span>
-            <button type="button" id="tuhhOtpResendBtn" style="display: none; background: none; border: none; color: #4F46E5; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0;">Resend OTP</button>
-            <a id="tuhhOtpWaBtn" href="#" target="_blank" style="color: #059669; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">💬 Send on WhatsApp</a>
+            <button type="button" id="tuhhOtpResendBtn" style="display: none; background: none; border: none; color: #B45309; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0;">Resend OTP</button>
+            <a href="https://wa.me/919450055554?text=${encodeURIComponent('Namaste! I need help accessing my stay pass on ' + displayPhone)}" target="_blank" rel="noopener" style="color: #15803D; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">
+              ${WA_SVG_SM} Help from Host
+            </a>
           </div>
         </div>
       `;
 
       document.body.appendChild(overlay);
 
-      // Handle Inputs focus & navigation
       const boxes = overlay.querySelectorAll('.tuhh-otp-box');
       boxes[0]?.focus();
 
       boxes.forEach((box, idx) => {
-        box.addEventListener('focus', () => { box.style.borderColor = '#4F46E5'; box.style.background = '#FFFFFF'; });
-        box.addEventListener('blur', () => { box.style.borderColor = '#E2E8F0'; box.style.background = '#F8FAFC'; });
+        box.addEventListener('focus', () => { box.style.borderColor = '#FF7B54'; box.style.background = '#FFFFFF'; });
+        box.addEventListener('blur', () => { box.style.borderColor = '#DFD5C8'; box.style.background = '#FAF5EF'; });
 
         box.addEventListener('input', (e) => {
           const val = e.target.value.replace(/\D/g, '');
           e.target.value = val ? val[0] : '';
-          if (val && idx < boxes.length - 1) {
-            boxes[idx + 1].focus();
-          }
-          if (idx === boxes.length - 1 && val) {
-            document.getElementById('tuhhOtpVerifyBtn')?.click();
-          }
+          if (val && idx < boxes.length - 1) boxes[idx + 1].focus();
+          if (idx === boxes.length - 1 && val) document.getElementById('tuhhOtpVerifyBtn')?.click();
         });
 
         box.addEventListener('keydown', (e) => {
-          if (e.key === 'Backspace' && !box.value && idx > 0) {
-            boxes[idx - 1].focus();
-          }
+          if (e.key === 'Backspace' && !box.value && idx > 0) boxes[idx - 1].focus();
         });
 
-        // Paste support for full 6 digits
         box.addEventListener('paste', (e) => {
           e.preventDefault();
           const pasteData = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '');
@@ -344,43 +386,56 @@
         });
       });
 
-      // Close handler
       document.getElementById('tuhhOtpCloseBtn').onclick = () => overlay.remove();
       overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
 
-      // Resend Timer
       let secondsLeft = 55;
       const timerEl = document.getElementById('tuhhOtpTimer');
       const resendBtn = document.getElementById('tuhhOtpResendBtn');
-      const timerInterval = setInterval(() => {
+      const statusBanner = document.getElementById('tuhhOtpStatusBanner');
+
+      let timerInterval = setInterval(() => {
         secondsLeft--;
         if (secondsLeft <= 0) {
           clearInterval(timerInterval);
           if (timerEl) timerEl.style.display = 'none';
           if (resendBtn) resendBtn.style.display = 'inline-block';
-        } else {
-          if (timerEl) timerEl.innerHTML = `Resend code in <strong>${secondsLeft}s</strong>`;
+        } else if (timerEl) {
+          timerEl.innerHTML = `Resend code in <strong>${secondsLeft}s</strong>`;
         }
       }, 1000);
 
-      // Function to trigger send
       const doSend = async () => {
+        if (statusBanner) {
+          statusBanner.style.background = '#FFF8F2';
+          statusBanner.style.borderColor = '#EAE2D7';
+          statusBanner.style.color = '#5C4D42';
+          statusBanner.textContent = 'Sending 6-digit OTP to your WhatsApp...';
+        }
         try {
-          const res = await TuhhSmsService.sendOtp(phone, guestName);
-          const simEl = document.getElementById('tuhhOtpSimCode');
-          if (simEl && res.otp) {
-            simEl.innerHTML = `Auto-fill Code: <button type="button" style="background:#059669;color:#fff;border:none;padding:4px 12px;border-radius:6px;font-weight:800;font-size:13.5px;cursor:pointer;margin-left:6px;letter-spacing:1.5px;" onclick="window.tuhhAutoFillOtp('${res.otp}')">⚡ ${res.otp} (1-Tap Fill)</button>`;
-            window.tuhhAutoFillOtp = function(code) {
-              boxes.forEach((b, i) => { b.value = code[i] || ''; });
-              document.getElementById('tuhhOtpVerifyBtn')?.click();
-            };
-          }
-          const waBtn = document.getElementById('tuhhOtpWaBtn');
-          if (waBtn) {
-            waBtn.href = `https://wa.me/${phone}?text=${encodeURIComponent(`Your The Unique Haven Homes verification code is: ${res.otp}`)}`;
+          const res = await TuhhSmsService.sendOtp(phone, guestName, purpose);
+          if (res.sentViaWhatsApp || res.sentViaGateway) {
+            if (statusBanner) {
+              statusBanner.style.background = '#ECFDF5';
+              statusBanner.style.borderColor = '#A7F3D0';
+              statusBanner.style.color = '#065F46';
+              statusBanner.textContent = res.sentViaWhatsApp
+                ? 'OTP sent on WhatsApp! Check your messages.'
+                : 'OTP sent via SMS to your mobile.';
+            }
+          } else if (statusBanner) {
+            statusBanner.style.background = '#FEF3C7';
+            statusBanner.style.borderColor = '#FDE68A';
+            statusBanner.style.color = '#92400E';
+            statusBanner.innerHTML = `Could not reach WhatsApp right now (${res.gatewayError || 'offline'}). Please use Booking ID or tap <b>Help from Host</b>.`;
           }
         } catch (err) {
-          console.error(err);
+          if (statusBanner) {
+            statusBanner.style.background = '#FEF2F2';
+            statusBanner.style.borderColor = '#FECACA';
+            statusBanner.style.color = '#B91C1C';
+            statusBanner.textContent = err.message || 'Unable to send OTP right now.';
+          }
         }
       };
       doSend();
@@ -389,41 +444,51 @@
         resendBtn.style.display = 'none';
         timerEl.style.display = 'inline-block';
         secondsLeft = 55;
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          secondsLeft--;
+          if (secondsLeft <= 0) {
+            clearInterval(timerInterval);
+            if (timerEl) timerEl.style.display = 'none';
+            if (resendBtn) resendBtn.style.display = 'inline-block';
+          } else if (timerEl) {
+            timerEl.innerHTML = `Resend code in <strong>${secondsLeft}s</strong>`;
+          }
+        }, 1000);
         boxes.forEach(b => b.value = '');
         boxes[0]?.focus();
         doSend();
       };
 
-      // Verify button
       const verifyBtn = document.getElementById('tuhhOtpVerifyBtn');
       const errorEl = document.getElementById('tuhhOtpError');
 
-      verifyBtn.onclick = () => {
+      verifyBtn.onclick = async () => {
         let code = '';
         boxes.forEach(b => code += (b.value || ''));
         if (code.length < 6) {
-          errorEl.textContent = 'Please enter all 6 digits of the code.';
+          errorEl.textContent = 'Please enter all 6 digits of the OTP.';
           errorEl.style.display = 'block';
           return;
         }
 
         verifyBtn.disabled = true;
-        verifyBtn.innerHTML = 'Verifying…';
+        verifyBtn.textContent = 'Verifying…';
+        errorEl.style.display = 'none';
 
-        const result = TuhhSmsService.verifyOtp(phone, code);
+        const result = await TuhhSmsService.verifyOtp(phone, code);
         if (result.success) {
-          verifyBtn.innerHTML = '✓ Verified!';
-          verifyBtn.style.background = '#059669';
+          clearInterval(timerInterval);
+          verifyBtn.textContent = 'Verified ✓';
+          verifyBtn.style.background = '#16A34A';
           setTimeout(() => {
             overlay.remove();
-            if (typeof onVerified === 'function') {
-              onVerified(result.phone);
-            }
-          }, 400);
+            if (typeof onVerified === 'function') onVerified(result.phone);
+          }, 350);
         } else {
           verifyBtn.disabled = false;
-          verifyBtn.innerHTML = 'Verify &amp; Continue';
-          errorEl.textContent = result.error || 'Invalid code.';
+          verifyBtn.textContent = 'Verify & Continue';
+          errorEl.textContent = result.error || 'Invalid OTP.';
           errorEl.style.display = 'block';
           boxes.forEach(b => b.style.borderColor = '#DC2626');
         }
@@ -432,6 +497,4 @@
   };
 
   window.TuhhSmsService = TuhhSmsService;
-
 })(window);
-

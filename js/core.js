@@ -4587,6 +4587,9 @@ async function renderSettings() {
             <strong>Registered Office:</strong> P NO 39 &amp; 40 RADHIKAPURI, INDIRA NAGAR TAKROHI, Lucknow, UP - 226016
           </div>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px;" onclick="if(window.openTUHHBrandKitModal) window.openTUHHBrandKitModal('logos');">
+              <i class="ti ti-download"></i> Logos, Letterhead &amp; Visiting Card
+            </button>
             <a href="review.html" target="_blank" class="btn-sm" style="background:#F59E0B;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-weight:700;">
               ⭐ Open Public Review Portal
             </a>
