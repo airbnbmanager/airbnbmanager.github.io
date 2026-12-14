@@ -1502,41 +1502,45 @@ ${ragContext}`;
         }
       });
 
-      const models = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+      const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
       for (const model of models) {
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: postData,
-          signal: AbortSignal.timeout(12000)
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          const parts = data.candidates?.[0]?.content?.parts || [];
-          const raw = parts.filter(p => !p.thought).map(p => p.text || '').join('').trim();
-          const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
-          const extracted = extractReplyTextSafely(cleaned);
-          if (extracted && typeof extracted === 'object' && extracted.reply) {
-            if (!assertVerifiedPhonesInReply(extracted.reply, crmCtx)) {
-              return buildSmartHumanFallback(userText, crmCtx, chat);
+        try {
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: postData,
+            signal: AbortSignal.timeout(10000)
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            const parts = data.candidates?.[0]?.content?.parts || [];
+            const raw = parts.filter(p => !p.thought).map(p => p.text || '').join('').trim();
+            const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+            const extracted = extractReplyTextSafely(cleaned);
+            if (extracted && typeof extracted === 'object' && extracted.reply) {
+              if (!assertVerifiedPhonesInReply(extracted.reply, crmCtx)) {
+                return buildSmartHumanFallback(userText, crmCtx, chat);
+              }
+              return enforceRichMediaDecision({
+                reply: extracted.reply,
+                action: extracted.action || 'none',
+                roomId: extracted.roomId || null,
+                engine: model
+              }, userText, crmCtx, chat);
             }
-            return enforceRichMediaDecision({
-              reply: extracted.reply,
-              action: extracted.action || 'none',
-              roomId: extracted.roomId || null,
-              engine: model
-            }, userText, crmCtx, chat);
-          }
-          if (typeof extracted === 'string' && extracted && !extracted.startsWith('{') && !/"action"\s*:/.test(extracted)) {
-            if (!assertVerifiedPhonesInReply(extracted, crmCtx)) {
-              return buildSmartHumanFallback(userText, crmCtx, chat);
+            if (typeof extracted === 'string' && extracted && !extracted.startsWith('{') && !/"action"\s*:/.test(extracted)) {
+              if (!assertVerifiedPhonesInReply(extracted, crmCtx)) {
+                return buildSmartHumanFallback(userText, crmCtx, chat);
+              }
+              return enforceRichMediaDecision({ reply: extracted, action: 'none', roomId: null, engine: model }, userText, crmCtx, chat);
             }
-            return enforceRichMediaDecision({ reply: extracted, action: 'none', roomId: null, engine: model }, userText, crmCtx, chat);
+            console.warn(`⚠️ Rejected malformed/truncated Gemini JSON output from ${model}`);
+            continue;
+          } else {
+            console.warn(`⚠️ Gemini ${model} HTTP ${resp.status}`);
           }
-          console.warn(`⚠️ Rejected malformed/truncated Gemini JSON output from ${model}`);
-          return buildSmartHumanFallback(userText, crmCtx, chat);
-        } else {
-          console.warn(`⚠️ Gemini ${model} HTTP ${resp.status}`);
+        } catch (modelErr) {
+          console.warn(`⚠️ Gemini ${model} failed (${modelErr.message}), trying next model...`);
         }
       }
     } catch (err) {
