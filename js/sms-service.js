@@ -31,7 +31,10 @@
       try { return localStorage.getItem('tuhh_opensms_key') || window.OPENSMS_API_KEY || ''; } catch (e) { return ''; }
     })(),
     hostWaNumber: '919450055554',
-    companyName: 'The Unique Haven Homes'
+    companyName: 'The Unique Haven Homes',
+    // Safe default: Never send OTP messages via personal/business Baileys WhatsApp (prevents spam/ban flags)
+    otpEnabled: false,
+    allowBaileysOtp: false
   };
 
   const OTP_EXPIRY_SECONDS = 300;
@@ -68,7 +71,22 @@
     /**
      * Send 6-digit verification code via 24x7 VPS WhatsApp Gateway
      */
+    isOtpEnabled: function () {
+      return Boolean(SMS_CONFIG.otpEnabled && SMS_CONFIG.gatewayUrl);
+    },
+
     sendOtp: async function (rawPhone, guestName, purpose) {
+      if (!this.isOtpEnabled()) {
+        const phone = this.cleanPhone(rawPhone);
+        return {
+          success: true,
+          skipped: true,
+          phone,
+          sentViaWhatsApp: false,
+          sentViaGateway: false,
+          channel: 'bypassed_safe'
+        };
+      }
       const phone = this.cleanPhone(rawPhone);
       if (!phone || phone.length < 10) {
         throw new Error('Please enter a valid 10-digit mobile number.');
@@ -121,7 +139,7 @@
         gatewayError = e?.message || 'WhatsApp VPS unreachable';
       }
 
-      // 2. Transition fallback if /api/otp/send isn't deployed to VPS yet -> send directly via /send-message
+      // 2. Client-side Baileys /send-message OTP fallback intentionally disabled to protect +91 9194109911
       const otp = this.generateOtp();
       sessionStorage.setItem('tuhh_otp_state_' + phone, JSON.stringify({
         phone,
@@ -131,38 +149,6 @@
         verified: false,
         name
       }));
-
-      const waText =
-        `🔐 *THE UNIQUE HAVEN HOMES*\n` +
-        `Namaste ${name},\n\n` +
-        `Your verification OTP for *${otpPurpose}* is:\n` +
-        `*${otp}*\n\n` +
-        `⏱️ Valid for 5 minutes. Never share this code with anyone.`;
-
-      if (!sentViaWhatsApp) {
-        try {
-          const fallbackResp = await fetch(`${SMS_CONFIG.waGatewayUrl}/send-message`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              to: phone,
-              message: waText,
-              type: 'whatsapp_otp',
-              guestName: name,
-              force: true
-            })
-          });
-          const fData = await fallbackResp.json().catch(() => ({}));
-          if (fallbackResp.ok && fData?.ok) {
-            sentViaWhatsApp = true;
-            gatewayError = null;
-          } else {
-            gatewayError = fData?.error || gatewayError || 'WhatsApp delivery unavailable';
-          }
-        } catch (err) {
-          gatewayError = err?.message || gatewayError;
-        }
-      }
 
       // 3. Optional OpenSMS Android Gateway fallback if configured
       let sentViaGateway = false;
@@ -248,6 +234,7 @@
     isPhoneVerified: function (rawPhone) {
       const phone = this.cleanPhone(rawPhone);
       if (!phone) return false;
+      if (!this.isOtpEnabled()) return phone.length >= 10;
 
       const stored = sessionStorage.getItem('tuhh_otp_state_' + phone);
       if (stored) {

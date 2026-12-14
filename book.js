@@ -1133,13 +1133,19 @@ function removeCoupon() {
   updateSummary();
 }
 
-// ─── SMS OTP VERIFICATION HELPERS ───
+// ─── SMS OTP VERIFICATION HELPERS (Safe non-blocking mode when Baileys OTP disabled) ───
 window.onPhoneInputChanged = function () {
   const rawPhone = document.getElementById('guestPhone')?.value.trim().replace(/\D/g, '');
   const tag = document.getElementById('phoneVerifiedTag');
   const btn = document.getElementById('btnVerifySms');
 
-  if (window.TuhhSmsService && window.TuhhSmsService.isPhoneVerified(rawPhone)) {
+  if (!window.TuhhSmsService || !window.TuhhSmsService.isOtpEnabled || !window.TuhhSmsService.isOtpEnabled()) {
+    if (tag) tag.style.display = 'none';
+    if (btn) btn.style.display = 'none';
+    return;
+  }
+
+  if (window.TuhhSmsService.isPhoneVerified(rawPhone)) {
     if (tag) tag.style.display = 'inline-block';
     if (btn) btn.style.display = 'none';
   } else {
@@ -1192,8 +1198,8 @@ async function submitBookingRequest() {
   if (!city) { alert('Please enter your City / State (Mandatory for stay registration).'); document.getElementById('guestCity')?.focus(); return; }
   if (!country) { alert('Please enter your Country (Mandatory).'); document.getElementById('guestCountry')?.focus(); return; }
 
-  // Check SMS OTP verification
-  if (window.TuhhSmsService && !window.TuhhSmsService.isPhoneVerified(rawPhone)) {
+  // Check OTP verification only if explicitly enabled (disabled by default to protect WhatsApp number)
+  if (window.TuhhSmsService && window.TuhhSmsService.isOtpEnabled && window.TuhhSmsService.isOtpEnabled() && !window.TuhhSmsService.isPhoneVerified(rawPhone)) {
     window.triggerPhoneOtpVerification(function () {
       submitBookingRequest();
     });

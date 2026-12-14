@@ -3538,23 +3538,6 @@ app.post('/api/otp/send', async (req, res) => {
       `*${code}*\n\n` +
       `⏱️ Valid for 5 minutes. Never share this code with anyone.`;
 
-    if (connectionStatus === 'connected' && sock) {
-      const jid = formatJid(phone);
-      const sent = await sock.sendMessage(jid, { text: otpText });
-      rememberSentMessage(sent);
-      recordAuditLog({
-        id: sent?.key?.id,
-        to: phone,
-        isGroup: false,
-        text: `[OTP] Verification code sent (${purpose})`,
-        type: 'whatsapp_otp',
-        guestName,
-        status: 'sent',
-        gateway: GATEWAY_HOST_LABEL
-      });
-      return res.json({ ok: true, channel: 'whatsapp', phone, expiresIn: 300 });
-    }
-
     if (META_ACCESS_TOKEN) {
       const metaRes = await sendMetaMessage(phone, otpText);
       recordAuditLog({
@@ -3570,7 +3553,11 @@ app.post('/api/otp/send', async (req, res) => {
       return res.json({ ok: true, channel: 'whatsapp_meta', phone, expiresIn: 300 });
     }
 
-    return res.status(503).json({ ok: false, error: 'WhatsApp Gateway offline right now.' });
+    // Never send bulk/unsolicited OTP codes over Baileys personal/business linked device (prevents WhatsApp spam flags).
+    return res.status(503).json({
+      ok: false,
+      error: 'OTP delivery via personal WhatsApp is disabled for safety. Official Meta Cloud API token required.'
+    });
   } catch (err) {
     console.error('❌ /api/otp/send error:', err);
     return res.status(500).json({ ok: false, error: err.message || 'Failed to send WhatsApp OTP' });

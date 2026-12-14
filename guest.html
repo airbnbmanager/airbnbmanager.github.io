@@ -608,7 +608,7 @@
     }
   </style>
   <link rel="stylesheet" href="css/internal-pages.css?v=1" />
-  <script src="js/sms-service.js?v=612"></script>
+  <script src="js/sms-service.js?v=618"></script>
 </head>
 <body>
 
@@ -701,7 +701,7 @@
 
       if (bId) {
         await loadBookingById(bId);
-      } else if (phoneParam && window.TuhhSmsService && window.TuhhSmsService.isPhoneVerified(phoneParam)) {
+      } else if (phoneParam) {
         await loadBookingsByPhone(phoneParam);
       } else {
         renderPortalSearchScreen();
@@ -841,9 +841,7 @@
       const isPhone = clean10.length === 10;
 
       if (isPhone) {
-        if (window.TuhhSmsService && window.TuhhSmsService.isPhoneVerified(clean10)) {
-          await loadBookingsByPhone(clean10);
-        } else if (window.TuhhSmsService) {
+        if (window.TuhhSmsService && window.TuhhSmsService.isOtpEnabled && window.TuhhSmsService.isOtpEnabled() && !window.TuhhSmsService.isPhoneVerified(clean10)) {
           window.TuhhSmsService.showOtpModal(clean10, 'Guest', async (verified) => {
             if (verified) {
               await loadBookingsByPhone(clean10);
