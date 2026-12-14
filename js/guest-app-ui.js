@@ -8,7 +8,11 @@
 
   const RECENT_STAYS_KEY = 'tuhh_guest_recent_stays_v1';
   const SUPPORT_WA_PRIMARY = '919194109911'; // WhatsApp only (no Call CTA)
-  const BLOCKED_OR_GUEST_ROLES = new Set(['', 'viewer', 'guest', 'suspended', 'banned', 'fired', 'terminated', 'revoked']);
+  const ALLOWED_CRM_HOST_ROLES = new Set([
+    'developer', 'admin', 'owner', 'moderator', 'subowner',
+    'booking_staff', 'staff', 'caretaker', 'employee',
+    'investor', 'ca', 'checkin_manager'
+  ]);
   let _deferredInstallPrompt = null;
   let _activeTab = 'stay';
   let _exploreFilter = 'all';
@@ -52,7 +56,7 @@
 
       const rawRole = String(profile.role || '').trim();
       const baseRole = rawRole.split(':')[0].split('|')[0].trim().toLowerCase();
-      if (BLOCKED_OR_GUEST_ROLES.has(baseRole)) return failClosed();
+      if (!ALLOWED_CRM_HOST_ROLES.has(baseRole)) return failClosed();
 
       _hostingSessionState = {
         checked: true,
