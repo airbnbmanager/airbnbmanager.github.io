@@ -2090,8 +2090,8 @@ html, body {
    CRITICAL REFINEMENTS: NO DUAL LOGOS, NO CUT LETTERS, CLEAN SAAS SEARCH
    ═══════════════════════════════════════════════════════════════ */
 
-/* 1. Prevent duplicate logo across all tablet & desktop viewports where sidebar is active */
-@media (min-width: 992px) {
+/* 1. Prevent duplicate logo ONLY on full desktop viewports where permanent sidebar is active */
+@media (min-width: 1200px) {
   .topbar-left .topbar-brand-group {
     display: none !important;
   }
@@ -5222,4 +5222,349 @@ body.uh-compact-mode .sbk-res-card {
 }
 body.uh-compact-mode .card {
   padding: 12px 14px;
+}
+
+/* ============================================================================
+   CROSS-OS & MULTI-DEVICE ZERO-OVERLAP RESPONSIVE SYSTEM
+   Covers: Windows / macOS / iOS / Android across Phone, Tablet/iPad, Laptop, Desktop
+   ============================================================================ */
+
+/* 1. Cross-OS Normalization & Anti-Overlap Guardrails */
+html, body {
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior-y: contain;
+}
+
+.app-container {
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+}
+
+.main-content,
+.airbnb-host-wrap,
+.sbk-streamlined-bar,
+.airbnb-card-title-col,
+.airbnb-followup-row,
+.airbnb-followup-card,
+.sbk-guest-meta,
+.sbk-card,
+.dash-kpi-card,
+.hh-kpi-card {
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Never allow long guest names / split-unit labels / currency figures to overlap neighboring boxes */
+.airbnb-guest-headline,
+.airbnb-property-sub,
+.sbk-guest-name,
+#sbkHeroHeading,
+#sbkHeroSubheading,
+.dash-heading,
+.dash-kpi-num,
+.hh-kpi-val {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.airbnb-chips-row,
+.airbnb-card-actions {
+  min-width: 0;
+  flex-wrap: wrap !important;
+}
+
+.airbnb-chip {
+  max-width: 100%;
+  white-space: normal !important;
+  word-break: break-word;
+  line-height: 1.25;
+}
+
+/* Bookings Bar: Wrap gracefully onto 2 crisp rows before left heading can EVER collide */
+@media (max-width: 1380px) {
+  .sbk-streamlined-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .sbk-streamlined-bar > .sbk-hero-title-block,
+  .sbk-streamlined-bar > div:first-child {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .sbk-streamlined-bar > .sbk-actions-toolbar,
+  .sbk-streamlined-bar > div:last-child {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: flex-start !important;
+    flex-wrap: wrap !important;
+  }
+  .sbk-live-search-pill {
+    flex: 1 1 220px !important;
+    max-width: 360px !important;
+  }
+}
+
+/* Laptop & Desktop Topbar Fit (1200px+: Windows, macOS 13"-16", Ultrawide) */
+@media (min-width: 1200px) {
+  .topbar-right {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    justify-content: flex-end !important;
+    gap: 8px !important;
+  }
+  .topbar-search-menu-btn {
+    min-width: 150px !important;
+    max-width: 300px !important;
+    width: auto !important;
+    flex: 0 1 240px !important;
+  }
+  .topbar-search-menu-btn .search-btn-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar-property-selector {
+    max-width: 180px !important;
+    min-width: 0 !important;
+    flex-shrink: 1 !important;
+  }
+  .topbar-property-selector select {
+    max-width: 140px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-desk-sheet-btn,
+  .topbar-wa-panel-btn,
+  .topbar-new-booking-btn {
+    flex-shrink: 0 !important;
+  }
+}
+
+@media (min-width: 1200px) and (max-width: 1380px) {
+  .app-topbar {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+    gap: 8px !important;
+  }
+  .topbar-right {
+    gap: 6px !important;
+  }
+  .topbar-search-menu-btn {
+    max-width: 215px !important;
+    flex-basis: 190px !important;
+  }
+  .topbar-property-selector {
+    max-width: 160px !important;
+    padding: 0.3rem 0.5rem !important;
+  }
+  .topbar-property-selector select {
+    max-width: 125px !important;
+  }
+  .topbar-desk-sheet-btn,
+  .topbar-wa-panel-btn,
+  .topbar-new-booking-btn {
+    padding: 6px 10px !important;
+    font-size: 11.5px !important;
+  }
+}
+
+/* Tablet & iPad Unified Rules (769px - 1199px: iPad Mini, iPad Air, iPad Pro Portrait & Landscape) */
+@media (min-width: 769px) and (max-width: 1199px) {
+  .app-topbar {
+    padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)) !important;
+    height: calc(58px + env(safe-area-inset-top, 0px)) !important;
+    gap: 8px !important;
+  }
+  .topbar-left {
+    gap: 8px !important;
+    min-width: 0 !important;
+  }
+  .topbar-brand-titles .topbar-brand-sub {
+    display: none !important;
+  }
+  .topbar-right {
+    gap: 6px !important;
+    flex: 1 1 auto !important;
+    justify-content: flex-end !important;
+    min-width: 0 !important;
+  }
+  .topbar-search-menu-btn {
+    min-width: 36px !important;
+    width: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+  }
+  .topbar-property-selector {
+    max-width: 150px !important;
+    min-width: 0 !important;
+    flex-shrink: 1 !important;
+    padding: 0.3rem 0.5rem !important;
+  }
+  .topbar-property-selector select {
+    max-width: 112px !important;
+    font-size: 12px !important;
+  }
+  .topbar-desk-sheet-btn,
+  .topbar-wa-panel-btn,
+  .topbar-new-booking-btn {
+    padding: 6px 10px !important;
+    font-size: 11.5px !important;
+    flex-shrink: 0 !important;
+  }
+  .main-content,
+  #mainContent {
+    padding: 16px max(16px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left)) !important;
+  }
+  .airbnb-filter-tray {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .modal-overlay {
+    align-items: center !important;
+    padding: 16px !important;
+  }
+  .modal-box {
+    max-width: min(92vw, 900px) !important;
+    max-height: 90dvh !important;
+    border-radius: 18px !important;
+  }
+}
+
+/* Narrow iPad / Small Tablet Topbar Fit (769px - 960px: iPad Mini / Air Portrait) */
+@media (min-width: 769px) and (max-width: 960px) {
+  .topbar-desk-sheet-btn .topbar-desk-sheet-text,
+  .topbar-wa-panel-btn .topbar-wa-panel-text {
+    display: none !important;
+  }
+  .topbar-desk-sheet-btn,
+  .topbar-wa-panel-btn {
+    width: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+  }
+  .topbar-property-selector {
+    max-width: 125px !important;
+  }
+  .topbar-property-selector select {
+    max-width: 88px !important;
+  }
+}
+
+/* Mobile Safety (iOS & Android Phones <= 768px) */
+@media (max-width: 768px) {
+  .sbk-cards-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .claims-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .sbk-stay-info {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .sbk-dates-tag {
+    text-align: left !important;
+  }
+  .airbnb-view-btn {
+    padding: 6px 10px !important;
+    font-size: 11.5px !important;
+  }
+  .modal-box {
+    max-height: 90dvh !important;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    overscroll-behavior: contain;
+  }
+  #caretakerDeskSheetModalOverlay .modal-box > div:first-child {
+    padding: 12px 14px !important;
+    gap: 8px !important;
+  }
+  #caretakerDeskSheetModalOverlay #deskHdDpiSelect,
+  #caretakerDeskSheetModalOverlay [id^="btnDeskPng"] {
+    font-size: 11px !important;
+    padding: 6px 8px !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .app-topbar {
+    padding-left: max(8px, env(safe-area-inset-left)) !important;
+    padding-right: max(8px, env(safe-area-inset-right)) !important;
+    gap: 5px !important;
+  }
+  .topbar-left {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .topbar-brand-group {
+    min-width: 0 !important;
+    flex-shrink: 1 !important;
+    gap: 5px !important;
+  }
+  .topbar-brand-titles {
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  .topbar-brand-titles .topbar-brand-main {
+    max-width: 78px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .topbar-right {
+    gap: 4px !important;
+    flex: 0 0 auto !important;
+  }
+  .topbar-desk-sheet-btn,
+  .topbar-wa-panel-btn,
+  .topbar-search-menu-btn,
+  #topbarNotifBtn,
+  #topbarLiveMapBtn,
+  .topbar-icon-btn {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+  }
+  .topbar-new-booking-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+  }
+  .topbar-avatar-pill .user-avatar-mini {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 11px !important;
+  }
+  .airbnb-res-card,
+  .sbk-res-card {
+    padding: 14px 12px !important;
+    border-radius: 16px !important;
+  }
+  .airbnb-avatar-group,
+  .airbnb-guest-avatar-img {
+    width: 42px !important;
+    height: 42px !important;
+    font-size: 16px !important;
+  }
+  .airbnb-property-thumb-badge {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  .claims-summary-grid {
+    gap: 8px !important;
+  }
+  .claims-summary-grid > div {
+    padding: 10px 8px !important;
+  }
+}
+
+@media (max-width: 375px) {
+  .topbar-brand-titles {
+    display: none !important;
+  }
 }

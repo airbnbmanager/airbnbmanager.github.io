@@ -9042,38 +9042,50 @@ textarea:focus {
   }
 
   .airbnb-filter-trigger {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    padding: 0;
-    display: flex;
+    width: auto !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    border-radius: 999px !important;
+    padding: 0 11px !important;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: #F3F4F6;
-    border: 1px solid #E5E7EB;
+    background: #F8FAFC;
+    border: 1px solid #CBD5E1;
     color: #222222;
     flex-shrink: 0;
     position: relative;
     cursor: pointer;
     touch-action: manipulation;
+    white-space: nowrap;
   }
 
   .airbnb-filter-trigger .airbnb-pill-num {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    background: #FF385C;
+    position: relative;
+    top: auto;
+    right: auto;
+    margin-left: 2px;
+    background: #3A071E;
     color: #ffffff;
     font-size: 10px;
-    padding: 1px 5px;
+    padding: 1px 6px;
     border-radius: 10px;
   }
 
   .airbnb-filter-text {
-    display: none;
+    display: inline;
+    font-size: 11.5px;
   }
 
   .airbnb-view-switch {
+    display: inline-flex !important;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .airbnb-view-switch::-webkit-scrollbar {
     display: none;
   }
 
@@ -9101,13 +9113,30 @@ textarea:focus {
   }
 
   .sbk-streamlined-bar {
-    gap: 8px !important;
-    margin: 4px 0 10px 0 !important;
+    gap: 10px !important;
+    margin: 4px 0 12px 0 !important;
     padding-bottom: 10px !important;
+    align-items: stretch !important;
   }
 
-  .sbk-streamlined-bar>div:last-child {
+  .sbk-streamlined-bar > .sbk-hero-title-block,
+  .sbk-streamlined-bar > div:first-child {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+
+  .sbk-streamlined-bar > .sbk-actions-toolbar,
+  .sbk-streamlined-bar > div:last-child {
     width: 100% !important;
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+    justify-content: flex-start !important;
+    flex-wrap: wrap !important;
+  }
+
+  .sbk-live-search-pill {
+    flex: 1 1 100% !important;
+    max-width: 100% !important;
   }
 
   .airbnb-search-bar {

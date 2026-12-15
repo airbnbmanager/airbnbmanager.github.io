@@ -597,8 +597,8 @@ button:active {
   }
 }
 
-/* ─── Clean Floating Mobile Dock (AppCrafting Bottom Nav) ─── */
-@media (max-width: 1199px) {
+/* ─── Clean Floating Mobile Dock (AppCrafting Bottom Nav: Strictly Mobile <= 768px) ─── */
+@media (max-width: 768px) {
   .main-content {
     padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
   }
