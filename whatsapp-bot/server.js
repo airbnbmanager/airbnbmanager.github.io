@@ -33,7 +33,9 @@ async function getBaileys() {
       DisconnectReason: m.DisconnectReason,
       fetchLatestBaileysVersion: m.fetchLatestBaileysVersion,
       fetchLatestWaWebVersion: m.fetchLatestWaWebVersion,
-      Browsers: m.Browsers
+      Browsers: m.Browsers,
+      downloadMediaMessage: m.downloadMediaMessage,
+      downloadContentFromMessage: m.downloadContentFromMessage
     }));
   }
   return _baileysModPromise;
@@ -51,7 +53,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '15mb' }));
 
 const PORT = process.env.PORT || 3000;
 const BOT_VERSION = 'v620';
@@ -661,10 +663,41 @@ async function startWhatsApp() {
         }
 
         const text = textFromInner(innerMsg);
+        if (text) {
+          await handleGuestMessage(replyJid, senderPhone, senderName, text, msgTime || nowSec);
+          continue;
+        }
 
-        if (!text) continue;
-
-        await handleGuestMessage(replyJid, senderPhone, senderName, text, msgTime || nowSec);
+        const audioMsg = innerMsg?.audioMessage || null;
+        if (audioMsg) {
+          try {
+            const durationSec = Number(audioMsg.seconds || 0);
+            if (durationSec > 180) {
+              await handleGuestMessage(replyJid, senderPhone, senderName, '', msgTime || nowSec, 'baileys', {
+                isVoiceNote: true,
+                voiceTooLong: true
+              });
+              continue;
+            }
+            const audioBuf = await downloadBaileysAudioBuffer(msg, audioMsg);
+            await handleIncomingVoiceNoteBuffer(
+              replyJid,
+              senderPhone,
+              senderName,
+              audioBuf,
+              audioMsg.mimetype || 'audio/ogg',
+              msgTime || nowSec,
+              'baileys'
+            );
+          } catch (audErr) {
+            console.warn('⚠️ Voice note processing error:', audErr.message);
+            await handleGuestMessage(replyJid, senderPhone, senderName, '', msgTime || nowSec, 'baileys', {
+              isVoiceNote: true,
+              voiceUnclear: true,
+              voiceReason: audErr.message
+            });
+          }
+        }
       }
     });
 
@@ -1594,6 +1627,151 @@ async function generateTuhhAIReply(userText, chatHistory = []) {
   return decision?.reply ? sanitizeGuestReplyText(decision.reply) : null;
 }
 
+// ─── 🎤 VOICE NOTE TRANSCRIPTION ENGINE (HINDI / HINGLISH / ENGLISH VIA GEMINI) ───
+function normalizeAudioMimeType(rawMime = '') {
+  const base = String(rawMime || '').split(';')[0].trim().toLowerCase();
+  if (!base || base === 'application/octet-stream') return 'audio/ogg';
+  if (base === 'audio/opus') return 'audio/ogg';
+  if (base === 'audio/x-m4a' || base === 'audio/m4a') return 'audio/mp4';
+  if (base === 'audio/mp3') return 'audio/mpeg';
+  if (base === 'audio/x-wav' || base === 'audio/wave') return 'audio/wav';
+  if (['audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/amr', 'audio/aac', 'audio/wav', 'audio/webm', 'audio/flac'].includes(base)) {
+    return base;
+  }
+  return 'audio/ogg';
+}
+
+function parseVoiceTranscriptionResponse(rawText) {
+  const s = String(rawText || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  if (!s) return null;
+  try {
+    const parsed = JSON.parse(s);
+    if (parsed && typeof parsed === 'object') {
+      const audible = parsed.audible !== false;
+      const transcript = String(parsed.transcript || '').trim();
+      const language = String(parsed.language || 'unknown').trim().toLowerCase();
+      return { audible: Boolean(audible && transcript), language, transcript };
+    }
+  } catch {
+    const tMatch = s.match(/"transcript"\s*:\s*"((?:\\.|[^"\\])*)"/);
+    if (tMatch && tMatch[1]) {
+      const transcript = tMatch[1].replace(/\\n/g, ' ').replace(/\\"/g, '"').trim();
+      const audible = !/"audible"\s*:\s*false/i.test(s) && Boolean(transcript);
+      return { audible, language: 'hinglish', transcript };
+    }
+    if (!s.startsWith('{') && s.length > 1 && s.length < 1500) {
+      return { audible: true, language: 'hinglish', transcript: s };
+    }
+  }
+  return null;
+}
+
+async function transcribeVoiceNoteWithGemini(audioBuffer, rawMimeType = 'audio/ogg') {
+  const geminiKey = getGeminiApiKey();
+  if (!geminiKey) return { ok: false, reason: 'no_gemini_key' };
+  if (!Buffer.isBuffer(audioBuffer) || audioBuffer.length === 0) {
+    return { ok: false, reason: 'empty_audio' };
+  }
+  if (audioBuffer.length > 12 * 1024 * 1024) {
+    return { ok: false, reason: 'audio_too_large' };
+  }
+
+  const mimeType = normalizeAudioMimeType(rawMimeType);
+  const base64Audio = audioBuffer.toString('base64');
+  const prompt = `Listen carefully to this WhatsApp voice note sent by a guest messaging "The Unique Haven Homes" (Lucknow luxury homestays & villas).
+The speaker may speak in Hindi, Hinglish (Hindi + English mix), or English.
+Transcribe what they said accurately in clean Romanized Hinglish or English (keep English words in English and convert Hindi speech into natural Romanized Hinglish such as "kal koi flat khali hai kya", "kitna rent hai", "location pin bhej do", "caretaker ka number chahiye", "2bhk milega kya", plus property/area names like Black Beauty, RedRose Palace, Pink House, Yellow House, Royal White House, Celebrity Garden, Velvet House, Gomti Grand Villa, Luxe Haven, Vishesh Khand, Vikalp Khand, Madhav Kunj, Lulu Mall, Medanta, dates, and numbers).
+If the audio is silent, purely background noise, or completely unintelligible, respond ONLY with JSON: {"audible":false,"language":"unknown","transcript":""}
+Otherwise respond ONLY with valid JSON: {"audible":true,"language":"hi|en|hinglish","transcript":"exact transcript here"}`;
+
+  const postData = JSON.stringify({
+    contents: [{
+      parts: [
+        { text: prompt },
+        { inline_data: { mime_type: mimeType, data: base64Audio } }
+      ]
+    }],
+    generationConfig: {
+      temperature: 0.1,
+      maxOutputTokens: 512,
+      responseMimeType: 'application/json'
+    }
+  });
+
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
+  for (const model of models) {
+    try {
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: postData,
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!resp.ok) {
+        console.warn(`⚠️ Voice transcription ${model} HTTP ${resp.status}`);
+        continue;
+      }
+      const data = await resp.json();
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      const raw = parts.filter(p => !p.thought).map(p => p.text || '').join('').trim();
+      const parsed = parseVoiceTranscriptionResponse(raw);
+      if (parsed) {
+        return { ok: true, model, mimeType, ...parsed };
+      }
+    } catch (err) {
+      console.warn(`⚠️ Voice transcription ${model} failed (${err.message}), trying next...`);
+    }
+  }
+  return { ok: false, reason: 'transcription_failed' };
+}
+
+async function downloadBaileysAudioBuffer(rawMsg, audioMsg) {
+  if (!audioMsg) return null;
+  const { downloadMediaMessage, downloadContentFromMessage } = await getBaileys();
+  try {
+    if (downloadMediaMessage && rawMsg) {
+      const normalizedMsg = rawMsg.message?.audioMessage
+        ? rawMsg
+        : { ...rawMsg, message: { audioMessage: audioMsg } };
+      const buf = await downloadMediaMessage(
+        normalizedMsg,
+        'buffer',
+        {},
+        { reuploadRequest: (m) => sock?.updateMediaMessage?.(m), logger: pino({ level: 'silent' }) }
+      );
+      if (Buffer.isBuffer(buf) && buf.length > 0) return buf;
+    }
+  } catch (e) {
+    console.warn('⚠️ downloadMediaMessage fallback to stream:', e.message);
+  }
+  if (downloadContentFromMessage) {
+    const stream = await downloadContentFromMessage(audioMsg, 'audio');
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    const buf = Buffer.concat(chunks);
+    return buf.length > 0 ? buf : null;
+  }
+  return null;
+}
+
+async function downloadMetaAudioBuffer(mediaId) {
+  if (!META_ACCESS_TOKEN || !mediaId) return null;
+  const metaResp = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(mediaId)}`, {
+    headers: { 'Authorization': `Bearer ${META_ACCESS_TOKEN}` },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!metaResp.ok) throw new Error(`Meta media lookup HTTP ${metaResp.status}`);
+  const metaJson = await metaResp.json();
+  if (!metaJson?.url) throw new Error('Meta audio download URL missing');
+  const binResp = await fetch(metaJson.url, {
+    headers: { 'Authorization': `Bearer ${META_ACCESS_TOKEN}` },
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!binResp.ok) throw new Error(`Meta audio download HTTP ${binResp.status}`);
+  const arrBuf = await binResp.arrayBuffer();
+  return { buffer: Buffer.from(arrBuf), mimeType: metaJson.mime_type || 'audio/ogg' };
+}
+
 function resolvePropFromContext(userText, crmCtx, chat) {
   const explicit = findPropertyMatch(userText);
   if (explicit) return explicit;
@@ -2517,9 +2695,49 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
   saveChatsStore();
 }
 
+// Shared Baileys + Meta voice note pipeline -> transcribes Hindi/English audio then routes through Concierge
+async function handleIncomingVoiceNoteBuffer(fromJid, phone, name, audioBuf, mimeType, msgTime, channel = 'baileys') {
+  if (!Buffer.isBuffer(audioBuf) || audioBuf.length === 0) {
+    await handleGuestMessage(fromJid, phone, name, '', msgTime, channel, {
+      isVoiceNote: true,
+      voiceUnclear: true,
+      voiceReason: 'empty_buffer'
+    });
+    return { ok: false, reason: 'empty_buffer' };
+  }
+  if (audioBuf.length > 12 * 1024 * 1024) {
+    await handleGuestMessage(fromJid, phone, name, '', msgTime, channel, {
+      isVoiceNote: true,
+      voiceTooLong: true
+    });
+    return { ok: false, reason: 'audio_too_large' };
+  }
+  const tr = await transcribeVoiceNoteWithGemini(audioBuf, mimeType || 'audio/ogg');
+  if (tr?.ok && tr.audible && tr.transcript) {
+    console.log(`🎤 [Voice Note (${tr.language})] ${phone}: "${tr.transcript}"`);
+    await handleGuestMessage(fromJid, phone, name, tr.transcript, msgTime, channel, {
+      isVoiceNote: true,
+      voiceLanguage: tr.language
+    });
+    return { ok: true, ...tr };
+  }
+  console.warn(`🎤 [Voice Note Unclear] ${phone}: reason=${tr?.reason || 'inaudible'}`);
+  await handleGuestMessage(fromJid, phone, name, '', msgTime, channel, {
+    isVoiceNote: true,
+    voiceUnclear: true,
+    voiceReason: tr?.reason || 'inaudible'
+  });
+  return { ok: false, reason: tr?.reason || 'inaudible' };
+}
+
 // ─── SMART AI AGENT FOR THE UNIQUE HAVEN HOMES ───
-async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel = 'baileys') {
-  console.log(`📩 Incoming WhatsApp from ${phone} (${name}) via ${channel.toUpperCase()}: "${text}"`);
+async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel = 'baileys', opts = {}) {
+  const isVoiceNote = Boolean(opts?.isVoiceNote);
+  const queryText = String(text || '').trim();
+  const historyText = isVoiceNote
+    ? (queryText ? `[Voice Note]: ${queryText}` : '[Voice Note - Audio unclear]')
+    : queryText;
+  console.log(`📩 Incoming WhatsApp from ${phone} (${name}) via ${channel.toUpperCase()}: "${historyText}"`);
 
   // 1. Get or create conversation record
   const persistentConfig = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
@@ -2533,7 +2751,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
       mode: 'ai',
       manualHumanOverride: false,
       channel,
-      lastMessage: text,
+      lastMessage: historyText,
       lastTime: new Date(msgTime * 1000).toISOString(),
       pendingIntent: null,
       lastPropertyId: null,
@@ -2543,7 +2761,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   } else {
     chat.name = name || chat.name;
     chat.channel = channel || chat.channel;
-    chat.lastMessage = text;
+    chat.lastMessage = historyText;
     chat.lastTime = new Date(msgTime * 1000).toISOString();
   }
 
@@ -2551,7 +2769,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   chat.history.push({
     id: 'in_' + Date.now(),
     fromMe: false,
-    text,
+    text: historyText,
     time: new Date().toISOString()
   });
   if (chat.history.length > 50) chat.history.shift(); // keep last 50 messages
@@ -2560,7 +2778,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   // 1.5 CHECK GLOBAL AI AUTO-REPLY MASTER SWITCH
   if (!isAiGlobalEnabled) {
     console.log(`🤖 [Global AI Auto-Reply is OFF] Muted automated menu reply for ${phone}. Staff will reply manually.`);
-    scheduleNightSleepFallback(fromJid, phone, name, text, channel, chat);
+    scheduleNightSleepFallback(fromJid, phone, name, queryText || historyText, channel, chat);
     return;
   }
 
@@ -2569,7 +2787,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     const pausedAgeMs = Date.now() - Number(chat.humanPausedAt || 0);
     if (chat.permanentHumanLock === true || (chat.humanPausedAt && pausedAgeMs < 30 * 60 * 1000)) {
       console.log(`👤 [Human Mode Active] AI reply muted for ${phone}. Waiting for staff reply in CRM.`);
-      scheduleNightSleepFallback(fromJid, phone, name, text, channel, chat);
+      scheduleNightSleepFallback(fromJid, phone, name, queryText || historyText, channel, chat);
       return;
     }
     chat.mode = 'ai';
@@ -2584,9 +2802,9 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   if (isNightSleepWindowIST()) {
     const nightKey = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
     const prevNight = nightEscalationState.get(nightKey);
-    const unresolvedFollowup = /\b(firoz.*(nahi|nhi|not|busy|utha)|call\s*(nahi|nhi)\s*(utha|laga)|issue\s*solve\s*(nahi|nhi)|still\s*unresolved|shanshah|shahanshah)\b/i.test(text);
+    const unresolvedFollowup = /\b(firoz.*(nahi|nhi|not|busy|utha)|call\s*(nahi|nhi)\s*(utha|laga)|issue\s*solve\s*(nahi|nhi)|still\s*unresolved|shanshah|shahanshah)\b/i.test(queryText);
     if (prevNight && prevNight.stage === 'firoz' && unresolvedFollowup) {
-      scheduleNightSleepFallback(fromJid, phone, name, text, channel, chat, { forceShahanshah: true });
+      scheduleNightSleepFallback(fromJid, phone, name, queryText, channel, chat, { forceShahanshah: true });
       return;
     }
   }
@@ -2596,6 +2814,19 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   const now = Date.now();
   if (now - lastReply < 2000) {
     console.log(`⏳ Rapid message debounce active for ${phone}. Skipping.`);
+    return;
+  }
+
+  // 3.5 Handle unclear / overly long voice note gracefully in natural Hinglish
+  if (opts?.voiceTooLong || opts?.voiceUnclear || !queryText) {
+    const clarifyReply = opts?.voiceTooLong
+      ? 'Ji aapka voice note thoda lamba tha, kya aap chhota voice note ya message me likh kar bata denge kya help chahiye?'
+      : 'Ji aapka voice note clear nahi sun paya, kya aap dobara bol kar ya type karke bata denge?';
+    try {
+      await sendHumanWhatsAppReply(fromJid, phone, clarifyReply, null, channel, chat);
+    } catch (err) {
+      console.error(`❌ Failed to send voice clarification to ${phone}:`, err.message);
+    }
     return;
   }
 
@@ -2612,7 +2843,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     console.warn('⚠️ CRM lookup failed during incoming message:', err.message);
   }
 
-  const decision = await generateTuhhConciergeDecision(text, chat.history.slice(0, -1), crmCtx, chat);
+  const decision = await generateTuhhConciergeDecision(queryText, chat.history.slice(0, -1), crmCtx, chat);
   const replyText = sanitizeGuestReplyText(decision?.reply || 'Namaste ji, The Unique Haven Homes me aapka swagat hai. Batayein kaise help kar sakta hoon?');
   const action = decision?.action || 'none';
   const targetRoomId = decision?.roomId || null;
@@ -2625,7 +2856,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   }
 
   // Update chat memory & log/enrich CRM WhatsApp Lead
-  updateChatAndTrackLead(phone, chat.name, text, decision, crmCtx, chat);
+  updateChatAndTrackLead(phone, chat.name, queryText, decision, crmCtx, chat);
   saveChatsStore();
 
   const extraAction = (action === 'send_pdf' || action === 'send_location') && targetProp
@@ -2639,7 +2870,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     if (action === 'human_handover' || decision?.funnelMeta?.leadStage === 'visit_or_booking_requested') {
       sendBackgroundWebPush({
         title: `💬 WhatsApp Hot Lead · ${chat.name || phone}`,
-        body: String(text || '').slice(0, 120),
+        body: String(queryText || '').slice(0, 120),
         page: 'whatsapp-hub',
         tag: `lead-${phone}`
       }).catch(() => {});
@@ -3446,6 +3677,27 @@ app.post(['/api/whatsapp/webhook', '/webhook'], async (req, res) => {
         text = m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || '';
       } else if (m.type === 'button') {
         text = m.button?.text || '';
+      } else if (m.type === 'audio' && m.audio?.id) {
+        try {
+          const metaAudio = await downloadMetaAudioBuffer(m.audio.id);
+          await handleIncomingVoiceNoteBuffer(
+            `meta_${from}`,
+            from,
+            name,
+            metaAudio?.buffer,
+            m.audio.mime_type || metaAudio?.mimeType || 'audio/ogg',
+            msgTime,
+            'meta'
+          );
+        } catch (metaAudErr) {
+          console.warn('⚠️ Meta voice note processing error:', metaAudErr.message);
+          await handleGuestMessage(`meta_${from}`, from, name, '', msgTime, 'meta', {
+            isVoiceNote: true,
+            voiceUnclear: true,
+            voiceReason: metaAudErr.message
+          });
+        }
+        continue;
       }
 
       text = text.trim();
@@ -4172,7 +4424,34 @@ app.post('/api/ai/test-concierge', async (req, res) => {
   }
 });
 
-// ─── 13C. WHATSAPP LEADS & FOLLOW-UP CRM API ───
+// ─── 13B-2. DRY-RUN VOICE NOTE TRANSCRIPTION + CONCIERGE TEST (NO WHATSAPP SENT) ───
+app.post('/api/ai/test-voice', async (req, res) => {
+  try {
+    const { audioBase64, mimeType, phone, history, chat } = req.body || {};
+    if (!audioBase64) return res.status(400).json({ ok: false, error: 'audioBase64 is required' });
+    const cleanB64 = String(audioBase64).replace(/^data:audio\/[^;]+;base64,/i, '').trim();
+    const audioBuffer = Buffer.from(cleanB64, 'base64');
+    const transcription = await transcribeVoiceNoteWithGemini(audioBuffer, mimeType || 'audio/ogg');
+    if (!transcription?.ok || !transcription.audible || !transcription.transcript) {
+      return res.json({
+        ok: true,
+        transcription,
+        decision: {
+          reply: sanitizeGuestReplyText('Ji aapka voice note clear nahi sun paya, kya aap dobara bol kar ya type karke bata denge?'),
+          action: 'none',
+          roomId: null
+        }
+      });
+    }
+    const simChat = { ...(chat || {}) };
+    const crmCtx = phone ? await fetchGuestCrmContext(phone) : null;
+    const decision = await generateTuhhConciergeDecision(transcription.transcript, history || [], crmCtx, simChat);
+    if (decision && decision.reply) decision.reply = sanitizeGuestReplyText(decision.reply);
+    res.json({ ok: true, transcription, decision });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
 app.get('/api/leads', (req, res) => {
   const leads = Array.from(leadsStore.values())
     .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
