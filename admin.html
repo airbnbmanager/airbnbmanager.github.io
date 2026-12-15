@@ -5,10 +5,10 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta charset="UTF-8" />
   <script>
-    /* Build 629 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
+    /* Build 630 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
     (function () {
       try {
-        var TARGET = '629';
+        var TARGET = '630';
         if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
           localStorage.setItem('tuhh_synced_build', TARGET);
           var tasks = [];
@@ -54,11 +54,11 @@
     rel="stylesheet">
   <!-- Tabler Icons Webfont (HomeyIndia CRM Vector Icons) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-  <link rel="stylesheet" href="style.css?v=629" />
+  <link rel="stylesheet" href="style.css?v=630" />
   <!-- HomeyIndia CRM Design System Overhaul -->
-  <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=629" />
+  <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=630" />
   <!-- AppCrafting Native UI & Motion Layer -->
-  <link rel="stylesheet" href="css/appcrafting-ui.css?v=629" />
+  <link rel="stylesheet" href="css/appcrafting-ui.css?v=630" />
   <script>
     (function () {
       try {
@@ -101,8 +101,9 @@
   <script src="config.js"></script>
 
   <!-- App Modules — order matters -->
-  <script src="js/biometric-auth.js?v=629"></script>
-  <script src="js/core.js?v=629"></script>
+  <script src="js/glassy-otp.js?v=630"></script>
+  <script src="js/biometric-auth.js?v=630"></script>
+  <script src="js/core.js?v=630"></script>
   <script src="js/user-audit.js?v=626"></script>
   <script src="js/notifications.js?v=626"></script>
   <script src="js/live-location.js?v=626"></script>
@@ -159,7 +160,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=629').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=630').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

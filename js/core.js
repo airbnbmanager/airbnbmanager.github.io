@@ -509,7 +509,7 @@ window.COMPANY_LEGAL_NAME = COMPANY_LEGAL_NAME;
 window.COMPANY_CIN = COMPANY_CIN;
 window.COMPANY_ROC = COMPANY_ROC;
 window.COMPANY_REG_ADDRESS = COMPANY_REG_ADDRESS;
-const APP_VERSION = "v629";
+const APP_VERSION = "v630";
 
 // ============ OFFICIAL REPORT & EXPORT FOOTER HELPERS ============
 window.getOfficialReportFooterHTML = function(dateStr) {
@@ -1552,6 +1552,12 @@ function renderLogin() {
             ✦ &nbsp;Sign In to CRM
           </button>
 
+          <!-- Email OTP Sign-In (Dark-Gold Glassy OTP UI) -->
+          <button id="emailOtpBtn" type="button" onclick="loginWithEmailOtp()" style="width:100%;margin-top:9px;padding:11px 14px;border-radius:12px;border:1px solid rgba(181,137,45,0.42);background:linear-gradient(135deg,#1C100B 0%,#2E111B 100%);color:#FDE68A;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 14px rgba(20,11,4,0.14);transition:all 0.2s;">
+            <i class="ti ti-key" style="font-size:16px;color:#EAB308;"></i>
+            <span>Sign In with 6-Digit Email OTP</span>
+          </button>
+
           <div id="loginErr" style="margin-top:10px;font-size:13px;color:#EF4444;font-weight:600;"></div>
 
           <!-- Footer -->
@@ -1593,6 +1599,63 @@ async function loginWithGoogle() {
     document.getElementById('loginErr').innerHTML = `<div class="error">${error.message}</div>`;
   }
 }
+
+async function loginWithEmailOtp() {
+  const emailInput = document.getElementById("email");
+  const errEl = document.getElementById("loginErr");
+  const email = (emailInput?.value || '').trim();
+  if (errEl) errEl.innerHTML = '';
+
+  if (!email || !email.includes('@')) {
+    if (errEl) errEl.innerHTML = `<div class="error">Please enter your registered staff Email Address above first.</div>`;
+    emailInput?.focus();
+    return;
+  }
+
+  if (!window.GlassyOtp || typeof window.GlassyOtp.open !== 'function') {
+    if (errEl) errEl.innerHTML = `<div class="error">OTP UI module loading — please refresh and retry.</div>`;
+    return;
+  }
+
+  let verifiedUser = null;
+  window.GlassyOtp.open({
+    length: 6,
+    titleHighlight: 'OTP',
+    subtitle: `Enter the 6-digit security code sent to<br><strong style="color:#FDE68A;">${email.replace(/</g, '&lt;')}</strong>`,
+    initialStatus: 'Sending 6-digit login code to your email...',
+    statusTone: 'info',
+    resendSeconds: 60,
+    ctaLabel: 'Verify & Proceed →',
+    onSend: async () => {
+      const { error } = await sb.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: false }
+      });
+      if (error) {
+        return { ok: false, tone: 'err', message: error.message || 'Unable to send email OTP.' };
+      }
+      return { ok: true, tone: 'ok', message: '6-digit verification code sent! Check your email inbox.' };
+    },
+    onVerify: async (code) => {
+      const { data, error } = await sb.auth.verifyOtp({
+        email,
+        token: code,
+        type: 'email'
+      });
+      if (error || !data?.user) {
+        return { success: false, error: error?.message || 'Invalid or expired OTP code.' };
+      }
+      verifiedUser = data.user;
+      return { success: true };
+    },
+    onSuccess: async () => {
+      if (verifiedUser?.id) {
+        await loadProfile(verifiedUser.id);
+      }
+    }
+  });
+}
+window.loginWithEmailOtp = loginWithEmailOtp;
 
 async function loginWithBiometrics() {
   const btn = document.getElementById("bioLoginBtn");

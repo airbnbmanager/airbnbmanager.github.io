@@ -281,9 +281,49 @@
     },
 
     /**
-     * Warm Boutique Hospitality WhatsApp OTP Modal
+     * Dark-Gold Glassy OTP Verification Modal (Delegates to GlassyOtp engine DdWWd8OTBoO)
      */
     showOtpModal: function (phone, guestName, onVerified, purpose) {
+      const displayPhone = this.displayPhone(phone);
+
+      if (window.GlassyOtp && typeof window.GlassyOtp.open === 'function') {
+        const otpPurpose = purpose || 'Guest Stay Portal';
+        return window.GlassyOtp.open({
+          length: 6,
+          titleHighlight: 'OTP',
+          subtitle: `Enter the 6-digit security code sent to<br><strong style="color:#FDE68A;">${displayPhone}</strong>`,
+          initialStatus: 'Sending 6-digit code to your WhatsApp...',
+          statusTone: 'info',
+          resendSeconds: 55,
+          ctaLabel: 'Verify & Proceed →',
+          helpHref: `https://wa.me/919450055554?text=${encodeURIComponent('Namaste! I need help accessing my stay pass on ' + displayPhone)}`,
+          helpLabel: 'Need help? Message Host on WhatsApp',
+          onSend: async () => {
+            const res = await TuhhSmsService.sendOtp(phone, guestName, otpPurpose);
+            if (res.sentViaWhatsApp || res.sentViaGateway) {
+              return {
+                ok: true,
+                tone: 'ok',
+                message: res.sentViaWhatsApp
+                  ? 'OTP sent on WhatsApp! Check your messages.'
+                  : 'OTP sent via SMS to your mobile.'
+              };
+            }
+            return {
+              ok: false,
+              tone: 'warn',
+              message: `Could not reach gateway (${res.gatewayError || 'offline'}). Use Booking ID or tap Help below.`
+            };
+          },
+          onVerify: async (code) => {
+            return TuhhSmsService.verifyOtp(phone, code);
+          },
+          onSuccess: (result) => {
+            if (typeof onVerified === 'function') onVerified(result?.phone || phone);
+          }
+        });
+      }
+
       const existing = document.getElementById('tuhhOtpModalOverlay');
       if (existing) existing.remove();
 
@@ -295,8 +335,6 @@
         z-index: 99999; display: flex; align-items: center; justify-content: center;
         padding: 16px; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       `;
-
-      const displayPhone = this.displayPhone(phone);
 
       overlay.innerHTML = `
         <div style="background: #FFFFFF; width: 100%; max-width: 430px; border-radius: 24px; padding: 30px 26px; box-shadow: 0 28px 60px rgba(20, 11, 4, 0.28); border: 1px solid #EAE2D7; position: relative;">
