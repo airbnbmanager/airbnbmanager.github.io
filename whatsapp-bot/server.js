@@ -20,6 +20,7 @@ const {
   STATIC_PROPERTIES,
   GLOBAL_FAQS,
   findPropertyMatch,
+  findAllPropertyMatches,
   getPropertyPdfPath,
   getPropertyDirectoryText
 } = require('./knowledge-rag');
@@ -759,7 +760,7 @@ async function getCachedRoomsAndGuides() {
   }
   try {
     const [rooms, settings] = await Promise.all([
-      fetchSupabaseJson('rooms?select=room_id,property_name,address,unit_type,floor,floor_info,rent_per_night,max_guests,map_link,caretaker_name,caretaker_phone,wifi_ssid,wifi_password,directions,landmarks,lock_type&order=room_id'),
+      fetchSupabaseJson('rooms?select=room_id,property_name,address,unit_type,floor,floor_info,rent_per_night,max_guests,map_link,caretaker_name,caretaker_phone,wifi_ssid,wifi_password,directions,landmarks,lock_type,mode,bookable&order=room_id'),
       fetchSupabaseJson('app_settings?key=eq.property_pdf_guides&select=key,value')
     ]);
     let guides = {};
@@ -777,6 +778,233 @@ async function getCachedRoomsAndGuides() {
   return crmRoomsCache;
 }
 
+function addDaysIsoSafe(iso, days = 1) {
+  const [y, m, d] = String(iso || '').slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return String(iso || '');
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+function getPinkSplitPartFromNotes(notes) {
+  const m = String(notes || '').match(/\[PINK_SPLIT:\s*([^\]]+)\]/i) || String(notes || '').match(/\[PINK_UNIT:\s*([^\]]+)\]/i);
+  if (!m) return null;
+  const raw = m[1].trim();
+  if (/white\s*house|2\s*bhk|3rd/i.test(raw)) return 'Whitehouse 2 BHK (3rd Floor)';
+  if (/pink|3\s*bhk|2nd/i.test(raw)) return 'Pink 3 BHK (2nd Floor)';
+  return raw;
+}
+
+function isBookingOccupyingCalendar(b) {
+  if (!b) return false;
+  if (b.is_cancelled === true || b.is_cancelled === 'true') return false;
+  const vst = String(b.verification_status || '').trim().toLowerCase();
+  if (vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') return false;
+  if (/^cancel(l)?ed$/i.test(String(b.payment_status || '').trim())) return false;
+  if (b.is_review_booking === true) return false;
+  // Note: Confirmed bookings AND manual/iCal blocks (BLK_*, Offline-Blocked, Not available) ALL occupy the calendar for availability!
+  return true;
+}
+
+function getRoomAvailabilityForRange(roomId, reqCi, reqCo, crmCtx, opts = {}) {
+  const roomsPool = crmCtx?.allRooms || STATIC_PROPERTIES;
+  const room = roomsPool.find(r => String(r.roomId || '').toLowerCase() === String(roomId || '').toLowerCase()) || null;
+  if (room && room.bookable === false) {
+    return { available: false, reason: 'unavailable', conflicts: [], occupiedUntil: null, nextAvailableDate: null };
+  }
+  if (!crmCtx || crmCtx.hasLiveCalendarData === false) {
+    return { available: null, reason: 'calendar_unavailable', conflicts: [], occupiedUntil: null, nextAvailableDate: null };
+  }
+
+  const ridKey = room ? room.roomId : roomId;
+  const occList = (crmCtx.calendarByRoom && crmCtx.calendarByRoom[ridKey]) || [];
+  const ci = String(reqCi || crmCtx.todayStr).slice(0, 10);
+  const co = (reqCo && String(reqCo) > ci) ? String(reqCo).slice(0, 10) : addDaysIsoSafe(ci, 1);
+
+  const splitIntent = opts.splitIntent || null;
+  const conflicts = occList.filter(o => {
+    if (!(o.check_in < co && o.check_out > ci)) return false;
+    if (String(ridKey).toUpperCase() === 'VIL-103' && splitIntent && o.pinkSplit) {
+      if (splitIntent === 'whitehouse' && /pink\s*3/i.test(o.pinkSplit)) return false;
+      if (splitIntent === 'pink3' && /white\s*house|2\s*bhk/i.test(o.pinkSplit)) return false;
+    }
+    return true;
+  });
+
+  if (conflicts.length === 0) {
+    return { available: true, reason: 'free', conflicts: [], occupiedUntil: null, nextAvailableDate: ci };
+  }
+
+  let maxCheckout = conflicts.reduce((mx, c) => (c.check_out > mx ? c.check_out : mx), ci);
+  // Advance past back-to-back occupancies within the loaded calendar window to find true next check-in date
+  for (let guard = 0; guard < 15; guard++) {
+    const nextCoTarget = addDaysIsoSafe(maxCheckout, 1);
+    const hit = occList.find(o => {
+      if (!(o.check_in < nextCoTarget && o.check_out > maxCheckout)) return false;
+      if (String(ridKey).toUpperCase() === 'VIL-103' && splitIntent && o.pinkSplit) {
+        if (splitIntent === 'whitehouse' && /pink\s*3/i.test(o.pinkSplit)) return false;
+        if (splitIntent === 'pink3' && /white\s*house|2\s*bhk/i.test(o.pinkSplit)) return false;
+      }
+      return true;
+    });
+    if (!hit || hit.check_out <= maxCheckout) break;
+    maxCheckout = hit.check_out;
+  }
+
+  return {
+    available: false,
+    reason: conflicts.some(c => c.isBlocked) ? 'blocked' : 'booked',
+    conflicts,
+    occupiedUntil: conflicts.reduce((mx, c) => (c.check_out > mx ? c.check_out : mx), ci),
+    nextAvailableDate: maxCheckout
+  };
+}
+
+function parseStayDateRange(userText = '', crmCtx = null, chat = {}) {
+  const todayStr = crmCtx?.todayStr || getHotelISTParts(11).dateStr;
+  const tomorrowStr = crmCtx?.tomorrowStr || addDaysIsoSafe(todayStr, 1);
+  const s = String(userText || '').toLowerCase();
+  const [curY] = todayStr.split('-').map(Number);
+
+  const monthMap = {
+    jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+    may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+    sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+  };
+  const found = [];
+  const pushValid = (iso, idx) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+    const [yy, mm, dd] = iso.split('-').map(Number);
+    const dt = new Date(Date.UTC(yy, mm - 1, dd));
+    if (dt.getUTCFullYear() === yy && dt.getUTCMonth() === mm - 1 && dt.getUTCDate() === dd) {
+      found.push({ iso, idx });
+    }
+  };
+
+  for (const m of s.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) {
+    pushValid(`${m[1]}-${m[2]}-${m[3]}`, m.index);
+  }
+  for (const m of s.matchAll(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/g)) {
+    const d = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10);
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+      let y = m[3] ? parseInt(m[3], 10) : curY;
+      if (y < 100) y += 2000;
+      let iso = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (!m[3] && iso < addDaysIsoSafe(todayStr, -15)) {
+        iso = `${curY + 1}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      pushValid(iso, m.index);
+    }
+  }
+  for (const m of s.matchAll(/\b(\d{1,2})\s*(?:st|nd|rd|th)?\s*(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s*,?\s*(\d{2,4}))?\b/gi)) {
+    const d = parseInt(m[1], 10);
+    const mo = monthMap[m[2].toLowerCase()];
+    if (mo && d >= 1 && d <= 31) {
+      let y = m[3] ? parseInt(m[3], 10) : curY;
+      if (y < 100) y += 2000;
+      let iso = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (!m[3] && iso < addDaysIsoSafe(todayStr, -15)) {
+        iso = `${curY + 1}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      pushValid(iso, m.index);
+    }
+  }
+  for (const m of s.matchAll(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*,?\s*(\d{2,4}))?\b/gi)) {
+    const mo = monthMap[m[1].toLowerCase()];
+    const d = parseInt(m[2], 10);
+    if (mo && d >= 1 && d <= 31) {
+      let y = m[3] ? parseInt(m[3], 10) : curY;
+      if (y < 100) y += 2000;
+      let iso = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (!m[3] && iso < addDaysIsoSafe(todayStr, -15)) {
+        iso = `${curY + 1}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      pushValid(iso, m.index);
+    }
+  }
+  // Range shorthand like "20 se 22 dec" where first number lacks month
+  const shRange = s.match(/\b(\d{1,2})\s*(?:se|to|-)\s*(\d{1,2})\s*(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s*,?\s*(\d{2,4}))?\b/i);
+  if (shRange) {
+    const d1 = parseInt(shRange[1], 10);
+    const mo = monthMap[shRange[3].toLowerCase()];
+    let y = shRange[4] ? parseInt(shRange[4], 10) : curY;
+    if (y < 100) y += 2000;
+    let iso1 = `${y}-${String(mo).padStart(2, '0')}-${String(d1).padStart(2, '0')}`;
+    if (!shRange[4] && iso1 < addDaysIsoSafe(todayStr, -15)) {
+      iso1 = `${curY + 1}-${String(mo).padStart(2, '0')}-${String(d1).padStart(2, '0')}`;
+    }
+    pushValid(iso1, shRange.index);
+  }
+  for (const m of s.matchAll(/\b(today|aaj|abhi)\b/gi)) pushValid(todayStr, m.index);
+  for (const m of s.matchAll(/\b(tomorrow|kal)\b/gi)) pushValid(tomorrowStr, m.index);
+  for (const m of s.matchAll(/\b(parso)\b/gi)) pushValid(addDaysIsoSafe(todayStr, 2), m.index);
+
+  if (found.length === 0 && /\bweekend\b/i.test(s)) {
+    const [ty, tm, td] = todayStr.split('-').map(Number);
+    const dow = new Date(Date.UTC(ty, tm - 1, td)).getUTCDay();
+    const daysToSat = (6 - dow + 7) % 7 || (/\bnext\s+weekend\b/i.test(s) ? 7 : 0);
+    const sat = addDaysIsoSafe(todayStr, daysToSat);
+    return {
+      checkIn: sat,
+      checkOut: addDaysIsoSafe(sat, 1),
+      nights: 1,
+      explicitDateProvided: true,
+      label: `weekend (${fmtShortDate(sat)})`
+    };
+  }
+
+  found.sort((a, b) => a.idx - b.idx);
+  const uniq = [];
+  for (const f of found) {
+    if (!uniq.includes(f.iso)) uniq.push(f.iso);
+  }
+
+  if (uniq.length >= 2 && uniq[1] > uniq[0]) {
+    const nights = Math.max(1, Math.round((new Date(uniq[1]) - new Date(uniq[0])) / 86400000));
+    return {
+      checkIn: uniq[0],
+      checkOut: uniq[1],
+      nights,
+      explicitDateProvided: true,
+      label: `${fmtShortDate(uniq[0])} - ${fmtShortDate(uniq[1])}`
+    };
+  }
+  if (uniq.length >= 1) {
+    const ci = uniq[0];
+    const co = addDaysIsoSafe(ci, 1);
+    const isToday = ci === todayStr;
+    const isTom = ci === tomorrowStr;
+    return {
+      checkIn: ci,
+      checkOut: co,
+      nights: 1,
+      explicitDateProvided: true,
+      label: isToday ? `aaj (${fmtShortDate(ci)})` : (isTom ? `kal (${fmtShortDate(ci)})` : fmtShortDate(ci))
+    };
+  }
+
+  // Carry recent stay dates from active booking conversation if present
+  if (chat?.pendingCheckIn && chat.pendingCheckIn >= todayStr) {
+    const ci = chat.pendingCheckIn;
+    const co = (chat.pendingCheckOut && chat.pendingCheckOut > ci) ? chat.pendingCheckOut : addDaysIsoSafe(ci, 1);
+    return {
+      checkIn: ci,
+      checkOut: co,
+      nights: Math.max(1, Math.round((new Date(co) - new Date(ci)) / 86400000)),
+      explicitDateProvided: true,
+      fromMemory: true,
+      label: ci === todayStr ? `aaj (${fmtShortDate(ci)})` : `${fmtShortDate(ci)}`
+    };
+  }
+
+  return {
+    checkIn: todayStr,
+    checkOut: tomorrowStr,
+    nights: 1,
+    explicitDateProvided: false,
+    label: `aaj (${fmtShortDate(todayStr)})`
+  };
+}
+
 function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
   const idStr = typeof propOrId === 'string' ? propOrId : (propOrId?.roomId || propOrId?.room_id || '');
   const staticProp = STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(idStr).toLowerCase()) ||
@@ -789,11 +1017,15 @@ function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
     roomId: rid,
     name: staticProp?.name || dbRoom?.property_name || rid,
     type: staticProp?.type || dbRoom?.unit_type || 'Luxury Homestay',
+    bedrooms: staticProp?.bedrooms || null,
+    beds: staticProp?.beds || null,
+    baths: staticProp?.baths || null,
     floor: dbRoom?.floor_info || dbRoom?.floor || staticProp?.floor || '',
     area: staticProp?.area || dbRoom?.address || 'Lucknow',
     address: (dbRoom?.address && dbRoom.address !== 'TBD') ? dbRoom.address : (staticProp?.address || staticProp?.area || 'Lucknow'),
     rent: Number(dbRoom?.rent_per_night || staticProp?.rent || 5200),
     maxGuests: Number(dbRoom?.max_guests || staticProp?.maxGuests || 6),
+    bookable: dbRoom ? (dbRoom.bookable !== false && String(dbRoom.mode || 'On').toLowerCase() !== 'off') : true,
     map: dbRoom?.map_link || staticProp?.map || '',
     lat: staticProp?.lat || null,
     lng: staticProp?.lng || null,
@@ -817,17 +1049,18 @@ async function fetchGuestCrmContext(phone) {
   const phoneDigits = String(phone || '').replace(/\D/g, '');
   const phone10 = phoneDigits.slice(-10);
   const { dateStr: todayStr } = getHotelISTParts(11);
-  const [todayY, todayM, todayD] = todayStr.split('-').map(Number);
-  const tomorrowDt = new Date(Date.UTC(todayY, todayM - 1, todayD + 1));
-  const tomorrowStr = tomorrowDt.toISOString().slice(0, 10);
+  const tomorrowStr = addDaysIsoSafe(todayStr, 1);
+  const dayAfterStr = addDaysIsoSafe(todayStr, 2);
+  const horizonStr = addDaysIsoSafe(todayStr, 60);
 
   const { rooms: dbRooms, pdfGuides } = await getCachedRoomsAndGuides();
   let guestBookings = [];
-  let activeTodayRooms = new Set();
-  let activeTomorrowRooms = new Set();
+  const calendarByRoom = {};
+  let hasLiveCalendarData = false;
 
   try {
-    const windowQuery = `guest_register?check_out=gte.${todayStr}&check_in=lte.${tomorrowStr}&select=booking_id,room_id,guest_name,phone,check_in,check_out,total_amount,guests,booking_mode,payment_status,is_cancelled,notes`;
+    // Query 60-day live occupancy window (confirmed stays + blocked calendar slots; unapproved website pending requests excluded)
+    const windowQuery = `guest_register?check_out=gt.${todayStr}&check_in=lte.${horizonStr}&select=booking_id,room_id,guest_name,check_in,check_out,booking_mode,payment_status,verification_status,is_cancelled,is_review_booking,notes&order=check_in.asc`;
     const guestQuery = phone10.length >= 10
       ? `guest_register?phone=ilike.*${encodeURIComponent(phone10)}*&order=check_in.desc&limit=10&select=booking_id,room_id,guest_name,phone,check_in,check_out,total_amount,guests,booking_mode,payment_status,is_cancelled,verification_status,check_in_time,check_out_time`
       : null;
@@ -836,11 +1069,23 @@ async function fetchGuestCrmContext(phone) {
       fetchSupabaseJson(windowQuery),
       guestQuery ? fetchSupabaseJson(guestQuery) : Promise.resolve([])
     ]);
+    hasLiveCalendarData = Array.isArray(windowRows);
 
     for (const b of (Array.isArray(windowRows) ? windowRows : [])) {
-      if (!isValidDispatchBooking(b)) continue;
-      if (b.check_in <= todayStr && b.check_out > todayStr) activeTodayRooms.add(b.room_id);
-      if (b.check_in <= tomorrowStr && b.check_out > tomorrowStr) activeTomorrowRooms.add(b.room_id);
+      if (!isBookingOccupyingCalendar(b)) continue;
+      const rid = String(b.room_id || '').trim();
+      if (!rid) continue;
+      const bid = String(b.booking_id || '');
+      const gname = String(b.guest_name || '');
+      const isBlocked = bid.startsWith('BLK_') || /blocked/i.test(String(b.booking_mode || '')) || /blocked|not\s*available/i.test(gname) || gname.includes('🔒');
+      const pinkSplit = rid.toUpperCase() === 'VIL-103' ? getPinkSplitPartFromNotes(b.notes) : null;
+      if (!calendarByRoom[rid]) calendarByRoom[rid] = [];
+      calendarByRoom[rid].push({
+        check_in: String(b.check_in || '').slice(0, 10),
+        check_out: String(b.check_out || '').slice(0, 10),
+        isBlocked,
+        pinkSplit
+      });
     }
 
     const validGuestRows = (Array.isArray(matchedRows) ? matchedRows : []).filter(isValidDispatchBooking);
@@ -895,31 +1140,48 @@ async function fetchGuestCrmContext(phone) {
   const past = guestBookings.find(b => b.state === 'past');
   const primaryBooking = active || upcoming || null;
 
+  const tempCtx = { todayStr, tomorrowStr, calendarByRoom, hasLiveCalendarData };
   const allRoomsMerged = STATIC_PROPERTIES.map(p => {
     const merged = mergePropertyWithDb(p, dbRooms, pdfGuides);
+    tempCtx.allRooms = [merged];
+    const stToday = getRoomAvailabilityForRange(merged.roomId, todayStr, tomorrowStr, tempCtx);
+    const stTom = getRoomAvailabilityForRange(merged.roomId, tomorrowStr, dayAfterStr, tempCtx);
+    const todayStatusText = !hasLiveCalendarData
+      ? 'CHECK REQUIRED'
+      : (stToday.available
+          ? 'AVAILABLE TODAY'
+          : `BOOKED/UNAVAILABLE today till ${fmtShortDate(stToday.occupiedUntil)} (next free ${fmtShortDate(stToday.nextAvailableDate)})`);
     return {
       ...merged,
-      availableToday: !activeTodayRooms.has(merged.roomId),
-      availableTomorrow: !activeTomorrowRooms.has(merged.roomId)
+      availableToday: stToday.available === true,
+      availableTomorrow: stTom.available === true,
+      todayAvailability: stToday,
+      tomorrowAvailability: stTom,
+      todayStatusText,
+      upcomingOccupancies: calendarByRoom[merged.roomId] || []
     };
   });
 
   return {
     todayStr,
     tomorrowStr,
+    horizonStr,
     phone10,
     guestBookings,
     primaryBooking,
     pastBooking: past || null,
     allRooms: allRoomsMerged,
     availableToday: allRoomsMerged.filter(r => r.availableToday),
+    unavailableToday: allRoomsMerged.filter(r => !r.availableToday),
     availableTomorrow: allRoomsMerged.filter(r => r.availableTomorrow),
+    calendarByRoom,
+    hasLiveCalendarData,
     dbRooms,
     pdfGuides
   };
 }
 
-function buildCrmContextPrompt(crmCtx, chat = {}) {
+function buildCrmContextPrompt(crmCtx, chat = {}, userText = '') {
   const lines = [];
   lines.push(`Current Hotel Date (IST 11AM rollover): ${crmCtx.todayStr} | Tomorrow: ${crmCtx.tomorrowStr}`);
   if (crmCtx.primaryBooking) {
@@ -942,14 +1204,39 @@ function buildCrmContextPrompt(crmCtx, chat = {}) {
     lines.push('=== NEW / UNBOOKED INQUIRY ===\nNo active or past booking under this phone number.');
   }
 
-  lines.push(
-    `=== LIVE AVAILABILITY SNAPSHOT ===\n` +
-    `Available Today (${crmCtx.todayStr}): ${crmCtx.availableToday.map(r => `${r.roomId} ${r.name} (₹${r.rent}, ${r.area})`).join(' | ') || 'None'}\n` +
-    `Available Tomorrow (${crmCtx.tomorrowStr}): ${crmCtx.availableTomorrow.map(r => `${r.roomId} ${r.name} (₹${r.rent}, ${r.area})`).join(' | ') || 'None'}`
-  );
+  const req = parseStayDateRange(userText, crmCtx, chat);
+  if (crmCtx.hasLiveCalendarData) {
+    const reqAvail = [];
+    const reqBooked = [];
+    for (const r of (crmCtx.allRooms || [])) {
+      const st = getRoomAvailabilityForRange(r.roomId, req.checkIn, req.checkOut, crmCtx);
+      const spec = `${r.bedrooms || 3}BHK/${r.beds || 3}Beds`;
+      if (st.available) {
+        reqAvail.push(`${r.roomId} ${r.name} [${spec}, ₹${r.rent}, ${r.area}]`);
+      } else {
+        reqBooked.push(`${r.roomId} ${r.name} [${spec}] -> BOOKED/UNAVAILABLE till ${fmtShortDate(st.occupiedUntil)} (Next check-in free: ${fmtShortDate(st.nextAvailableDate)})`);
+      }
+    }
+    const schedLines = [];
+    for (const r of (crmCtx.allRooms || [])) {
+      if (Array.isArray(r.upcomingOccupancies) && r.upcomingOccupancies.length > 0) {
+        const ranges = r.upcomingOccupancies.slice(0, 6).map(o => `${o.check_in} to ${o.check_out}${o.pinkSplit ? ` (${o.pinkSplit})` : ''}`).join(', ');
+        schedLines.push(`• ${r.roomId} (${r.name}): ${ranges}`);
+      }
+    }
+    lines.push(
+      `=== LIVE CALENDAR AVAILABILITY FOR ${req.checkIn} to ${req.checkOut} (${req.label}) ===\n` +
+      `AVAILABLE (${reqAvail.length}): ${reqAvail.join(' | ') || 'NONE'}\n` +
+      `BOOKED / BLOCKED / UNAVAILABLE (${reqBooked.length} — STRICTLY DO NOT SAY AVAILABLE OR OFFER BOOKING!): ${reqBooked.join(' | ') || 'None'}\n` +
+      `Available Tomorrow (${crmCtx.tomorrowStr}): ${crmCtx.availableTomorrow.map(r => `${r.roomId} ${r.name}`).join(' | ') || 'None'}\n` +
+      `Upcoming 60-Day Booked/Blocked Windows:\n${schedLines.join('\n') || 'None'}`
+    );
+  } else {
+    lines.push('=== LIVE CALENDAR UNAVAILABLE RIGHT NOW ===\nLive availability check failed temporarily — DO NOT claim any property is available; ask guest for check-in dates and say team will confirm shortly.');
+  }
 
-  if (chat?.lastPropertyId || chat?.pendingIntent) {
-    lines.push(`Conversation Memory: lastPropertyId=${chat.lastPropertyId || 'none'}, pendingIntent=${chat.pendingIntent || 'none'}`);
+  if (chat?.lastPropertyId || chat?.pendingIntent || chat?.pendingCheckIn) {
+    lines.push(`Conversation Memory: lastPropertyId=${chat.lastPropertyId || 'none'}, pendingIntent=${chat.pendingIntent || 'none'}, pendingCheckIn=${chat.pendingCheckIn || 'none'}, pendingCheckOut=${chat.pendingCheckOut || 'none'}`);
   }
   return lines.join('\n\n');
 }
@@ -1111,6 +1398,226 @@ function assertVerifiedPhonesInReply(replyText, crmCtx) {
     }
   }
   return true;
+}
+
+function fixPropertySpecsInReply(replyText) {
+  let out = String(replyText || '');
+  if (!out) return '';
+  // Guard against known BHK vs Beds confusions even if AI slips
+  if (/\b(?:starlight|pent\s*house|gom-?501)\b/i.test(out)) {
+    out = out.replace(/\b4\s*-?\s*bhk\b/gi, '3BHK (4 Beds)').replace(/\b4\s*(?:ac\s+)?bedrooms?\b/gi, '3 AC bedrooms (4 Beds)');
+  }
+  if (/\b(?:celebrity\s*garden|lul-?402)\b/i.test(out)) {
+    out = out.replace(/\b5\s*-?\s*(?:bhk|bedrooms?)\b/gi, '4BHK (5 Beds)');
+  }
+  return out;
+}
+
+function pickAvailableAlternatives(category, location, reqCi, reqCo, crmCtx, excludeRoomIds = []) {
+  const excl = new Set((excludeRoomIds || []).map(x => String(x || '').toLowerCase()));
+  const pool = (crmCtx?.allRooms && crmCtx.allRooms.length > 0) ? crmCtx.allRooms : STATIC_PROPERTIES;
+  const availPool = pool.filter(r => {
+    if (excl.has(String(r.roomId || '').toLowerCase())) return false;
+    const st = getRoomAvailabilityForRange(r.roomId, reqCi, reqCo, crmCtx);
+    return st.available === true;
+  });
+
+  const filterByCat = (list, cat) => {
+    if (cat === '1bhk') return list.filter(p => p.roomId === 'LUL-101');
+    if (cat === '2bhk') return list.filter(p => p.roomId === 'VIL-103');
+    if (cat === 'villa') return list.filter(p => p.roomId.startsWith('VIL-') || p.roomId === 'LUL-402');
+    if (cat === 'flat') return list.filter(p => p.roomId.startsWith('GOM-') || p.roomId === 'Flat 402' || p.roomId === 'LUL-101');
+    return list;
+  };
+  const filterByLoc = (list, loc) => {
+    if (loc === 'madhavkunj') return list.filter(p => ['VIL-106', 'VIL-107', 'VIL-108'].includes(p.roomId));
+    if (loc === 'vishesh') return list.filter(p => p.cluster === 'vishesh');
+    if (loc === 'vikalp') return list.filter(p => p.cluster === 'vikalp');
+    if (loc === 'lulu') return list.filter(p => p.cluster === 'lulu');
+    if (loc === 'gomti') return list.filter(p => p.cluster === 'vikalp' || p.cluster === 'vishesh');
+    return list;
+  };
+
+  let picks = filterByLoc(filterByCat(availPool, category), location);
+  if (picks.length === 0 && (location === 'vikalp' || location === 'vishesh')) {
+    // Same hub fallback: Gomti Nagar (Vishesh Khand <-> Vikalp Khand)
+    picks = filterByLoc(availPool, location === 'vikalp' ? 'vishesh' : 'vikalp');
+    if (picks.length === 0) picks = filterByLoc(availPool, 'gomti');
+  }
+  if (picks.length === 0 && category) {
+    picks = filterByCat(availPool, category);
+  }
+  // If looking for 3BHK flats in Gomti Nagar and Vikalp Khand is full, prioritize Vishesh Khand 3 & Madhav Kunj 3BHK floors
+  if (picks.length === 0) {
+    picks = availPool.filter(p => (p.bedrooms || 3) >= 3);
+  }
+  if (picks.length === 0) picks = availPool;
+  return picks.slice(0, 4);
+}
+
+function formatUnavailablePropertyReply({ targetProp = null, occStatus = null, requestedLoc = null, category = null, dateLabel = 'aaj', reqCi, reqCo, crmCtx, jiName = 'ji' }) {
+  const alts = pickAvailableAlternatives(category, requestedLoc, reqCi, reqCo, crmCtx, targetProp ? [targetProp.roomId] : []);
+  const altLines = alts.map(p => `- ${p.name} (${p.bedrooms || 3}BHK, ${p.beds || 3} Beds, ${p.area.split(',')[0]}) - ₹${Number(p.rent).toLocaleString('en-IN')}/night`);
+
+  const nextStr = occStatus?.nextAvailableDate ? `${fmtShortDate(occStatus.nextAvailableDate)} (2:00 PM check-in)` : 'aage ki dates';
+  let leadLine = '';
+  if (targetProp) {
+    const specTxt = `${targetProp.bedrooms ? targetProp.bedrooms + 'BHK' : targetProp.type}, ${targetProp.beds || 3} Beds`;
+    leadLine = `Maaf kijiye ${jiName}, ${targetProp.name} (${targetProp.roomId} - ${specTxt}) ${dateLabel} ke liye available nahi hai — yeh ${nextStr} tak already booked hai.`;
+  } else {
+    const locName = requestedLoc === 'vikalp' ? 'Vikalp Khand (Blossom Skyline)' : (requestedLoc === 'vishesh' ? 'Vishesh Khand 3' : (requestedLoc === 'madhavkunj' ? 'Madhav Kunj' : (requestedLoc === 'lulu' ? 'Lulu Mall side' : 'is location')));
+    leadLine = `Maaf kijiye ${jiName}, ${dateLabel} ke liye ${locName} ki sabhi matching properties abhi booked hain.`;
+  }
+
+  if (altLines.length > 0) {
+    return `${leadLine}\n\n${dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)} ke liye yeh options abhi available hain:\n${altLines.join('\n')}\n\nBatayein inme se kisi ki photos PDF bhejoon, ya ${targetProp ? 'kisi aur date ke liye check karna hai?' : 'date change karni hai?'}`;
+  }
+  return `${leadLine}\n\n${dateLabel} ke liye abhi sabhi properties full hain ji. Agar aap koi aur check-in date dekhna chahein toh date bata dein ya direct call karein: Mr. Firoz Khan (+91 82996 00709) / Mr. Shahanshah (+91 94500 55554).`;
+}
+
+function enforceLiveAvailabilityGuard(decision, userText, crmCtx, chat = {}) {
+  if (!decision || typeof decision !== 'object') return decision;
+  if (decision.reply) {
+    decision.reply = fixPropertySpecsInReply(decision.reply);
+  }
+  if (!crmCtx) return decision;
+  if (String(decision.action || '').startsWith('ask_') || decision.action === 'human_handover') {
+    return decision;
+  }
+
+  const userLower = String(userText || '').toLowerCase();
+  const replyText = String(decision.reply || '');
+  const booking = crmCtx.primaryBooking || null;
+
+  // Never interfere when an existing booked guest is simply asking about THEIR OWN confirmed property
+  const isExistingGuestOwnBooking = Boolean(booking && decision.roomId && String(booking.room_id).toLowerCase() === String(decision.roomId).toLowerCase());
+  const isAskingAvailabilityOrBook = /\b(availab|khali|mil\s*jayeg|mil\s*jaeg|mileg|book|reserve|block|advance|payment|pay|upi|qr|check[\s\-]?in|date|aaj|kal|today|tomorrow|weekend)\b/i.test(userLower)
+    || /\b(availab|khali|mil\s*jayeg|mil\s*jaeg|book\s*(?:kar|kijiye|karein|confirm)|block\s*kar|advance\s*payment|token\s*amount|upi|qr\s*code)\b/i.test(replyText);
+
+  if (isExistingGuestOwnBooking && !/\b(doosra|dusra|another|extend|available|khali)\b/i.test(userLower)) {
+    return decision;
+  }
+
+  const req = parseStayDateRange(userText, crmCtx, chat);
+  const { jiName } = getGuestAddressing(crmCtx, chat);
+  const catPref = detectCategoryPreference(userText) || chat?.preferredCategory || null;
+  const locPref = detectLocationPreference(userText) || null;
+  const splitIntent = /\b(white\s*house|2\s*bhk|2bhk)\b/i.test(userLower) ? 'whitehouse' : (/\bpink\s*3\s*bhk\b/i.test(userLower) ? 'pink3' : null);
+
+  if (!crmCtx.hasLiveCalendarData && isAskingAvailabilityOrBook) {
+    decision.reply = `Ji ${jiName}, kripya apni exact check-in aur check-out date bata dein, hamari team live availability check karke turant confirm karegi (direct help: Mr. Firoz Khan +91 82996 00709).`;
+    decision.action = 'none';
+    decision.roomId = null;
+    return decision;
+  }
+
+  if (!crmCtx.hasLiveCalendarData) return decision;
+
+  const explicitUserProp = findPropertyMatch(userText);
+  const ctxProp = explicitUserProp || (chat?.lastPropertyId ? STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId) : null);
+
+  // 1. Check if guest is asking to book / pay / check availability for a specific property that IS OCCUPIED in [reqCi, reqCo)
+  const wantsBookOrAvailDirect = /\b(availab|khali|mil\s*jayeg|mil\s*jaeg|mileg|book|reserve|block|payment|pay|upi|qr)\b/i.test(userLower);
+  const bookedNegativePat = /\b(not\s*available|unavailable|already\s*booked|booked\s*hai|booked\s*rahegi|tak\s*booked|full\s*hai|occupied|blocked|available\s*nahi|available\s*nhi|khali\s*nahi|khali\s*nhi|nahi\s*hai|nhi\s*hai)\b/i;
+
+  if (wantsBookOrAvailDirect && ctxProp && (!booking || String(booking.room_id).toLowerCase() !== String(ctxProp.roomId).toLowerCase())) {
+    const st = getRoomAvailabilityForRange(ctxProp.roomId, req.checkIn, req.checkOut, crmCtx, { splitIntent });
+    if (st.available === false) {
+      const replyAdmitsBooked = bookedNegativePat.test(replyText) && !/\b(upi|qr\s*code|advance\s*payment|30%|50%|book\s*kar\s*det|block\s*kar\s*det)\b/i.test(replyText);
+      if (!replyAdmitsBooked) {
+        console.warn(`🛡️ [Availability Guard] Blocked false availability/booking for occupied room ${ctxProp.roomId} (${req.checkIn}..${req.checkOut})`);
+        return {
+          reply: formatUnavailablePropertyReply({
+            targetProp: ctxProp,
+            occStatus: st,
+            requestedLoc: locPref || ctxProp.cluster,
+            category: catPref,
+            dateLabel: req.label,
+            reqCi: req.checkIn,
+            reqCo: req.checkOut,
+            crmCtx,
+            jiName
+          }),
+          action: 'none',
+          roomId: null,
+          availabilityBlocked: true,
+          funnelMeta: { pendingIntent: 'reel_choose_property', leadStage: 'browsing' }
+        };
+      }
+    }
+  }
+
+  // 2. Clause-level inspection: Catch ANY occupied property wrongly named alongside positive availability/booking text
+  const positiveClaimPat = /\b(available|khali|mil\s*jayeg|mil\s*jaeg|mil\s*sakt|book\s*(?:kar|kijiye|karein|confirm)|block\s*kar|advance\s*payment|token\s*amount|upi|qr\s*code)\b/i;
+  const clauses = replyText.split(/(?:[.!?\n]+|\b(?:par|lekin|but|however|instead|waise|iske\s+alawa)\b)/i).map(c => c.trim()).filter(Boolean);
+  let violatedProp = null;
+  let violatedStatus = null;
+  for (const clause of clauses) {
+    if (!positiveClaimPat.test(clause) || bookedNegativePat.test(clause)) continue;
+    const mentionedProps = findAllPropertyMatches(clause);
+    for (const mp of mentionedProps) {
+      if (booking && String(booking.room_id).toLowerCase() === String(mp.roomId).toLowerCase()) continue;
+      const st = getRoomAvailabilityForRange(mp.roomId, req.checkIn, req.checkOut, crmCtx, { splitIntent });
+      if (st.available === false) {
+        violatedProp = mp;
+        violatedStatus = st;
+        break;
+      }
+    }
+    if (violatedProp) break;
+  }
+
+  // Also catch cluster false-availability like "Vikalp Khand me 3BHK flats mil jayenge" when ALL Vikalp Khand flats are occupied!
+  if (!violatedProp && positiveClaimPat.test(replyText) && !bookedNegativePat.test(replyText)) {
+    const mentionsVikalpInPos = clauses.some(c => positiveClaimPat.test(c) && !bookedNegativePat.test(c) && /\b(vikalp\s*khand|blossom\s*skyline)\b/i.test(c));
+    if (mentionsVikalpInPos) {
+      const vikalpPool = (crmCtx.allRooms || []).filter(r => r.cluster === 'vikalp');
+      const vikalpFree = vikalpPool.some(r => getRoomAvailabilityForRange(r.roomId, req.checkIn, req.checkOut, crmCtx).available === true);
+      if (!vikalpFree) {
+        console.warn(`🛡️ [Availability Guard] Blocked false Vikalp Khand cluster availability for ${req.checkIn}..${req.checkOut}`);
+        return {
+          reply: formatUnavailablePropertyReply({
+            targetProp: null,
+            occStatus: null,
+            requestedLoc: 'vikalp',
+            category: catPref || 'flat',
+            dateLabel: req.label,
+            reqCi: req.checkIn,
+            reqCo: req.checkOut,
+            crmCtx,
+            jiName
+          }),
+          action: 'none',
+          roomId: null,
+          availabilityBlocked: true,
+          funnelMeta: { pendingIntent: 'reel_choose_property', leadStage: 'browsing' }
+        };
+      }
+    }
+  }
+
+  if (violatedProp) {
+    console.warn(`🛡️ [Availability Guard] Replaced reply falsely claiming booked room ${violatedProp.roomId} is available (${req.checkIn}..${req.checkOut})`);
+    return {
+      reply: formatUnavailablePropertyReply({
+        targetProp: explicitUserProp || violatedProp,
+        occStatus: violatedStatus,
+        requestedLoc: locPref || (explicitUserProp || violatedProp).cluster,
+        category: catPref,
+        dateLabel: req.label,
+        reqCi: req.checkIn,
+        reqCo: req.checkOut,
+        crmCtx,
+        jiName
+      }),
+      action: 'none',
+      roomId: null,
+      availabilityBlocked: true,
+      funnelMeta: { pendingIntent: 'reel_choose_property', leadStage: 'browsing' }
+    };
+  }
+
+  return decision;
 }
 
 function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
@@ -1472,10 +1979,17 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
 
   // Guard 1: Standalone "2 BHK / 2BHK" query -> Whitehouse 2 BHK (VIL-103 3rd Floor in Vishesh Khand 3)
   if (/\b(2\s*bhk|2bhk|two\s*bhk)\b/i.test(lowerTrim) && !/\b(3\s*bhk|4\s*bhk|1\s*bhk)\b/i.test(lowerTrim)) {
+    const req2 = parseStayDateRange(userText, crmCtx, chat);
+    const st2 = crmCtx ? getRoomAvailabilityForRange('VIL-103', req2.checkIn, req2.checkOut, crmCtx, { splitIntent: 'whitehouse' }) : { available: null };
+    const availNote = st2.available === false
+      ? `Abhi ${req2.label} ke liye Whitehouse 2 BHK booked hai (next available ${fmtShortDate(st2.nextAvailableDate)}), kisi aur date ya 3BHK option ke liye batayein.`
+      : (st2.available === true
+          ? `Whitehouse 2 BHK ${req2.label} ke liye available hai! Batayein iski photos PDF bhejoon ya booking date confirm karni hai.`
+          : `Batayein iski photos PDF bhejoon ya apni check-in date bata dein.`);
     return {
-      reply: sanitizeGuestReplyText(`Haan bilkul ji, Vishesh Khand 3, Gomti Nagar me The Pink House ka 3rd floor part Whitehouse 2 BHK naam se 2BHK option direct booking par mil jata hai.\n\nIske alawa Pink 3 BHK (2nd Floor) aur Gomti Nagar / Lulu Mall side 3BHK Flats (₹5,200/night se) bhi hain. Batayein iski photos PDF bhejoon ya apni check-in date bata dein.`),
+      reply: sanitizeGuestReplyText(`Haan bilkul ji, Vishesh Khand 3, Gomti Nagar me The Pink House ka 3rd floor part Whitehouse 2 BHK naam se 2BHK option direct booking par mil jata hai.\n\nIske alawa Pink 3 BHK (2nd Floor) aur Gomti Nagar / Lulu Mall side 3BHK Flats (₹5,200/night se) bhi hain. ${availNote}`),
       action: 'none',
-      roomId: 'VIL-103',
+      roomId: st2.available === false ? null : 'VIL-103',
       funnelMeta: { pendingIntent: 'reel_choose_property', preferredCategory: '2bhk', preferredLocation: 'vishesh', leadStage: 'browsing' }
     };
   }
@@ -1489,8 +2003,15 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
   const geminiKey = getGeminiApiKey();
   const liveRooms = crmCtx?.allRooms || STATIC_PROPERTIES;
   const ragContext = getRelevantContext(userText, liveRooms);
-  const crmSummary = crmCtx ? buildCrmContextPrompt(crmCtx, chat) : '';
+  const crmSummary = crmCtx ? buildCrmContextPrompt(crmCtx, chat, userText) : '';
   const propDir = getPropertyDirectoryText(liveRooms);
+
+  const finalizeDecision = (rawDecision) => {
+    const guarded = enforceLiveAvailabilityGuard(rawDecision, userText, crmCtx, chat);
+    if (guarded && guarded.reply) guarded.reply = sanitizeGuestReplyText(guarded.reply);
+    if (guarded?.availabilityBlocked) return guarded;
+    return enforceRichMediaDecision(guarded, userText, crmCtx, chat);
+  };
 
   if (geminiKey) {
     try {
@@ -1508,6 +2029,18 @@ B. NEVER MENTION INTERNAL TOOLS OR SYSTEM: Never write "CRM", "CRM tariff", "CRM
 C. NATURAL HUMAN HINGLISH TYPING: Use natural casual Hinglish typing (1-3 short conversational sentences max, like "Namaste ji, batayein kaise help karoon?" / "Bilkul ji, bhej raha hoon"). NEVER use over-dramatic phrases like "Haath jod kar maafi chahte hain!" or "lagan season ke kaaran strictly standard tariff". NEVER use "**double asterisks**" (only plain text or minimal single *bold* for a property name).
 
 Functional Rules:
+0. STRICT LIVE AVAILABILITY & PROPERTY FACTS (ZERO MISTAKES — NON-NEGOTIABLE):
+   - ALWAYS check "LIVE CALENDAR AVAILABILITY" and "BOOKED / BLOCKED / UNAVAILABLE" in REFERENCE CONTEXT BEFORE telling any guest whether a property is available, offering to book/block, or asking for advance/UPI/QR payment!
+   - NEVER claim a booked or blocked unit is available, NEVER quote payment/UPI/QR to book an unavailable room for those dates, and NEVER recommend a sub-area (e.g., Vikalp Khand) as available if ALL its units are listed under BOOKED / UNAVAILABLE!
+   - If the requested property or area is booked/unavailable for the requested date (or today if no date given), politely inform the guest that it is already booked till its check-out date, tell them the exact "Next check-in free" date, and offer ONLY properties actually shown under "AVAILABLE" on that date!
+   - EXACT BEDROOM (BHK) & BED SPECS: State BHK and total Beds accurately:
+     • GOM-501 Starlight Blue PentHouse = 3BHK Top-Floor Penthouse with 4 Beds (3 King + 1 Lounge Bed) & Private Open Terrace (NEVER call it 4BHK!).
+     • LUL-402 Celebrity Garden = 4BHK Luxury Flat with Private Lawn & 5 Beds (4 King + 1 Lounge Bed) (NEVER call it 5BHK!).
+     • VIL-102 Royal White House = 6BHK Royal Estate Villa (6 Bedrooms, up to 18 guests).
+     • VIL-103 The Pink House = 5BHK Duplex Villa with 6 Beds (offline floor split: Pink 3 BHK 2nd Floor & Whitehouse 2 BHK 3rd Floor).
+     • VIL-106 Green Forest, VIL-107 The Velvet House, VIL-108 Pink Paradise = 3BHK with 3 King Beds.
+     • LUL-101 The Luxe Haven = 1BHK with 2 Beds (Queen + Sofa-Bed).
+     • Vikalp Khand 3BHK flats (Flat 402, GOM-101..GOM-502 except GOM-501) & Vishesh Khand VIL-104/VIL-105 = 3BHK with 4 Beds (3 King + 1 Living Bed).
 1. NEVER send "Reply 1, 2, 3" menus! Talk warmly and directly in Hinglish/English.
 1B. GENERAL CONVERSATION & SMALL TALK:
    - Handle casual chat naturally (thank you, ok, kaise ho, good morning/night, kaha chale jate ho, compliments, apologies, Lucknow travel info for Airport, Charbagh, Lulu Mall, Medanta, Ekana, local food) with action="none".
@@ -1517,7 +2050,7 @@ Functional Rules:
    - If the guest asks for photos/images/PDF/brochure of ONE SPECIFIC property by name (or confirms the property from the prior turn without switching area): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short & human like "Bilkul ji, <Property Name> ki photos aur details wali PDF abhi bhej raha hoon."
    - CLUSTER / AREA RULE (CRITICAL): Never confuse clusters or reuse a previous property when the guest asks about a different area:
      • Madhav Kunj ("madhavkunj" / "madhav kunj", Near Lulu Mall) = ONLY VIL-106 Green Forest, VIL-107 The Velvet House, VIL-108 Pink Paradise.
-     • Vishesh Khand 3 ("visheshkhand") = VIL-103 The Pink House (5BR Duplex across 2nd & 3rd Floor — also bookable direct in 2 parts: Whitehouse 2 BHK on 3rd Floor & Pink 3 BHK on 2nd Floor), VIL-104 The Green House (3BHK), VIL-105 The Yellow House (3BHK).
+     • Vishesh Khand 3 ("visheshkhand") = VIL-103 The Pink House (5BHK Duplex, 6 Beds — also bookable direct in 2 parts: Whitehouse 2 BHK on 3rd Floor & Pink 3 BHK on 2nd Floor), VIL-104 The Green House (3BHK, 4 Beds), VIL-105 The Yellow House (3BHK, 4 Beds).
      • CRITICAL 2BHK RULE: If ANY guest asks for 2 BHK / 2BHK (especially in Vishesh Khand or Gomti Nagar), NEVER say 2BHK nahi hai! Tell them clearly in natural Hinglish: "Haan bilkul ji, Vishesh Khand 3 me The Pink House ka 3rd floor part Whitehouse 2 BHK naam se 2BHK mil jata hai direct booking par, aur 2nd floor Pink 3 BHK hai. Batayein iski photos bhejoon ya check-in date dekhni hai?" Never send Yellow House PDF for 2BHK!
      • Vikalp Khand / Blossom Skyline = Flat 402 Tehzeeb Nest & GOM-101..GOM-502 (RedRose, Black Beauty, Dark Blue, Brown, Light Green, Unique, Nawabi, Starlight, Sukoon).
      If guest asks an area/cluster with multiple units ("Madhavkunj ka pdf"), set action="ask_pdf_property", roomId=null, list the units in THAT cluster with rates, and ask which one's PDF to send.
@@ -1538,8 +2071,8 @@ Functional Rules:
    - If they still insist on negotiating, politely share Mr. Firoz Khan (+91 82996 00709) or Mr. Shahanshah (+91 94500 55554).
 7. FUNNEL FLOW:
    - New greeting: warmly welcome and ask what they are looking for (Luxury Flats, Private Villas, or 1BHK near Lulu Mall) with clean starting rates.
-   - Ask preferred area (Gomti Nagar vs Lulu Mall / Medanta / Ekana), share 3-4 options with rates, offer PDF photos or date check / site visit.
-   - Once date & time are shared, confirm warmly & set action="send_location" if property is known.
+   - Ask preferred area (Gomti Nagar vs Lulu Mall / Medanta / Ekana), share 3-4 AVAILABLE options with rates, offer PDF photos or date check / site visit.
+   - Only if the property IS available for their requested date & time, confirm warmly & set action="send_location".
 8. ESCALATION / CALL NOT PICKED:
    - Guests are already messaging +91 9194109911, so NEVER give +91 9194109911 back when calls aren't answered.
    - Share Owners' direct numbers (Firoz first, Shahanshah second): Mr. Firoz Khan (+91 82996 00709), Mr. Shahanshah (+91 94500 55554) and set action="human_handover".
@@ -1570,7 +2103,7 @@ ${ragContext}`;
         }
       });
 
-      const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
+      const models = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
       for (const model of models) {
         try {
           const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`, {
@@ -1588,21 +2121,21 @@ ${ragContext}`;
             if (extracted && typeof extracted === 'object' && extracted.reply) {
               const cleanReply = sanitizeGuestReplyText(extracted.reply);
               if (!cleanReply || !assertVerifiedPhonesInReply(cleanReply, crmCtx)) {
-                return buildSmartHumanFallback(userText, crmCtx, chat);
+                return finalizeDecision(buildSmartHumanFallback(userText, crmCtx, chat));
               }
-              return enforceRichMediaDecision({
+              return finalizeDecision({
                 reply: cleanReply,
                 action: extracted.action || 'none',
                 roomId: extracted.roomId || null,
                 engine: model
-              }, userText, crmCtx, chat);
+              });
             }
             if (typeof extracted === 'string' && extracted && !extracted.startsWith('{') && !/"action"\s*:/.test(extracted)) {
               const cleanReply = sanitizeGuestReplyText(extracted);
               if (!cleanReply || !assertVerifiedPhonesInReply(cleanReply, crmCtx)) {
-                return buildSmartHumanFallback(userText, crmCtx, chat);
+                return finalizeDecision(buildSmartHumanFallback(userText, crmCtx, chat));
               }
-              return enforceRichMediaDecision({ reply: cleanReply, action: 'none', roomId: null, engine: model }, userText, crmCtx, chat);
+              return finalizeDecision({ reply: cleanReply, action: 'none', roomId: null, engine: model });
             }
             console.warn(`⚠️ Rejected malformed/truncated Gemini JSON output from ${model}`);
             continue;
@@ -1618,7 +2151,7 @@ ${ragContext}`;
     }
   }
 
-  return buildSmartHumanFallback(userText, crmCtx, chat);
+  return finalizeDecision(buildSmartHumanFallback(userText, crmCtx, chat));
 }
 
 // Backwards-compatible wrapper used by /api/ai/rag-query
@@ -1680,7 +2213,7 @@ async function transcribeVoiceNoteWithGemini(audioBuffer, rawMimeType = 'audio/o
   const base64Audio = audioBuffer.toString('base64');
   const prompt = `Listen carefully to this WhatsApp voice note sent by a guest messaging "The Unique Haven Homes" (Lucknow luxury homestays & villas).
 The speaker may speak in Hindi, Hinglish (Hindi + English mix), or English.
-Transcribe what they said accurately in clean Romanized Hinglish or English (keep English words in English and convert Hindi speech into natural Romanized Hinglish such as "kal koi flat khali hai kya", "kitna rent hai", "location pin bhej do", "caretaker ka number chahiye", "2bhk milega kya", plus property/area names like Black Beauty, RedRose Palace, Pink House, Yellow House, Royal White House, Celebrity Garden, Velvet House, Gomti Grand Villa, Luxe Haven, Vishesh Khand, Vikalp Khand, Madhav Kunj, Lulu Mall, Medanta, dates, and numbers).
+Transcribe what they said accurately in clean Romanized Hinglish or English (keep English words in English and convert Hindi speech into natural Romanized Hinglish such as "kal koi flat khali hai kya", "kitna rent hai", "location pin bhej do", "caretaker ka number chahiye", "2bhk milega kya", plus property/area names like Black Beauty, RedRose Palace, Dark Blue, The Brown, Light Green, The Unique, Nawabi Stay, Tehzeeb Nest, Sukoon Stay, Starlight Blue Penthouse, Pink House, Green House, Yellow House, Royal White House, Celebrity Garden, Velvet House, Green Forest, Pink Paradise, Gomti Grand Villa, Luxe Haven, Vishesh Khand, Vikalp Khand, Madhav Kunj, Lulu Mall, Medanta, dates, and numbers).
 If the audio is silent, purely background noise, or completely unintelligible, respond ONLY with JSON: {"audible":false,"language":"unknown","transcript":""}
 Otherwise respond ONLY with valid JSON: {"audible":true,"language":"hi|en|hinglish","transcript":"exact transcript here"}`;
 
@@ -1828,9 +2361,9 @@ function extractTimeFromText(text = '') {
   return null;
 }
 
-function formatFilteredPropertyList(category, location, crmCtx, jiName) {
-  const availTodaySet = new Set((crmCtx?.availableToday || []).map(r => r.roomId));
+function formatFilteredPropertyList(category, location, crmCtx, jiName, userText = '', chat = {}) {
   const sourcePool = (crmCtx?.allRooms && crmCtx.allRooms.length > 0) ? crmCtx.allRooms : STATIC_PROPERTIES;
+  const req = parseStayDateRange(userText, crmCtx, chat);
   let pool = [...sourcePool];
   if (category === '1bhk') {
     pool = pool.filter(p => p.roomId === 'LUL-101');
@@ -1854,8 +2387,6 @@ function formatFilteredPropertyList(category, location, crmCtx, jiName) {
     pool = pool.filter(p => p.cluster === 'vikalp' || p.cluster === 'vishesh');
   }
 
-  if (pool.length === 0) pool = STATIC_PROPERTIES.slice(0, 4);
-  const picks = pool.slice(0, 4);
   const locLabels = {
     madhavkunj: 'Madhav Kunj (Near Lulu Mall & Medanta)',
     vishesh: 'Vishesh Khand 3, Gomti Nagar',
@@ -1866,13 +2397,44 @@ function formatFilteredPropertyList(category, location, crmCtx, jiName) {
   const locLabel = locLabels[location] || 'Lucknow';
   const catLabel = category === 'villa' ? 'Independent Villas' : (category === '1bhk' ? '1BHK Studio' : 'Luxury Stays');
 
-  const lines = picks.map(p => {
-    const availBadge = availTodaySet.has(p.roomId) ? 'Available Today' : 'Dates Check Available';
-    return `- ${p.name} (${p.type.split('(')[0].trim()}) - ₹${p.rent.toLocaleString('en-IN')}/night (${availBadge})`;
-  });
+  if (crmCtx && crmCtx.hasLiveCalendarData) {
+    const splitInt = category === '2bhk' ? 'whitehouse' : null;
+    const availInPool = pool.filter(p => getRoomAvailabilityForRange(p.roomId, req.checkIn, req.checkOut, crmCtx, { splitIntent: splitInt }).available === true);
+    if (availInPool.length === 0) {
+      return {
+        reply: formatUnavailablePropertyReply({
+          targetProp: pool.length === 1 ? pool[0] : null,
+          occStatus: pool.length === 1 ? getRoomAvailabilityForRange(pool[0].roomId, req.checkIn, req.checkOut, crmCtx, { splitIntent: splitInt }) : null,
+          requestedLoc: location,
+          category,
+          dateLabel: req.label,
+          reqCi: req.checkIn,
+          reqCo: req.checkOut,
+          crmCtx,
+          jiName
+        }),
+        action: 'none',
+        roomId: null,
+        availabilityBlocked: true,
+        funnelMeta: { pendingIntent: 'reel_choose_property', category: catLabel, location: locLabel }
+      };
+    }
+    const picks = availInPool.slice(0, 4);
+    const lines = picks.map(p => `- ${p.name} (${p.bedrooms || 3}BHK, ${p.beds || 3} Beds) - ₹${p.rent.toLocaleString('en-IN')}/night (Available ${req.label})`);
+    return {
+      reply: `Bilkul ${jiName}, ${locLabel} me ${req.label} ke liye yeh ${catLabel} available hain:\n\n${lines.join('\n')}\n\nWebsite: https://uniquehavenhomesstay.com\nKisi property ki photos/PDF chahiye toh uska naam likh dein, ya visit/booking ke liye date confirm kar dein.`,
+      action: 'none',
+      roomId: picks.length === 1 ? picks[0].roomId : null,
+      funnelMeta: { pendingIntent: 'reel_choose_property', category: catLabel, location: locLabel }
+    };
+  }
+
+  if (pool.length === 0) pool = STATIC_PROPERTIES.slice(0, 4);
+  const picks = pool.slice(0, 4);
+  const lines = picks.map(p => `- ${p.name} (${p.bedrooms || 3}BHK, ${p.beds || 3} Beds) - ₹${p.rent.toLocaleString('en-IN')}/night`);
 
   return {
-    reply: `Bilkul ${jiName}, ${locLabel} me yeh ${catLabel} options hain:\n\n${lines.join('\n')}\n\nWebsite: https://uniquehavenhomesstay.com\nKisi property ki photos/PDF chahiye toh uska naam likh dein, ya visit/booking ke liye date bata dein.`,
+    reply: `Bilkul ${jiName}, ${locLabel} me yeh ${catLabel} options hain:\n\n${lines.join('\n')}\n\nWebsite: https://uniquehavenhomesstay.com\nKisi property ki photos/PDF chahiye toh uska naam likh dein, ya visit/booking ke liye apni exact date bata dein.`,
     action: 'none',
     roomId: picks.length === 1 ? picks[0].roomId : null,
     funnelMeta: { pendingIntent: 'reel_choose_property', category: catLabel, location: locLabel }
@@ -1888,6 +2450,13 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
   if (meta.preferredLocation) chat.preferredLocation = meta.preferredLocation;
   if (meta.pendingDate) chat.pendingDate = meta.pendingDate;
   if (meta.pendingTime) chat.pendingTime = meta.pendingTime;
+
+  const parsedRange = parseStayDateRange(userText, crmCtx, chat);
+  if (parsedRange?.explicitDateProvided && !parsedRange.fromMemory) {
+    chat.pendingCheckIn = parsedRange.checkIn;
+    chat.pendingCheckOut = parsedRange.checkOut;
+    if (!chat.pendingDate) chat.pendingDate = parsedRange.label;
+  }
 
   if (decision?.roomId) {
     chat.lastPropertyId = decision.roomId;
@@ -2022,12 +2591,21 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     return d.length === 10 ? `+91 ${d}` : p.trim();
   }).join(' / ');
 
-  const buildPropertyDetailAndPdf = (prop) => ({
-    reply: `Bilkul ${jiName}, yeh rahi ${prop.name} (${prop.roomId}) ki details:\n\nType: ${prop.type} (Max ${prop.maxGuests} Guests)\nLocation: ${prop.address || prop.area}\nRate: ₹${prop.rent.toLocaleString('en-IN')}/night (Direct booking - no extra platform fee)\nHighlights: ${prop.features}\nWi-Fi: ${prop.wifi?.ssid || 'UniqueHaven'} | Caretaker: ${prop.caretaker?.name || 'Staff'}\n\nSaare rooms ki photos & details wali PDF abhi bhej raha hoon.\n\nAgar site visit ya booking karni ho toh apni date aur time bata dein, ya koi aur option dekhna ho toh likh dein.`,
-    action: 'send_pdf',
-    roomId: prop.roomId,
-    funnelMeta: { pendingIntent: 'reel_next_step', leadStage: 'pdf_sent' }
-  });
+  const buildPropertyDetailAndPdf = (prop) => {
+    const reqP = parseStayDateRange(userText, crmCtx, chat);
+    const stP = crmCtx?.hasLiveCalendarData ? getRoomAvailabilityForRange(prop.roomId, reqP.checkIn, reqP.checkOut, crmCtx) : null;
+    const availNote = stP
+      ? (stP.available
+          ? `Status (${reqP.label}): Available`
+          : `Status (${reqP.label}): Already booked till ${fmtShortDate(stP.nextAvailableDate)} (next check-in ${fmtShortDate(stP.nextAvailableDate)} 2:00 PM)`)
+      : '';
+    return {
+      reply: `Bilkul ${jiName}, yeh rahi ${prop.name} (${prop.roomId}) ki details:\n\nType: ${prop.type} (Max ${prop.maxGuests} Guests)\nLocation: ${prop.address || prop.area}\nRate: ₹${prop.rent.toLocaleString('en-IN')}/night (Direct booking - no extra platform fee)\nHighlights: ${prop.features}\nWi-Fi: ${prop.wifi?.ssid || 'UniqueHaven'} | Caretaker: ${prop.caretaker?.name || 'Staff'}${availNote ? '\n' + availNote : ''}\n\nSaare rooms ki photos & details wali PDF abhi bhej raha hoon.\n\nAgar koi aur option ya date check karni ho toh bata dein.`,
+      action: 'send_pdf',
+      roomId: prop.roomId,
+      funnelMeta: { pendingIntent: 'reel_next_step', leadStage: 'pdf_sent' }
+    };
+  };
 
   // 2A. Visit / Booking Time follow-up ("reel_ask_visit_time")
   if (chat?.pendingIntent === 'reel_ask_visit_time' && (extractedTime || lower.match(/\b\d{1,2}\b/))) {
@@ -2218,15 +2796,15 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
       return buildPropertyDetailAndPdf(explicitProp);
     }
     if (catPref && locPref) {
-      return formatFilteredPropertyList(catPref, locPref, crmCtx, jiName);
+      return formatFilteredPropertyList(catPref, locPref, crmCtx, jiName, userText, chat);
     }
     if (locPref) {
-      const listRes = formatFilteredPropertyList(null, locPref, crmCtx, jiName);
-      listRes.funnelMeta.pendingIntent = 'ask_pdf_property';
+      const listRes = formatFilteredPropertyList(null, locPref, crmCtx, jiName, userText, chat);
+      if (!listRes.availabilityBlocked) listRes.funnelMeta.pendingIntent = 'ask_pdf_property';
       return listRes;
     }
     if (catPref) {
-      return formatFilteredPropertyList(catPref, null, crmCtx, jiName);
+      return formatFilteredPropertyList(catPref, null, crmCtx, jiName, userText, chat);
     }
     if ((chat?.pendingIntent === 'reel_choose_property' || chat?.pendingIntent === 'reel_next_step') && chat?.lastPropertyId) {
       const remembered = STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId);
@@ -2263,9 +2841,32 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     };
   }
 
-  // 7. Booking / Site Visit Scheduling
+  // 7. Booking / Site Visit Scheduling (Check Live Calendar Availability First!)
   if (wantsVisitOrBook && !catPref && !locPref) {
-    const visitProp = explicitProp || (chat?.lastPropertyId ? STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId) : null) || null;
+    const visitProp = explicitProp || (chat?.lastPropertyId ? toLiveProp({ roomId: chat.lastPropertyId }) : null) || null;
+    const reqV = parseStayDateRange(userText, crmCtx, chat);
+    if (visitProp && crmCtx?.hasLiveCalendarData) {
+      const stV = getRoomAvailabilityForRange(visitProp.roomId, reqV.checkIn, reqV.checkOut, crmCtx);
+      if (stV.available === false) {
+        return {
+          reply: formatUnavailablePropertyReply({
+            targetProp: visitProp,
+            occStatus: stV,
+            requestedLoc: locPref || visitProp.cluster,
+            category: catPref,
+            dateLabel: reqV.label,
+            reqCi: reqV.checkIn,
+            reqCo: reqV.checkOut,
+            crmCtx,
+            jiName
+          }),
+          action: 'none',
+          roomId: null,
+          availabilityBlocked: true,
+          funnelMeta: { pendingIntent: 'reel_choose_property', leadStage: 'browsing' }
+        };
+      }
+    }
     if (extractedDate && extractedTime && visitProp) {
       return {
         reply: `Theek hai ${jiName}, ${visitProp.name} ke liye aapki schedule request note ho gayi hai:\nDate: ${extractedDate}\nTime: ${extractedTime}\n\nLocation pin saath me bhej raha hoon. Hamari team (Mr. Firoz: +91 82996 00709 / Mr. Shahanshah: +91 94500 55554) aapko confirm karne ke liye turant connect karegi.`,
@@ -2302,15 +2903,38 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
 
   // 8. Specific property selected by name
   if (explicitProp) {
+    if (wantsAvailability && crmCtx?.hasLiveCalendarData) {
+      const reqE = parseStayDateRange(userText, crmCtx, chat);
+      const stE = getRoomAvailabilityForRange(explicitProp.roomId, reqE.checkIn, reqE.checkOut, crmCtx);
+      if (stE.available === false) {
+        return {
+          reply: formatUnavailablePropertyReply({
+            targetProp: explicitProp,
+            occStatus: stE,
+            requestedLoc: locPref || explicitProp.cluster,
+            category: catPref,
+            dateLabel: reqE.label,
+            reqCi: reqE.checkIn,
+            reqCo: reqE.checkOut,
+            crmCtx,
+            jiName
+          }),
+          action: 'none',
+          roomId: null,
+          availabilityBlocked: true,
+          funnelMeta: { pendingIntent: 'reel_choose_property', leadStage: 'browsing' }
+        };
+      }
+    }
     return buildPropertyDetailAndPdf(explicitProp);
   }
 
   // 9. Interactive Category & Location Funnel
   if (catPref && locPref) {
-    return formatFilteredPropertyList(catPref, locPref, crmCtx, jiName);
+    return formatFilteredPropertyList(catPref, locPref, crmCtx, jiName, userText, chat);
   }
   if (chat?.pendingIntent === 'reel_ask_location' && locPref) {
-    return formatFilteredPropertyList(chat.preferredCategory || 'flat', locPref, crmCtx, jiName);
+    return formatFilteredPropertyList(chat.preferredCategory || 'flat', locPref, crmCtx, jiName, userText, chat);
   }
   if (catPref) {
     if (catPref === '2bhk') {
@@ -2323,8 +2947,29 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     }
     if (catPref === '1bhk') {
       const luxe = toLiveProp(STATIC_PROPERTIES.find(p => p.roomId === 'LUL-101'));
+      const req1 = parseStayDateRange(userText, crmCtx, chat);
+      const st1 = crmCtx?.hasLiveCalendarData ? getRoomAvailabilityForRange('LUL-101', req1.checkIn, req1.checkOut, crmCtx) : { available: null };
+      if (st1.available === false) {
+        return {
+          reply: formatUnavailablePropertyReply({
+            targetProp: luxe,
+            occStatus: st1,
+            requestedLoc: 'lulu',
+            category: '1bhk',
+            dateLabel: req1.label,
+            reqCi: req1.checkIn,
+            reqCo: req1.checkOut,
+            crmCtx,
+            jiName
+          }),
+          action: 'none',
+          roomId: null,
+          availabilityBlocked: true,
+          funnelMeta: { pendingIntent: 'reel_choose_property', preferredCategory: '1bhk', preferredLocation: 'lulu', leadStage: 'browsing' }
+        };
+      }
       return {
-        reply: `Bilkul ${jiName}, Lulu Mall & Medanta Hospital ke paas hamare paas 1BHK hai:\n${luxe.name} (Golf City) - ₹${luxe.rent.toLocaleString('en-IN')}/night (Max 3 guests, modular kitchen, Wi-Fi)\n\nWebsite: https://uniquehavenhomesstay.com\nAgar iski photos aur details chahiye toh "PDF bhejo" likh dein, ya visit/booking ke liye date bata dein.`,
+        reply: `Bilkul ${jiName}, Lulu Mall & Medanta Hospital ke paas hamare paas 1BHK hai:\n${luxe.name} (Golf City) - ₹${luxe.rent.toLocaleString('en-IN')}/night (1BHK, 2 Beds, Max 3 guests, modular kitchen, Wi-Fi)${st1.available === true ? ` — ${req1.label} ke liye available hai.` : ''}\n\nWebsite: https://uniquehavenhomesstay.com\nAgar iski photos aur details chahiye toh "PDF bhejo" likh dein, ya visit/booking ke liye date bata dein.`,
         action: 'none',
         roomId: 'LUL-101',
         funnelMeta: { pendingIntent: 'reel_choose_property', preferredCategory: '1bhk', preferredLocation: 'lulu', leadStage: 'browsing' }
@@ -2332,25 +2977,40 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     }
     const catNice = catPref === 'villa' ? 'Independent Luxury Villas' : '3BHK Luxury Flats';
     return {
-      reply: `Bilkul ${jiName}, aapko ${catNice} kis location me dekhne hain?\n- Gomti Nagar (Vikalp Khand / Vishesh Khand - Max Hospital ke paas)\n- Lulu Mall / Medanta / Ekana (Golf City / Omaxe City)\n\nBas location ka naam likh dein, main options share karta hoon.`,
+      reply: `Bilkul ${jiName}, aapko ${catNice} kis location me dekhne hain?\n- Gomti Nagar (Vikalp Khand / Vishesh Khand - Max Hospital ke paas)\n- Lulu Mall / Medanta / Ekana (Golf City / Omaxe City)\n\nBas location ka naam likh dein, main live availability ke saath options share karta hoon.`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: 'reel_ask_location', preferredCategory: catPref, leadStage: 'browsing' }
     };
   }
   if (locPref) {
-    return formatFilteredPropertyList(chat?.preferredCategory || null, locPref, crmCtx, jiName);
+    return formatFilteredPropertyList(chat?.preferredCategory || null, locPref, crmCtx, jiName, userText, chat);
   }
 
   // 10. Live Availability inquiry
   if (wantsAvailability) {
-    const isTomorrow = lower.includes('kal') || lower.includes('tomorrow');
-    const pool = isTomorrow ? (crmCtx?.availableTomorrow || STATIC_PROPERTIES) : (crmCtx?.availableToday || STATIC_PROPERTIES);
-    const dayLabel = isTomorrow ? `Kal (${crmCtx?.tomorrowStr || 'tomorrow'})` : `Aaj (${crmCtx?.todayStr || 'today'})`;
-    const picks = pool.slice(0, 4);
-    const lines = picks.map(p => `- ${p.name} (${p.area.split(',')[0]}) - ₹${Number(p.rent).toLocaleString('en-IN')}/night`);
+    const reqA = parseStayDateRange(userText, crmCtx, chat);
+    if (!crmCtx || !crmCtx.hasLiveCalendarData) {
+      return {
+        reply: `Ji ${jiName}, kripya apni check-in aur check-out date bata dein, hamari team live availability check karke turant batayegi.`,
+        action: 'none',
+        roomId: null,
+        funnelMeta: { pendingIntent: 'reel_ask_visit_date', leadStage: 'browsing' }
+      };
+    }
+    const picks = pickAvailableAlternatives(catPref, locPref, reqA.checkIn, reqA.checkOut, crmCtx, []);
+    if (picks.length === 0) {
+      return {
+        reply: `Maaf kijiye ${jiName}, ${reqA.label} ke liye abhi sabhi properties booked hain. Kripya koi aur check-in date bata dein ya direct call karein: Mr. Firoz Khan (+91 82996 00709) / Mr. Shahanshah (+91 94500 55554).`,
+        action: 'none',
+        roomId: null,
+        availabilityBlocked: true,
+        funnelMeta: { pendingIntent: 'reel_choose_property', leadStage: 'browsing' }
+      };
+    }
+    const lines = picks.map(p => `- ${p.name} (${p.bedrooms || 3}BHK, ${p.beds || 3} Beds, ${p.area.split(',')[0]}) - ₹${Number(p.rent).toLocaleString('en-IN')}/night`);
     return {
-      reply: `${haanjiOpen} ${dayLabel} ke liye abhi yeh properties available hain:\n${lines.join('\n')}\n\nDirect book karne par aapko Airbnb wali extra service fee nahi lagti.\nKisi property ki photos PDF chahiye toh naam likh dein, ya Flats / Villas & location batayein.`,
+      reply: `${haanjiOpen} ${reqA.label} ke liye abhi yeh properties available hain:\n${lines.join('\n')}\n\nDirect book karne par aapko Airbnb wali extra service fee nahi lagti.\nKisi property ki photos PDF chahiye toh naam likh dein, ya location batayein.`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: 'reel_choose_property', leadStage: 'browsing' }
@@ -4399,6 +5059,11 @@ app.post('/api/ai/test-concierge', async (req, res) => {
       if (meta.pendingTime) simChat.pendingTime = meta.pendingTime;
       if (decision?.roomId) simChat.lastPropertyId = decision.roomId;
       if (meta.pendingIntent !== undefined) simChat.pendingIntent = meta.pendingIntent;
+      const simRange = parseStayDateRange(text, crmCtx, simChat);
+      if (simRange?.explicitDateProvided && !simRange.fromMemory) {
+        simChat.pendingCheckIn = simRange.checkIn;
+        simChat.pendingCheckOut = simRange.checkOut;
+      }
     }
     const prop = decision?.roomId
       ? (crmCtx?.allRooms?.find(r => r.roomId === decision.roomId) || STATIC_PROPERTIES.find(p => p.roomId === decision.roomId) || null)
@@ -5248,7 +5913,7 @@ async function runNewBookingWatcherTick() {
 
 async function fetchSupabaseJson(relUrl) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${relUrl}`, {
-    headers: { apikey: SUPABASE_KEY }
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
   });
   if (!res.ok) {
     throw new Error(`Supabase REST ${res.status}: ${await res.text()}`);

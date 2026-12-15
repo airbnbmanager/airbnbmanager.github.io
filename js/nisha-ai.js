@@ -33,7 +33,7 @@
     { room_id:'GOM-301', property_name:'The Light Green',           nickname:'The Light Green',           base_price:5200, max_guests:6,  bhk:'3BHK Luxury Flat', area:'Vikalp Khand, Gomti Nagar' },
     { room_id:'GOM-401', property_name:'The Nawabi Stay',           nickname:'The Nawabi Stay',           base_price:5200, max_guests:6,  bhk:'3BHK Luxury Flat', area:'Vikalp Khand, Gomti Nagar' },
     { room_id:'GOM-402', property_name:'The Tehzeeb Nest | Blossom Skyline', nickname:'The Tehzeeb Nest',      base_price:5200, max_guests:10, bhk:'3BHK Luxury Flat', area:'Blossom Skyline, Vikalp Khand, Gomti Nagar' },
-    { room_id:'GOM-501', property_name:'Starlight Blue PentHouse',  nickname:'Starlight Blue PentHouse',  base_price:6900, max_guests:10, bhk:'4BHK Penthouse',   area:'Vikalp Khand, Gomti Nagar' },
+    { room_id:'GOM-501', property_name:'Starlight Blue PentHouse',  nickname:'Starlight Blue PentHouse',  base_price:6900, max_guests:10, bhk:'3BHK Penthouse (4 Beds)', area:'Vikalp Khand, Gomti Nagar' },
     { room_id:'GOM-302', property_name:'The Unique',                nickname:'The Unique',                base_price:6300, max_guests:8,  bhk:'3BHK Luxury Flat', area:'Vishesh Khand, Gomti Nagar' },
     { room_id:'VIL-104', property_name:'The Green House',           nickname:'The Green House',           base_price:6300, max_guests:8,  bhk:'3BHK 1st Floor',   area:'Vishesh Khand, Gomti Nagar' },
     { room_id:'VIL-105', property_name:'The Yellow House',          nickname:'The Yellow House',          base_price:6300, max_guests:8,  bhk:'3BHK Ground Floor', area:'Vishesh Khand, Gomti Nagar' },
@@ -42,9 +42,9 @@
     { room_id:'VIL-107', property_name:'The Velvet House',          nickname:'The Velvet House',          base_price:5200, max_guests:5,  bhk:'3BHK Luxury Flat', area:'Near Lulu Mall / Shaheed Path' },
     { room_id:'VIL-108', property_name:'Pink Paradise Villa',       nickname:'Pink Paradise Villa',       base_price:5200, max_guests:6,  bhk:'Luxury Villa',      area:'Near Shaheed Path' },
     { room_id:'VIL-101', property_name:'Gomti Grand Villa',         nickname:'Gomti Grand Villa',         base_price:9200, max_guests:10, bhk:'Private Villa',    area:'Near Lulu Mall / Shaheed Path' },
-    { room_id:'VIL-102', property_name:'Royal White House',         nickname:'Royal White House',         base_price:13800,max_guests:18, bhk:'Palace Villa',     area:'Near Shaheed Path / Mahanagar' },
-    { room_id:'LUL-101', property_name:'The Luxe Haven',            nickname:'The Luxe Haven',            base_price:2650, max_guests:3,  bhk:'1BHK Luxury Flat', area:'Golf City, Near Lulu Mall & Medanta' },
-    { room_id:'LUL-402', property_name:'Celebrity Garden',          nickname:'Celebrity Garden',          base_price:11500,max_guests:10, bhk:'Grand Homestay',   area:'Near Lulu Mall' }
+    { room_id:'VIL-102', property_name:'Royal White House',         nickname:'Royal White House',         base_price:13800,max_guests:18, bhk:'6BHK Royal Villa', area:'Omaxe City / Shaheed Path' },
+    { room_id:'LUL-101', property_name:'The Luxe Haven',            nickname:'The Luxe Haven',            base_price:2650, max_guests:3,  bhk:'1BHK Flat (2 Beds)', area:'Golf City, Near Lulu Mall & Medanta' },
+    { room_id:'LUL-402', property_name:'Celebrity Garden',          nickname:'Celebrity Garden',          base_price:11500,max_guests:8,  bhk:'4BHK Flat & Lawn (5 Beds)', area:'Near Lulu Mall' }
   ];
 
   class NishaAIEngine {
