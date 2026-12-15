@@ -230,14 +230,24 @@ async function renderReports() {
   });
 
   const totalRoomNights = displayRooms.length * dim;
-  const bookedNights = displayRooms.reduce((s, r) => {
+  let bookedNights = 0;
+  let realGuestBookedNights = 0;
+  displayRooms.forEach(r => {
     for (let d = 1; d <= dim; d++) {
       const ds = `${yr}-${String(mo + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      if (bMap[`${r.room_id}_${ds}`]) s++;
+      const slot = bMap[`${r.room_id}_${ds}`];
+      if (slot) {
+        bookedNights++;
+        if (slot.some(x => !isBkBlocked(x))) realGuestBookedNights++;
+      }
     }
-    return s;
-  }, 0);
+  });
   const occ = totalRoomNights > 0 ? Math.round(bookedNights / totalRoomNights * 100) : 0;
+  const realGuestOcc = totalRoomNights > 0 ? Math.round(realGuestBookedNights / totalRoomNights * 100) : 0;
+  window._calKpiDetails = {
+    occ, realGuestOcc, bookedNights, realGuestBookedNights, totalRoomNights, rev,
+    bookingsCount: realMb.length, blockedCount: blockedMbCount, mName, yr, roomsCount: displayRooms.length, dim
+  };
 
   // ─── Property selector (Grouped strictly location-wise) ───
   const CAL_LOCATION_GROUPS = [
@@ -507,6 +517,7 @@ async function renderReports() {
           <span style="font-weight:800;color:#0F172A;font-size:11.5px;text-transform:uppercase;letter-spacing:0.4px;">Payment Status:</span>
           <span class="hh-cal-legend-item"><span class="hh-gantt-status-tag paid" style="font-size:10px;">✓ Paid</span> Full Balance Settled</span>
           <span class="hh-cal-legend-item"><span class="hh-gantt-status-tag due" style="font-size:10px;">⚠️ Due</span> Payment Outstanding</span>
+          <span class="hh-cal-legend-item">${window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton() : ''}</span>
           <span style="height:14px;width:1px;background:#CBD5E1;display:inline-block;margin:0 4px;"></span>
           <span class="hh-cal-legend-item" style="color:#5E1438;font-weight:700;"><i class="ti ti-hand-click"></i> Click empty date to book instantly</span>
         </div>
@@ -516,7 +527,7 @@ async function renderReports() {
           <div><span style="color:#64748B;">Properties:</span> <strong style="color:#0F172A;">${displayRooms.length}</strong></div>
           <div><span style="color:#64748B;">Total Bookings:</span> <strong style="color:#0F172A;">${realMb.length}</strong></div>
           <div><span style="color:#64748B;">Revenue:</span> <strong style="color:#10B981;">₹${(rev/1000).toFixed(0)}K</strong></div>
-          <div><span style="color:#64748B;">Occupancy:</span> <strong style="color:#3A071E;">${occ}%</strong></div>
+          <div><span style="color:#64748B;">Occupancy:</span> <strong style="color:#3A071E;">${occ}%</strong> <button type="button" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" title="View occupancy & revenue breakdown" style="width:17px;height:17px;border-radius:50%;border:1px solid #3A071E;background:#FFFBEB;color:#3A071E;font-size:10px;font-weight:900;line-height:1;cursor:pointer;padding:0;vertical-align:middle;">i</button></div>
           <div><span style="color:#64748B;">Direct:</span> <strong style="color:#3A071E;">${offCount}</strong></div>
           <div><span style="color:#64748B;">Airbnb:</span> <strong style="color:#FF385C;">${onCount}</strong></div>
           ${bcomCount > 0 ? `<div><span style="color:#64748B;">Booking.com:</span> <strong style="color:#003580;">${bcomCount}</strong></div>` : ''}
@@ -643,9 +654,12 @@ async function renderReports() {
                           const dueAmt = Math.max(0, totalAmt - paidAmt);
                           const isPaid = (dueAmt <= 0);
 
+                          const showGuestDues = window.isGuestDuesVisible ? window.isGuestDuesVisible() : false;
                           let payBadge = '';
                           if (isBlocked) {
                             payBadge = '<span class="hh-gantt-status-tag" style="background:#334155;color:#fff;font-size:8px;padding:1px 3px;">LOCK</span>';
+                          } else if (!isPaid && !showGuestDues) {
+                            payBadge = '';
                           } else if (span === 1 || widthPx < 115) {
                             payBadge = isPaid
                               ? '<span class="hh-gantt-status-tag paid mini" title="✓ Paid">✓</span>'
@@ -704,7 +718,7 @@ async function renderReports() {
                                 <div style="font-weight:800;font-size:12px;margin-bottom:3px;color:#FFFFFF;">👤 ${guestTitle}</div>
                                 <div>📅 ${b.check_in} → ${b.check_out} (${nights} Nights)</div>
                                 <div>💰 Total: ₹${Number(totalAmt).toLocaleString('en-IN')} · Paid: ₹${Number(paidAmt).toLocaleString('en-IN')}</div>
-                                ${dueAmt > 0 ? `<div style="color:#FBBF24;font-weight:700;">⚠️ Balance Due: ₹${Math.round(dueAmt).toLocaleString('en-IN')}</div>` : '<div style="color:#4ADE80;font-weight:700;">✓ Fully Paid</div>'}
+                                ${dueAmt > 0 ? (showGuestDues ? `<div style="color:#FBBF24;font-weight:700;">⚠️ Balance Due: ₹${Math.round(dueAmt).toLocaleString('en-IN')}</div>` : '<div style="color:#CBD5E1;font-weight:600;">Dues Hidden (Toggle ON to view)</div>') : '<div style="color:#4ADE80;font-weight:700;">✓ Fully Paid</div>'}
                                 ${b.phone ? `<div>📞 ${b.phone}</div>` : ''}
                               </div>
                             </div>
@@ -753,7 +767,7 @@ async function renderReports() {
             <span>📆</span> ${mName} ${yr}
           </h1>
           <div class="sub" style="margin-top:2px;font-size:12px;color:#64748B;">
-            ${selRoom === 'all' ? 'All Properties (' + allRooms.length + ')' : allRooms.find(r => r.room_id === selRoom)?.nickname || selRoom} &bull; <strong style="color:#3A071E;">${occ}% Occupancy</strong>
+            ${selRoom === 'all' ? 'All Properties (' + allRooms.length + ')' : allRooms.find(r => r.room_id === selRoom)?.nickname || selRoom} &bull; <strong style="color:#3A071E;">${occ}% Occupancy</strong> <span style="font-size:11px;color:#64748B;">(${realGuestOcc}% guests)</span> <button type="button" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" title="View Occupancy & Revenue breakdown" style="width:17px;height:17px;border-radius:50%;border:1px solid #3A071E;background:#FFFBEB;color:#3A071E;font-size:10px;font-weight:900;line-height:1;cursor:pointer;padding:0;vertical-align:middle;">i</button>
           </div>
         </div>
 
@@ -795,6 +809,7 @@ async function renderReports() {
         <span style="height:14px;width:1px;background:#CBD5E1;display:inline-block;margin:0 2px;"></span>
         <span style="display:inline-flex;align-items:center;gap:4px;"><span style="background:#D1FAE5;color:#065F46;border:1px solid #86EFAC;border-radius:4px;padding:1px 5px;font-size:9.5px;font-weight:800;">✓</span> Paid Full</span>
         <span style="display:inline-flex;align-items:center;gap:4px;"><span style="background:#FEE2E2;color:#991B1B;border:1px solid #FECACA;border-radius:4px;padding:1px 5px;font-size:9.5px;font-weight:800;">!</span> Due</span>
+        <span style="margin-left:auto;">${window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton() : ''}</span>
       </div>
     </div>
 
@@ -805,7 +820,10 @@ async function renderReports() {
         <div class="stat-label" style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;">Bookings</div>
       </div>
       <div class="stat-card" style="border-left:4px solid #10B981;border-radius:12px;padding:12px 14px;">
-        <div class="stat-num" style="font-size:20px;font-weight:900;color:#10B981;">₹${(rev/1000).toFixed(0)}K</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+          <div class="stat-num" style="font-size:20px;font-weight:900;color:#10B981;">₹${(rev/1000).toFixed(0)}K</div>
+          <button type="button" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" title="View Revenue Paid & Occupancy details" style="width:18px;height:18px;border-radius:50%;border:1px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:10.5px;font-weight:900;line-height:1;cursor:pointer;padding:0;flex-shrink:0;">i</button>
+        </div>
         <div class="stat-label" style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;">Revenue Paid</div>
       </div>
       <div class="stat-card" style="border-left:4px solid #3A071E;border-radius:12px;padding:12px 14px;">
@@ -926,12 +944,14 @@ async function renderReports() {
         const isPaidFull = !isBlocked && (totalAmt > 0 && dueAmt <= 0);
         const isDue = !isBlocked && (dueAmt > 0);
 
-        // Payment status badge: Show on EVERY booked date so pending balance and paid status are 100% transparent!
+        const showGuestDuesGrid = window.isGuestDuesVisible ? window.isGuestDuesVisible() : false;
         let payTagHtml = '';
         if (!isBlocked) {
           if (isDue) {
-            const dueShort = dueAmt >= 1000 ? `${(dueAmt/1000).toFixed(dueAmt % 1000 === 0 ? 0 : 1)}k` : Math.round(dueAmt);
-            payTagHtml = `<span class="cal-pay-tag due" title="⚠️ Pending Balance: ₹${Math.round(dueAmt).toLocaleString('en-IN')} Due (Paid: ₹${paidAmt.toLocaleString('en-IN')} / Total: ₹${totalAmt.toLocaleString('en-IN')})">₹${dueShort}</span>`;
+            if (showGuestDuesGrid) {
+              const dueShort = dueAmt >= 1000 ? `${(dueAmt/1000).toFixed(dueAmt % 1000 === 0 ? 0 : 1)}k` : Math.round(dueAmt);
+              payTagHtml = `<span class="cal-pay-tag due" title="⚠️ Pending Balance: ₹${Math.round(dueAmt).toLocaleString('en-IN')} Due (Paid: ₹${paidAmt.toLocaleString('en-IN')} / Total: ₹${totalAmt.toLocaleString('en-IN')})">₹${dueShort}</span>`;
+            }
           } else if (isPaidFull) {
             payTagHtml = `<span class="cal-pay-tag paid" title="✓ Paid in Full (₹${paidAmt.toLocaleString('en-IN')})">✓ Paid</span>`;
           }
@@ -951,7 +971,7 @@ async function renderReports() {
           ? bkArr.map(x => x.guest_name || 'Guest').join(' + ')
           : (bk.guest_name || (isBlocked ? 'Blocked Slot' : 'Booked'));
 
-        const paymentTitle = isBlocked ? 'Blocked' : (isDue ? `⚠️ ₹${Math.round(dueAmt).toLocaleString('en-IN')} Due` : '✓ Paid in Full');
+        const paymentTitle = isBlocked ? 'Blocked' : (isDue ? (showGuestDuesGrid ? `⚠️ ₹${Math.round(dueAmt).toLocaleString('en-IN')} Due` : 'Booked (Dues hidden)') : '✓ Paid in Full');
 
         // Always show guest name on every booked day so the manager immediately knows who is in the flat
         let pillInnerHtml = '';
@@ -2654,6 +2674,41 @@ function downloadFYData() {
   csv += `\n"THE UNIQUE HAVEN HOMES PRIVATE LIMITED"\n"CIN: U55101UP2024PTC202863 · uniquehavenhomesstay.com"\n"Developed by Praveen Singh"\n`;
   window.exportCSV(csv, `Financial_${d.label}.csv`);
 }
+
+window.showCalKpiInfoModal = function() {
+  const d = window._calKpiDetails || {};
+  document.getElementById('calKpiInfoOverlay')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'calKpiInfoOverlay';
+  ov.className = 'modal-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:999999;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `
+    <div class="modal-box" style="background:#fff;border-radius:16px;max-width:460px;width:100%;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.28);border:1px solid #E2E8F0;" onclick="event.stopPropagation()">
+      <div style="background:linear-gradient(135deg,#3A071E,#0F172A);color:#fff;padding:15px 18px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:15px;font-weight:800;">📅 ${d.mName || 'Calendar'} ${d.yr || ''} · KPI Breakdown</div>
+        <button type="button" onclick="document.getElementById('calKpiInfoOverlay')?.remove()" style="background:rgba(255,255,255,0.18);border:none;color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;font-weight:800;">✕</button>
+      </div>
+      <div style="padding:18px;font-size:12.5px;color:#334155;display:flex;flex-direction:column;gap:8px;">
+        <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:10px 12px;">
+          <strong style="color:#3A071E;">Occupancy (${d.occ || 0}%):</strong><br>
+          ${d.bookedNights || 0} occupied room-nights ÷ (${d.roomsCount || 0} rooms × ${d.dim || 30} days = ${d.totalRoomNights || 0} capacity nights)<br>
+          <span style="color:#059669;font-weight:700;">Real Guest Stays Only: ${d.realGuestOcc || 0}% (${d.realGuestBookedNights || 0} nights)</span> · Blocks: ${d.blockedCount || 0}
+        </div>
+        <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:10px 12px;">
+          <strong style="color:#166534;">Revenue Paid (₹${Number(d.rev || 0).toLocaleString('en-IN')}):</strong><br>
+          Sum of recorded payments in Payment History for ${d.bookingsCount || 0} bookings checking in during ${d.mName || 'this month'}.
+          ${Number(d.rev || 0) > 1500000 ? '<div style="margin-top:6px;color:#B91C1C;font-weight:700;">⚠️ Unusually high amount detected — check Rate Audit to fix missing-decimal or open-ended booking amounts.</div>' : ''}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
+          <button type="button" onclick="document.getElementById('calKpiInfoOverlay')?.remove(); window.openBookingRateAuditModal && window.openBookingRateAuditModal('${d.yr || new Date().getFullYear()}-${String((window._calM ?? new Date().getMonth()) + 1).padStart(2, '0')}');" style="background:#FFF1F2;border:1px solid #FECDD3;color:#9F1239;padding:8px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">🚩 Audit Month Rates</button>
+          <button type="button" onclick="document.getElementById('calKpiInfoOverlay')?.remove()" style="background:#0F172A;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">Close</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(ov);
+};
 
 window.renderReports = renderReports;
 window.renderCalendar = renderReports;

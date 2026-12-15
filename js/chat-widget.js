@@ -593,7 +593,7 @@
       const pVelvet = PROPERTIES_CATALOG['the-velvet-house']?.price || 4500;
       return {
         text: `🏢 **Gomti Nagar Prime (Vikalp & Vishesh Khand) — Luxury 3BHK Serviced Flats:**\n\n` +
-              `Hamare premium fully furnished 3BHK flats website direct rate par live CRM pricing ke saath available hain (Airbnb se 15% direct discount)!\n\n` +
+              `Hamare fully furnished 3BHK flats direct website rate par available hain (Airbnb se seedha 15% kam rate par)!\n\n` +
               `1️⃣ **RedRose Palace:** Rich crimson floral luxury interiors (₹${pRedRose.toLocaleString('en-IN')})\n` +
               `2️⃣ **Black Beauty:** Ultra-luxurious Black & Gold royal theme (₹${pBlack.toLocaleString('en-IN')})\n` +
               `3️⃣ **The Dark Blue:** Calming oceanic navy blue aesthetic (₹${pDarkBlue.toLocaleString('en-IN')})\n` +
@@ -890,18 +890,18 @@
       const pFlat = PROPERTIES_CATALOG['the-dark-blue']?.price || 4500;
 
       return {
-        text: `💰 **Official Property Rates (Live Direct CRM Rates):**\n\n` +
-              `🏡 **Grand Private Standalone Villas:**\n` +
-              `• **Royal White House:** ₹${pRWH.toLocaleString('en-IN')} / night (Up to 18 Guests, Royal Estate)\n` +
-              `• **Celebrity Garden:** ₹${pCG.toLocaleString('en-IN')} / night (Up to 8–10 Guests, Sprawling Lawn)\n` +
-              `• **The Pink House:** ₹${pTPH.toLocaleString('en-IN')} / night (Up to 10 Guests, Aesthetic Luxury)\n` +
-              `• **Gomti Grand Villa:** ₹${pGGV.toLocaleString('en-IN')} / night (Up to 10 Guests, Private Lawn)\n\n` +
-              `🏙️ **Penthouse & Boutique Stays:**\n` +
-              `• **Starlight Blue PentHouse:** ₹${pSBP.toLocaleString('en-IN')} / night (Private Open-Sky Terrace)\n` +
-              `• **The Unique / Green House / Yellow House:** ₹${pTU.toLocaleString('en-IN')} / night\n\n` +
-              `🏢 **Luxury 3BHK Serviced Flats (₹${pFlat.toLocaleString('en-IN')} / night):**\n` +
+        text: `Official Property Rates (Direct Booking Rates):\n\n` +
+              `Grand Private Standalone Villas:\n` +
+              `• Royal White House: ₹${pRWH.toLocaleString('en-IN')} / night (Up to 18 Guests, Royal Estate)\n` +
+              `• Celebrity Garden: ₹${pCG.toLocaleString('en-IN')} / night (Up to 8–10 Guests, Sprawling Lawn)\n` +
+              `• The Pink House: ₹${pTPH.toLocaleString('en-IN')} / night (Up to 10 Guests, Aesthetic Luxury)\n` +
+              `• Gomti Grand Villa: ₹${pGGV.toLocaleString('en-IN')} / night (Up to 10 Guests, Private Lawn)\n\n` +
+              `Penthouse & Boutique Stays:\n` +
+              `• Starlight Blue PentHouse: ₹${pSBP.toLocaleString('en-IN')} / night (Private Open-Sky Terrace)\n` +
+              `• The Unique / Green House / Yellow House: ₹${pTU.toLocaleString('en-IN')} / night\n\n` +
+              `Luxury 3BHK Serviced Flats (₹${pFlat.toLocaleString('en-IN')} / night):\n` +
               `• Black Beauty • RedRose Palace • The Dark Blue • The Brown • The Light Green • The Nawabi Stay • The Velvet House\n\n` +
-              `*All prices direct from CRM. Includes full kitchen, AC in all rooms, high-speed WiFi & parking.*`,
+              `All direct rates include full kitchen, AC in all rooms, high-speed WiFi & parking.`,
         quickReplies: [`Gomti Grand Villa ₹${pGGV.toLocaleString('en-IN')}`, `3BHK Flat ₹${pFlat.toLocaleString('en-IN')}`, 'Book karna hai 📅']
       };
     }

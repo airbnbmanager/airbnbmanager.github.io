@@ -49,12 +49,16 @@ const MAP_CLUSTERS = {
   }
 };
 
-// Master Embedded Knowledge (All 20 Verified Properties)
+// Master Embedded Knowledge (All 20 Verified Properties — matched with Official Brochure PDFs & CRM)
 const STATIC_PROPERTIES = [
   {
     roomId: 'Flat 402',
     name: 'The Tehzeeb Nest',
-    type: '3BHK Luxury Flat (Blossom Skyline)',
+    type: '3BHK Luxury Flat · 4 Beds (Blossom Skyline)',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: '4th Floor',
     area: 'Vikalp Khand, Gomti Nagar',
     cluster: 'vikalp',
     rent: 5200,
@@ -63,14 +67,18 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Arman Commandar', phone: '8467080284' },
     ...MAP_CLUSTERS.BLOSSOM_SKYLINE,
     pdfFile: 'Flat_402.pdf',
-    pdfTitle: 'The Tehzeeb Nest - 3BHK Blossom Skyline (TUHH).pdf',
-    features: '4th Floor, elevator, 3 AC bedrooms, modular kitchen, reserved parking',
-    aliases: ['tehzeeb', 'flat 402', '402', 'blossom']
+    pdfTitle: 'The Tehzeeb Nest - 3 BHK 4 Beds (Blossom Skyline, Vikalp Khand).pdf',
+    features: '3BHK (3 AC bedrooms), 4 beds (3 King Beds + 1 Living Sofa Bed), 3 attached baths, 4th floor with lift, modular kitchen, reserved parking',
+    aliases: ['tehzeeb', 'flat 402', '402', 'gom-402', 'blossom']
   },
   {
     roomId: 'GOM-101',
     name: 'RedRose Palace',
-    type: '3BHK Luxury Flat',
+    type: '3BHK Luxury Flat · 4 Beds',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: '1st Floor',
     area: 'Vikalp Khand, Gomti Nagar / Chinhat',
     cluster: 'vikalp',
     rent: 5200,
@@ -79,14 +87,18 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Arman & Shuaib', phone: '8467080284 / 8957725081' },
     ...MAP_CLUSTERS.BLOSSOM_SKYLINE,
     pdfFile: 'GOM-101.pdf',
-    pdfTitle: 'RedRose Palace - 3BHK Vikalp Khand (TUHH).pdf',
-    features: '3 AC bedrooms, living hall, modular kitchen with gas & RO, lift, parking',
+    pdfTitle: 'RedRose Palace - 3 BHK 4 Beds (Vikalp Khand, Gomti Nagar).pdf',
+    features: '3BHK (3 AC bedrooms), 4 beds (3 King Beds + 1 Living Bed), 3 attached baths, modular kitchen with gas & RO, lift, parking',
     aliases: ['redrose', 'red rose', 'gom-101', 'gom 101', '101']
   },
   {
     roomId: 'GOM-102',
     name: 'Black Beauty',
-    type: '3BHK Luxury Flat (Black & Gold Theme)',
+    type: '3BHK Luxury Flat · 4 Beds (Black & Gold Theme)',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: '1st Floor',
     area: 'Vikalp Khand, Gomti Nagar / Chinhat',
     cluster: 'vikalp',
     rent: 5200,
@@ -95,14 +107,18 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Arman & Shuaib', phone: '8467080284 / 8957725081' },
     ...MAP_CLUSTERS.BLOSSOM_SKYLINE,
     pdfFile: 'GOM-102.pdf',
-    pdfTitle: 'Black Beauty - 3BHK Vikalp Khand (TUHH).pdf',
-    features: 'Mood lighting, 3 AC master rooms, modular kitchen, couple friendly',
+    pdfTitle: 'Black Beauty - 3 BHK 4 Beds (Vikalp Khand, Gomti Nagar).pdf',
+    features: 'Mood lighting, 3BHK (3 AC bedrooms), 4 beds (3 King Beds + 1 Living Bed), 3 attached baths, modular kitchen, couple friendly',
     aliases: ['black beauty', 'black', 'gom-102', 'gom 102', '102']
   },
   {
     roomId: 'GOM-201',
     name: 'The Dark Blue',
-    type: '3BHK Luxury Flat',
+    type: '3BHK Luxury Flat · 4 Beds',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: '2nd Floor',
     area: 'Vikalp Khand, Gomti Nagar / Chinhat',
     cluster: 'vikalp',
     rent: 5200,
@@ -111,14 +127,18 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Arman & Shuaib', phone: '8467080284 / 8957725081' },
     ...MAP_CLUSTERS.BLOSSOM_SKYLINE,
     pdfFile: 'GOM-201.pdf',
-    pdfTitle: 'The Dark Blue - 3BHK Vikalp Khand (TUHH).pdf',
-    features: 'Oceanic blue theme, 3 AC bedrooms, kitchen with gas/fridge, balcony',
+    pdfTitle: 'The Dark Blue - 3 BHK 4 Beds (Vikalp Khand, Gomti Nagar).pdf',
+    features: 'Oceanic blue theme, 3BHK (3 AC bedrooms), 4 beds (3 King Beds + 1 Living Bed), 3 attached baths, kitchen with gas/fridge, balcony',
     aliases: ['dark blue', 'blue flat', 'gom-201', 'gom 201', '201']
   },
   {
     roomId: 'GOM-202',
     name: 'The Brown',
-    type: '3BHK Luxury Flat',
+    type: '3BHK Luxury Flat · 4 Beds',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: '2nd Floor',
     area: 'Vikalp Khand, Gomti Nagar / Chinhat',
     cluster: 'vikalp',
     rent: 5200,
@@ -127,14 +147,18 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Arman & Shuaib', phone: '8467080284 / 8957725081' },
     ...MAP_CLUSTERS.BLOSSOM_SKYLINE,
     pdfFile: 'GOM-202.pdf',
-    pdfTitle: 'The Brown - 3BHK Vikalp Khand (TUHH).pdf',
-    features: 'Earthy wood interiors, 3 AC rooms, high-speed WiFi, lift, parking',
+    pdfTitle: 'The Brown - 3 BHK 4 Beds (Vikalp Khand, Gomti Nagar).pdf',
+    features: 'Earthy wood interiors, 3BHK (3 AC bedrooms), 4 beds (3 King Beds + 1 Living Bed), 3 attached baths, high-speed WiFi, lift, parking',
     aliases: ['brown', 'the brown', 'gom-202', 'gom 202', '202']
   },
   {
     roomId: 'GOM-301',
     name: 'The Light Green',
-    type: '3BHK Luxury Flat',
+    type: '3BHK Luxury Flat · 4 Beds',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: '3rd Floor',
     area: 'Vikalp Khand, Gomti Nagar / Chinhat',
     cluster: 'vikalp',
     rent: 5200,
@@ -143,14 +167,18 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Arman & Shuaib', phone: '8467080284 / 8957725081' },
     ...MAP_CLUSTERS.BLOSSOM_SKYLINE,
     pdfFile: 'GOM-301.pdf',
-    pdfTitle: 'The Light Green - 3BHK Vikalp Khand (TUHH).pdf',
-    features: 'Nature aesthetic, peaceful, 3 AC rooms, kitchen with cookware',
+    pdfTitle: 'The Light Green - 3 BHK 4 Beds (Vikalp Khand, Gomti Nagar).pdf',
+    features: 'Nature aesthetic, peaceful, 3BHK (3 AC bedrooms), 4 beds (3 King Beds + 1 Living Bed), 3 attached baths, kitchen with cookware',
     aliases: ['light green', 'gom-301', 'gom 301', '301']
   },
   {
     roomId: 'GOM-302',
     name: 'The Unique',
-    type: '3BHK Luxury Flat',
+    type: '3BHK Luxury Flat · 4 Beds',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: '3rd Floor',
     area: 'Vikalp Khand, Gomti Nagar / Chinhat',
     cluster: 'vikalp',
     rent: 6300,
@@ -159,14 +187,18 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Arman & Shuaib', phone: '8467080284 / 8957725081' },
     ...MAP_CLUSTERS.BLOSSOM_SKYLINE,
     pdfFile: 'GOM-302.pdf',
-    pdfTitle: 'The Unique - 3BHK Vikalp Khand (TUHH).pdf',
-    features: 'Spacious 10-guest flat, premium furnishings, 3 AC rooms, lift',
+    pdfTitle: 'The Unique - 3 BHK 4 Beds (Vikalp Khand, Gomti Nagar).pdf',
+    features: 'Spacious 10-guest flat, premium furnishings, 3BHK (3 AC bedrooms), 4 beds (3 King Beds + 1 Living Bed), 3 attached baths, lift',
     aliases: ['the unique', 'unique flat', 'gom-302', 'gom 302', '302']
   },
   {
     roomId: 'GOM-401',
     name: 'The Nawabi Stay',
-    type: '3BHK Luxury Flat',
+    type: '3BHK Luxury Flat · 4 Beds',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: '4th Floor',
     area: 'Near Max Hospital, Vikalp Khand, Gomti Nagar',
     cluster: 'vikalp',
     rent: 5200,
@@ -175,14 +207,18 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Arman & Shuaib', phone: '8467080284 / 8957725081' },
     ...MAP_CLUSTERS.BLOSSOM_SKYLINE,
     pdfFile: 'GOM-401.pdf',
-    pdfTitle: 'The Nawabi Stay - 3BHK Vikalp Khand (TUHH).pdf',
-    features: 'Awadhi royal ambiance, 3 AC bedrooms, kitchen, high-speed WiFi',
+    pdfTitle: 'The Nawabi Stay - 3 BHK 4 Beds (Vikalp Khand, Gomti Nagar).pdf',
+    features: 'Awadhi royal ambiance, 3BHK (3 AC bedrooms), 4 beds (3 King Beds + 1 Living Bed), 3 attached baths, kitchen, high-speed WiFi',
     aliases: ['nawabi', 'nawabi stay', 'gom-401', 'gom 401', '401']
   },
   {
     roomId: 'GOM-501',
     name: 'Starlight Blue PentHouse',
-    type: '4BHK Top-Floor Penthouse',
+    type: '3BHK Top-Floor Penthouse · 4 Beds',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: '5th Floor Penthouse',
     area: 'Near Max Hospital, Vikalp Khand, Gomti Nagar',
     cluster: 'vikalp',
     rent: 6900,
@@ -191,15 +227,19 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Arman & Shuaib', phone: '8467080284 / 8957725081' },
     ...MAP_CLUSTERS.BLOSSOM_SKYLINE,
     pdfFile: 'GOM-501.pdf',
-    pdfTitle: 'Starlight Blue PentHouse - 4BHK Terrace (TUHH).pdf',
-    driveUrl: 'https://drive.google.com/file/d/131sOZc5f8K3IOv-NsFTWZMVOfmzVTfkY/view?usp=sharing',
-    features: 'Private terrace with city view, 4 AC bedrooms, 10-guest capacity',
+    pdfTitle: 'Starlight Blue PentHouse - 3BHK 4 Beds Terrace (TUHH).pdf',
+    driveUrl: 'https://drive.google.com/file/d/1hudab7b7hzxyHbY8orrFQxMCHe1qeqyg/view?usp=sharing',
+    features: '3BHK Top-Floor Penthouse (3 AC bedrooms, 4 Beds: 3 King Beds + 1 Lounge Bed, 3 attached baths), private open terrace with city skyline view, max 10 guests',
     aliases: ['starlight', 'penthouse', 'pent house', 'gom-501', 'gom 501', '501']
   },
   {
     roomId: 'GOM-502',
     name: 'Sukoon Stay',
-    type: '3BHK Luxury Flat (Blossom Skyline)',
+    type: '3BHK Luxury Flat · 4 Beds (Blossom Skyline)',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: '5th Floor',
     area: 'Flat 502, Vikalp Khand, Gomti Nagar',
     cluster: 'vikalp',
     rent: 5200,
@@ -208,30 +248,38 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Arman & Shuaib', phone: '8467080284 / 8957725081' },
     ...MAP_CLUSTERS.BLOSSOM_SKYLINE,
     pdfFile: 'GOM-502.pdf',
-    pdfTitle: 'Sukoon Stay - 3BHK Blossom Skyline (TUHH).pdf',
-    features: '5th Floor bright flat, 3 AC bedrooms, modular kitchen, lift, parking',
+    pdfTitle: 'Sukoon Stay - 3 BHK 4 Beds (Blossom Skyline, Vikalp Khand).pdf',
+    features: '5th Floor bright flat, 3BHK (3 AC bedrooms), 4 beds (3 King Beds + 1 Living Sofa Bed), 3 attached baths, modular kitchen, lift, parking',
     aliases: ['sukoon', 'sukoon stay', 'gom-502', 'gom 502', '502']
   },
   {
     roomId: 'VIL-103',
     name: 'The Pink House',
-    type: '5BR Duplex Villa (2nd & 3rd Floor · Split option: Pink 3 BHK & Whitehouse 2 BHK)',
+    type: '5BHK Duplex Villa · 6 Beds (Split: Pink 3BHK & Whitehouse 2BHK)',
+    bedrooms: 5,
+    beds: 6,
+    baths: 5,
+    floor: '2nd & 3rd Floor Duplex',
     area: '3/64 Vishesh Khand 3, Gomti Nagar',
     cluster: 'vishesh',
     rent: 10350,
-    maxGuests: 12,
+    maxGuests: 10,
     wifi: { ssid: 'UniqueHaven_PinkHouse', pass: 'Airbnb.in1' },
     caretaker: { name: 'Aniket', phone: '9214246820' },
     ...MAP_CLUSTERS.VISHESH_KHAND_3,
     pdfFile: 'VIL-103.pdf',
-    pdfTitle: 'The Pink House - 5BHK Duplex Villa Vishesh Khand (TUHH).pdf',
-    features: '5 large AC bedrooms across 2nd & 3rd floor, private terrace. Also bookable separately (direct/offline) in 2 parts: Whitehouse 2 BHK (3rd Floor) & Pink 3 BHK (2nd Floor)',
+    pdfTitle: 'The Pink House - 5 BHK 6 Beds (Vishesh Khand 3, Gomti Nagar).pdf',
+    features: '5BHK Duplex Villa (5 AC bedrooms, 6 beds total, 5 attached baths) across 2nd & 3rd floor, private terrace. Also bookable separately (direct/offline) in 2 parts: Whitehouse 2 BHK (3rd Floor) & Pink 3 BHK (2nd Floor)',
     aliases: ['pink house', 'vil-103', 'vil 103', 'pink 3bhk', 'whitehouse 2bhk', 'white house 2bhk', 'vishesh khand 2bhk']
   },
   {
     roomId: 'VIL-104',
     name: 'The Green House',
-    type: '3BHK Villa 1st Floor',
+    type: '3BHK Villa (1st Floor) · 4 Beds',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: '1st Floor',
     area: '3/64 Vishesh Khand 3, Gomti Nagar',
     cluster: 'vishesh',
     rent: 6300,
@@ -240,14 +288,18 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Aniket', phone: '9214246820' },
     ...MAP_CLUSTERS.VISHESH_KHAND_3,
     pdfFile: 'VIL-104.pdf',
-    pdfTitle: 'The Green House - 3BHK Villa Vishesh Khand (TUHH).pdf',
-    features: 'Serene 1st floor villa, lush green neighborhood, private balcony, modular kitchen',
+    pdfTitle: 'The Green House - 3 BHK 4 Beds (Vishesh Khand 3, Gomti Nagar).pdf',
+    features: 'Serene 1st floor villa, 3BHK (3 AC bedrooms), 4 beds (3 King Beds + 1 Living Bed), 3 attached baths, private balcony, modular kitchen',
     aliases: ['green house', 'vil-104', 'vil 104']
   },
   {
     roomId: 'VIL-105',
     name: 'The Yellow House',
-    type: '3BHK Ground Floor Villa (Lawn Access)',
+    type: '3BHK Ground Floor Villa · 4 Beds (Lawn Access)',
+    bedrooms: 3,
+    beds: 4,
+    baths: 3,
+    floor: 'Ground Floor',
     area: '3/64 Vishesh Khand 3, Gomti Nagar',
     cluster: 'vishesh',
     rent: 6300,
@@ -256,30 +308,38 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Aniket', phone: '9214246820' },
     ...MAP_CLUSTERS.VISHESH_KHAND_3,
     pdfFile: 'VIL-105.pdf',
-    pdfTitle: 'The Yellow House - 3BHK Ground Villa Vishesh Khand (TUHH).pdf',
-    features: 'Ground floor, direct lawn access, zero stairs (senior-citizen & kids friendly)',
+    pdfTitle: 'The Yellow House - 3 BHK 4 Beds (Vishesh Khand 3, Gomti Nagar).pdf',
+    features: 'Ground floor, 3BHK (3 AC bedrooms), 4 beds (3 King Beds + 1 Living Bed), 3 attached baths, direct lawn access, zero stairs (senior-citizen & kids friendly)',
     aliases: ['yellow house', 'yellow', 'vil-105', 'vil 105']
   },
   {
     roomId: 'VIL-101',
     name: 'Gomti Grand Villa',
-    type: '4BHK Private Estate',
+    type: '4BHK Private Estate Villa · 5 Beds',
+    bedrooms: 4,
+    beds: 5,
+    baths: 4,
+    floor: 'Full Independent Estate Villa',
     area: 'Geetapuri Colony near Lulu & Palassio Mall',
     cluster: 'lulu',
     rent: 9200,
-    maxGuests: 12,
+    maxGuests: 10,
     wifi: { ssid: 'UniqueHaven_GrandVilla', pass: 'Airbnb.in1' },
     caretaker: { name: 'Aniket (Visheshkhand)', phone: '9214246820' },
     ...MAP_CLUSTERS.GOMTI_GRAND,
     pdfFile: 'VIL-101.pdf',
-    pdfTitle: 'Gomti Grand Villa - 4BHK Private Estate (TUHH).pdf',
-    features: 'Gated 4BHK private bungalow, private parking for 3 cars, large living hall',
+    pdfTitle: 'Gomti Grand Villa - 4 BHK 5 Beds Villa (TUHH).pdf',
+    features: 'Gated 4BHK private bungalow (4 AC bedrooms, 5 beds: 4 King + 1 Extra Bed, 4 attached baths), private parking for 3 cars, large living hall',
     aliases: ['gomti grand', 'grand villa', 'vil-101', 'vil 101']
   },
   {
     roomId: 'VIL-102',
     name: 'Royal White House',
-    type: '6BHK Presidential Estate Villa',
+    type: '6BHK Royal Estate Villa · 6 Bedrooms',
+    bedrooms: 6,
+    beds: 6,
+    baths: 6,
+    floor: 'Full Independent Estate Villa',
     area: 'Omaxe City near Lulu Mall & Airport Flyover',
     cluster: 'lulu',
     rent: 13800,
@@ -288,14 +348,17 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Kanchan', phone: '7398004157 / 7307298408' },
     ...MAP_CLUSTERS.ROYAL_WHITE,
     pdfFile: 'VIL-102.pdf',
-    pdfTitle: 'Royal White House - 6BHK Presidential Villa (TUHH).pdf',
-    features: 'Flagship palatial 6BHK villa, grand classical facade, accommodates up to 18 guests',
+    pdfTitle: 'Royal White House - 6 BHK Royal Villa (Shaheed Path, Near Lulu Mall).pdf',
+    features: 'Flagship palatial 6BHK villa (6 AC bedrooms, attached baths), grand classical facade, accommodates up to 18 guests',
     aliases: ['royal white', 'white house', 'royal villa', 'omaxe', 'vil-102', 'vil 102']
   },
   {
     roomId: 'LUL-101',
     name: 'The Luxe Haven',
-    type: '1BHK Luxury Flat (Ground Floor)',
+    type: '1BHK Luxury Flat (Ground Floor) · 2 Beds',
+    bedrooms: 1,
+    beds: 2,
+    baths: 1,
     floor: 'Ground Floor',
     area: 'Golf City, 3 mins from Lulu Mall & Medanta Hospital',
     cluster: 'lulu',
@@ -305,30 +368,38 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Shrwan', phone: '8858034382' },
     ...MAP_CLUSTERS.MADHAV_KUNJ_LULU,
     pdfFile: 'LUL-101.pdf',
-    pdfTitle: 'The Luxe Haven - 1BHK Near Lulu Mall (TUHH).pdf',
-    features: 'Ground Floor (zero stairs, easy entry), cozy 1BHK, modular kitchen, walk to Lulu Mall, couple friendly',
+    pdfTitle: 'The Luxe Haven - 1 BHK 2 Beds (Near Lulu Mall, Golf City).pdf',
+    features: 'Ground Floor (zero stairs, easy entry), cozy 1BHK with 2 Beds (1 Queen Bed + 1 Sofa-Bed), 1 bath, modular kitchen, walk to Lulu Mall, couple friendly',
     aliases: ['luxe haven', 'luxe', '1bhk', '1 bhk', 'lul-101', 'lul 101']
   },
   {
     roomId: 'LUL-402',
     name: 'Celebrity Garden',
-    type: '5-Bedroom Luxury Estate with Lawn',
+    type: '4BHK Luxury Flat with Lawn · 5 Beds',
+    bedrooms: 4,
+    beds: 5,
+    baths: 4,
+    floor: '4th Floor',
     area: 'Golf City Sector B, Behind Lulu Mall / Medanta / Ekana',
     cluster: 'lulu',
     rent: 11500,
-    maxGuests: 15,
+    maxGuests: 8,
     wifi: { ssid: 'UniqueHaven_Celebrity', pass: 'Airbnb.in1' },
     caretaker: { name: 'Sarvan', phone: '8858034382' },
     ...MAP_CLUSTERS.CELEBRITY_GARDEN,
     pdfFile: 'LUL-402.pdf',
-    pdfTitle: 'Celebrity Garden - 5BHK Villa with Lawn (TUHH).pdf',
-    features: 'Massive 5-bedroom private villa, lush gardens, outdoor sit-out, ample parking',
+    pdfTitle: 'Celebrity Garden - 4 BHK 5 Beds with Lawn (Near Lulu Mall, Shaheed Path).pdf',
+    features: '4BHK Grand Luxury Flat with Private Lawn (4 AC bedrooms, 5 beds total: 4 King + 1 Lounge Bed, 4 attached baths), outdoor sit-out, ample parking',
     aliases: ['celebrity', 'celebrity garden', 'lul-402', 'lul 402']
   },
   {
     roomId: 'VIL-106',
     name: 'Green Forest',
-    type: '3BHK Luxury Floor (2nd Floor)',
+    type: '3BHK Luxury Floor (2nd Floor) · 3 Beds',
+    bedrooms: 3,
+    beds: 3,
+    baths: 3,
+    floor: '2nd Floor',
     area: 'Madhav Kunj, Near Lulu Mall & Shaheed Path',
     cluster: 'lulu',
     rent: 5200,
@@ -337,30 +408,38 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Sarvan', phone: '8858034382' },
     ...MAP_CLUSTERS.MADHAV_KUNJ_LULU,
     pdfFile: 'VIL-106.pdf',
-    pdfTitle: 'Green Forest - 3BHK Near Lulu Mall (TUHH).pdf',
-    features: 'Scenic greenery view, 3 AC bedrooms, kitchen with gas, lift',
+    pdfTitle: 'Green Forest - 3 BHK 3 Beds Villa (Madhav Kunj, Near Lulu Mall).pdf',
+    features: 'Scenic greenery view, 3BHK (3 AC bedrooms, 3 King Beds, 3 attached baths), 2nd Floor, kitchen with gas, lift',
     aliases: ['green forest', 'forest', 'vil-106', 'vil 106']
   },
   {
     roomId: 'VIL-107',
     name: 'The Velvet House',
-    type: '3BHK Luxury Floor (1st Floor)',
+    type: '3BHK Luxury Floor (1st Floor) · 3 Beds',
+    bedrooms: 3,
+    beds: 3,
+    baths: 3,
+    floor: '1st Floor',
     area: 'Madhav Kunj, Near Lulu Mall & Medanta',
     cluster: 'lulu',
     rent: 5200,
-    maxGuests: 6,
+    maxGuests: 5,
     wifi: { ssid: 'UniqueHaven_Velvet', pass: 'Airbnb.in1' },
     caretaker: { name: 'Shrwan / Sarvan', phone: '8858034382' },
     ...MAP_CLUSTERS.MADHAV_KUNJ_LULU,
     pdfFile: 'VIL-107.pdf',
-    pdfTitle: 'The Velvet House - 3BHK Near Lulu Mall (TUHH).pdf',
-    features: 'Plush velvet decor, 3 AC bedrooms, modular kitchen',
+    pdfTitle: 'The Velvet House - 3 BHK 3 Beds Villa (Madhav Kunj, Near Lulu Mall).pdf',
+    features: 'Plush velvet decor, 3BHK (3 AC bedrooms, 3 King Beds, 3 attached baths), 1st Floor, modular kitchen',
     aliases: ['velvet', 'velvet house', 'vil-107', 'vil 107']
   },
   {
     roomId: 'VIL-108',
     name: 'Pink Paradise Villa',
-    type: '3BHK Luxury Floor (3rd Floor)',
+    type: '3BHK Luxury Floor (3rd Floor) · 3 Beds',
+    bedrooms: 3,
+    beds: 3,
+    baths: 3,
+    floor: '3rd Floor',
     area: 'Madhav Kunj, Near Lulu Mall & Medanta Hospital',
     cluster: 'lulu',
     rent: 5200,
@@ -369,9 +448,9 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Sarvan', phone: '8858034382' },
     ...MAP_CLUSTERS.MADHAV_KUNJ_LULU,
     pdfFile: 'VIL-108.pdf',
-    pdfTitle: 'Pink Paradise - 3BHK Near Lulu Mall (TUHH).pdf',
+    pdfTitle: 'Pink Paradise - 3 BHK 3 Beds Villa (Madhav Kunj, Near Lulu Mall).pdf',
     driveUrl: 'https://drive.google.com/file/d/1DLY90HRpIKU9__lXHibImrjq9mh6UoFD/view?usp=sharing',
-    features: 'Top floor with terrace view, 3 AC bedrooms, high-speed WiFi',
+    features: 'Top floor with terrace view, 3BHK (3 AC bedrooms, 3 King Beds, 3 attached baths), 3rd Floor, high-speed WiFi',
     aliases: ['pink paradise', 'paradise', 'vil-108', 'vil 108']
   }
 ];
@@ -401,7 +480,7 @@ const GLOBAL_FAQS = [
   {
     topic: 'Direct Booking & Rates',
     keywords: ['discount', 'less', 'kam', 'save', 'rate', 'price', 'kitna', 'charge', 'rent', 'advance', 'payment', 'direct', 'airbnb', 'book'],
-    answer: 'Peak wedding (lagan) season ke kaaran sabhi properties CRM ke standard fixed tariff par hi book hoti hain (koi discount nahi hai, bas direct booking par extra Airbnb platform fee nahi lagti). 30%–50% UPI advance se booking lock hoti hai.'
+    answer: 'Sabhi properties fixed direct rate par hi book hoti hain, extra discount nahi hota (bas direct booking par Airbnb wali extra service fee nahi lagti). 30% se 50% UPI advance par booking confirm hoti hai.'
   },
   {
     topic: 'Locations & Distance',
@@ -410,25 +489,38 @@ const GLOBAL_FAQS = [
   }
 ];
 
-function findPropertyMatch(query = '') {
-  const q = String(query || '').toLowerCase().trim();
-  if (!q) return null;
+function tokenMatchesQuery(q, tok) {
+  if (!tok || tok.length < 3) return false;
+  // Require word boundaries on purely numeric/short tokens so phone numbers or amounts don't false-match flat numbers
+  if (/^\d{3,4}$/.test(tok)) {
+    return new RegExp(`(?:^|[^0-9])${tok}(?:$|[^0-9])`).test(q);
+  }
+  return q.includes(tok);
+}
 
-  // 1. Exact roomId or full name match first (longest match wins to avoid "pink" matching "pink house" vs "pink paradise")
-  const candidates = [];
+function findAllPropertyMatches(query = '') {
+  const q = String(query || '').toLowerCase().trim();
+  if (!q) return [];
+  const bestByRoom = new Map();
   for (const p of STATIC_PROPERTIES) {
     const tokens = [p.name.toLowerCase(), p.roomId.toLowerCase(), ...(p.aliases || [])];
     for (const tok of tokens) {
-      if (tok.length >= 3 && q.includes(tok)) {
-        candidates.push({ prop: p, score: tok.length });
+      if (tokenMatchesQuery(q, tok)) {
+        const prev = bestByRoom.get(p.roomId);
+        if (!prev || tok.length > prev.score) {
+          bestByRoom.set(p.roomId, { prop: p, score: tok.length });
+        }
       }
     }
   }
-  if (candidates.length > 0) {
-    candidates.sort((a, b) => b.score - a.score);
-    return candidates[0].prop;
-  }
-  return null;
+  return [...bestByRoom.values()]
+    .sort((a, b) => b.score - a.score)
+    .map(x => x.prop);
+}
+
+function findPropertyMatch(query = '') {
+  const all = findAllPropertyMatches(query);
+  return all.length > 0 ? all[0] : null;
 }
 
 function getPropertyPdfPath(prop) {
@@ -462,9 +554,11 @@ const FLOOR_MAP = {
 
 function getPropertyDirectoryText(liveRooms = null) {
   const list = (Array.isArray(liveRooms) && liveRooms.length > 0) ? liveRooms : STATIC_PROPERTIES;
-  return list.map(p =>
-    `${p.roomId} | ${p.name} | ${p.type} | Floor: ${p.floor || FLOOR_MAP[p.roomId] || 'Standard'} | ${p.area} | ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night | Max ${p.maxGuests || 6} guests | Caretaker: ${p.caretaker?.name || 'Host Desk'} (${p.caretaker?.phone || '9194109911'}) | Wi-Fi: ${p.wifi?.ssid || 'UniqueHaven'} / ${p.wifi?.pass || 'Airbnb.in1'} | PDF: ${p.pdfFile}`
-  ).join('\n');
+  return list.map(p => {
+    const specBadge = `${p.bedrooms ? p.bedrooms + 'BHK' : ''}${p.beds ? ' / ' + p.beds + ' Beds' : ''}${p.baths ? ' / ' + p.baths + ' Baths' : ''}`.trim();
+    const todayTag = p.todayStatusText ? ` | Status: ${p.todayStatusText}` : '';
+    return `${p.roomId} | ${p.name} | ${p.type}${specBadge ? ` [${specBadge}]` : ''} | Floor: ${p.floor || FLOOR_MAP[p.roomId] || 'Standard'} | ${p.area} | ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night | Max ${p.maxGuests || 6} guests${todayTag} | Caretaker: ${p.caretaker?.name || 'Host Desk'} (${p.caretaker?.phone || '9194109911'}) | Wi-Fi: ${p.wifi?.ssid || 'UniqueHaven'} / ${p.wifi?.pass || 'Airbnb.in1'} | PDF: ${p.pdfFile}`;
+  }).join('\n');
 }
 
 function getRelevantContext(userQuery = '', liveRooms = null) {
@@ -478,21 +572,25 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
     : null;
   if (matchedProp) {
     const fl = matchedProp.floor || FLOOR_MAP[matchedProp.roomId] || 'Standard';
+    const bhkStr = matchedProp.bedrooms ? `${matchedProp.bedrooms}BHK` : matchedProp.type;
+    const bedsStr = matchedProp.beds ? `${matchedProp.beds} Beds` : 'Standard Beds';
+    const bathsStr = matchedProp.baths ? `${matchedProp.baths} Attached Baths` : '';
+    const statusLine = matchedProp.todayStatusText ? `\n• Live Calendar Today: ${matchedProp.todayStatusText}` : '';
     contextChunks.push(
       `[PROPERTY DETAILS: ${matchedProp.name} (${matchedProp.roomId})]\n` +
-      `• Type: ${matchedProp.type} | Floor: ${fl} | Max Capacity: ${matchedProp.maxGuests} guests\n` +
+      `• Type & Rooms: ${matchedProp.type} | Exact Layout: ${bhkStr}, ${bedsStr}${bathsStr ? ', ' + bathsStr : ''} | Floor: ${fl} | Max Capacity: ${matchedProp.maxGuests} guests\n` +
       `• Address: ${matchedProp.address}\n` +
       `• Map Link: ${matchedProp.map} (Lat: ${matchedProp.lat}, Lng: ${matchedProp.lng})\n` +
-      `• Standard CRM Tariff: ₹${Number(matchedProp.rent || 0).toLocaleString('en-IN')}/night (Fixed rate, no extra platform fee)\n` +
+      `• Rate: ₹${Number(matchedProp.rent || 0).toLocaleString('en-IN')}/night (Fixed direct rate, no extra platform fee)\n` +
       `• Wi-Fi: "${matchedProp.wifi.ssid}" | Password: "${matchedProp.wifi.pass}"\n` +
       `• Caretaker: ${matchedProp.caretaker.name} (${matchedProp.caretaker.phone})\n` +
-      `• Highlights: ${matchedProp.features}`
+      `• Highlights: ${matchedProp.features}${statusLine}`
     );
   } else if (/madhav\s*kunj|friends\s*colony|lulu|medanta|golf\s*city|ekana|celebrity/.test(q)) {
     const mk = pool.filter(p => p.cluster === 'lulu' && p.roomId !== 'VIL-102');
     contextChunks.push(
       `[CLUSTER: MADHAV KUNJ / LULU MALL / GOLF CITY]\n` +
-      mk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n') +
+      mk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night${p.todayStatusText ? ` [${p.todayStatusText}]` : ''}`).join('\n') +
       `\n• Verified Caretaker: Shrwan / Sarvan (+91 88580 34382)`
     );
   } else if (/2\s*bhk|2bhk|white\s*house|pink\s*3\s*bhk|two\s*bhk/i.test(q)) {
@@ -501,14 +599,14 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
       `• YES! At 3/64 Vishesh Khand 3, Gomti Nagar, "The Pink House (VIL-103)" spans 2 floors and can ALSO be booked directly (offline booking) as a 2BHK:\n` +
       `  1) Whitehouse 2 BHK (3rd Floor part of The Pink House, VIL-103)\n` +
       `  2) Pink 3 BHK (2nd Floor part of The Pink House, VIL-103)\n` +
-      `  (Or full 5BR Duplex when booked together @ ₹10,350/night).\n` +
+      `  (Or full 5BHK Duplex with 6 Beds when booked together @ ₹10,350/night).\n` +
       `• Verified Caretaker: Aniket (+91 92142 46820). Share direct booking helpline (+91 94500 55554 / +91 82996 00709 / +91 9194109911) or offer The Pink House (VIL-103) PDF.`
     );
   } else if (/vishesh\s*khand|visheshkhand/.test(q)) {
     const vk = pool.filter(p => p.cluster === 'vishesh');
     contextChunks.push(
       `[CLUSTER: VISHESH KHAND 3, GOMTI NAGAR]:\n` +
-      vk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n') +
+      vk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night${p.todayStatusText ? ` [${p.todayStatusText}]` : ''}`).join('\n') +
       `\n• Verified Caretaker: Aniket (+91 92142 46820)\n` +
       `• Split Option Note: VIL-103 The Pink House also offers an offline 2BHK unit ("Whitehouse 2 BHK" — 3rd Floor) and a "Pink 3 BHK" (2nd Floor).`
     );
@@ -516,7 +614,7 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
     const bk = pool.filter(p => p.cluster === 'vikalp');
     contextChunks.push(
       `[CLUSTER: CHINHAT / VIKALP KHAND / BLOSSOM SKYLINE, GOMTI NAGAR]:\n` +
-      bk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night`).join('\n') +
+      bk.map(p => `• ${p.roomId} | ${p.name} (${p.type}) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night${p.todayStatusText ? ` [${p.todayStatusText}]` : ''}`).join('\n') +
       `\n• Verified Caretakers: Arman Commandar (+91 84670 80284) & Shuaib (+91 89577 25081)`
     );
   }
@@ -552,6 +650,7 @@ module.exports = {
   MAP_CLUSTERS,
   PDF_DIR,
   findPropertyMatch,
+  findAllPropertyMatches,
   getPropertyPdfPath,
   getPropertyDirectoryText,
   getRelevantContext

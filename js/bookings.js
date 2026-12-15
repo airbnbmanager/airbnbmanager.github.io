@@ -2930,7 +2930,7 @@ async function renderManageBookings() {
                 ? `<span class="badge yellow" style="font-size:10.5px;font-weight:700;display:inline-block;padding:2px 7px;">⏳ Pending CSV</span>`
                 : `<strong>₹${(b.total_amount || 0).toLocaleString('en-IN')}</strong>`)}</td>
           <td style="color:var(--green);">${((b.booking_mode === 'Online-Airbnb' || b.airbnb_confirmation_code) && (b.total_amount === 0 || b.payment_status === 'Pending CSV Payout')) ? '<span style="color:#94A3B8;">—</span>' : '₹' + pd.toLocaleString('en-IN')}</td>
-          <td>${((b.booking_mode === 'Online-Airbnb' || b.airbnb_confirmation_code) && (b.total_amount === 0 || b.payment_status === 'Pending CSV Payout')) ? '<span style="color:#94A3B8;">—</span>' : `<strong class="${bal > 0.99 ? 'metric-value warn' : ''}">₹${Math.abs(bal) < 1 ? '0' : bal.toLocaleString('en-IN')}</strong>`}</td>
+          <td>${((b.booking_mode === 'Online-Airbnb' || b.airbnb_confirmation_code) && (b.total_amount === 0 || b.payment_status === 'Pending CSV Payout')) ? '<span style="color:#94A3B8;">—</span>' : (bal > 0.99 && !window.isGuestDuesVisible?.() ? '<span style="color:#94A3B8;font-size:11px;">Hidden</span>' : `<strong class="${bal > 0.99 ? 'metric-value warn' : ''}">₹${Math.abs(bal) < 1 ? '0' : bal.toLocaleString('en-IN')}</strong>`)}</td>
           ${canM ? `<td class="table-actions">
             <button class="btn-sm" style="background:#0F172A;color:#fff;" onclick="window.openBookingReceiptModal('${b.booking_id}')" title="Booking Receipt & Advance Voucher (No GST)">📄</button>
             <button class="btn-sm" onclick="editBooking('${b.booking_id}')" title="Edit">✏️</button>
@@ -5098,6 +5098,12 @@ async function editBooking(bkId) {
     return;
   }
   document.getElementById('guest360ModalOverlay')?.remove();
+  if (document.getElementById('rateAuditModalOverlay')) {
+    if (!window._rateAuditReturnContext && typeof window.captureRateAuditReturnContext === 'function') {
+      window.captureRateAuditReturnContext(bkId);
+    }
+    document.getElementById('rateAuditModalOverlay')?.remove();
+  }
   if (typeof window.closeBookingDrawer === 'function') {
     window.closeBookingDrawer();
   }
@@ -5177,7 +5183,10 @@ async function editBooking(bkId) {
   renderShell(`
     <div class="card">
       <h1>✏️ Edit Booking</h1>
-      <button class="secondary btn-sm" onclick="if(window.renderSmartManageBookings) window.renderSmartManageBookings(); else renderManageBookings();">← Back</button>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        ${window._rateAuditReturnContext ? `<button type="button" class="btn-sm" style="background:#9F1239;color:#fff;border:none;font-weight:800;cursor:pointer;" onclick="if(window.returnToRateAuditFromEdit) window.returnToRateAuditFromEdit(); else if(window.renderSmartManageBookings) window.renderSmartManageBookings(); else renderManageBookings();">← Back to Rate Audit</button>` : ''}
+        <button class="secondary btn-sm" onclick="window._rateAuditReturnContext=null; if(window.renderSmartManageBookings) window.renderSmartManageBookings(); else renderManageBookings();">${window._rateAuditReturnContext ? '← All Bookings' : '← Back'}</button>
+      </div>
       <div style="margin-top:10px;padding:8px 12px;background:#F8FAFC;border:1px solid var(--border);border-radius:8px;font-size:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <div>👤 Booked By: <strong>${escapeHtml(b.booked_by || window._userNameCache?.[b.created_by] || 'Admin')}</strong></div>
         <div>🕒 Booking Timestamp: <strong>${window.formatDateTimeStamp ? window.formatDateTimeStamp(window.getBookingTimestamp ? window.getBookingTimestamp(b) : (b.created_at || '')) : 'N/A'}</strong></div>
@@ -6000,6 +6009,11 @@ async function updateBooking(bkId, parentBookingId = '', stayGroupId = '') {
 
   if (typeof fsn !== 'undefined' && fsn.success) {
     fsn.success('Booking Updated', '✅ Booking details and guest count saved successfully');
+  }
+
+  if (window._rateAuditReturnContext && typeof window.returnToRateAuditFromEdit === 'function') {
+    await window.returnToRateAuditFromEdit();
+    return;
   }
 
   if (typeof window.renderSmartManageBookings === 'function') {

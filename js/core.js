@@ -28,6 +28,51 @@ function propLabel(r) {
 }
 window.propLabel = propLabel;
 
+// ============ GLOBAL "SHOW GUEST DUES" TOGGLE (DEFAULT OFF = IGNORE DUES WITHOUT MARKING PAID) ============
+window.isGuestDuesVisible = function() {
+  try {
+    return localStorage.getItem('uhhs_show_guest_dues') === '1';
+  } catch (e) {
+    return false;
+  }
+};
+
+window.toggleGuestDuesVisibility = function(forceVal) {
+  const next = (typeof forceVal === 'boolean') ? forceVal : !window.isGuestDuesVisible();
+  try {
+    localStorage.setItem('uhhs_show_guest_dues', next ? '1' : '0');
+  } catch (e) {}
+
+  // Update all toggle pills immediately if present
+  document.querySelectorAll('.guest-dues-toggle-btn').forEach(btn => {
+    btn.style.background = next ? '#FEF2F2' : '#F1F5F9';
+    btn.style.color = next ? '#B91C1C' : '#475569';
+    btn.style.borderColor = next ? '#FECACA' : '#CBD5E1';
+    btn.innerHTML = next ? '<span>👁️</span> <span>Guest Dues: ON</span>' : '<span>🙈</span> <span>Guest Dues: OFF</span>';
+  });
+
+  if (window.fsn?.info) {
+    window.fsn.info('Guest Dues', next ? 'Showing guest due balances across CRM' : 'Guest due balances hidden (bookings not marked Paid)');
+  }
+
+  // Re-render open Caretaker Desk Sheet modal if active
+  if (document.getElementById('caretakerDeskSheetModalOverlay') && typeof window.openCaretakerDeskSheetModal === 'function') {
+    const dtInp = document.querySelector('#caretakerDeskSheetModalOverlay input[type="date"]');
+    window.openCaretakerDeskSheetModal(dtInp?.value || undefined);
+  }
+
+  // Re-render active page seamlessly
+  const curPage = window.SESSION?.currentPage;
+  if (curPage && typeof window.navigate === 'function') {
+    window.navigate(curPage);
+  }
+};
+
+window.renderGuestDuesToggleButton = function(extraStyle = '') {
+  const on = window.isGuestDuesVisible();
+  return `<button type="button" class="guest-dues-toggle-btn" onclick="event.stopPropagation(); window.toggleGuestDuesVisibility();" title="Toggle Guest Due Balances Display (When OFF, pending dues are ignored cleanly without marking bookings Paid)" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;cursor:pointer;border:1px solid ${on ? '#FECACA' : '#CBD5E1'};background:${on ? '#FEF2F2' : '#F1F5F9'};color:${on ? '#B91C1C' : '#475569'};transition:all 0.15s ease;white-space:nowrap;${extraStyle}">${on ? '<span>👁️</span> <span>Guest Dues: ON</span>' : '<span>🙈</span> <span>Guest Dues: OFF</span>'}</button>`;
+};
+
 // ============ HOTEL BUSINESS DATE (11:00 AM IST ROLLOVER) ============
 // Standard hotel operational day: rolls over at 11:00 AM IST check-out time.
 // Between 00:00 AM and 10:59 AM IST, default reporting/booking date remains the previous night's date.
@@ -509,7 +554,7 @@ window.COMPANY_LEGAL_NAME = COMPANY_LEGAL_NAME;
 window.COMPANY_CIN = COMPANY_CIN;
 window.COMPANY_ROC = COMPANY_ROC;
 window.COMPANY_REG_ADDRESS = COMPANY_REG_ADDRESS;
-const APP_VERSION = "v630";
+const APP_VERSION = "v635";
 
 // ============ OFFICIAL REPORT & EXPORT FOOTER HELPERS ============
 window.getOfficialReportFooterHTML = function(dateStr) {
@@ -2921,6 +2966,7 @@ function navigate(page) {
   const backdropEl = document.getElementById('sidebarBackdrop');
   if (sidebarEl) sidebarEl.classList.remove('mobile-drawer-open');
   if (backdropEl) backdropEl.classList.remove('active');
+  window._rateAuditReturnContext = null;
   document.getElementById('guest360ModalOverlay')?.remove();
   if (typeof window.closeBookingDrawer === 'function') window.closeBookingDrawer();
   document.querySelectorAll('.modal-overlay').forEach(m => {

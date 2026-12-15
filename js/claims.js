@@ -27,6 +27,8 @@ window._claimsState = {
   statusFilter: 'all',
   paidByFilter: 'all',
   employeeFilter: 'all',
+  cleanDecStart: (typeof localStorage !== 'undefined' && localStorage.getItem('uhhs_claims_clean_dec') === '0') ? false : true,
+  hideCompanyDirectPending: (typeof localStorage !== 'undefined' && localStorage.getItem('uhhs_claims_hide_comp_direct') === '1') ? true : false,
   selectedIds: new Set(),
   allData: [],
   allAdvs: [],
@@ -110,6 +112,9 @@ window.renderClaims = async function () {
         </div>
         ${isDec ? `
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button type="button" onclick="window.resetCompanyOpeningBalanceZero && window.resetCompanyOpeningBalanceZero()" style="padding:4px 10px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;background:#FFF7ED;color:#C2410C;border:1px solid #FDBA74;display:inline-flex;align-items:center;gap:4px;" title="Ensure Company Opening Balance as on 1-Dec-2026 is ₹0">
+              <span>🏢</span> Co. 1-Dec: ₹${Number(window._tuhhCompanyDecOpeningBalance ?? 0).toLocaleString('en-IN')} (Set ₹0)
+            </button>
             <button type="button" onclick="window.openCalibrateOdBalanceModal(474)" style="padding:4px 10px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;background:#ECFEFF;color:#0F766E;border:1px solid #99F6E4;display:inline-flex;align-items:center;gap:4px;" title="Sync / Verify OD Balance against Passbook (₹474)">
               <span>🎯</span> Sync ₹474 Bal
             </button>
@@ -229,15 +234,19 @@ window.renderClaims = async function () {
           </div>
         </div>
 
-        <!-- ACTION BUTTONS: SCREENSHOT & WHATSAPP (HIDDEN IN EXPORTED PROOF) -->
+        <!-- ACTION BUTTONS: SEPARATE MOBILE PROOFS FOR TUHH-OD & COMPANY + WHATSAPP -->
         <div id="todayProofActions" data-html2canvas-ignore="true" style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" onclick="downloadTodayBalanceScreenshot(event)" style="padding:8px 14px;background:#3A071E;color:#ffffff;border:none;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(58,7,30,0.25);">
+          <button type="button" onclick="downloadTodayBalanceScreenshot(event, 'od')" style="padding:8px 13px;background:#3A071E;color:#ffffff;border:none;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(58,7,30,0.25);" title="Download TUHH-OD Mobile Proof Only">
             <span>📸</span>
-            <span>Download Mobile Proof</span>
+            <span>TUHH-OD Proof</span>
           </button>
-          <button type="button" onclick="shareTodayBalanceWhatsApp()" style="padding:8px 14px;background:#25D366;color:#ffffff;border:none;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(37,211,102,0.25);">
+          <button type="button" onclick="downloadTodayBalanceScreenshot(event, 'company')" style="padding:8px 13px;background:#EA580C;color:#ffffff;border:none;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(234,88,12,0.25);" title="Download Company Account Mobile Proof Only">
+            <span>🏢</span>
+            <span>Company Proof</span>
+          </button>
+          <button type="button" onclick="shareTodayBalanceWhatsApp()" style="padding:8px 13px;background:#25D366;color:#ffffff;border:none;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(37,211,102,0.25);" title="Share Active Account Statement on WhatsApp">
             <span>📱</span>
-            <span>Send to WhatsApp Group</span>
+            <span>WhatsApp</span>
           </button>
         </div>
 
@@ -256,7 +265,7 @@ window.renderClaims = async function () {
             📅 Active Filter Range
           </button>
           <button id="proofBtnToday" type="button" onclick="if(window.renderClosingStatementForDate) window.renderClosingStatementForDate('today')" style="padding:5px 12px;background:#3A071E;color:#fff;border:1px solid #3A071E;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(58,7,30,0.25);">
-            📅 Today (${todayStr.slice(-2)}-Oct)
+            📅 Today (${todayStr.slice(-2)}-${monthName})
           </button>
           <button id="proofBtnLatest" type="button" onclick="if(window.renderClosingStatementForDate) window.renderClosingStatementForDate('latest')" style="padding:5px 12px;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;border-radius:6px;font-size:11.5px;font-weight:600;cursor:pointer;">
             ⚡ Last Active Day
@@ -310,10 +319,35 @@ window.renderClaims = async function () {
       <!-- FOOTER AUDIT NOTE FOR OWNERS -->
       <div style="background:#F8FAFC;border-radius:8px;padding:8px 12px;font-size:11.5px;color:#64748B;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
         <div>
-          🛡️ <strong>Owner Assurance:</strong> Automatically compiled from TUHH-OD bank receipts and verified vendor claims. Zero manual adjustments.
+          🛡️ <strong>Owner Assurance:</strong> Separate Account Proof — automatically compiled from verified bank receipts &amp; claims.
         </div>
         <div style="color:#3A071E;font-weight:600;">
           The Unique Haven Homes Private Limited
+        </div>
+      </div>
+    </div>
+
+    <!-- CLEAN 1-DEC MAINTENANCE CONTROLS BAR -->
+    <div class="card" style="background:linear-gradient(135deg,#FFFBEB 0%,#FFFFFF 100%);border:1.5px solid #FDE68A;padding:12px 16px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div style="min-width:220px;flex:1;">
+          <div style="font-size:13px;font-weight:800;color:#3A071E;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span>🧹 Clean Maintenance Mode: 1st Dec 2026 Onwards</span>
+            <span style="background:${window._claimsState.cleanDecStart !== false ? '#DCFCE7' : '#F1F5F9'};color:${window._claimsState.cleanDecStart !== false ? '#166534' : '#64748B'};padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;">
+              ${window._claimsState.cleanDecStart !== false ? 'ACTIVE (Pre-1-Dec Hidden)' : 'OFF (Showing All History)'}
+            </span>
+          </div>
+          <div style="font-size:11.5px;color:#64748B;margin-top:2px;">
+            Keeps Claims, Staff Advances &amp; Pending counts strictly clean from <strong>01-Dec-2026</strong>. Direct Company-paid bills are separated from TUHH-OD / Staff pending claims.
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" onclick="window.toggleCleanDecMode()" style="padding:6px 12px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;border:1px solid ${window._claimsState.cleanDecStart !== false ? '#16A34A' : '#CBD5E1'};background:${window._claimsState.cleanDecStart !== false ? '#DCFCE7' : '#F8FAFC'};color:${window._claimsState.cleanDecStart !== false ? '#166534' : '#475569'};">
+            ${window._claimsState.cleanDecStart !== false ? '✅ 1-Dec Cutoff: ON' : '⏸️ 1-Dec Cutoff: OFF'}
+          </button>
+          <button type="button" onclick="window.toggleHideCompanyDirectPending()" style="padding:6px 12px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;border:1px solid ${window._claimsState.hideCompanyDirectPending ? '#EA580C' : '#CBD5E1'};background:${window._claimsState.hideCompanyDirectPending ? '#FFF7ED' : '#F8FAFC'};color:${window._claimsState.hideCompanyDirectPending ? '#C2410C' : '#475569'};" title="Hide COMPANY/FIROZ direct-paid bills from Pending Claims table">
+            ${window._claimsState.hideCompanyDirectPending ? '🏦 OD &amp; Staff Only: ON' : '🌐 All Payers Shown'}
+          </button>
         </div>
       </div>
     </div>
@@ -417,10 +451,11 @@ window.renderClaims = async function () {
         <div style="text-align:center;padding:12px;background:#EEF2FF;border-radius:8px;">
           <div id="statTotalAmt" style="font-size:20px;font-weight:800;color:#3730A3;">₹0</div>
           <div style="font-size:11px;color:#666;">Total Expenses</div>
+          <div id="statTotalBreakdown" style="font-size:10px;color:#475569;margin-top:2px;"></div>
         </div>
         <div style="text-align:center;padding:12px;background:#FEF3C7;border-radius:8px;">
           <div id="statClaimedAmt" style="font-size:20px;font-weight:800;color:#92400E;">₹0</div>
-          <div style="font-size:11px;color:#666;">📤 Claimed Expenses</div>
+          <div style="font-size:11px;color:#666;">📤 Claimed / Settled</div>
         </div>
         <div style="text-align:center;padding:12px;background:#FEE2E2;border-radius:8px;">
           <div id="statAdvancesAmt" style="font-size:20px;font-weight:800;color:#991B1B;">₹0</div>
@@ -428,7 +463,8 @@ window.renderClaims = async function () {
         </div>
         <div style="text-align:center;padding:12px;background:#D1FAE5;border-radius:8px;">
           <div id="statNetPayableAmt" style="font-size:20px;font-weight:800;color:#065F46;">₹0</div>
-          <div style="font-size:11px;color:#666;" id="statNetPayableLabel">💵 Pending to Settle (Unpaid)</div>
+          <div style="font-size:11px;color:#666;" id="statNetPayableLabel">💵 Pending (OD / Reimbursable)</div>
+          <div id="statNetPayableSub" style="font-size:10px;color:#475569;margin-top:2px;"></div>
         </div>
       </div>
     </div>
@@ -493,7 +529,26 @@ window.renderClaims = async function () {
   await loadClaimsData();
 };
 
+window.toggleCleanDecMode = function () {
+  const next = !(window._claimsState.cleanDecStart !== false);
+  window._claimsState.cleanDecStart = next;
+  try { localStorage.setItem('uhhs_claims_clean_dec', next ? '1' : '0'); } catch (e) {}
+  if (next && (!window._claimsState.fromDate || window._claimsState.fromDate < '2026-12-01')) {
+    window._claimsState.fromDate = '2026-12-01';
+  }
+  window.renderClaims();
+};
+
+window.toggleHideCompanyDirectPending = function () {
+  const next = !window._claimsState.hideCompanyDirectPending;
+  window._claimsState.hideCompanyDirectPending = next;
+  try { localStorage.setItem('uhhs_claims_hide_comp_direct', next ? '1' : '0'); } catch (e) {}
+  window.renderClaims();
+};
+
 window.setClaimsQuickDate = function (f, t) {
+  const cleanDec = window._claimsState?.cleanDecStart !== false;
+  if (cleanDec && (!f || f < '2026-12-01')) f = '2026-12-01';
   const fEl = document.getElementById('cfFromDate');
   const tEl = document.getElementById('cfToDate');
   if (fEl) fEl.value = f;
@@ -688,13 +743,17 @@ function renderClaimsTable() {
   const container = document.getElementById('claimsTableContainer');
   if (!container) return;
 
-  const { fromDate, toDate, moduleFilter, statusFilter, paidByFilter, employeeFilter, selectedIds, allData, empMap } = window._claimsState;
+  const { fromDate, toDate, moduleFilter, statusFilter, paidByFilter, employeeFilter, cleanDecStart, hideCompanyDirectPending, selectedIds, allData, empMap } = window._claimsState;
+  const effFromDate = (cleanDecStart !== false) ? (fromDate && fromDate > '2026-12-01' ? fromDate : '2026-12-01') : fromDate;
 
   // Filter items strictly
   const filtered = (allData || []).filter(item => {
-    // Date filter
-    if (fromDate && item.dateStr < fromDate) return false;
-    if (toDate && item.dateStr > toDate) return false;
+    const dStr = item.dateStr ? String(item.dateStr).slice(0, 10) : '';
+    if (effFromDate && (!dStr || dStr < effFromDate)) return false;
+    if (toDate && (!dStr || dStr > toDate)) return false;
+
+    // Optionally hide Company/Firoz direct-paid expenses (already paid by company, not pending to claim)
+    if (hideCompanyDirectPending && (item.paidBy === 'COMPANY' || item.paidBy === 'FIROZ')) return false;
 
     // Module filter
     if (moduleFilter !== 'all' && item.module !== moduleFilter) return false;
@@ -725,10 +784,20 @@ function renderClaimsTable() {
   let totalExps = 0;
   let totalClaimed = 0;
   let totalAdvances = 0;
+  let odStaffExps = 0;
+  let odStaffClaimed = 0;
+  let companyDirectExps = 0;
   const empAdvMap = {};
 
   filtered.forEach(item => {
+    const isDirectComp = (item.paidBy === 'COMPANY' || item.paidBy === 'FIROZ');
     totalExps += item.amount;
+    if (isDirectComp) {
+      companyDirectExps += item.amount;
+    } else {
+      odStaffExps += item.amount;
+      if (item.status === 'claimed' || item.status === 'received') odStaffClaimed += item.amount;
+    }
     if (item.status === 'claimed' || item.status === 'received') {
       totalClaimed += item.amount;
     }
@@ -739,20 +808,31 @@ function renderClaimsTable() {
     }
   });
 
-  const pendingPayable = Math.max(0, totalExps - totalClaimed);
+  const reimbursablePending = Math.max(0, odStaffExps - odStaffClaimed);
+  const rawPendingPayable = Math.max(0, totalExps - totalClaimed);
 
   // Update Stat Cards UI
   document.getElementById('statTotalAmt').innerText = `₹${totalExps.toLocaleString('en-IN')}`;
+  const totBreakEl = document.getElementById('statTotalBreakdown');
+  if (totBreakEl) {
+    totBreakEl.innerText = `OD/Staff: ₹${odStaffExps.toLocaleString('en-IN')} · Co/Firoz: ₹${companyDirectExps.toLocaleString('en-IN')}`;
+  }
   document.getElementById('statClaimedAmt').innerText = `₹${totalClaimed.toLocaleString('en-IN')}`;
   document.getElementById('statAdvancesAmt').innerText = `₹${totalAdvances.toLocaleString('en-IN')}`;
   const netEl = document.getElementById('statNetPayableAmt');
+  const netSubEl = document.getElementById('statNetPayableSub');
   if (netEl) {
-    if (pendingPayable === 0) {
+    if (reimbursablePending === 0) {
       netEl.innerHTML = `<span style="color:#059669;">₹0 (All Settled)</span>`;
     } else {
-      netEl.innerText = `₹${pendingPayable.toLocaleString('en-IN')}`;
+      netEl.innerText = `₹${reimbursablePending.toLocaleString('en-IN')}`;
       netEl.style.color = '#B45309';
     }
+  }
+  if (netSubEl) {
+    netSubEl.innerText = companyDirectExps > 0
+      ? `Company Direct (₹${companyDirectExps.toLocaleString('en-IN')}) separated`
+      : `Raw unclaimed: ₹${rawPendingPayable.toLocaleString('en-IN')}`;
   }
 
   // Update Bulk Banner Counters
@@ -774,8 +854,8 @@ function renderClaimsTable() {
       advContainer.innerHTML = '<span style="color:#059669;font-weight:600;">✅ No staff advances in selected filter.</span>';
     } else {
       advContainer.innerHTML = entries.map(([name, amt]) => `
-        <span onclick="window.showEmployeeAdvanceAnalysisModal('${name.replace(/'/g, "\\'")}')" style="background:#FFE4E6;color:#991B1B;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer;border:1px solid #FDA4AF;transition:0.15s;display:inline-flex;align-items:center;gap:5px;" title="Click to view Total, Monthly & Between-dates breakdown for ${name}">
-          👤 ${name}: ₹${amt.toLocaleString('en-IN')} <span style="font-size:10px;opacity:0.8;">📊 Click</span>
+        <span onclick="window.showEmployeeAdvanceAnalysisModal('${name.replace(/'/g, "\\'")}')" style="background:#FFE4E6;color:#991B1B;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer;border:1px solid #FDA4AF;transition:0.15s;display:inline-flex;align-items:center;gap:5px;white-space:normal;word-break:break-word;max-width:100%;" title="Click to view Total, Monthly & Between-dates breakdown for ${name}">
+          👤 ${name}: ₹${amt.toLocaleString('en-IN')} <span style="font-size:10px;opacity:0.8;white-space:nowrap;">📊 Click</span>
         </span>
       `).join('');
     }
@@ -1529,6 +1609,7 @@ window.showEmployeeAdvanceAnalysisModal = async function (preselectedEmp = null)
           </div>
           <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             <span style="font-size:10.5px;color:#64748B;font-weight:700;">Quick Date Range:</span>
+            <button type="button" onclick="setModalAdvRange('2026-12-01', '${curTo}')" style="background:#DCFCE7;color:#166534;border:1px solid #86EFAC;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;">⚡ 1st Dec Onwards</button>
             <button type="button" onclick="setModalAdvRange('${curMonth}-01', '${curTo}')" style="background:#E0E7FF;color:#3730A3;border:1px solid #C7D2FE;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;">📅 This Month (${curMonth})</button>
             <button type="button" onclick="setModalAdvRange('2026-09-17', '${curTo}')" style="background:#E0E7FF;color:#3730A3;border:1px solid #C7D2FE;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;">⚡ Post-Checkpoint (17-Sep Onwards)</button>
             <button type="button" onclick="setModalAdvRange('', '')" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;">🌐 All Time</button>
@@ -1568,10 +1649,13 @@ window.showEmployeeAdvanceAnalysisModal = async function (preselectedEmp = null)
 
       const currMonthPrefix = new Date().toISOString().slice(0, 7);
 
-      // Filter advances for selected employee
+      const cleanDec = window._claimsState?.cleanDecStart !== false;
+      // Filter advances for selected employee (respect 1-Dec clean start if enabled)
       const matching = (allAdvs || []).filter(a => {
         const aName = a.employees?.name || window._claimsState.empMap[a.emp_id] || 'Staff';
         if (empVal !== 'all' && aName !== empVal) return false;
+        const dStr = a.date_given || (a.created_at || '').slice(0, 10);
+        if (cleanDec && (!fVal || fVal >= '2026-12-01') && dStr < '2026-12-01') return false;
         return true;
       });
 
@@ -2306,7 +2390,7 @@ window.exportCompanyLedgerPDF = async function (fDate, tDate) {
 };
 
 // =========================================================================
-// 📸 UNIFIED MOBILE PROOF DOWNLOAD & WHATSAPP (BOTH TUHH-OD + COMPANY IN SINGLE PROOF)
+// 📸 SEPARATE MOBILE PROOF DOWNLOAD & WHATSAPP (TUHH-OD AND COMPANY SEPARATED)
 // =========================================================================
 function fmtProofRs(val, showPlus = false) {
   const num = Number(val || 0);
@@ -2341,16 +2425,21 @@ async function getUnifiedDailyProofSummaries() {
   return { state, startD, endD, odSummary, companySummary };
 }
 
-window.downloadTodayBalanceScreenshot = async function (evt) {
+window.downloadTodayBalanceScreenshot = async function (evt, forceAccount) {
   if (typeof html2canvas === 'undefined') {
     alert('Screenshot component is still loading. Please try again in 2 seconds.');
     return;
   }
-  const btn = evt ? evt.currentTarget : document.querySelector('button[onclick*="downloadTodayBalanceScreenshot"]');
+  const targetAccount = (forceAccount === 'company' || forceAccount === 'od')
+    ? forceAccount
+    : (window._proofStatementAccount === 'company' ? 'company' : 'od');
+  const isComp = (targetAccount === 'company');
+
+  const btn = evt ? evt.currentTarget : document.querySelector(`button[onclick*="downloadTodayBalanceScreenshot"][onclick*="${targetAccount}"]`) || document.querySelector('button[onclick*="downloadTodayBalanceScreenshot"]');
   const origHtml = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '⏳ Generating Mobile Proof...';
+    btn.innerHTML = isComp ? '⏳ Company Proof...' : '⏳ TUHH-OD Proof...';
   }
 
   try {
@@ -2368,7 +2457,7 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
       const txns = Array.isArray(summary.periodTxns) ? summary.periodTxns : [];
 
       const txnsHtml = txns.length === 0
-        ? `<div style="text-align:center;padding:9px 10px;color:#64748b;font-size:10.5px;background:#ffffff;border:1px dashed #cbd5e1;border-radius:8px;">No ${isRange ? 'period' : 'same-day'} transactions recorded.</div>`
+        ? `<div style="text-align:center;padding:12px 10px;color:#64748b;font-size:11px;background:#ffffff;border:1px dashed #cbd5e1;border-radius:8px;">No ${isRange ? 'period' : 'same-day'} transactions recorded.</div>`
         : txns.map((t, idx) => `
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:7px;margin-bottom:4px;">
               <div style="display:flex;align-items:flex-start;gap:6px;min-width:0;flex:1;">
@@ -2387,7 +2476,7 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
           `).join('');
 
       return `
-        <div style="border:1.5px solid ${accent};border-radius:14px;background:#f8fafc;padding:12px;margin-bottom:12px;">
+        <div style="border:1.5px solid ${accent};border-radius:14px;background:#f8fafc;padding:12px;margin-bottom:10px;">
           <!-- Section Title Bar -->
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;padding-bottom:7px;border-bottom:1px solid #e2e8f0;">
             <div style="display:flex;align-items:center;gap:7px;">
@@ -2430,6 +2519,8 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
       `;
     };
 
+    const borderAcc = isComp ? '#ea580c' : '#3A071E';
+    const headerGrad = isComp ? 'linear-gradient(135deg,#ea580c,#9a3412)' : 'linear-gradient(135deg,#3A071E,#0f172a)';
     const voucher = document.createElement('div');
     voucher.id = 'tuhh-mobile-statement-export';
     voucher.style.cssText = [
@@ -2440,24 +2531,28 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
       'background: #ffffff',
       'color: #0f172a',
       'border-radius: 20px',
-      'border: 2px solid #3A071E',
+      `border: 2px solid ${borderAcc}`,
       'box-shadow: 0 16px 40px rgba(15,23,42,0.15)',
       'padding: 18px',
       'box-sizing: border-box',
       'font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     ].join(';');
 
+    const activeSectionHtml = isComp
+      ? renderSection({ title: 'COMPANY ACCOUNT STATEMENT', icon: '🏢', accent: '#ea580c', accentBg: '#ea580c', summary: companySummary })
+      : renderSection({ title: 'TUHH-OD ACCOUNT STATEMENT', icon: '🏦', accent: '#3A071E', accentBg: '#3A071E', summary: odSummary });
+
     voucher.innerHTML = `
       <!-- Header -->
       <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:9px;">
-          <div style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#3A071E,#0f172a);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;">
-            🏛️
+          <div style="width:38px;height:38px;border-radius:10px;background:${headerGrad};color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;">
+            ${isComp ? '🏢' : '🏦'}
           </div>
           <div>
             <div style="font-size:14px;font-weight:900;color:#0f172a;letter-spacing:0.2px;">THE UNIQUE HAVEN HOMES</div>
-            <div style="font-size:10px;font-weight:800;color:#3A071E;text-transform:uppercase;">
-              DAILY ACCOUNTS STATEMENT · OD &amp; COMPANY
+            <div style="font-size:10px;font-weight:800;color:${borderAcc};text-transform:uppercase;">
+              ${isComp ? 'COMPANY ACCOUNT · MOBILE PROOF' : 'TUHH-OD ACCOUNT · MOBILE PROOF'}
             </div>
           </div>
         </div>
@@ -2467,13 +2562,12 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
         </div>
       </div>
 
-      ${renderSection({ title: 'TUHH-OD ACCOUNT', icon: '🏦', accent: '#3A071E', accentBg: '#3A071E', summary: odSummary })}
-      ${renderSection({ title: 'COMPANY ACCOUNT', icon: '🏢', accent: '#ea580c', accentBg: '#ea580c', summary: companySummary })}
+      ${activeSectionHtml}
 
       <!-- Footer -->
       <div style="border-top:1.5px dashed #cbd5e1;padding-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:#64748b;">
-        <div>🛡️ <strong>System Reconciled</strong> · Same-day opening, credit, debit &amp; closing</div>
-        <div><strong style="color:#3A071E;">The Unique Haven Homes Pvt Ltd</strong></div>
+        <div>🛡️ <strong>${isComp ? 'Company Ledger' : 'TUHH-OD Ledger'}</strong> · ${isComp ? '1-Dec Opening: ₹' + Number(window._tuhhCompanyDecOpeningBalance ?? 0).toLocaleString('en-IN') : 'System Reconciled'}</div>
+        <div><strong style="color:${borderAcc};">The Unique Haven Homes Pvt Ltd</strong></div>
       </div>
     `;
 
@@ -2487,16 +2581,17 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
 
     document.body.removeChild(voucher);
 
+    const accSlug = isComp ? 'Company' : 'TUHH_OD';
     const dlName = isRange
-      ? `TUHH_OD_and_Company_Statement_${state.startDate || 'Start'}_to_${state.endDate || 'End'}.png`
-      : `TUHH_OD_and_Company_Daily_${state.selectedDate || 'Today'}.png`;
+      ? `${accSlug}_Statement_${state.startDate || 'Start'}_to_${state.endDate || 'End'}.png`
+      : `${accSlug}_Daily_${state.selectedDate || 'Today'}.png`;
     const link = document.createElement('a');
     link.download = dlName;
     link.href = canvas.toDataURL('image/png');
     link.click();
 
-    if (btn) btn.innerHTML = '✅ Saved Combined Proof!';
-    if (window.fsn) fsn.success('Saved Proof', '✅ Combined TUHH-OD & Company Mobile Proof saved!');
+    if (btn) btn.innerHTML = isComp ? '✅ Saved Company Proof!' : '✅ Saved OD Proof!';
+    if (window.fsn) fsn.success('Saved Proof', `✅ Separate ${isComp ? 'Company' : 'TUHH-OD'} Mobile Proof saved!`);
   } catch (err) {
     console.error('Screenshot error:', err);
     alert('Could not generate screenshot: ' + err.message);
@@ -2511,12 +2606,16 @@ window.downloadTodayBalanceScreenshot = async function (evt) {
   }
 };
 
-window.shareTodayBalanceWhatsApp = async function () {
+window.shareTodayBalanceWhatsApp = async function (forceAccount) {
   const { state, odSummary, companySummary } = await getUnifiedDailyProofSummaries();
   const isRange = !!state.isRange;
   const now = new Date();
   const timeStr = state.timeFmt || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
   const dateRangeFmt = state.rangeFmt || state.dateFmt || 'Today';
+  const targetAccount = (forceAccount === 'company' || forceAccount === 'od')
+    ? forceAccount
+    : (window._proofStatementAccount === 'company' ? 'company' : 'od');
+  const isComp = (targetAccount === 'company');
 
   const formatAccBlock = (heading, sum) => {
     const txns = Array.isArray(sum.periodTxns) ? sum.periodTxns : [];
@@ -2539,12 +2638,12 @@ window.shareTodayBalanceWhatsApp = async function () {
   };
 
   const text = [
-    `📊 *TUHH DAILY ACCOUNTS UPDATE*`,
+    `📊 *${isComp ? 'COMPANY ACCOUNT UPDATE' : 'TUHH-OD ACCOUNT UPDATE'}*`,
     `📅 *${isRange ? 'Period' : 'Date'}:* ${dateRangeFmt} (${timeStr})`,
     '────────────────────────────',
-    formatAccBlock('🏦 *TUHH-OD ACCOUNT*', odSummary),
-    '────────────────────────────',
-    formatAccBlock('🏢 *COMPANY ACCOUNT*', companySummary),
+    isComp
+      ? formatAccBlock('🏢 *COMPANY ACCOUNT*', companySummary)
+      : formatAccBlock('🏦 *TUHH-OD ACCOUNT*', odSummary),
     '────────────────────────────',
     '_The Unique Haven Homes Pvt Ltd_'
   ].join('\n');

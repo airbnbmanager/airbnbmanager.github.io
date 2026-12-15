@@ -346,7 +346,9 @@ window.renderAirbnbResCard = function (b, feedType) {
           ${totalAmt > 0 ? (
             isPaid
               ? `<span style="font-size:10.5px;font-weight:700;color:#047857;background:#ecfdf5;padding:2px 8px;border-radius:999px;border:1px solid #a7f3d0;">🟢 Paid</span>`
-              : `<span style="font-size:10.5px;font-weight:700;color:#b91c1c;background:#fef2f2;padding:2px 8px;border-radius:999px;border:1px solid #fecaca;cursor:pointer;" onclick="event.stopPropagation(); if(typeof showPaymentModal==='function') showPaymentModal('${b.booking_id}'); else openBookingFromDashboard('${b.booking_id}');" title="Collect Balance">⚠️ ₹${Math.round(dueAmt).toLocaleString('en-IN')} Due</span>`
+              : (window.isGuestDuesVisible?.()
+                  ? `<span style="font-size:10.5px;font-weight:700;color:#b91c1c;background:#fef2f2;padding:2px 8px;border-radius:999px;border:1px solid #fecaca;cursor:pointer;" onclick="event.stopPropagation(); if(typeof showPaymentModal==='function') showPaymentModal('${b.booking_id}'); else openBookingFromDashboard('${b.booking_id}');" title="Collect Balance">⚠️ ₹${Math.round(dueAmt).toLocaleString('en-IN')} Due</span>`
+                  : `<span style="font-size:10.5px;font-weight:600;color:#64748B;background:#F1F5F9;padding:2px 8px;border-radius:999px;border:1px solid #CBD5E1;">₹${totalAmt.toLocaleString('en-IN')}</span>`)
           ) : ''}
         </div>
       </div>
@@ -358,6 +360,22 @@ window.renderAirbnbResCard = function (b, feedType) {
 window.renderAirbnbGuestItem = function (b, feedType) {
   return window.renderAirbnbResCard(b, feedType);
 };
+
+// Shared Paginated Fetcher (bypasses Supabase 1,000-row default limit cleanly)
+async function fetchAllRowsPaginatedDash(table, selectCols, orderCol) {
+  const rows = [];
+  const step = 1000;
+  for (let from = 0; from < 12000; from += step) {
+    let q = sb.from(table).select(selectCols);
+    if (orderCol) q = q.order(orderCol, { ascending: true });
+    const { data, error } = await q.range(from, from + step - 1);
+    if (error || !data || !data.length) break;
+    rows.push(...data);
+    if (data.length < step) break;
+  }
+  return rows;
+}
+window.fetchAllGuestRegisterDash = () => fetchAllRowsPaginatedDash('guest_register', '*, rooms(unit_no, nickname, rent_per_night)', 'check_in');
 
 // ═══════════════════════════════════════════════════════════
 // MAIN DASHBOARD RENDER
@@ -459,17 +477,17 @@ async function renderDashboard() {
     const lastDay = periodDays;
 
     const [
-      { data: bookings },
+      bookings,
       { data: flats },
-      { data: payments },
+      payments,
       { data: tasks },
       { data: maint },
       { data: attendance },
       { data: emps }
     ] = await Promise.all([
-      sb.from("guest_register").select("*, rooms(unit_no, nickname)"),
+      fetchAllRowsPaginatedDash("guest_register", "*, rooms(unit_no, nickname, rent_per_night)", "check_in"),
       sb.from("flats_status").select("room_id, status, cleaning_status, rooms(unit_no, nickname)"),
-      sb.from("payment_history").select("booking_id, amount, payment_date"),
+      fetchAllRowsPaginatedDash("payment_history", "booking_id, amount, payment_date", "id"),
       sb.from("employee_tasks").select("*, employees(name)").eq('status', 'Pending'),
       sb.from("maintenance_log").select("*").neq('status', 'Resolved'),
       sb.from("attendance_log").select("emp_id, status").eq('att_date', today),
@@ -989,15 +1007,15 @@ async function renderDashboard() {
       });
     });
 
-    // 3. Balance payment collections
-    const dueFollowups = allBookings.filter(b => {
+    // 3. Balance payment collections (shown only when Guest Dues toggle is ON)
+    const dueFollowups = window.isGuestDuesVisible?.() ? allBookings.filter(b => {
       if (b.is_cancelled) return false;
       const isTodayStay = (b.check_in === today || b.check_out === today || (b.check_in < today && b.check_out > today));
       if (!isTodayStay) return false;
       const tot = b.total_amount || 0;
       const pd = paidMap[b.booking_id] || 0;
       return (tot - pd) > 0.99;
-    });
+    }) : [];
 
     dueFollowups.forEach(b => {
       const tot = b.total_amount || 0;
@@ -1809,7 +1827,8 @@ async function renderDashboard() {
             </button>
           </div>
 
-          <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            ${window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton('height:36px;') : ''}
             <button type="button" onclick="window.openPropertyFilterDialog()" title="Filter by property" style="width:40px;height:40px;border-radius:50%;border:1px solid rgba(15,23,42,0.12);background:#ffffff;color:#18202B;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(15,23,42,0.05);transition:all 0.18s ease;">
               <i class="ti ti-adjustments-horizontal" style="font-size:17px;"></i>
             </button>
@@ -2131,13 +2150,13 @@ window.renderExecutiveDashboard = async function () {
     }
 
     const [
-      { data: bookings },
+      bookings,
       { data: flats },
-      { data: payments }
+      payments
     ] = await Promise.all([
-      sb.from("guest_register").select("*, rooms(unit_no, nickname)"),
+      fetchAllRowsPaginatedDash("guest_register", "*, rooms(unit_no, nickname, rent_per_night)", "check_in"),
       sb.from("flats_status").select("room_id, status, cleaning_status, rooms(unit_no, nickname)"),
-      sb.from("payment_history").select("booking_id, amount, payment_date")
+      fetchAllRowsPaginatedDash("payment_history", "booking_id, amount, payment_date", "id")
     ]);
 
     let realExpenses = [];
@@ -2187,10 +2206,51 @@ window.renderExecutiveDashboard = async function () {
     });
     const monthRevenue = monthCheckinBookings.reduce((s, b) => s + (b.total_amount || 0), 0);
     const monthCollected = monthCheckinBookings.reduce((s, b) => s + (paidMap[b.booking_id] || 0), 0);
-    const totalBookedNights = monthCheckinBookings.reduce((s, b) => s + Math.max(1, Math.round((new Date(b.check_out || b.check_in) - new Date(b.check_in)) / 86400000)), 0);
-    const hhAdr = totalBookedNights > 0 ? Math.round(monthRevenue / totalBookedNights) : (monthRevenue > 0 ? Math.round(monthRevenue / Math.max(1, monthCheckinBookings.length)) : 0);
+    const totalBookedNightsCheckins = monthCheckinBookings.reduce((s, b) => s + Math.max(1, Math.round((new Date(b.check_out || b.check_in) - new Date(b.check_in)) / 86400000)), 0);
+
+    // Accurate night-by-night occupancy overlap across [periodStart, periodEnd] (includes cross-month check-ins, deduplicated per room+date)
+    const isRunningPeriod = (today >= periodStart && today < periodEnd);
+    const effMtdEnd = isRunningPeriod ? today : periodEnd;
+    const daysElapsed = isRunningPeriod
+      ? Math.max(1, Math.min(periodDays, Math.round((new Date(effMtdEnd) - new Date(periodStart)) / 86400000) + 1))
+      : periodDays;
+
+    const fullNightSlots = new Set();
+    const mtdNightSlots = new Set();
+    const activePeriodBookings = allBookings.filter(b => !b.is_cancelled && !window.isBkBlocked(b) && !isUnapprovedOrRejectedBk(b) && (b.check_out || b.check_in) >= periodStart && (b.check_in || '') <= periodEnd);
+    activePeriodBookings.forEach(b => {
+      const rid = b.room_id || '';
+      const ci = b.check_in || '';
+      const co = b.check_out || ci;
+      if (!rid || !ci) return;
+      if (ci === co) {
+        if (ci >= periodStart && ci <= periodEnd) {
+          fullNightSlots.add(`${rid}_${ci}`);
+          if (ci <= effMtdEnd) mtdNightSlots.add(`${rid}_${ci}`);
+        }
+      } else {
+        let cur = ci < periodStart ? periodStart : ci;
+        while (cur < co && cur <= periodEnd) {
+          if (cur >= periodStart) {
+            fullNightSlots.add(`${rid}_${cur}`);
+            if (cur <= effMtdEnd) mtdNightSlots.add(`${rid}_${cur}`);
+          }
+          cur = dateAdd(cur, 1);
+        }
+      }
+    });
+
+    const totalBookedNights = fullNightSlots.size;
+    const elapsedBookedNights = mtdNightSlots.size;
     const totalAvailRoomNights = Math.max(1, totalProps * periodDays);
-    const hhRevPar = Math.round(monthRevenue / totalAvailRoomNights);
+    const elapsedAvailRoomNights = Math.max(1, totalProps * daysElapsed);
+    const fullCommittedOccPct = totalAvailRoomNights > 0 ? Math.min(100, Math.round((totalBookedNights / totalAvailRoomNights) * 100)) : 0;
+    const elapsedOccPct = elapsedAvailRoomNights > 0 ? Math.min(100, Math.round((elapsedBookedNights / elapsedAvailRoomNights) * 100)) : 0;
+    const periodOccupancyPct = (isRunningPeriod && periodMode === 'this_month') ? elapsedOccPct : fullCommittedOccPct;
+
+    const hhAdr = totalBookedNightsCheckins > 0 ? Math.round(monthRevenue / totalBookedNightsCheckins) : (monthRevenue > 0 ? Math.round(monthRevenue / Math.max(1, monthCheckinBookings.length)) : 0);
+    const revparDenomNights = (isRunningPeriod && periodMode === 'this_month') ? elapsedAvailRoomNights : totalAvailRoomNights;
+    const hhRevPar = Math.round(monthRevenue / Math.max(1, revparDenomNights));
 
     const monthExpensesList = realExpenses.filter(e => {
       const ed = e.entry_date || '';
@@ -2199,8 +2259,68 @@ window.renderExecutiveDashboard = async function () {
     const realExpTotal = monthExpensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
     const hhEstExpenses = realExpTotal > 0 ? realExpTotal : Math.round(monthRevenue * 0.38);
     const hhNetOpIncome = Math.max(0, monthRevenue - hhEstExpenses);
-    const periodOccupancyPct = totalAvailRoomNights > 0 ? Math.min(100, Math.round((totalBookedNights / totalAvailRoomNights) * 100)) : 0;
     const occupancyPct = totalProps > 0 ? Math.round(bookedNow.length / totalProps * 100) : 0;
+
+    // Store KPI Info Popover details globally for crisp "ⓘ" explanations
+    window._dashKpiDetails = {
+      revenue: {
+        title: 'Net Revenue',
+        value: '₹' + Math.round(monthRevenue).toLocaleString('en-IN'),
+        formula: 'Sum of Confirmed Booking Total Amounts checking in during selected period',
+        breakdown: [
+          `Period: ${periodDisplayLabel} (${periodStart} → ${periodEnd})`,
+          `Bookings counted: ${monthCheckinBookings.length} (excludes cancelled, blocks & pending approvals)`,
+          `Amount collected (Payment History): ₹${Math.round(monthCollected).toLocaleString('en-IN')}`,
+          `Direct: ₹${Math.round(monthCheckinBookings.filter(b => window.getBookingSource?.(b)?.type === 'direct').reduce((s,b)=>s+(b.total_amount||0),0)).toLocaleString('en-IN')} · Airbnb/OTA: ₹${Math.round(monthCheckinBookings.filter(b => window.getBookingSource?.(b)?.isOnline).reduce((s,b)=>s+(b.total_amount||0),0)).toLocaleString('en-IN')}`
+        ]
+      },
+      noi: {
+        title: 'Net Operating Income (NOI)',
+        value: '₹' + Math.round(hhNetOpIncome).toLocaleString('en-IN'),
+        formula: 'Net Revenue − Operating Expenses',
+        breakdown: [
+          `Net Revenue: ₹${Math.round(monthRevenue).toLocaleString('en-IN')}`,
+          realExpTotal > 0
+            ? `Recorded Expenses in period: ₹${Math.round(realExpTotal).toLocaleString('en-IN')}`
+            : `Estimated Expense Reserve (38% benchmark when expenses table restricted): ₹${Math.round(hhEstExpenses).toLocaleString('en-IN')}`,
+          `Net Operating Margin: ${monthRevenue > 0 ? Math.round((hhNetOpIncome / monthRevenue) * 100) : 0}%`
+        ]
+      },
+      occupancy: {
+        title: 'Fleet Occupancy Rate',
+        value: `${periodOccupancyPct > 0 ? periodOccupancyPct : occupancyPct}%`,
+        formula: isRunningPeriod && periodMode === 'this_month'
+          ? 'Occupied Room-Nights (Month-to-Date) ÷ Available Capacity Nights (Rooms × Days Elapsed)'
+          : 'Occupied Room-Nights in Period ÷ Available Capacity Nights (Rooms × Period Days)',
+        breakdown: [
+          isRunningPeriod && periodMode === 'this_month'
+            ? `MTD Elapsed Occupancy (${periodStart} → ${effMtdEnd}): ${elapsedBookedNights} / ${elapsedAvailRoomNights} room-nights = ${elapsedOccPct}% (${daysElapsed} days × ${totalProps} properties)`
+            : `Period Occupancy: ${totalBookedNights} / ${totalAvailRoomNights} room-nights = ${fullCommittedOccPct}% (${periodDays} days × ${totalProps} properties)`,
+          `Full-Month Committed Occupancy (${periodDays} days): ${totalBookedNights} / ${totalAvailRoomNights} room-nights = ${fullCommittedOccPct}%`,
+          `Note: Counts cross-month stays checking in before ${periodStart} & staying into period, excludes owner blocks & cancellations.`
+        ]
+      },
+      adr: {
+        title: 'Average Daily Rate (ADR)',
+        value: '₹' + Math.round(hhAdr).toLocaleString('en-IN'),
+        formula: 'Net Revenue ÷ Total Booked Room-Nights (from check-in bookings)',
+        breakdown: [
+          `Net Revenue: ₹${Math.round(monthRevenue).toLocaleString('en-IN')}`,
+          `Check-in Booked Nights: ${totalBookedNightsCheckins} nights across ${monthCheckinBookings.length} bookings`,
+          `Tip: Use "🚩 Audit Rates" above if ADR spikes abnormally due to per-day / decimal glitches.`
+        ]
+      },
+      revpar: {
+        title: 'Revenue Per Available Room (RevPAR)',
+        value: '₹' + Math.round(hhRevPar).toLocaleString('en-IN'),
+        formula: 'Net Revenue ÷ Available Capacity Nights (Properties × Days)',
+        breakdown: [
+          `Net Revenue: ₹${Math.round(monthRevenue).toLocaleString('en-IN')}`,
+          `Available Capacity Nights used: ${revparDenomNights.toLocaleString('en-IN')} (${totalProps} units × ${isRunningPeriod && periodMode === 'this_month' ? daysElapsed + ' elapsed days' : periodDays + ' period days'})`,
+          `Full-Period RevPAR (${periodDays} days): ₹${Math.round(monthRevenue / totalAvailRoomNights).toLocaleString('en-IN')}`
+        ]
+      }
+    };
 
     // Previous Period Comparison
     const prevPeriodCheckinBookings = allBookings.filter(b => {
@@ -2305,14 +2425,30 @@ window.renderExecutiveDashboard = async function () {
 
     const propRankingList = allFlatsRaw.map(fl => {
       const rId = fl.room_id;
-      const rBks = allBookingsRaw.filter(b => b.room_id === rId && !b.is_cancelled);
+      const rBks = allBookingsRaw.filter(b => b.room_id === rId && !b.is_cancelled && !window.isBkBlocked(b) && !isUnapprovedOrRejectedBk(b));
       const rMonthBks = rBks.filter(b => {
         const ci = b.check_in || '';
         return ci >= periodStart && ci <= periodEnd;
       });
       const rRev = rMonthBks.reduce((s, b) => s + (b.total_amount || 0), 0);
-      const rNights = rMonthBks.reduce((s, b) => s + Math.max(1, Math.round((new Date(b.check_out || b.check_in) - new Date(b.check_in)) / 86400000)), 0);
-      const rOcc = Math.min(100, Math.round((rNights / periodDays) * 100));
+      const rNightSet = new Set();
+      const propOccEnd = (isRunningPeriod && periodMode === 'this_month') ? effMtdEnd : periodEnd;
+      const propOccDenom = (isRunningPeriod && periodMode === 'this_month') ? daysElapsed : periodDays;
+      rBks.forEach(b => {
+        const ci = b.check_in || '';
+        const co = b.check_out || ci;
+        if (co < periodStart || ci > propOccEnd) return;
+        if (ci === co) rNightSet.add(ci);
+        else {
+          let c = ci < periodStart ? periodStart : ci;
+          while (c < co && c <= propOccEnd) {
+            if (c >= periodStart) rNightSet.add(c);
+            c = dateAdd(c, 1);
+          }
+        }
+      });
+      const rNights = rNightSet.size;
+      const rOcc = Math.min(100, Math.round((rNights / Math.max(1, propOccDenom)) * 100));
 
       const propExps = realExpenses.filter(e => matchesRoom(e, rId) && e.entry_date >= periodStart && e.entry_date <= periodEnd);
       const propExpSum = propExps.reduce((s, e) => s + (Number(e.amount) || 0), 0);
@@ -2580,8 +2716,8 @@ window.renderExecutiveDashboard = async function () {
                     <i class="ti ti-chevron-down" style="font-size:11px;color:#64748B;"></i>
                     <select onchange="window.setDashboardCustomMonth(this.value)" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;z-index:3;">
                       <option value="" disabled>Select Month...</option>
-                      <option value="2026-12" ${window._dashCustomMonth === '2026-12' ? 'selected' : ''}>December 2026</option>
-                      <option value="2026-11" ${(!window._dashCustomMonth || window._dashCustomMonth === '2026-11') && periodMode !== 'last_month' ? 'selected' : ''}>November 2026 (Active)</option>
+                      <option value="2026-12" ${(!window._dashCustomMonth && curMStr === '12') || window._dashCustomMonth === '2026-12' ? 'selected' : ''}>December 2026 ${curMStr === '12' ? '(Active)' : ''}</option>
+                      <option value="2026-11" ${window._dashCustomMonth === '2026-11' || periodMode === 'last_month' ? 'selected' : ''}>November 2026</option>
                       <option value="2026-10" ${window._dashCustomMonth === '2026-10' || periodMode === 'last_month' ? 'selected' : ''}>October 2026</option>
                       <option value="2026-09" ${window._dashCustomMonth === '2026-09' ? 'selected' : ''}>September 2026</option>
                       <option value="2026-08" ${window._dashCustomMonth === '2026-08' ? 'selected' : ''}>August 2026</option>
@@ -2606,7 +2742,10 @@ window.renderExecutiveDashboard = async function () {
                   </div>
                 </div>
 
-                <div style="display:flex;align-items:center;gap:8px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <button type="button" onclick="window.openBookingRateAuditModal && window.openBookingRateAuditModal()" style="background:#FFF1F2;border:1px solid #FECDD3;color:#9F1239;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" title="Audit Month-wise Booking Per-Day Rates & Fix Anomalies">
+                    <span>🚩</span> <span>Audit Rates</span>
+                  </button>
                   <button type="button" class="hh-analytics-btn-excel" onclick="downloadTuhhAnalyticsExcel()" title="Export Analytics to Excel CSV">
                     <span>⬇</span> <span>Excel</span>
                   </button>
@@ -2637,12 +2776,15 @@ window.renderExecutiveDashboard = async function () {
                 </button>
               </div>
 
-              <!-- 5 KPI SPARKLINE RIBBON WITH CLEAR DESCRIPTIONS -->
+              <!-- 5 KPI SPARKLINE RIBBON WITH CLEAR DESCRIPTIONS & INTERACTIVE ⓘ INFO BUTTONS -->
               <div class="hh-kpi-ribbon-5">
                 <!-- KPI 1: Net Revenue -->
-                <div class="hh-kpi-card-v2" onclick="navigate('claims')" style="cursor:pointer;" title="Gross booked guest tariff across Direct & OTA channels (after platform cancellations)">
+                <div class="hh-kpi-card-v2" onclick="navigate('claims')" style="cursor:pointer;" title="Gross booked guest tariff across Direct & OTA channels">
                   <div>
-                    <div class="hh-kpi-header" style="margin-bottom:2px;font-weight:800;color:#0F172A;">Net revenue</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
+                      <div class="hh-kpi-header" style="margin:0;font-weight:800;color:#0F172A;">Net revenue</div>
+                      <button type="button" onclick="event.stopPropagation(); window.showKpiInfoModal('revenue')" aria-label="Revenue formula details" title="View exact calculation formula" style="width:19px;height:19px;border-radius:50%;border:1px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:11px;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">i</button>
+                    </div>
                     <div style="font-size:11px;color:#64748B;font-weight:600;margin-bottom:8px;line-height:1.2;">Total confirmed booking revenue</div>
                   </div>
                   <div class="hh-kpi-val-row">
@@ -2653,9 +2795,12 @@ window.renderExecutiveDashboard = async function () {
                 </div>
 
                 <!-- KPI 2: Net Operating Income -->
-                <div class="hh-kpi-card-v2" title="Net Operating Income (NOI = Net Revenue minus actual operational & maintenance expenses)">
+                <div class="hh-kpi-card-v2" title="Net Operating Income (NOI = Net Revenue minus operating costs)">
                   <div>
-                    <div class="hh-kpi-header" style="margin-bottom:2px;font-weight:800;color:#0F172A;">Net op. income</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
+                      <div class="hh-kpi-header" style="margin:0;font-weight:800;color:#0F172A;">Net op. income</div>
+                      <button type="button" onclick="event.stopPropagation(); window.showKpiInfoModal('noi')" aria-label="NOI formula details" title="View exact calculation formula" style="width:19px;height:19px;border-radius:50%;border:1px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:11px;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">i</button>
+                    </div>
                     <div style="font-size:11px;color:#64748B;font-weight:600;margin-bottom:8px;line-height:1.2;">Revenue minus operating costs (NOI)</div>
                   </div>
                   <div class="hh-kpi-val-row">
@@ -2666,10 +2811,13 @@ window.renderExecutiveDashboard = async function () {
                 </div>
 
                 <!-- KPI 3: Occupancy -->
-                <div class="hh-kpi-card-v2" onclick="navigate('flats')" style="cursor:pointer;" title="Total occupied room-nights ÷ Total available fleet room-nights (${totalBookedNights} / ${totalAvailRoomNights} nights)">
+                <div class="hh-kpi-card-v2" onclick="navigate('flats')" style="cursor:pointer;" title="Click to inspect occupancy formula & breakdown">
                   <div>
-                    <div class="hh-kpi-header" style="margin-bottom:2px;font-weight:800;color:#0F172A;">Occupancy</div>
-                    <div style="font-size:11px;color:#64748B;font-weight:600;margin-bottom:8px;line-height:1.2;">Booked nights ÷ total capacity nights</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
+                      <div class="hh-kpi-header" style="margin:0;font-weight:800;color:#0F172A;">Occupancy</div>
+                      <button type="button" onclick="event.stopPropagation(); window.showKpiInfoModal('occupancy')" aria-label="Occupancy formula details" title="View exact calculation formula" style="width:19px;height:19px;border-radius:50%;border:1px solid #3A071E;background:#FFFBEB;color:#3A071E;font-size:11px;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">i</button>
+                    </div>
+                    <div style="font-size:11px;color:#64748B;font-weight:600;margin-bottom:8px;line-height:1.2;">${isRunningPeriod && periodMode === 'this_month' ? `MTD ${elapsedBookedNights}/${elapsedAvailRoomNights} nights · Full mo ${fullCommittedOccPct}%` : `${totalBookedNights}/${totalAvailRoomNights} booked capacity nights`}</div>
                   </div>
                   <div class="hh-kpi-val-row">
                     <div class="hh-kpi-main-val">${periodOccupancyPct > 0 ? periodOccupancyPct : occupancyPct}%</div>
@@ -2679,9 +2827,12 @@ window.renderExecutiveDashboard = async function () {
                 </div>
 
                 <!-- KPI 4: ADR -->
-                <div class="hh-kpi-card-v2" title="Average Daily Rate (Average room revenue earned per occupied night = Net Revenue ÷ Booked Nights)">
+                <div class="hh-kpi-card-v2" title="Average Daily Rate (Net Revenue ÷ Booked Nights)">
                   <div>
-                    <div class="hh-kpi-header" style="margin-bottom:2px;font-weight:800;color:#0F172A;">ADR</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
+                      <div class="hh-kpi-header" style="margin:0;font-weight:800;color:#0F172A;">ADR</div>
+                      <button type="button" onclick="event.stopPropagation(); window.showKpiInfoModal('adr')" aria-label="ADR formula details" title="View exact calculation formula" style="width:19px;height:19px;border-radius:50%;border:1px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:11px;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">i</button>
+                    </div>
                     <div style="font-size:11px;color:#64748B;font-weight:600;margin-bottom:8px;line-height:1.2;">Avg daily tariff per booked room-night</div>
                   </div>
                   <div class="hh-kpi-val-row">
@@ -2692,9 +2843,12 @@ window.renderExecutiveDashboard = async function () {
                 </div>
 
                 <!-- KPI 5: RevPAR -->
-                <div class="hh-kpi-card-v2" title="Revenue Per Available Room night across all 19 units = Net Revenue ÷ Available Capacity Nights (or ADR × Occupancy)">
+                <div class="hh-kpi-card-v2" title="Revenue Per Available Room night across fleet">
                   <div>
-                    <div class="hh-kpi-header" style="margin-bottom:2px;font-weight:800;color:#0F172A;">RevPAR</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
+                      <div class="hh-kpi-header" style="margin:0;font-weight:800;color:#0F172A;">RevPAR</div>
+                      <button type="button" onclick="event.stopPropagation(); window.showKpiInfoModal('revpar')" aria-label="RevPAR formula details" title="View exact calculation formula" style="width:19px;height:19px;border-radius:50%;border:1px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:11px;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">i</button>
+                    </div>
                     <div style="font-size:11px;color:#64748B;font-weight:600;margin-bottom:8px;line-height:1.2;">Revenue per available fleet room night</div>
                   </div>
                   <div class="hh-kpi-val-row">
@@ -2759,7 +2913,7 @@ window.renderExecutiveDashboard = async function () {
                 <div id="perfHighlightCapsule" style="margin-top:16px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
                   <!-- Dynamically rendered by window.setPerformanceChannel -->
                   <div>
-                    <div style="font-size:12px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:0.5px;">Current Month: November 2026 (Portfolio Combined)</div>
+                    <div style="font-size:12px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:0.5px;">Period: ${escapeHtml(periodDisplayLabel)} (Portfolio Combined)</div>
                     <div style="display:flex;align-items:baseline;gap:8px;margin-top:2px;">
                       <span style="font-size:22px;font-weight:900;color:#0F172A;">₹${Math.round(monthRevenue).toLocaleString('en-IN')}</span>
                       <span style="font-size:12px;color:#64748B;font-weight:700;">Total (INR)</span>
@@ -4470,4 +4624,39 @@ function initExecutiveDashboardCharts(data) {
     };
   }
 }
+window.showKpiInfoModal = function(kpiKey) {
+  const details = (window._dashKpiDetails || {})[kpiKey];
+  if (!details) return;
+  document.getElementById('kpiInfoModalOverlay')?.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'kpiInfoModalOverlay';
+  overlay.className = 'modal-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:999999;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);';
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+  overlay.innerHTML = `
+    <div class="modal-box" style="background:#fff;border-radius:16px;max-width:460px;width:100%;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.28);border:1px solid #E2E8F0;" onclick="event.stopPropagation()">
+      <div style="background:linear-gradient(135deg,#3A071E,#1E293B);color:#fff;padding:15px 18px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,0.18);display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;">i</span>
+          <span style="font-size:15px;font-weight:800;">${escapeHtml(details.title)} · Formula &amp; Breakdown</span>
+        </div>
+        <button type="button" onclick="document.getElementById('kpiInfoModalOverlay')?.remove()" style="background:rgba(255,255,255,0.18);border:none;color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;font-weight:800;">✕</button>
+      </div>
+      <div style="padding:18px;">
+        <div style="font-size:24px;font-weight:900;color:#0F172A;margin-bottom:6px;">${escapeHtml(details.value)}</div>
+        <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:#3A071E;font-weight:700;">
+          Formula: ${escapeHtml(details.formula)}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:#334155;">
+          ${(details.breakdown || []).map(line => `<div style="padding:7px 10px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;line-height:1.4;">• ${escapeHtml(line)}</div>`).join('')}
+        </div>
+        <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+          <button type="button" onclick="document.getElementById('kpiInfoModalOverlay')?.remove()" style="background:#0F172A;color:#fff;border:none;padding:8px 18px;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;">Got it</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+};
+
 window.initExecutiveDashboardCharts = initExecutiveDashboardCharts;
