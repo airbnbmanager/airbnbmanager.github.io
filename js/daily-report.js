@@ -1513,26 +1513,21 @@ function renderCaretakerDeskModalUI(repDate) {
             🔄 Clear Cache & Sync
           </button>
 
-          <!-- Print A4 Buttons: Vertical (Portrait) & Horizontal (Landscape) + 500/1000 DPI PNG -->
-          <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <button onclick="printCaretakerDeskSheet('portrait')" class="btn-sm" style="background:linear-gradient(135deg, #0F172A 0%, #1E293B 100%);color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(15,23,42,0.25);" title="Print 1-Page Vertical (Portrait 4x5 - Vector 1000+ DPI)">
-              🖨️ Print Vertical
+          <!-- 3 PNG Downloads: Booked + Khali, Booked Only, Khali Only (500/1000 DPI) -->
+          <div style="display:inline-flex;align-items:center;background:#F8FAFC;border:1px solid #94A3B8;border-radius:8px;overflow:hidden;flex-wrap:wrap;">
+            <select id="deskHdDpiSelect" style="background:#FFFFFF;color:#0F172A;border:none;border-right:1px solid #CBD5E1;padding:6px 7px;font-size:11.5px;font-weight:800;cursor:pointer;outline:none;">
+              <option value="500" selected>500 DPI</option>
+              <option value="1000">1000 DPI</option>
+            </select>
+            <button onclick="downloadCaretakerDeskHDImage('all')" id="btnDeskPngAll" class="btn-sm" style="background:#0F766E;color:#FFF;border:none;padding:7px 10px;border-radius:0;font-weight:800;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Download PNG of all Booked + Khali properties">
+              📸 Booked + Khali (${items.length})
             </button>
-            <button onclick="printCaretakerDeskSheet('landscape')" class="btn-sm" style="background:linear-gradient(135deg, #3A071E 0%, #3A071E 100%);color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(29,78,216,0.25);" title="Print 1-Page Horizontal (Landscape 5x4 - Vector 1000+ DPI)">
-              🖨️ Print Horizontal
+            <button onclick="downloadCaretakerDeskHDImage('booked')" id="btnDeskPngBooked" class="btn-sm" style="background:#991B1B;color:#FFF;border:none;border-left:1px solid rgba(255,255,255,0.22);padding:7px 10px;border-radius:0;font-weight:800;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Download PNG of Booked properties only">
+              📸 Booked (${bookedCount})
             </button>
-            <div style="display:inline-flex;align-items:center;background:#F0FDFA;border:1px solid #0F766E;border-radius:8px;overflow:hidden;">
-              <select id="deskHdDpiSelect" style="background:#FFFFFF;color:#0F766E;border:none;border-right:1px solid #99F6E4;padding:6px 6px;font-size:11.5px;font-weight:800;cursor:pointer;outline:none;">
-                <option value="500" selected>500 DPI</option>
-                <option value="1000">1000 DPI</option>
-              </select>
-              <button onclick="downloadCaretakerDeskHDImage('portrait')" id="btnDeskHdPng" class="btn-sm" style="background:#0F766E;color:#FFF;border:none;padding:7px 10px;border-radius:0;font-weight:800;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Download Vertical 500/1000 DPI PNG">
-                📸 PNG ↕
-              </button>
-              <button onclick="downloadCaretakerDeskHDImage('landscape')" id="btnDeskHdPngLand" class="btn-sm" style="background:#115E59;color:#FFF;border:none;border-left:1px solid rgba(255,255,255,0.25);padding:7px 10px;border-radius:0;font-weight:800;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Download Horizontal 500/1000 DPI PNG">
-                ↔
-              </button>
-            </div>
+            <button onclick="downloadCaretakerDeskHDImage('khali')" id="btnDeskPngKhali" class="btn-sm" style="background:#15803D;color:#FFF;border:none;border-left:1px solid rgba(255,255,255,0.22);padding:7px 10px;border-radius:0;font-weight:800;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Download PNG of Khali / Available properties only">
+              📸 Khali (${vacantCount})
+            </button>
           </div>
           
           <button onclick="copyCaretakerDeskWhatsApp('${repDate}')" id="caretakerWaCopyBtn" class="btn-sm" style="background:#25D366;color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" title="Copy summary for WhatsApp Caretakers group">
@@ -1706,40 +1701,96 @@ function filterDeskCards(type) {
 window.filterDeskCards = filterDeskCards;
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// 🖨️ CLEAN A4 1-PAGE BOX PRINT TEMPLATE (4x5 GRID — EXACTLY 1 SINGLE SHEET)
+// 📸 CRISP HIGH-DPI PNG DESK SHEET TEMPLATE (Booked + Khali | Booked | Khali)
 // ═══════════════════════════════════════════════════════════════════════════════
-function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
+function getDeskPngLayout(count, filterMode = 'all') {
+  const n = Math.max(0, Number(count || 0));
+  if (filterMode === 'all' && n >= 16) {
+    return {
+      cols: 5,
+      rows: Math.ceil(n / 5),
+      sheetWidthMm: 297,
+      sheetHeightCss: '196mm',
+      gridHeightCss: '100%',
+      gridRowsCss: `repeat(${Math.ceil(n / 5)}, minmax(0, 1fr))`,
+      cardMinHeightCss: '0',
+      compactFixed: true
+    };
+  }
+  let cols = 4;
+  let sheetWidthMm = 278;
+  if (n <= 1) { cols = 1; sheetWidthMm = 145; }
+  else if (n === 2) { cols = 2; sheetWidthMm = 185; }
+  else if (n <= 4) { cols = 2; sheetWidthMm = 198; }
+  else if (n <= 6) { cols = 3; sheetWidthMm = 238; }
+  else if (n <= 12) { cols = 4; sheetWidthMm = 278; }
+  else { cols = 5; sheetWidthMm = 297; }
+
+  const rows = Math.max(1, Math.ceil(Math.max(1, n) / cols));
+  return {
+    cols,
+    rows,
+    sheetWidthMm,
+    sheetHeightCss: 'auto',
+    gridHeightCss: 'auto',
+    gridRowsCss: 'auto',
+    cardMinHeightCss: filterMode === 'khali' ? '30mm' : '45mm',
+    compactFixed: false
+  };
+}
+window.getDeskPngLayout = getDeskPngLayout;
+
+function normalizeDeskFilterMode(modeOrOrientation = 'all', explicitFilter = null) {
+  const cand = String(explicitFilter || modeOrOrientation || 'all').toLowerCase().trim();
+  if (cand === 'booked' || cand === 'busy') return 'booked';
+  if (cand === 'khali' || cand === 'available' || cand === 'vacant') return 'khali';
+  return 'all';
+}
+
+function filterDeskItemsByMode(items = [], filterMode = 'all') {
+  if (filterMode === 'booked') return items.filter(it => !it.isVacant && !it.isBlocked);
+  if (filterMode === 'khali') return items.filter(it => it.isVacant);
+  return items;
+}
+window.filterDeskItemsByMode = filterDeskItemsByMode;
+
+function generateCaretakerDeskSheetHTML(targetDate, modeOrOrientation = 'all', explicitFilter = null) {
   const cache = window._caretakerDeskCache;
   const fallbackToday = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const repDate = targetDate || cache?.repDate || fallbackToday;
   const {
     items,
     totalPending,
-    totalBookingAmt,
     bookedCount,
     vacantCount,
     blockedCount
   } = computeCaretakerDeskItems();
 
-  const isLand = orientation === 'landscape';
-  const cols = isLand ? 5 : 4;
-  const rows = Math.max(1, Math.ceil((items.length || 20) / cols));
-  // Full A4 printable height (minus 4mm top+bottom body padding in compactPage):
-  // Portrait: 297mm - 10mm = 287mm -> 283mm safe container
-  // Landscape: 210mm - 10mm = 200mm -> 196mm safe container
-  const sheetHeight = isLand ? '196mm' : '283mm';
-  const titleFont = isLand ? '11.2px' : '10.8px';
-  const unitFont = isLand ? '8px' : '7.8px';
-  const badgeFont = isLand ? '7.8px' : '7.5px';
-  const detailFont = isLand ? '9.3px' : '9px';
-  const detailLine = isLand ? '1.42' : '1.45';
+  const filterMode = normalizeDeskFilterMode(modeOrOrientation, explicitFilter);
+  const filteredItems = filterDeskItemsByMode(items, filterMode);
+  const layout = getDeskPngLayout(filteredItems.length, filterMode);
+
+  const titleFont = layout.compactFixed ? '11.2px' : '11.8px';
+  const unitFont = layout.compactFixed ? '8px' : '8.5px';
+  const badgeFont = layout.compactFixed ? '7.8px' : '8.2px';
+  const detailFont = layout.compactFixed ? '9.3px' : '9.8px';
+  const detailLine = layout.compactFixed ? '1.42' : '1.46';
 
   const dObj = new Date(repDate);
   const dateFormatted = dObj.toLocaleDateString('en-IN', {
     weekday: 'short', day: '2-digit', month: 'short', year: 'numeric'
   });
 
-  // Portrait: 4x5 grid | Landscape: 5x4 grid — stretches evenly across 1 full A4 sheet at crisp high-DPI vector contrast!
+  const modeSubtitle = filterMode === 'booked'
+    ? `Booked Rooms Only (${filteredItems.length} Booked)`
+    : (filterMode === 'khali'
+      ? `Khali / Available Rooms Only (${filteredItems.length} Khali)`
+      : `Booked + Khali Status (${items.length} Rooms)`);
+
+  const bookedPending = filteredItems.reduce((s, it) => s + (it.pendingAmt || 0), 0);
+  const duesBadgeAmt = filterMode === 'booked' ? bookedPending : totalPending;
+  const showDuesChip = filterMode !== 'khali' && Boolean(window.isGuestDuesVisible?.());
+
   return `
     <style>
       * {
@@ -1759,34 +1810,35 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
       }
       .a4-page-box-container {
         width: 100% !important;
-        height: ${sheetHeight} !important;
+        height: ${layout.sheetHeightCss} !important;
         margin: 0 auto !important;
-        padding: 0 !important;
+        padding: ${layout.compactFixed ? '0' : '1.5mm'} !important;
         display: flex !important;
         flex-direction: column !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
       }
       .box-grid-a4 {
-        flex: 1 1 auto !important;
+        flex: ${layout.compactFixed ? '1 1 auto' : '0 0 auto'} !important;
         display: grid !important;
-        grid-template-columns: repeat(${cols}, minmax(0, 1fr)) !important;
-        grid-template-rows: repeat(${rows}, minmax(0, 1fr)) !important;
-        gap: 2.2mm !important;
+        grid-template-columns: repeat(${layout.cols}, minmax(0, 1fr)) !important;
+        grid-template-rows: ${layout.gridRowsCss} !important;
+        grid-auto-rows: minmax(${layout.cardMinHeightCss}, auto) !important;
+        gap: 2.4mm !important;
         width: 100% !important;
-        height: 100% !important;
+        height: ${layout.gridHeightCss} !important;
       }
       .print-room-card {
         border: 1.6px solid #64748B !important;
         border-radius: 6px !important;
-        padding: 2mm 2.4mm !important;
+        padding: 2.2mm 2.6mm !important;
         background: #FFFFFF !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
         display: flex !important;
         flex-direction: column !important;
-        height: 100% !important;
-        min-height: 0 !important;
+        height: ${layout.compactFixed ? '100%' : 'auto'} !important;
+        min-height: ${layout.cardMinHeightCss} !important;
         overflow: hidden !important;
         box-sizing: border-box !important;
       }
@@ -1803,37 +1855,47 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
     <div class="a4-page-box-container">
       
       <!-- Minimalist Clean Top Header -->
-      <div style="border-bottom:2px solid #000000;padding-bottom:2mm;margin-bottom:2.2mm;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+      <div style="border-bottom:2px solid #000000;padding-bottom:2mm;margin-bottom:2.4mm;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;gap:8px;flex-wrap:wrap;">
         <div>
           <div style="font-size:14px;font-weight:900;color:#000000;letter-spacing:0.35px;text-transform:uppercase;">
             THE UNIQUE HAVEN HOMES &bull; CARETAKER DESK SHEET
           </div>
           <div style="font-size:10px;color:#1E293B;font-weight:600;margin-top:0.5mm;">
-            Daily Room Status &amp; Occupancy (${isLand ? 'Landscape' : 'Portrait'}) &bull; <strong>${dateFormatted}</strong>
+            ${modeSubtitle} &bull; <strong>${dateFormatted}</strong>
           </div>
         </div>
 
         <div style="text-align:right;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-          <span style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F1F5F9;color:#000000;border:1.2px solid #475569;">
-            All: ${items.length}
-          </span>
-          <span style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:4px;background:#FEF2F2;color:#B91C1C;border:1.2px solid #DC2626;">
-            Busy: ${bookedCount}
-          </span>
-          <span style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F0FDF4;color:#15803D;border:1.2px solid #15803D;">
-            Available: ${vacantCount}
-          </span>
-          ${blockedCount > 0 ? `<span style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F1F5F9;color:#334155;border:1.2px solid #475569;">Blocked: ${blockedCount}</span>` : ''}
-          ${window.isGuestDuesVisible?.() ? `
-          <span style="font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:4px;background:${totalPending > 0 ? '#FEF2F2' : '#F0FDF4'};color:${totalPending > 0 ? '#991B1B' : '#15803D'};border:1.5px solid ${totalPending > 0 ? '#DC2626' : '#15803D'};">
-            ${totalPending > 0 ? `⚠️ Dues: ₹${totalPending.toLocaleString('en-IN')}` : `Dues: ₹0`}
+          ${filterMode === 'all' ? `
+            <span style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F1F5F9;color:#000000;border:1.2px solid #475569;">
+              All: ${items.length}
+            </span>
+          ` : ''}
+          ${(filterMode === 'all' || filterMode === 'booked') ? `
+            <span style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:4px;background:#FEF2F2;color:#B91C1C;border:1.2px solid #DC2626;">
+              Booked: ${bookedCount}
+            </span>
+          ` : ''}
+          ${(filterMode === 'all' || filterMode === 'khali') ? `
+            <span style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F0FDF4;color:#15803D;border:1.2px solid #15803D;">
+              Khali: ${vacantCount}
+            </span>
+          ` : ''}
+          ${filterMode === 'all' && blockedCount > 0 ? `<span style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F1F5F9;color:#334155;border:1.2px solid #475569;">Blocked: ${blockedCount}</span>` : ''}
+          ${showDuesChip ? `
+          <span style="font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:4px;background:${duesBadgeAmt > 0 ? '#FEF2F2' : '#F0FDF4'};color:${duesBadgeAmt > 0 ? '#991B1B' : '#15803D'};border:1.5px solid ${duesBadgeAmt > 0 ? '#DC2626' : '#15803D'};">
+            ${duesBadgeAmt > 0 ? `⚠️ Dues: ₹${duesBadgeAmt.toLocaleString('en-IN')}` : `Dues: ₹0`}
           </span>` : ''}
         </div>
       </div>
 
       <!-- Uniform Edge-to-Edge Boxes Grid -->
       <div class="box-grid-a4">
-        ${items.map(it => {
+        ${filteredItems.length === 0 ? `
+          <div style="border:2px dashed #94A3B8;border-radius:8px;padding:12mm 6mm;text-align:center;background:#F8FAFC;color:#1E293B;font-size:13px;font-weight:800;">
+            ${filterMode === 'booked' ? `Is date (${dateFormatted}) par koi Booked property nahi hai.` : `Sabhi properties booked hain — is date (${dateFormatted}) par koi Khali property nahi hai.`}
+          </div>
+        ` : filteredItems.map(it => {
           const isKhali = it.isVacant;
           const isBlocked = it.isBlocked;
           const isBusy = !isKhali && !isBlocked;
@@ -1854,7 +1916,7 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
                     </div>
                   </div>
                   <span style="font-size:${badgeFont};font-weight:900;padding:1.5px 5px;border-radius:4px;background:${isKhali ? '#DCFCE7' : (isBlocked ? '#F1F5F9' : '#FEF2F2')};color:${isKhali ? '#14532D' : (isBlocked ? '#334155' : '#991B1B')};border:1px solid ${isKhali ? '#15803D' : (isBlocked ? '#475569' : '#DC2626')};white-space:nowrap;flex-shrink:0;">
-                    ${isKhali ? 'AVAILABLE' : (isBlocked ? 'BLOCKED' : 'BOOKED')}
+                    ${isKhali ? 'KHALI' : (isBlocked ? 'BLOCKED' : 'BOOKED')}
                   </span>
                 </div>
               </div>
@@ -1893,13 +1955,13 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
                 </div>
               ` : (isKhali ? `
                 <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;margin-top:1.3mm;padding:2mm;background:#DCFCE7;border:1.5px solid #15803D;border-radius:5px;text-align:center;">
-                  <div style="font-size:${isLand ? '10px' : '9.5px'};color:#14532D;font-weight:900;">🟢 FLAT KHALI HAI</div>
-                  <div style="font-size:${isLand ? '8px' : '7.8px'};color:#14532D;margin-top:1mm;font-weight:700;">${it.cancelledGuest ? `Cancelled: ${escapeHtml(it.cancelledGuest)}` : (it.outGuestNote ? `Out today: ${escapeHtml(it.outGuestNote)}` : 'Ready for Check-in')}</div>
+                  <div style="font-size:10.2px;color:#14532D;font-weight:900;">🟢 FLAT KHALI HAI</div>
+                  <div style="font-size:8.2px;color:#14532D;margin-top:1mm;font-weight:700;">${it.cancelledGuest ? `Cancelled: ${escapeHtml(it.cancelledGuest)}` : (it.outGuestNote ? `Out today: ${escapeHtml(it.outGuestNote)}` : 'Ready for Check-in')}</div>
                 </div>
               ` : `
                 <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;margin-top:1.3mm;padding:2mm;background:#F8FAFC;border:1.5px solid #475569;border-radius:5px;text-align:center;">
-                  <div style="font-size:${isLand ? '10px' : '9.5px'};color:#1E293B;font-weight:900;">🔒 SLOT BLOCKED</div>
-                  <div style="font-size:${isLand ? '8px' : '7.8px'};color:#334155;margin-top:1mm;font-weight:600;">Hold / Maintenance</div>
+                  <div style="font-size:10.2px;color:#1E293B;font-weight:900;">🔒 SLOT BLOCKED</div>
+                  <div style="font-size:8.2px;color:#334155;margin-top:1mm;font-weight:600;">Hold / Maintenance</div>
                 </div>
               `)}
 
@@ -1913,31 +1975,42 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
 }
 window.generateCaretakerDeskSheetHTML = generateCaretakerDeskSheetHTML;
 
-async function downloadCaretakerDeskHDImage(orientation = 'portrait', explicitDpi = null) {
+async function downloadCaretakerDeskHDImage(modeOrOrientation = 'all', explicitDpi = null) {
   if (typeof html2canvas === 'undefined') {
     alert('Image renderer loading, please retry in 2 seconds.');
     return;
   }
+  const filterMode = normalizeDeskFilterMode(modeOrOrientation, null);
   const dpiSel = document.getElementById('deskHdDpiSelect');
   const requestedDpi = explicitDpi || Number(dpiSel?.value || 500) || 500;
-  const btn = document.getElementById('btnDeskHdPng');
-  const btnLand = document.getElementById('btnDeskHdPngLand');
-  if (btn) { btn.disabled = true; btn.textContent = `⏳ ${requestedDpi} DPI...`; }
-  if (btnLand) { btnLand.disabled = true; }
+  const btnAll = document.getElementById('btnDeskPngAll');
+  const btnBooked = document.getElementById('btnDeskPngBooked');
+  const btnKhali = document.getElementById('btnDeskPngKhali');
+  const activeBtn = filterMode === 'booked' ? btnBooked : (filterMode === 'khali' ? btnKhali : btnAll);
+  const savedLabels = {
+    all: btnAll ? btnAll.innerHTML : null,
+    booked: btnBooked ? btnBooked.innerHTML : null,
+    khali: btnKhali ? btnKhali.innerHTML : null
+  };
+  [btnAll, btnBooked, btnKhali].forEach(b => { if (b) b.disabled = true; });
+  if (activeBtn) activeBtn.textContent = `⏳ ${requestedDpi} DPI...`;
 
   let holder = null;
   try {
     const cache = window._caretakerDeskCache;
     const fallbackToday = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const repDate = cache?.repDate || fallbackToday;
-    const html = generateCaretakerDeskSheetHTML(repDate, orientation);
+    const { items, bookedCount, vacantCount } = computeCaretakerDeskItems();
+    const filteredItems = filterDeskItemsByMode(items, filterMode);
+    const layout = getDeskPngLayout(filteredItems.length, filterMode);
+
+    const html = generateCaretakerDeskSheetHTML(repDate, filterMode);
     holder = document.createElement('div');
-    holder.style.cssText = `position:fixed;left:-99999px;top:0;width:${orientation === 'landscape' ? '297mm' : '210mm'};padding:5mm;background:#ffffff;z-index:-1;`;
+    holder.style.cssText = `position:fixed;left:-99999px;top:0;width:${layout.sheetWidthMm}mm;padding:5mm;background:#ffffff;z-index:-1;`;
     holder.innerHTML = html;
     document.body.appendChild(holder);
     const target = holder.querySelector('.a4-page-box-container') || holder;
 
-    // Try requested DPI (e.g. 1000 or 500), fallback gracefully to 600 / 500 / 300 if browser canvas limit hit
     const attempts = [requestedDpi, 600, 500, 300].filter((v, i, a) => v <= requestedDpi && a.indexOf(v) === i);
     let canvas = null;
     let actualDpi = requestedDpi;
@@ -1970,28 +2043,32 @@ async function downloadCaretakerDeskHDImage(orientation = 'portrait', explicitDp
       ? await window.injectPngDpiMetadata(canvas.blob, actualDpi)
       : canvas.blob;
 
-    const { bookedCount } = computeCaretakerDeskItems();
     const dObj = new Date(repDate + 'T00:00:00');
     const shortDateStr = isNaN(dObj)
       ? repDate
       : dObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/\s+/g, '-');
+    const filePrefix = filterMode === 'booked'
+      ? `Booked_Only_${bookedCount}`
+      : (filterMode === 'khali' ? `Khali_Only_${vacantCount}` : `Booked_and_Khali_${bookedCount}B_${vacantCount}K`);
     const url = URL.createObjectURL(finalBlob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${bookedCount} Bookings - ${shortDateStr}.png`;
+    a.download = `${filePrefix} - ${shortDateStr}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
     if (window.fsn?.success) {
-      window.fsn.success(`${actualDpi} DPI Ready`, `Ultra-HD (${actualDpi} DPI) PNG downloaded!`);
+      const labelNice = filterMode === 'booked' ? 'Booked Only' : (filterMode === 'khali' ? 'Khali Only' : 'Booked + Khali');
+      window.fsn.success(`${actualDpi} DPI Ready`, `${labelNice} PNG (${actualDpi} DPI) downloaded!`);
     }
   } catch (err) {
     alert('Could not export HD PNG: ' + err.message);
   } finally {
     if (holder) holder.remove();
-    if (btn) { btn.disabled = false; btn.textContent = '📸 PNG ↕'; }
-    if (btnLand) { btnLand.disabled = false; }
+    if (btnAll) { btnAll.disabled = false; if (savedLabels.all !== null) btnAll.innerHTML = savedLabels.all; }
+    if (btnBooked) { btnBooked.disabled = false; if (savedLabels.booked !== null) btnBooked.innerHTML = savedLabels.booked; }
+    if (btnKhali) { btnKhali.disabled = false; if (savedLabels.khali !== null) btnKhali.innerHTML = savedLabels.khali; }
   }
 }
 window.downloadCaretakerDeskHDImage = downloadCaretakerDeskHDImage;

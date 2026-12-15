@@ -5,10 +5,10 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta charset="UTF-8" />
   <script>
-    /* Build 630 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
+    /* Build 631 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
     (function () {
       try {
-        var TARGET = '630';
+        var TARGET = '631';
         if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
           localStorage.setItem('tuhh_synced_build', TARGET);
           var tasks = [];
@@ -107,7 +107,7 @@
   <script src="js/notifications.js?v=626"></script>
   <script src="js/live-location.js?v=626"></script>
   <script src="js/dashboard.js?v=630"></script>
-  <script src="js/daily-report.js?v=630"></script>
+  <script src="js/daily-report.js?v=631"></script>
   <script src="js/reminders.js?v=492"></script>
   <script src="js/showcase-data.js?v=492"></script>
   <script src="js/calendar.js?v=630"></script>
@@ -131,7 +131,7 @@
   <script src="js/maintenance.js?v=626"></script>
   <script src="js/investors.js?v=626"></script>
   <script src="js/sop.js?v=492"></script>
-  <script src="js/whatsapp.js?v=626"></script>
+  <script src="js/whatsapp.js?v=631"></script>
   <script src="js/reconciliation.js?v=492"></script>
 
   <script src="js/airbnb-sync.js?v=626"></script>
@@ -145,7 +145,7 @@
   <script src="js/my-ledger.js?v=492"></script>
   <script src="js/employee-ledger.js?v=583"></script>
   <script src="js/analytics.js?v=492"></script>
-  <script src="js/whatsapp-hub.js?v=626"></script>
+  <script src="js/whatsapp-hub.js?v=631"></script>
   <script src="js/showcase-admin.js?v=490"></script>
   <script src="js/property-sync-engine.js?v=539"></script>
   <script src="js/review-followup.js?v=598"></script>
@@ -159,7 +159,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=630').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=631').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

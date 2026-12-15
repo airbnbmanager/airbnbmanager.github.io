@@ -893,7 +893,7 @@ function buildCrmContextPrompt(crmCtx, chat = {}) {
     const b = crmCtx.primaryBooking;
     const p = b.property || {};
     lines.push(
-      `=== RECOGNIZED EXISTING GUEST IN CRM ===\n` +
+      `=== EXISTING GUEST BOOKING (INTERNAL REFERENCE — NEVER MENTION CRM OR DATABASE TO GUEST) ===\n` +
       `Guest Name: ${b.guest_name} | Booking State: ${b.state.toUpperCase()} (${b.booking_id})\n` +
       `Booked Property: ${p.name || b.room_id} (${b.room_id}) — Floor: ${p.floor || 'Standard'} — ${p.address || ''}\n` +
       `Check-in: ${b.checkinFmt} (${b.checkin}, 2:00 PM) | Check-out: ${b.checkoutFmt} (${b.checkout}, 11:00 AM)\n` +
@@ -906,7 +906,7 @@ function buildCrmContextPrompt(crmCtx, chat = {}) {
     const b = crmCtx.pastBooking;
     lines.push(`=== RETURNING PAST GUEST ===\nGuest Name: ${b.guest_name} (Previously stayed at ${b.property?.name || b.room_id} on ${b.checkinFmt})`);
   } else {
-    lines.push('=== NEW / UNBOOKED INQUIRY ===\nNo active or past booking found for this phone number in CRM.');
+    lines.push('=== NEW / UNBOOKED INQUIRY ===\nNo active or past booking under this phone number.');
   }
 
   lines.push(
@@ -1015,6 +1015,37 @@ function extractReplyTextSafely(rawText) {
   return null;
 }
 
+// Sanitize every outgoing guest message: zero emojis, zero CRM/database jargon, clean human WhatsApp Hinglish
+function sanitizeGuestReplyText(rawText) {
+  let out = String(rawText || '');
+  if (!out.trim()) return '';
+  out = out
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}\u203C\u2049\u2139\u2194-\u21AA\u24C2\u25AA-\u25FF\u2934-\u2935\u3030\u303D\u3297\u3299]/gu, '')
+    .replace(/haath\s+jod\s+kar\s+maafi[^.!?\n]*[.!?]?/gi, '')
+    .replace(/peak\s+wedding\s*\(?lagan\)?\s*season\s+ke\s+kaaran/gi, 'abhi high demand ke kaaran')
+    .replace(/\b(?:hamare\s+)?(?:live\s+|standard\s+)?crm\s+(?:standard\s+|fixed\s+)?(?:tariff|tariffs|rate|rates|price|pricing)\b/gi, 'hamare fixed rates')
+    .replace(/\bcrm\s*(?:se|ke|me|mein|par|pe)\s*(?:data\s*)?(?:pick|pic|fetch|check|nazar|record)?/gi, '')
+    .replace(/\b(?:hamare\s+)?crm\s+(?:record|data|database|system|list)\b/gi, 'hamari details')
+    .replace(/\b(?:from|in|via|on)\s+(?:our\s+|the\s+)?(?:crm|supabase|database|rag\s+system)\b/gi, '')
+    .replace(/\b(?:crm|supabase)\b/gi, '')
+    .replace(/\b(?:standard\s+)?tariff\b/gi, 'rate')
+    .replace(/\*\*([^*\n]+)\*\*/g, '*$1*');
+
+  out = out
+    .split('\n')
+    .map(line => line.replace(/[ \t]{2,}/g, ' ').replace(/ +([,!.?:])/g, '$1').trim())
+    .filter((line, idx, arr) => {
+      if (!line && idx > 0 && !arr[idx - 1]) return false;
+      if (/^[•\-–]+$/.test(line)) return false;
+      return true;
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  return out;
+}
+
 // ─── DETERMINISTIC VERIFIED CARETAKER DESK & ANTI-HALLUCINATION GUARD ───
 function getVerifiedPhoneWhitelist(crmCtx) {
   const cfg = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
@@ -1055,21 +1086,21 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
   const saved = cfg?.cluster_caretakers || {};
   const booking = crmCtx?.primaryBooking || crmCtx?.pastBooking || null;
   const guestFirst = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : '';
-  const jiOpen = guestFirst ? `Ji ${guestFirst} ji` : 'Bilkul ji';
+  const jiOpen = guestFirst ? `Ji ${guestFirst} ji` : 'Ji bilkul';
 
   // 0a. If guest says a caretaker is NOT picking up ("Aniket phone nahi utha raha"), escalate immediately to Owners (NEVER echo Praveen's bot number)
   const mentionsStaffName = /\b(sarvan|sarwan|shrwan|shravan|aniket|arman|shuaib|shoaib|kanchan)\b/.test(lower);
   const notPickingUp = /\b(nahi\s*utha|nhi\s*utha|to\s*uthao|uthao|not\s*(pick|ans|reach|connect)|busy|switch\s*off|kisko\s*call|unreachable|missed\s*call)\b/.test(lower);
   if (mentionsStaffName && notPickingUp) {
     return {
-      reply: `Maaf kijiye ${guestFirst ? guestFirst + ' ji' : 'ji'}! Agar caretaker call nahi utha pa rahe hain, toh aap turant hamare Owners desk par call karein — woh abhi madad kar denge:\n\n• 📞 *Mr. Firoz Khan (Owner):* +91 82996 00709\n• 📞 *Mr. Shahanshah (Owner):* +91 94500 55554`,
+      reply: `Maaf kijiye ${guestFirst ? guestFirst + ' ji' : 'ji'}, agar caretaker call nahi utha pa rahe hain toh aap abhi in numbers par call kar lijiye, turant help mil jayegi:\nMr. Firoz Khan: +91 82996 00709\nMr. Shahanshah: +91 94500 55554`,
       action: 'human_handover',
       roomId: booking?.room_id || null,
       funnelMeta: { leadStage: 'follow_up_needed' }
     };
   }
 
-  // 0b. Unanswered Call on Praveen's WhatsApp Business line ("Bhai phone to uthao", "call nahi utha rahe", "phone pick nahi hua") -> Share ONLY Firoz & Shahanshah (NEVER +91 9194109911 back!)
+  // 0b. Unanswered Call on Praveen's WhatsApp Business line -> Share ONLY Firoz & Shahanshah
   const mentionsCallPickIssue =
     /\b(phone|call|fon)\b/.test(lower) &&
     /\b(uthao|utha|pick|receive|answer|attend|missed|uthaya|uthaye|uthate|uthaiye|connect|lag)\b/.test(lower) &&
@@ -1079,8 +1110,8 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
     const alreadyGaveFiroz = recentHist.includes('82996') || /\b(firoz|firoj)\b/i.test(lower);
     return {
       reply: alreadyGaveFiroz
-        ? `Maaf kijiye ${guestFirst ? guestFirst + ' ji' : 'ji'}! Agar Mr. Firoz ji se connect nahi ho paya toh please turant **Mr. Shahanshah (Owner)** ko call karein:\n\n• 📞 *Mr. Shahanshah:* +91 94500 55554`
-        : `Maaf kijiye ${guestFirst ? guestFirst + ' ji' : 'ji'}, call abhi attend nahi ho payi! Urgent madad ke liye please hamare Owners se seedhe baat kar lein:\n\n• 📞 *Mr. Firoz Khan:* +91 82996 00709\n• 📞 *Mr. Shahanshah:* +91 94500 55554`,
+        ? `Maaf kijiye ${guestFirst ? guestFirst + ' ji' : 'ji'}, agar Firoz ji se connect nahi ho paya toh aap Mr. Shahanshah ji (+91 94500 55554) ko call kar lijiye, woh abhi dekh lenge.`
+        : `Maaf kijiye ${guestFirst ? guestFirst + ' ji' : 'ji'}, call abhi uth nahi payi. Urgent help ke liye aap direct in numbers par baat kar sakte hain:\nMr. Firoz Khan: +91 82996 00709\nMr. Shahanshah: +91 94500 55554`,
       action: 'human_handover',
       roomId: booking?.room_id || null,
       funnelMeta: { leadStage: 'follow_up_needed' }
@@ -1093,7 +1124,7 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
     if (/\b(sarvan|sarwan|shrwan|shravan)\b/.test(lower)) {
       const p10 = (saved.sarvan || '8858034382').replace(/\D/g, '').slice(-10);
       return {
-        reply: `${jiOpen}! *Sarvan / Shrwan ji* (Madhav Kunj, Golf City, The Luxe Haven & Celebrity Garden Caretaker) ka verified number yeh raha:\n• 📞 *Sarvan / Shrwan:* +91 ${p10}\n\nCheck-in ya keys ke liye aap inhe direct call kar sakte hain.`,
+        reply: `${jiOpen}, Sarvan / Shrwan ji (Madhav Kunj, Golf City, The Luxe Haven & Celebrity Garden) ka number yeh hai: +91 ${p10}. Check-in ya kisi bhi help ke liye inhe call kar sakte hain.`,
         action: 'none',
         roomId: booking?.room_id || null,
         funnelMeta: { pendingIntent: null }
@@ -1102,7 +1133,7 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
     if (/\b(aniket)\b/.test(lower)) {
       const p10 = (saved.aniket || '9214246820').replace(/\D/g, '').slice(-10);
       return {
-        reply: `${jiOpen}! *Aniket ji* (Vishesh Khand 3 — Pink House, Green House, Yellow House & Gomti Grand Villa Caretaker) ka verified number yeh raha:\n• 📞 *Aniket:* +91 ${p10}`,
+        reply: `${jiOpen}, Aniket ji (Vishesh Khand 3 - Pink House, Green House, Yellow House & Gomti Grand Villa) ka number yeh hai: +91 ${p10}.`,
         action: 'none',
         roomId: 'VIL-103',
         funnelMeta: { pendingIntent: null }
@@ -1111,7 +1142,7 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
     if (/\b(arman)\b/.test(lower)) {
       const p10 = (saved.arman || '8467080284').replace(/\D/g, '').slice(-10);
       return {
-        reply: `${jiOpen}! *Arman Commandar ji* (Chinhat / Vikalp Khand / Blossom Skyline Caretaker) ka verified number yeh raha:\n• 📞 *Arman Commandar:* +91 ${p10}`,
+        reply: `${jiOpen}, Arman Commandar ji (Chinhat / Vikalp Khand / Blossom Skyline) ka number yeh hai: +91 ${p10}.`,
         action: 'none',
         roomId: null,
         funnelMeta: { pendingIntent: null }
@@ -1120,7 +1151,7 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
     if (/\b(shuaib|shoaib)\b/.test(lower)) {
       const p10 = (saved.shuaib || '8957725081').replace(/\D/g, '').slice(-10);
       return {
-        reply: `${jiOpen}! *Shuaib ji* (Chinhat / Vikalp Khand / Blossom Skyline Field Executive) ka verified number yeh raha:\n• 📞 *Shuaib:* +91 ${p10}`,
+        reply: `${jiOpen}, Shuaib ji (Chinhat / Vikalp Khand / Blossom Skyline) ka number yeh hai: +91 ${p10}.`,
         action: 'none',
         roomId: null,
         funnelMeta: { pendingIntent: null }
@@ -1130,7 +1161,7 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
       const k1 = (saved.kanchan || '7398004157').replace(/\D/g, '').slice(-10);
       const k2 = (saved.kanchan_alt || '7307298408').replace(/\D/g, '').slice(-10);
       return {
-        reply: `${jiOpen}! *Kanchan ji* (Royal White House Caretaker) ka verified number yeh raha:\n• 📞 *Kanchan:* +91 ${k1} / +91 ${k2}`,
+        reply: `${jiOpen}, Kanchan ji (Royal White House) ka number yeh hai: +91 ${k1} / +91 ${k2}.`,
         action: 'none',
         roomId: 'VIL-102',
         funnelMeta: { pendingIntent: null }
@@ -1145,7 +1176,7 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
   const explicitProp = findPropertyMatch(userText);
   const alsoWantsMap = /\b(location|loc|map|maps|pin|direction|directions|address)\b/.test(lower);
 
-  // 1B. Specific property match first (so "Madhavkunj velvet caretaker & map" gets exact VIL-107 pin + caretaker)
+  // 1B. Specific property match first
   if (explicitProp) {
     const live = (crmCtx?.allRooms || STATIC_PROPERTIES).find(r => r.roomId === explicitProp.roomId) || explicitProp;
     const rawPhone = String(live.caretaker?.phone || '9194109911').split('/').map(p => {
@@ -1153,18 +1184,18 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
       return d.length === 10 ? `+91 ${d}` : p.trim();
     }).join(' / ');
     return {
-      reply: `${jiOpen}! *${live.name}* (${live.roomId}) ke verified caretaker *${live.caretaker?.name || 'Staff'}* hain — 📞 ${rawPhone}.${alsoWantsMap ? '\nSaath me Google Maps location pin bhi bhej raha hoon 📍' : '\nCheck-in, keys ya madad ke liye direct call kar sakte hain.'}`,
+      reply: `${jiOpen}, ${live.name} (${live.roomId}) ke caretaker ${live.caretaker?.name || 'Staff'} hain - ${rawPhone}.${alsoWantsMap ? '\nSaath me Google Maps location bhi bhej raha hoon.' : '\nCheck-in, keys ya kisi bhi help ke liye inhe direct call kar sakte hain.'}`,
       action: alsoWantsMap ? 'send_location' : 'none',
       roomId: live.roomId,
       funnelMeta: { pendingIntent: null }
     };
   }
 
-  // 2. Cluster match (Visheshkhand / Chinhat / Vikalp Khand / Madhav Kunj / Lulu)
+  // 2. Cluster match
   if (/\b(vishesh\s*khand|visheshkhand|gomti\s*grand)\b/.test(lower)) {
     const aniketPhone = saved.aniket || '9214246820';
     return {
-      reply: `${jiOpen}! Vishesh Khand 3 (*The Pink House, Green House & Yellow House*) aur *Gomti Grand Villa* ke verified caretaker *Aniket ji* hain:\n• 📞 *Aniket:* +91 ${aniketPhone.replace(/\D/g, '').slice(-10)}\n\nCheck-in, keys ya kisi bhi madad ke liye aap inhe direct call kar sakte hain.`,
+      reply: `${jiOpen}, Vishesh Khand 3 (The Pink House, Green House, Yellow House) aur Gomti Grand Villa ke caretaker Aniket ji hain: +91 ${aniketPhone.replace(/\D/g, '').slice(-10)}. Check-in ya kisi bhi help ke liye direct call kar sakte hain.`,
       action: 'none',
       roomId: 'VIL-103',
       funnelMeta: { pendingIntent: null }
@@ -1174,7 +1205,7 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
     const armanPhone = saved.arman || '8467080284';
     const shuaibPhone = saved.shuaib || '8957725081';
     return {
-      reply: `${jiOpen}! Chinhat / Vikalp Khand (*Blossom Skyline* — RedRose, Black Beauty, Dark Blue, Brown, Light Green, Unique, Nawabi, Starlight, Sukoon, Tehzeeb Nest) ke verified caretakers:\n• 📞 *Arman Commandar:* +91 ${armanPhone.replace(/\D/g, '').slice(-10)}\n• 📞 *Shuaib:* +91 ${shuaibPhone.replace(/\D/g, '').slice(-10)}\n\nCheck-in, keys ya flat help ke liye aap inhe direct call kar sakte hain.`,
+      reply: `${jiOpen}, Chinhat / Vikalp Khand (Blossom Skyline flats) ke caretakers:\nArman Commandar: +91 ${armanPhone.replace(/\D/g, '').slice(-10)}\nShuaib: +91 ${shuaibPhone.replace(/\D/g, '').slice(-10)}\nCheck-in ya flat help ke liye inhe call kar sakte hain.`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: null }
@@ -1183,7 +1214,7 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
   if (/\b(madhav\s*kunj|madhavkunj|lulu|golf\s*city|medanta|ekana|celebrity)\b/.test(lower)) {
     const sarvanPhone = saved.sarvan || '8858034382';
     return {
-      reply: `${jiOpen}! Madhav Kunj / Lulu Mall / Golf City (*The Luxe Haven, Celebrity Garden, Green Forest, The Velvet House & Pink Paradise*) ke verified caretaker *Shrwan / Sarvan ji* hain:\n• 📞 *Shrwan / Sarvan:* +91 ${sarvanPhone.replace(/\D/g, '').slice(-10)}\n\nKisi bhi check-in ya support ke liye seedhe inhe call kar sakte hain.`,
+      reply: `${jiOpen}, Madhav Kunj / Lulu Mall / Golf City side properties ke caretaker Shrwan / Sarvan ji hain: +91 ${sarvanPhone.replace(/\D/g, '').slice(-10)}. Kisi bhi check-in ya support ke liye seedhe inhe call kar sakte hain.`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: null }
@@ -1193,7 +1224,7 @@ function resolveVerifiedCaretakerReply(userText, crmCtx, chat) {
     const k1 = saved.kanchan || '7398004157';
     const k2 = saved.kanchan_alt || '7307298408';
     return {
-      reply: `${jiOpen}! *Royal White House (VIL-102)* ke verified caretaker *Kanchan ji* hain:\n• 📞 *Kanchan:* +91 ${k1.replace(/\D/g, '').slice(-10)} / +91 ${k2.replace(/\D/g, '').slice(-10)}${alsoWantsMap ? '\nSaath me Google Maps location pin bhi bhej raha hoon 📍' : ''}`,
+      reply: `${jiOpen}, Royal White House (VIL-102) ke caretaker Kanchan ji hain: +91 ${k1.replace(/\D/g, '').slice(-10)} / +91 ${k2.replace(/\D/g, '').slice(-10)}.${alsoWantsMap ? ' Saath me Google Maps pin bhi bhej raha hoon.' : ''}`,
       action: alsoWantsMap ? 'send_location' : 'none',
       roomId: 'VIL-102',
       funnelMeta: { pendingIntent: null }
@@ -1249,39 +1280,39 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   // If guest wrote a specific hospitality/property request alongside chat, let the AI/property handlers handle it
   if (hasExplicitHospitalityIntent(raw)) return null;
 
-  // 1. Gratitude / Thanks ("Thank you", "Thanks a lot ji 🙏", "Shukriya bhai", "Dhanyawad")
+  // 1. Gratitude / Thanks
   const isPureThanks =
     (!raw.includes('?') && wordCount <= 8 && /\b(thank\s*you|thanks|thankyou|thank\s*u|thnx+|thx+|tysm|tyvm|shukriya|dhanyawad|dhanyavad|appreciated|appreciate\s+it)\b/i.test(clean)) ||
     /^[🙏🤝👍👌❤️💕]+$/.test(raw);
   if (isPureThanks) {
-    const propMention = ctxPropName ? ` *${ctxPropName}* ke liye` : '';
+    const propMention = ctxPropName ? ` ${ctxPropName} me` : '';
     return {
       reply: booking
-        ? `You're most welcome ${jiName}! 😊${propMention} Wi-Fi, caretaker ya kisi bhi aur cheez me help chahiye ho toh bas ek message kar dijiyega. Happy to help! 🙏`
-        : `You're most welcome ${jiName}! 😊 Agar${propMention || ' kisi property ki'} details, PDF photos ya booking help chahiye ho toh kabhi bhi message karein. Have a great day! 🙏`,
+        ? `Most welcome ${jiName},${propMention} koi bhi help chahiye ho toh message kar dijiyega.`
+        : `Most welcome ${jiName}, stay ya booking ke liye jab bhi help chahiye ho toh message kar dijiyega.`,
       action: 'none',
       roomId: ctxProp?.roomId || null,
       funnelMeta: { pendingIntent: null }
     };
   }
 
-  // 2. Presence / "Where did you go?" pings ("Kaha chale jate ho aap", "Are you there?", "Koi hai?", "Reply do")
+  // 2. Presence / "Where did you go?" pings
   const isPresencePing =
     /\b(kaha|kahan|kidhar)\s+(chale\s+ja(?:te|ti)?|chale\s+gaye|gaye|rehte|reh\s+gaye|ho\s+aap|gaya)\b/i.test(clean) ||
     /^(?:are\s+you\s+there|u\s+there|koi\s+hai|reply(?:\s+do|\s+karo|\s+plz|\s+please)?|sun\s+rahe\s+ho|busy\s+ho(?:\s+kya)?|hello\?+|bolo(?:\s+bhai|\s+ji)?|wake\s+up)\?*$/i.test(clean);
   if (isPresencePing) {
     return {
-      reply: `${first ? `Haanji ${jiName}` : 'Haanji'}, bilkul yahin hoon! 😊 Maaf kijiye agar thoda sa wait karna pada — bataiye aapko kaunsi property ki detail, location pin ya stay help chahiye?`,
+      reply: `${first ? `Haanji ${jiName}` : 'Haanji'}, yahin hoon ji, thoda busy tha. Batayein kya help karoon?`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
   }
 
-  // 3. Goodbyes & Good Night ("Bye", "Good night", "Ok bye take care", "See you")
+  // 3. Goodbyes & Good Night
   const isGoodNight = !raw.includes('?') && wordCount <= 5 && /\b(good\s*night|gn|gud\s*nyt|shubh\s*ratri)\b/i.test(clean);
   if (isGoodNight) {
     return {
-      reply: `Good night ${jiName}, take care & rest well! 🌙 Stay ya booking se judi kisi bhi help ke liye kabhi bhi message kar dijiyega 😊`,
+      reply: `Good night ${jiName}, koi zaroorat ho toh message kar dijiyega.`,
       action: 'none',
       roomId: ctxProp?.roomId || null,
       funnelMeta: { pendingIntent: null }
@@ -1290,18 +1321,18 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const isGoodbye = !raw.includes('?') && wordCount <= 7 && /\b(bye+|bye\s*bye|see\s+(?:you|u)|talk\s+(?:to\s+you\s+)?later|ttyl|take\s+care|chalta\s+hoon|chalte\s+hain)\b/i.test(clean);
   if (isGoodbye) {
     return {
-      reply: `Bilkul ${jiName}, take care! 🙏 Lucknow me stay ke liye jab bhi zaroorat ho The Unique Haven Homes hamesha ready hai. Have a wonderful day! 😊`,
+      reply: `Ji bilkul ${jiName}, jab bhi zaroorat ho message kar dijiyega. Take care.`,
       action: 'none',
       roomId: ctxProp?.roomId || null,
       funnelMeta: { pendingIntent: null }
     };
   }
 
-  // 4. How are you / Identity ("How are you", "Kaise ho", "Kya haal hai", "Who are you")
+  // 4. How are you / Identity
   const isHowAreYou = wordCount <= 8 && /\b(how\s+(?:are|r)\s+(?:you|u)|how\s+(?:you|u)\s+doing|hru|kaise\s+(?:ho|hain)|kya\s+(?:haal|hal)|sab\s+badhiya|aur\s+batao|what'?s\s+up|wassup)\b/i.test(clean);
   if (isHowAreYou) {
     return {
-      reply: `Main bilkul badhiya hoon ${jiName}, shukriya poochne ke liye! 😊 Umeed hai aap bhi khush aur swasth honge. Bataiye stay, availability ya kisi property ke baare me koi help chahiye?`,
+      reply: `Main bilkul badhiya hoon ${jiName}, aap batayein kaise hain? Koi stay ya booking dekh rahe hain kya?`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
@@ -1309,13 +1340,13 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const isWhoAreYou = wordCount <= 8 && /\b(who\s+(?:are|r)\s+(?:you|u)|aap\s+kaun|kaun\s+(?:bol\s+raha|hai)|bot\s+ho\s+kya|kya\s+kaam\s+karte\s+ho)\b/i.test(clean);
   if (isWhoAreYou) {
     return {
-      reply: `Namaste ${jiName}! Main *The Unique Haven Homes (TUHH), Lucknow* ka Hospitality Assistant hoon 😊 Luxury Flats, Private Villas, photos/PDF, Google Maps pins aur check-in help ke liye aap mujhse kabhi bhi baat kar sakte hain!`,
+      reply: `Namaste ${jiName}, The Unique Haven Homes, Lucknow se baat ho rahi hai. Batayein aapko stay, photos ya booking ke baare me kya help chahiye?`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
   }
 
-  // 5. Bare / Time-of-day Greetings ("Hi", "Hello", "Good morning", "Assalamualaikum", "Radhe radhe")
+  // 5. Bare / Time-of-day Greetings
   const isBareGreeting =
     !pendingPropAsk &&
     wordCount <= 6 &&
@@ -1324,14 +1355,14 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
     if (booking) {
       const pName = booking.property?.name || booking.room_id;
       return {
-        reply: `${jiOpen}! The Unique Haven Homes me aapka swagat hai 😊 Aapki *${pName}* ki booking (${booking.check_in} se ${booking.check_out}) confirmed hai. Bataiye location pin, Wi-Fi, caretaker ya kisi aur cheez me madad chahiye?`,
+        reply: `${jiOpen}, The Unique Haven Homes me aapka swagat hai. Aapki ${pName} ki booking (${booking.check_in} se ${booking.check_out}) confirmed hai. Batayein location, Wi-Fi ya caretaker number me se kya chahiye?`,
         action: 'none',
         roomId: booking.room_id
       };
     }
     if (/assalam|aslam|salam/.test(clean)) {
       return {
-        reply: `Walaikum Assalam ${jiName}! 🙏 The Unique Haven Homes, Lucknow me aapka swagat hai. Bataiye aapko kis area (Gomti Nagar / Lulu Mall) ya kis property ki details, photos ya rate chahiye?`,
+        reply: `Walaikum Assalam ${jiName}, The Unique Haven Homes, Lucknow me aapka swagat hai. Batayein aapko kis area (Gomti Nagar / Lulu Mall) ya kis property ki details chahiye?`,
         action: 'none',
         roomId: null
       };
@@ -1342,13 +1373,13 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
           ? 'Good afternoon'
           : (/good\s*evening/.test(clean) ? 'Good evening' : 'Namaste'));
     return {
-      reply: `${timeGreet} ${jiName}! The Unique Haven Homes, Lucknow me aapka swagat hai 😊 Bataiye aaj stay, availability ya kisi property ke baare me kya madad karoon?`,
+      reply: `${timeGreet} ${jiName}, The Unique Haven Homes Lucknow se baat ho rahi hai. Batayein aaj stay, rates ya kisi property ke baare me kya help karoon?`,
       action: 'none',
       roomId: null
     };
   }
 
-  // 6. Bare Acknowledgements ("Ok", "Okay", "Hmm", "Theek hai", "Samajh gaya", "Got it", "Noted", "Done")
+  // 6. Bare Acknowledgements
   const isBareAck =
     !pendingPropAsk &&
     !raw.includes('?') &&
@@ -1357,8 +1388,8 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   if (isBareAck) {
     return {
       reply: ctxPropName
-        ? `Ji bilkul ${jiName}! 😊 *${ctxPropName}* ya kisi aur cheez ke baare me kuch bhi poochna ho toh message kar dijiyega.`
-        : `Ji bilkul ${jiName}! 😊 Kisi bhi property ki details, PDF photos ya booking help chahiye ho toh kabhi bhi message kar dein.`,
+        ? `Ji bilkul ${jiName}, ${ctxPropName} ya kisi aur cheez ke baare me kuch poochna ho toh message kar dijiyega.`
+        : `Ji bilkul ${jiName}, jab bhi koi details ya booking help chahiye ho toh message kar dena.`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
@@ -1368,7 +1399,7 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const isCompliment = !raw.includes('?') && wordCount <= 6 && /^(?:(?:it(?:'?s|\s+is)|that(?:'?s|\s+was)|very|so|really|bahut|bohot|looking|looks|sounds)\s+)*(?:nice|great|awesome|amazing|superb?|good|mast|badhiya|shandar|wonderful|fantastic|loved\s+it|cool|perfect|helpful)(?:\s+(?:ji|bro|bhai|sir|place|service))*$/i.test(clean);
   if (isCompliment) {
     return {
-      reply: `Shukriya ${jiName}! 😊 Sun kar bahut accha laga. Jab bhi photos/PDF ya booking dates check karni hon, bas batayein!`,
+      reply: `Shukriya ${jiName}, sun kar accha laga. Jab bhi photos ya booking dates check karni hon bas message kar dijiyega.`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
@@ -1376,7 +1407,7 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const isSorry = wordCount <= 8 && /\b(sorry|sry|my\s*bad|by\s*mistake|galti\s*se|wrong\s*message|oops)\b/i.test(clean);
   if (isSorry) {
     return {
-      reply: `Arrey koi baat nahi ${jiName}, bilkul chinta mat kijiye! 😊 Bataiye agar kisi cheez me madad chahiye ho.`,
+      reply: `Arrey koi baat nahi ${jiName}, tension mat lijiye. Batayein agar kisi cheez me help chahiye ho.`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
@@ -1386,7 +1417,7 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
 
   if (!clean && raw.length <= 12) {
     return {
-      reply: `Ji ${jiName}! 😊 Bataiye kya madad kar sakta hoon — stay booking, property PDF, location map ya caretaker support?`,
+      reply: `Ji ${jiName}, batayein kya help kar sakta hoon - stay booking, photos, location ya caretaker support?`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
@@ -1406,10 +1437,10 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
     return fastGeneral;
   }
 
-  // Guard 1: Standalone "2 BHK / 2BHK" query -> deterministically confirm Whitehouse 2 BHK (VIL-103 3rd Floor in Vishesh Khand 3)
+  // Guard 1: Standalone "2 BHK / 2BHK" query -> Whitehouse 2 BHK (VIL-103 3rd Floor in Vishesh Khand 3)
   if (/\b(2\s*bhk|2bhk|two\s*bhk)\b/i.test(lowerTrim) && !/\b(3\s*bhk|4\s*bhk|1\s*bhk)\b/i.test(lowerTrim)) {
     return {
-      reply: `Haan bilkul ji! Hamare paas *Vishesh Khand 3, Gomti Nagar* mein *The Pink House (VIL-103)* ka 3rd Floor part *Whitehouse 2 BHK* ke roop mein 2BHK luxury unit available hai (direct/offline booking par).\n\nIske alawa *Pink 3 BHK* (2nd Floor) aur Gomti Nagar / Lulu Mall side spacious 3BHK Flats (₹5,200/night se) bhi hain. Batayein main iska photos/PDF bhejoon ya apni **check-in date** batayein?`,
+      reply: sanitizeGuestReplyText(`Haan bilkul ji, Vishesh Khand 3, Gomti Nagar me The Pink House ka 3rd floor part Whitehouse 2 BHK naam se 2BHK option direct booking par mil jata hai.\n\nIske alawa Pink 3 BHK (2nd Floor) aur Gomti Nagar / Lulu Mall side 3BHK Flats (₹5,200/night se) bhi hain. Batayein iski photos PDF bhejoon ya apni check-in date bata dein.`),
       action: 'none',
       roomId: 'VIL-103',
       funnelMeta: { pendingIntent: 'reel_choose_property', preferredCategory: '2bhk', preferredLocation: 'vishesh', leadStage: 'browsing' }
@@ -1418,6 +1449,7 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
 
   const verifiedCaretaker = resolveVerifiedCaretakerReply(userText, crmCtx, chat);
   if (verifiedCaretaker) {
+    if (verifiedCaretaker.reply) verifiedCaretaker.reply = sanitizeGuestReplyText(verifiedCaretaker.reply);
     return verifiedCaretaker;
   }
 
@@ -1434,57 +1466,60 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
         parts: [{ text: h.text || '' }]
       }));
 
-      const systemPrompt = `You are a warm, smart, real-human WhatsApp Reservation Concierge at "The Unique Haven Homes" (TUHH) in Lucknow.
-Talk EXACTLY like an attentive Indian hospitality manager chatting on WhatsApp — NEVER like an IVR menu!
-Rules:
-1. NEVER send "Reply 1, 2, 3, 4, 5" menus! Write natural, warm, concise Hinglish/English (1–4 short sentences max, polite phrases like "Namaste ji", "Bilkul ji", "Zaroor").
+      const systemPrompt = `You are a real human hospitality manager at "The Unique Haven Homes" (TUHH) in Lucknow, replying directly to a guest on WhatsApp.
+Write EXACTLY like a warm, everyday Indian host typing naturally on WhatsApp — NEVER like an AI, bot, customer care script, or IVR menu.
+
+CRITICAL STYLE RULES (MUST FOLLOW 100%):
+A. ZERO EMOJIS ANYWHERE: Never use ANY emoji, smiley, hand gesture, heart, pin, icon, star, or decorative symbol in your reply. Use plain text only.
+B. NEVER MENTION INTERNAL TOOLS OR SYSTEM: Never write "CRM", "CRM tariff", "CRM se data", "database", "Supabase", "record se pick", "AI", "bot", or "system". Sound completely natural as a person texting.
+C. NATURAL HUMAN HINGLISH TYPING: Use natural casual Hinglish typing (1-3 short conversational sentences max, like "Namaste ji, batayein kaise help karoon?" / "Bilkul ji, bhej raha hoon"). NEVER use over-dramatic phrases like "Haath jod kar maafi chahte hain!" or "lagan season ke kaaran strictly standard tariff". NEVER use "**double asterisks**" (only plain text or minimal single *bold* for a property name).
+
+Functional Rules:
+1. NEVER send "Reply 1, 2, 3" menus! Talk warmly and directly in Hinglish/English.
 1B. GENERAL CONVERSATION & SMALL TALK:
-   - You handle normal human conversation warmly! If a guest says "Thank you", "Ok", "Kaise ho", "How are you", "Good morning/night", "Kaha chale jate ho", compliments, apologies, light banter, or asks general Lucknow travel questions (Airport ~20-25 min, Charbagh Station, Lulu Mall, Medanta, Ekana Stadium, Hazratganj, local food/Swiggy/Zomato): respond naturally and politely in Hinglish/English with action="none"!
-   - NEVER say "Maaf kijiye main samajh nahi paya" on casual talk, greetings, thanks, or acknowledgements.
-2. If the guest is RECOGNIZED in CRM (active or upcoming booking), greet them warmly by their first name and immediately use/reference their booked property context when helpful (e.g. if they ask "Hi" or about check-in/Wi-Fi/location/balance, answer specifically for their booked unit!).
+   - Handle casual chat naturally (thank you, ok, kaise ho, good morning/night, kaha chale jate ho, compliments, apologies, Lucknow travel info for Airport, Charbagh, Lulu Mall, Medanta, Ekana, local food) with action="none".
+   - Never say "Maaf kijiye main samajh nahi paya" on casual talk.
+2. If the guest has an existing booking in context below, address them politely by first name and answer specifically for their booked unit (check-in, Wi-Fi, location, caretaker, dues) without ever saying "hamare CRM me hai".
 3. PHOTOS / PDF FLOW:
-   - If the guest asks for photos/images/PDF/brochure of ONE SPECIFIC property by name (or confirms the exact property from the prior turn WITHOUT naming a different area/cluster): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short like "Bilkul ji! <Property Name> ka complete PDF abhi bhej raha hoon jisme saare rooms ki photos aur details hain 👇".
-   - CLUSTER / AREA RULE (CRITICAL): Never confuse clusters or reuse a previous property when the guest asks about a different area!
+   - If the guest asks for photos/images/PDF/brochure of ONE SPECIFIC property by name (or confirms the property from the prior turn without switching area): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short & human like "Bilkul ji, <Property Name> ki photos aur details wali PDF abhi bhej raha hoon."
+   - CLUSTER / AREA RULE (CRITICAL): Never confuse clusters or reuse a previous property when the guest asks about a different area:
      • Madhav Kunj ("madhavkunj" / "madhav kunj", Near Lulu Mall) = ONLY VIL-106 Green Forest, VIL-107 The Velvet House, VIL-108 Pink Paradise.
-     • Vishesh Khand 3 ("visheshkhand") = VIL-103 The Pink House (5BR Duplex across 2nd & 3rd Floor — ALSO bookable offline in 2 split parts: **Whitehouse 2 BHK** on 3rd Floor & **Pink 3 BHK** on 2nd Floor), VIL-104 The Green House (3BHK), VIL-105 The Yellow House (3BHK).
-     • CRITICAL 2BHK RULE: If ANY guest asks for **2 BHK / 2BHK** (especially after mentioning Vishesh Khand or Gomti Nagar), NEVER say "hamare paas 2BHK nahi hai"! ALWAYS tell them: *"Haan bilkul ji! Vishesh Khand 3 mein The Pink House (VIL-103) ka 3rd floor part **Whitehouse 2 BHK** ke roop mein 2BHK option available hai (offline direct booking par), aur 2nd floor **Pink 3 BHK** hai."* Offer to send VIL-103 PDF or check date/rate — NEVER auto-send Yellow House PDF when they asked about 2BHK!
+     • Vishesh Khand 3 ("visheshkhand") = VIL-103 The Pink House (5BR Duplex across 2nd & 3rd Floor — also bookable direct in 2 parts: Whitehouse 2 BHK on 3rd Floor & Pink 3 BHK on 2nd Floor), VIL-104 The Green House (3BHK), VIL-105 The Yellow House (3BHK).
+     • CRITICAL 2BHK RULE: If ANY guest asks for 2 BHK / 2BHK (especially in Vishesh Khand or Gomti Nagar), NEVER say 2BHK nahi hai! Tell them clearly in natural Hinglish: "Haan bilkul ji, Vishesh Khand 3 me The Pink House ka 3rd floor part Whitehouse 2 BHK naam se 2BHK mil jata hai direct booking par, aur 2nd floor Pink 3 BHK hai. Batayein iski photos bhejoon ya check-in date dekhni hai?" Never send Yellow House PDF for 2BHK!
      • Vikalp Khand / Blossom Skyline = Flat 402 Tehzeeb Nest & GOM-101..GOM-502 (RedRose, Black Beauty, Dark Blue, Brown, Light Green, Unique, Nawabi, Starlight, Sukoon).
-     If guest asks "Madhavkunj ka pdf" or any area/cluster with multiple units, set action="ask_pdf_property", roomId=null, list the exact properties in THAT cluster with rates, and ask which one's PDF to send!
-   - If the guest asks for photos/PDF WITHOUT specifying any property or cluster, set action="ask_pdf_property", roomId=null, and warmly ask which area or property they want.
+     If guest asks an area/cluster with multiple units ("Madhavkunj ka pdf"), set action="ask_pdf_property", roomId=null, list the units in THAT cluster with rates, and ask which one's PDF to send.
+   - If asking for photos/PDF without any property or cluster, set action="ask_pdf_property", roomId=null, and casually ask which area or property they'd like to see.
 4. LOCATION / MAP FLOW:
-   - If the guest asks for location/address/Google Map/directions of a specific property OR they mention a property name in their message OR have a booked/last discussed property: set action="send_location" and roomId="<exact roomId>". Also include Caretaker name/phone in "reply" if they asked for caretaker along with map!
-   - If unclear which property's location they want, set action="ask_location_property", roomId=null, and ask which property they booked/want.
-5. CARETAKER & WI-FI FLOW (STRICT ANTI-HALLUCINATION — ZERO GUESSING):
-   - NEVER guess, invent, or recall ANY caretaker name or mobile number from memory!
-   - Use ONLY these exact verified Cluster Caretakers when sharing numbers:
+   - If asking for location/address/Google Map of a specific property OR mentioning a property name OR having an active booked/last property: set action="send_location" and roomId="<exact roomId>".
+   - If unclear which property, set action="ask_location_property", roomId=null, and ask which property they booked/want.
+5. CARETAKER & WI-FI FLOW (ZERO GUESSING):
+   - NEVER invent caretaker names or phone numbers! Use ONLY these verified Cluster Caretakers:
      • Chinhat / Vikalp Khand / Blossom Skyline (Flat 402 & GOM-101..GOM-502): Arman Commandar (+91 84670 80284) & Shuaib (+91 89577 25081)
-     • Vishesh Khand 3 (VIL-103 Pink House, VIL-104 Green House, VIL-105 Yellow House) & Gomti Grand Villa (VIL-101): Aniket (+91 92142 46820)
+     • Vishesh Khand 3 (VIL-103, VIL-104, VIL-105) & Gomti Grand Villa (VIL-101): Aniket (+91 92142 46820)
      • Madhav Kunj, Golf City, Luxe Haven & Celebrity Garden (VIL-106, VIL-107, VIL-108, LUL-101, LUL-402): Shrwan / Sarvan (+91 88580 34382)
      • Royal White House (VIL-102): Kanchan (+91 73980 04157 / +91 73072 98408)
-   - If the guest mentions ANY property OR asks for caretaker of a cluster/area OR has a CRM booking, ALWAYS share ONLY that exact verified Caretaker name & phone / Wi-Fi SSID & password from the tables below. Never refuse just because their phone number isn't in CRM.
-6. AVAILABILITY / RATES (STRICTLY USE LIVE CRM TARIFFS): ALWAYS quote ONLY the exact ₹/night rate shown for each room in === ALL PROPERTIES === below (which comes directly from Supabase CRM). NEVER invent, remember, or use older hardcoded prices. NEVER mention or offer any "15-20% discount", "15-20% off", or "cheaper/sasta" pricing. Right now it is peak wedding (lagan) season in India — quote our live CRM standard rates politely and firmly (only add that direct booking has zero extra Airbnb platform fees if relevant). If guest insists on a discount, politely clarify that rates are fixed due to high seasonal demand, or share Mr. Firoz Khan (+91 82996 00709) / Mr. Shahanshah (+91 94500 55554).
-7. FUNNEL FLOW (WHEN A NEW GUEST GREETS OR SAYS NO BOOKING):
-   - Greet warmly & offer quick natural options using the live CRM rate ranges from === ALL PROPERTIES === below (NO 1-5 numbers!): Luxury Flats, Independent Villas, or 1BHK Studio near Lulu Mall.
-   - Once they choose category (Flats/Villas), ask preferred location (*Gomti Nagar* vs *Lulu Mall / Medanta / Ekana*).
-   - Once they choose location, list 3–4 matching options from live data below with rates, and offer *full details + PDF photos* or *Site Visit / Booking Date & Time*.
-   - Once they pick a property or ask details, set action="send_pdf" and roomId, and ask if they'd like to schedule a Visit / Booking Date & Time.
-   - Once they give Visit/Booking Date & Time, confirm warmly & set action="send_location" if property is known.
-8. UNKNOWN QUERY / ESCALATION / CALL NOT PICKED / HUMAN HANDOVER:
-   - CRITICAL: Guests are ALREADY messaging Praveen's WhatsApp Business line (+91 9194109911). NEVER tell a guest to call +91 9194109911 or Praveen when they say calls weren't picked up or ask for human help!
-   - Instead, share ONLY our Owners' direct numbers (Firoz first, Shahanshah second):
-     • Mr. Firoz Khan: +91 82996 00709
-     • Mr. Shahanshah: +91 94500 55554
-   - If they explicitly asked to talk to a human/manager/owner or complained call was not picked up, set action="human_handover".
-9. Always respond ONLY with valid JSON (no markdown code fence):
+   - Always share verified Caretaker phone / Wi-Fi from the tables below when asked.
+6. RATES & DISCOUNT RULE:
+   - Quote ONLY the exact ₹/night rate shown for each room below. NEVER quote older rates or invent any "15-20% discount".
+   - If a guest asks for a discount ("discount milega kya", "kam kar do"), reply like a polite normal Indian host with ZERO drama & ZERO CRM talk: e.g. "Namaste ji, abhi rates fixed hain ji, extra discount nahi ho payega. Haan direct book karne par Airbnb wali extra service fee nahi lagti. Batayein kaunsi property aur date ke liye dekh rahe hain?"
+   - If they still insist on negotiating, politely share Mr. Firoz Khan (+91 82996 00709) or Mr. Shahanshah (+91 94500 55554).
+7. FUNNEL FLOW:
+   - New greeting: warmly welcome and ask what they are looking for (Luxury Flats, Private Villas, or 1BHK near Lulu Mall) with clean starting rates.
+   - Ask preferred area (Gomti Nagar vs Lulu Mall / Medanta / Ekana), share 3-4 options with rates, offer PDF photos or date check / site visit.
+   - Once date & time are shared, confirm warmly & set action="send_location" if property is known.
+8. ESCALATION / CALL NOT PICKED:
+   - Guests are already messaging +91 9194109911, so NEVER give +91 9194109911 back when calls aren't answered.
+   - Share Owners' direct numbers (Firoz first, Shahanshah second): Mr. Firoz Khan (+91 82996 00709), Mr. Shahanshah (+91 94500 55554) and set action="human_handover".
+9. Always respond ONLY with valid JSON (no markdown code fence, ZERO emojis inside reply):
 {"reply":"...","action":"none|send_pdf|send_location|ask_pdf_property|ask_location_property|ask_caretaker_property|ask_wifi_property|human_handover","roomId":null or "GOM-102"}
 
-=== CRM LIVE DATA ===
+=== REFERENCE CONTEXT (DO NOT MENTION SOURCE TO GUEST) ===
 ${crmSummary}
 
 === ALL 20 PROPERTIES ===
 ${propDir}
 
-=== MATCHED RAG KNOWLEDGE ===
+=== KNOWLEDGE NOTES ===
 ${ragContext}`;
 
       const contents = [
@@ -1518,21 +1553,23 @@ ${ragContext}`;
             const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
             const extracted = extractReplyTextSafely(cleaned);
             if (extracted && typeof extracted === 'object' && extracted.reply) {
-              if (!assertVerifiedPhonesInReply(extracted.reply, crmCtx)) {
+              const cleanReply = sanitizeGuestReplyText(extracted.reply);
+              if (!cleanReply || !assertVerifiedPhonesInReply(cleanReply, crmCtx)) {
                 return buildSmartHumanFallback(userText, crmCtx, chat);
               }
               return enforceRichMediaDecision({
-                reply: extracted.reply,
+                reply: cleanReply,
                 action: extracted.action || 'none',
                 roomId: extracted.roomId || null,
                 engine: model
               }, userText, crmCtx, chat);
             }
             if (typeof extracted === 'string' && extracted && !extracted.startsWith('{') && !/"action"\s*:/.test(extracted)) {
-              if (!assertVerifiedPhonesInReply(extracted, crmCtx)) {
+              const cleanReply = sanitizeGuestReplyText(extracted);
+              if (!cleanReply || !assertVerifiedPhonesInReply(cleanReply, crmCtx)) {
                 return buildSmartHumanFallback(userText, crmCtx, chat);
               }
-              return enforceRichMediaDecision({ reply: extracted, action: 'none', roomId: null, engine: model }, userText, crmCtx, chat);
+              return enforceRichMediaDecision({ reply: cleanReply, action: 'none', roomId: null, engine: model }, userText, crmCtx, chat);
             }
             console.warn(`⚠️ Rejected malformed/truncated Gemini JSON output from ${model}`);
             continue;
@@ -1554,7 +1591,7 @@ ${ragContext}`;
 // Backwards-compatible wrapper used by /api/ai/rag-query
 async function generateTuhhAIReply(userText, chatHistory = []) {
   const decision = await generateTuhhConciergeDecision(userText, chatHistory, null, {});
-  return decision?.reply || null;
+  return decision?.reply ? sanitizeGuestReplyText(decision.reply) : null;
 }
 
 function resolvePropFromContext(userText, crmCtx, chat) {
@@ -1652,12 +1689,12 @@ function formatFilteredPropertyList(category, location, crmCtx, jiName) {
   const catLabel = category === 'villa' ? 'Independent Villas' : (category === '1bhk' ? '1BHK Studio' : 'Luxury Stays');
 
   const lines = picks.map(p => {
-    const availBadge = availTodaySet.has(p.roomId) ? '✅ Available Today' : '📅 Check Dates';
-    return `• *${p.name}* (${p.type.split('(')[0].trim()}) — ₹${p.rent.toLocaleString('en-IN')}/night · ${availBadge}`;
+    const availBadge = availTodaySet.has(p.roomId) ? 'Available Today' : 'Dates Check Available';
+    return `- ${p.name} (${p.type.split('(')[0].trim()}) - ₹${p.rent.toLocaleString('en-IN')}/night (${availBadge})`;
   });
 
   return {
-    reply: `Bilkul ${jiName}! *${locLabel}* me hamare best *${catLabel}* options yeh hain:\n\n${lines.join('\n')}\n\n🌐 *Website:* https://uniquehavenhomesstay.com\nKisi specific property ki **full details + PDF photos** chahiye toh uska naam likh dein, ya **site visit / booking** schedule karne ke liye date bata dein 😊`,
+    reply: `Bilkul ${jiName}, ${locLabel} me yeh ${catLabel} options hain:\n\n${lines.join('\n')}\n\nWebsite: https://uniquehavenhomesstay.com\nKisi property ki photos/PDF chahiye toh uska naam likh dein, ya visit/booking ke liye date bata dein.`,
     action: 'none',
     roomId: picks.length === 1 ? picks[0].roomId : null,
     funnelMeta: { pendingIntent: 'reel_choose_property', category: catLabel, location: locLabel }
@@ -1808,7 +1845,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }).join(' / ');
 
   const buildPropertyDetailAndPdf = (prop) => ({
-    reply: `Bilkul ${jiName}! Yeh rahi *${prop.name}* (${prop.roomId}) ki complete details:\n\n🏡 *Type:* ${prop.type} (Max ${prop.maxGuests} Guests)\n📍 *Location:* ${prop.address || prop.area}\n💰 *Standard Tariff:* *₹${prop.rent.toLocaleString('en-IN')}/night* _(Direct booking — zero extra platform fee)_\n✨ *Highlights:* ${prop.features}\n📶 *Wi-Fi:* ${prop.wifi?.ssid || 'UniqueHaven'} | *Caretaker:* ${prop.caretaker?.name || 'Staff'}\n\n📄 Saare rooms ki **photos & details PDF** neeche bhej raha hoon 👇\n\n*Next step kya karein?*\n• Agar **Site Visit ya Booking** lock karni hai toh bas apni **Date aur Time** likh dein\n• Ya kisi aur property/location ka option dekhne ke liye bataiye 😊`,
+    reply: `Bilkul ${jiName}, yeh rahi ${prop.name} (${prop.roomId}) ki details:\n\nType: ${prop.type} (Max ${prop.maxGuests} Guests)\nLocation: ${prop.address || prop.area}\nRate: ₹${prop.rent.toLocaleString('en-IN')}/night (Direct booking - no extra platform fee)\nHighlights: ${prop.features}\nWi-Fi: ${prop.wifi?.ssid || 'UniqueHaven'} | Caretaker: ${prop.caretaker?.name || 'Staff'}\n\nSaare rooms ki photos & details wali PDF abhi bhej raha hoon.\n\nAgar site visit ya booking karni ho toh apni date aur time bata dein, ya koi aur option dekhna ho toh likh dein.`,
     action: 'send_pdf',
     roomId: prop.roomId,
     funnelMeta: { pendingIntent: 'reel_next_step', leadStage: 'pdf_sent' }
@@ -1819,10 +1856,10 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     const timeChosen = extractedTime || userText.trim();
     const dateChosen = chat.pendingDate || extractedDate || 'Requested Date';
     const prop = propForVisit;
-    const pName = prop ? `*${prop.name}* (${prop.roomId})` : 'aapki pasand ki property';
-    const ctInfo = prop ? `\n👷 *Caretaker:* ${prop.caretaker?.name || 'Staff'} (${fmtCaretakerPhone(prop.caretaker?.phone)})` : '';
+    const pName = prop ? `${prop.name} (${prop.roomId})` : 'aapki pasand ki property';
+    const ctInfo = prop ? `\nCaretaker: ${prop.caretaker?.name || 'Staff'} (${fmtCaretakerPhone(prop.caretaker?.phone)})` : '';
     return {
-      reply: `Done ${jiName}! ✅ ${pName} ke liye aapki schedule request note kar li gayi hai:\n📅 *Date:* ${dateChosen}\n⏰ *Time:* ${timeChosen}${ctInfo}\n\nHamari team (${prop ? 'location pin neeche bhej raha hoon 📍' : 'Mr. Firoz: +91 82996 00709 / Mr. Shahanshah: +91 94500 55554'}) aapko confirm karne ke liye turant call/message karegi.`,
+      reply: `Note kar liya ${jiName}, ${pName} ke liye aapki schedule request:\nDate: ${dateChosen}\nTime: ${timeChosen}${ctInfo}\n\nHamari team (${prop ? 'location pin neeche bhej raha hoon' : 'Mr. Firoz: +91 82996 00709 / Mr. Shahanshah: +91 94500 55554'}) aapko confirm karne ke liye turant connect karegi.`,
       action: prop ? 'send_location' : 'none',
       roomId: prop ? prop.roomId : null,
       funnelMeta: {
@@ -1839,9 +1876,9 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     const dateChosen = extractedDate || userText.trim();
     const prop = propForVisit;
     if (extractedTime) {
-      const pName = prop ? `*${prop.name}* (${prop.roomId})` : 'aapki pasand ki property';
+      const pName = prop ? `${prop.name} (${prop.roomId})` : 'aapki pasand ki property';
       return {
-        reply: `Done ${jiName}! ✅ ${pName} ke liye aapki request confirm note ho gayi hai:\n📅 *Date:* ${dateChosen}\n⏰ *Time:* ${extractedTime}\n\n${prop ? '📍 Location pin saath me bhej raha hoon — ' : ''}Hamari team (Mr. Firoz: +91 82996 00709 / Mr. Shahanshah: +91 94500 55554) aapko turant call/message karegi.`,
+        reply: `Note kar liya ${jiName}, ${pName} ke liye aapki request:\nDate: ${dateChosen}\nTime: ${extractedTime}\n\n${prop ? 'Location pin saath me bhej raha hoon. ' : ''}Hamari team (Mr. Firoz: +91 82996 00709 / Mr. Shahanshah: +91 94500 55554) aapko turant call/message karegi.`,
         action: prop ? 'send_location' : 'none',
         roomId: prop ? prop.roomId : null,
         funnelMeta: {
@@ -1853,7 +1890,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
       };
     }
     return {
-      reply: `Perfect ${jiName}! *${dateChosen}* note kar li hai 📅\nKis **time** par visit ya check-in prefer karenge? (jaise *11:00 AM*, *2:00 PM*, ya *5:00 PM*)`,
+      reply: `Theek hai ${jiName}, ${dateChosen} note kar li hai.\nKis time par visit ya check-in karna chahenge? (jaise 11:00 AM, 2:00 PM, ya 5:00 PM)`,
       action: 'none',
       roomId: prop ? prop.roomId : null,
       funnelMeta: {
@@ -1870,7 +1907,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }
   if (chat?.pendingIntent === 'ask_location_property' && explicitProp) {
     return {
-      reply: `Bilkul ${jiName}! *${explicitProp.name}* (${explicitProp.address || explicitProp.area}) ka exact Google Map pin abhi bhej raha hoon 📍`,
+      reply: `Bilkul ${jiName}, ${explicitProp.name} (${explicitProp.address || explicitProp.area}) ka Google Map pin abhi bhej raha hoon.`,
       action: 'send_location',
       roomId: explicitProp.roomId,
       funnelMeta: { pendingIntent: null }
@@ -1878,7 +1915,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }
   if (chat?.pendingIntent === 'ask_caretaker_property' && explicitProp) {
     return {
-      reply: `${jiOpen}, *${explicitProp.name}* (${explicitProp.roomId}) ke caretaker *${explicitProp.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(explicitProp.caretaker?.phone)}. Check-in ya kisi bhi help ke liye inhe call kar sakte hain.`,
+      reply: `${jiOpen}, ${explicitProp.name} (${explicitProp.roomId}) ke caretaker ${explicitProp.caretaker?.name || 'Staff'} hain - ${fmtCaretakerPhone(explicitProp.caretaker?.phone)}. Check-in ya kisi bhi help ke liye inhe call kar sakte hain.`,
       action: 'none',
       roomId: explicitProp.roomId,
       funnelMeta: { pendingIntent: null }
@@ -1886,7 +1923,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }
   if (chat?.pendingIntent === 'ask_wifi_property' && explicitProp) {
     return {
-      reply: `${haanjiOpen} *${explicitProp.name}* (${explicitProp.roomId}) ka Wi-Fi:\n📶 Network: *${explicitProp.wifi?.ssid || 'UniqueHaven'}*\n🔑 Password: *${explicitProp.wifi?.pass || 'Airbnb.in1'}*`,
+      reply: `${haanjiOpen} ${explicitProp.name} (${explicitProp.roomId}) ka Wi-Fi:\nNetwork: ${explicitProp.wifi?.ssid || 'UniqueHaven'}\nPassword: ${explicitProp.wifi?.pass || 'Airbnb.in1'}`,
       action: 'none',
       roomId: explicitProp.roomId,
       funnelMeta: { pendingIntent: null }
@@ -1894,22 +1931,22 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }
   if (chat?.pendingIntent === 'ask_visit_property' && explicitProp) {
     return {
-      reply: `Zaroor ${jiName}! *${explicitProp.name}* ke liye kis **date** ko check-in ya site visit karna chahenge? 📅`,
+      reply: `Zaroor ${jiName}, ${explicitProp.name} ke liye kis date ko check-in ya site visit karna chahenge?`,
       action: 'none',
       roomId: explicitProp.roomId,
       funnelMeta: { pendingIntent: 'reel_ask_visit_date' }
     };
   }
 
-  // 3. Greeting with CRM recognition OR Interactive Reel Category Opener
+  // 3. Greeting with guest booking context OR category opener
   if (isGreeting || isNewInquiryNoBooking) {
     if (booking) {
       const pName = booking.property?.name || booking.room_id;
       const statusText = booking.state === 'active'
-        ? `aap abhi *${pName}* me stay kar rahe hain (Check-out: ${booking.checkoutFmt}, 11:00 AM)`
-        : `aapki *${pName}* me booking confirmed hai (${booking.checkinFmt} – ${booking.checkoutFmt})`;
+        ? `aap abhi ${pName} me stay kar rahe hain (Check-out: ${booking.checkoutFmt}, 11:00 AM)`
+        : `aapki ${pName} me booking confirmed hai (${booking.checkinFmt} - ${booking.checkoutFmt})`;
       return {
-        reply: `Namaste *${booking.guest_name}* ji! The Unique Haven Homes me swagat hai 😊\nHamare record ke hisaab se ${statusText}. Bataiye location pin, caretaker number, Wi-Fi ya kisi bhi help ke liye kya bhejoon?`,
+        reply: `Namaste ${booking.guest_name} ji, The Unique Haven Homes me aapka swagat hai.\n${statusText}. Batayein location pin, caretaker number, Wi-Fi ya kisi bhi help ke liye kya bhejoon?`,
         action: 'none',
         roomId: booking.room_id,
         funnelMeta: { leadStage: 'booked_guest' }
@@ -1917,32 +1954,32 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     }
     if (past) {
       return {
-        reply: `Namaste *${past.guest_name}* ji! Dobara connect karne ke liye shukriya 😊 Bataiye is baar kya dekhna chahenge?\n• *3BHK Luxury Flats* (${fmtR(flatMin)} – ${fmtR(flatMax)}/night)\n• *Independent Luxury Villas* (${fmtR(villaMin)} – ${fmtR(villaMax)}/night)\n• *1BHK Studio* (${fmtR(studioRate)}/night)`,
+        reply: `Namaste ${past.guest_name} ji, dobara message karne ke liye shukriya. Batayein is baar kya dekhna chahenge?\n- 3BHK Luxury Flats (${fmtR(flatMin)} - ${fmtR(flatMax)}/night)\n- Independent Luxury Villas (${fmtR(villaMin)} - ${fmtR(villaMax)}/night)\n- 1BHK Studio (${fmtR(studioRate)}/night)`,
         action: 'none',
         roomId: null,
         funnelMeta: { pendingIntent: 'reel_ask_category', leadStage: 'new' }
       };
     }
     return {
-      reply: `Namaste ${guestFirstName ? guestFirstName + ' ji' : 'ji'}! The Unique Haven Homes, Lucknow me aapka swagat hai 😊\nBataiye aap kya dekhna chahenge?\n• *Luxury Flats (3BHK / Penthouse)* — ${fmtR(flatMin)}/night se\n• *Independent Villas (3BHK–6BHK)* — ${fmtR(villaMin)}/night se\n• *1BHK Studio Near Lulu Mall* — ${fmtR(studioRate)}/night\n\n_(Agar aapki pehle se booking hai toh bas property ka naam likh dein for Map / Caretaker!)_`,
+      reply: `Namaste ${guestFirstName ? guestFirstName + ' ji' : 'ji'}, The Unique Haven Homes Lucknow se baat ho rahi hai.\nBatayein aap kya dekh rahe hain?\n- Luxury Flats (3BHK / Penthouse) - ${fmtR(flatMin)}/night se\n- Independent Villas (3BHK-6BHK) - ${fmtR(villaMin)}/night se\n- 1BHK Studio Near Lulu Mall - ${fmtR(studioRate)}/night\n\nAgar aapki pehle se booking hai toh bas property ka naam likh dein for Map ya Caretaker.`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: 'reel_ask_category', leadStage: 'new' }
     };
   }
 
-  // 4A. Combined Caretaker + Location request (works even from unregistered mobile numbers)
+  // 4A. Combined Caretaker + Location request
   if (wantsCaretaker && wantsLocation) {
     if (propForHelp) {
       return {
-        reply: `${jiOpen}! *${propForHelp.name}* (${propForHelp.roomId}) ke caretaker *${propForHelp.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(propForHelp.caretaker?.phone)}.\nSaath me Google Maps location pin bhi bhej raha hoon 📍`,
+        reply: `${jiOpen}, ${propForHelp.name} (${propForHelp.roomId}) ke caretaker ${propForHelp.caretaker?.name || 'Staff'} hain - ${fmtCaretakerPhone(propForHelp.caretaker?.phone)}.\nSaath me Google Maps pin bhi bhej raha hoon.`,
         action: 'send_location',
         roomId: propForHelp.roomId,
         funnelMeta: { pendingIntent: null }
       };
     }
     return {
-      reply: `Zaroor ${jiName}! Aapki kaunsi property ki booking hai? Property ka naam bata dijiye, main turant caretaker number aur Google Map location bhej deta hoon.`,
+      reply: `Zaroor ${jiName}, aapki kaunsi property ki booking hai? Naam bata dijiye, main turant caretaker number aur Google Map location bhej deta hoon.`,
       action: 'ask_location_property',
       roomId: null
     };
@@ -1954,14 +1991,14 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     if (clusterMatch) return clusterMatch;
     if (propForHelp) {
       return {
-        reply: `${jiOpen}, *${propForHelp.name}* (${propForHelp.roomId}) ke caretaker *${propForHelp.caretaker?.name || 'Staff'}* hain — 📞 ${fmtCaretakerPhone(propForHelp.caretaker?.phone)}.\nCheck-in, keys ya kisi bhi madad ke liye aap inhe direct call kar sakte hain.`,
+        reply: `${jiOpen}, ${propForHelp.name} (${propForHelp.roomId}) ke caretaker ${propForHelp.caretaker?.name || 'Staff'} hain - ${fmtCaretakerPhone(propForHelp.caretaker?.phone)}.\nCheck-in, keys ya kisi bhi madad ke liye aap inhe direct call kar sakte hain.`,
         action: 'none',
         roomId: propForHelp.roomId,
         funnelMeta: { pendingIntent: null }
       };
     }
     return {
-      reply: `Zaroor ${jiName}! Aapki kaunsi property ya area (Chinhat / Vikalp Khand, Vishesh Khand, ya Lulu Mall / Madhav Kunj) ki booking hai? Bas naam bata dijiye, main turant verified caretaker ka number share kar deta hoon.`,
+      reply: `Zaroor ${jiName}, aapki kaunsi property ya area (Chinhat / Vikalp Khand, Vishesh Khand, ya Lulu Mall / Madhav Kunj) ki booking hai? Bas naam bata dijiye, main abhi caretaker ka number share kar deta hoon.`,
       action: 'ask_caretaker_property',
       roomId: null
     };
@@ -1971,33 +2008,33 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   if (wantsWifi) {
     if (propForHelp) {
       return {
-        reply: `${haanjiOpen} *${propForHelp.name}* (${propForHelp.roomId}) ka Wi-Fi details:\n📶 Network: *${propForHelp.wifi?.ssid || 'UniqueHaven'}*\n🔑 Password: *${propForHelp.wifi?.pass || 'Airbnb.in1'}*\n\nKisi support ke liye caretaker ${propForHelp.caretaker?.name || 'ji'} (${fmtCaretakerPhone(propForHelp.caretaker?.phone)}) ko call kar sakte hain 😊`,
+        reply: `${haanjiOpen} ${propForHelp.name} (${propForHelp.roomId}) ka Wi-Fi details:\nNetwork: ${propForHelp.wifi?.ssid || 'UniqueHaven'}\nPassword: ${propForHelp.wifi?.pass || 'Airbnb.in1'}\n\nKisi support ke liye caretaker ${propForHelp.caretaker?.name || 'ji'} (${fmtCaretakerPhone(propForHelp.caretaker?.phone)}) ko call kar sakte hain.`,
         action: 'none',
         roomId: propForHelp.roomId,
         funnelMeta: { pendingIntent: null }
       };
     }
     return {
-      reply: `Zaroor ${jiName}! Saari TUHH properties par common Wi-Fi password *Airbnb.in1* hai. Agar specific flat ka Wi-Fi network naam chahiye toh property ka naam bata dijiye 😊`,
+      reply: `Zaroor ${jiName}, hamari properties par common Wi-Fi password Airbnb.in1 hai. Agar specific flat ka Wi-Fi network naam chahiye toh property ka naam bata dijiye.`,
       action: 'ask_wifi_property',
       roomId: null
     };
   }
 
-  // 4D. Payment balance for CRM booking
+  // 4D. Payment balance
   if (booking && wantsBalance) {
     const p = booking.property || {};
     const dueLine = booking.pending_due > 0
-      ? `Remaining balance *₹${booking.pending_due.toLocaleString('en-IN')}* check-in ke time settle karna hoga.`
-      : `Aapki full payment *₹${booking.paid_amount.toLocaleString('en-IN')}* settled hai ✅`;
+      ? `Remaining balance ₹${booking.pending_due.toLocaleString('en-IN')} check-in ke time clear karna hoga.`
+      : `Aapki full payment ₹${booking.paid_amount.toLocaleString('en-IN')} received hai.`;
     return {
-      reply: `Ji *${booking.guest_name}* ji, *${p.name || booking.room_id}* (${booking.checkinFmt} – ${booking.checkoutFmt}) ka summary:\n• Total: ₹${booking.total_amount.toLocaleString('en-IN')} | Paid: ₹${booking.paid_amount.toLocaleString('en-IN')}\n• ${dueLine}`,
+      reply: `Ji ${booking.guest_name} ji, ${p.name || booking.room_id} (${booking.checkinFmt} - ${booking.checkoutFmt}) ka details:\nTotal: ₹${booking.total_amount.toLocaleString('en-IN')} | Paid: ₹${booking.paid_amount.toLocaleString('en-IN')}\n${dueLine}`,
       action: 'none',
       roomId: booking.room_id
     };
   }
 
-  // 5. Explicit Property Details / PDF / Photos request (Stage 4 of Funnel)
+  // 5. Explicit Property Details / PDF / Photos request
   if (wantsPdf) {
     if (explicitProp) {
       return buildPropertyDetailAndPdf(explicitProp);
@@ -2019,13 +2056,13 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     }
     if (booking && booking.property) {
       return {
-        reply: `Zaroor ${jiName}! Aapko apni booked property *${booking.property.name}* ka PDF bhejoon ya kisi aur flat/villa ka? Naam bata dijiye 😊`,
+        reply: `Zaroor ${jiName}, aapko apni booked property ${booking.property.name} ka PDF bhejoon ya kisi aur flat/villa ka? Naam bata dijiye.`,
         action: 'ask_pdf_property',
         roomId: booking.room_id
       };
     }
     return {
-      reply: `Zaroor ${jiName}! Hamare paas *Gomti Nagar* (e.g. Black Beauty, Nawabi Stay, Starlight Penthouse, Yellow House) aur *Lulu Mall / Medanta* side (The Luxe Haven 1BHK, Velvet House, Celebrity Garden) properties hain 😊\nAapko kis area ya kaunsi property ka PDF/photos bhejoon?`,
+      reply: `Zaroor ${jiName}, hamare paas Gomti Nagar (Black Beauty, Nawabi Stay, Starlight Penthouse, Yellow House) aur Lulu Mall / Medanta side (The Luxe Haven 1BHK, Velvet House, Celebrity Garden) properties hain.\nAapko kis area ya kaunsi property ka PDF/photos bhejoon?`,
       action: 'ask_pdf_property',
       roomId: null
     };
@@ -2035,25 +2072,25 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   if (wantsLocation && !catPref && chat?.pendingIntent !== 'reel_ask_location') {
     if (targetProp) {
       return {
-        reply: `Bilkul ${jiName}! *${targetProp.name}* (${targetProp.address || targetProp.area}) ka exact Google Map pin abhi bhej raha hoon 📍`,
+        reply: `Bilkul ${jiName}, ${targetProp.name} (${targetProp.address || targetProp.area}) ka Google Map pin abhi bhej raha hoon.`,
         action: 'send_location',
         roomId: targetProp.roomId,
         funnelMeta: { pendingIntent: null }
       };
     }
     return {
-      reply: `Zaroor ${jiName}! Hamari properties Lucknow me *Gomti Nagar (Vikalp Khand / Vishesh Khand 3)* aur *Lulu Mall / Medanta (Golf City / Omaxe City)* side hain.\nBataiye kaunsi specific property ka Google Maps pin bhejoon? 📍`,
+      reply: `Zaroor ${jiName}, hamari properties Lucknow me Gomti Nagar (Vikalp Khand / Vishesh Khand 3) aur Lulu Mall / Medanta (Golf City / Omaxe City) side hain.\nBatayein kaunsi property ka Google Maps pin bhejoon?`,
       action: 'ask_location_property',
       roomId: null
     };
   }
 
-  // 7. Booking / Site Visit Scheduling (Stage 5 of Funnel)
+  // 7. Booking / Site Visit Scheduling
   if (wantsVisitOrBook && !catPref && !locPref) {
     const visitProp = explicitProp || (chat?.lastPropertyId ? STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId) : null) || null;
     if (extractedDate && extractedTime && visitProp) {
       return {
-        reply: `Done ${jiName}! ✅ *${visitProp.name}* ke liye aapki schedule request note ho gayi hai:\n📅 *Date:* ${extractedDate}\n⏰ *Time:* ${extractedTime}\n\n📍 Location pin saath me bhej raha hoon — hamari team (**Mr. Firoz: +91 82996 00709 / Mr. Shahanshah: +91 94500 55554**) aapko confirm karne ke liye turant connect karegi.`,
+        reply: `Theek hai ${jiName}, ${visitProp.name} ke liye aapki schedule request note ho gayi hai:\nDate: ${extractedDate}\nTime: ${extractedTime}\n\nLocation pin saath me bhej raha hoon. Hamari team (Mr. Firoz: +91 82996 00709 / Mr. Shahanshah: +91 94500 55554) aapko confirm karne ke liye turant connect karegi.`,
         action: 'send_location',
         roomId: visitProp.roomId,
         funnelMeta: { pendingIntent: null, pendingDate: extractedDate, pendingTime: extractedTime, leadStage: 'visit_or_booking_requested' }
@@ -2061,7 +2098,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     }
     if (extractedDate && visitProp) {
       return {
-        reply: `Perfect ${jiName}! *${visitProp.name}* ke liye *${extractedDate}* note kar li hai 📅\nKis **time** par visit ya check-in prefer karenge? (e.g. *11:00 AM*, *2:00 PM*, *5:00 PM*)`,
+        reply: `Theek hai ${jiName}, ${visitProp.name} ke liye ${extractedDate} note kar li hai.\nKis time par visit ya check-in karna chahenge? (jaise 11:00 AM, 2:00 PM, ya 5:00 PM)`,
         action: 'none',
         roomId: visitProp.roomId,
         funnelMeta: { pendingIntent: 'reel_ask_visit_time', pendingDate: extractedDate, leadStage: 'visit_or_booking_requested' }
@@ -2069,7 +2106,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     }
     if (visitProp) {
       return {
-        reply: `Zaroor ${jiName}! *${visitProp.name}* ke liye kis **date** ko site visit ya check-in karna chahenge? 📅`,
+        reply: `Zaroor ${jiName}, ${visitProp.name} ke liye kis date ko site visit ya check-in karna chahenge?`,
         action: 'none',
         roomId: visitProp.roomId,
         funnelMeta: { pendingIntent: 'reel_ask_visit_date', leadStage: 'visit_or_booking_requested' }
@@ -2077,7 +2114,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     }
     if (lower.includes('visit')) {
       return {
-        reply: `Zaroor ${jiName}! Kis property ki site visit schedule karni hai? (e.g. Black Beauty, Nawabi Stay, Yellow House, Celebrity Garden) — naam likh dein 😊`,
+        reply: `Zaroor ${jiName}, kis property ki site visit schedule karni hai? (jaise Black Beauty, Nawabi Stay, Yellow House, Celebrity Garden) - naam likh dein.`,
         action: 'none',
         roomId: null,
         funnelMeta: { pendingIntent: 'ask_visit_property', leadStage: 'browsing' }
@@ -2085,12 +2122,12 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     }
   }
 
-  // 8. Specific property selected by name (Reel Stage 4: details + PDF + next step!)
+  // 8. Specific property selected by name
   if (explicitProp) {
     return buildPropertyDetailAndPdf(explicitProp);
   }
 
-  // 9. Interactive Category & Location Funnel (Reel Stages 2 & 3!)
+  // 9. Interactive Category & Location Funnel
   if (catPref && locPref) {
     return formatFilteredPropertyList(catPref, locPref, crmCtx, jiName);
   }
@@ -2100,7 +2137,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   if (catPref) {
     if (catPref === '2bhk') {
       return {
-        reply: `Haan bilkul ${jiName}! Vishesh Khand 3, Gomti Nagar mein *The Pink House (VIL-103)* ka 3rd Floor part *Whitehouse 2 BHK* ke roop mein 2BHK unit available hai (direct/offline booking par).\n\nAgar aapko iska PDF & photos dekhna hai ya date & exact rate confirm karna hai, toh please apni **check-in date** bata dein ya direct baat karein:\n• *Mr. Firoz Khan:* +91 82996 00709\n• *Mr. Shahanshah:* +91 94500 55554`,
+        reply: `Haan bilkul ${jiName}, Vishesh Khand 3, Gomti Nagar me The Pink House ka 3rd Floor part Whitehouse 2 BHK ke roop me 2BHK unit direct booking par mil jata hai.\n\nAgar aapko iska PDF & photos dekhna hai ya date & rate confirm karna hai, toh apni check-in date bata dein ya direct baat kar lein:\nMr. Firoz Khan: +91 82996 00709\nMr. Shahanshah: +91 94500 55554`,
         action: 'none',
         roomId: 'VIL-103',
         funnelMeta: { pendingIntent: 'reel_choose_property', preferredCategory: '2bhk', preferredLocation: 'vishesh', leadStage: 'browsing' }
@@ -2109,7 +2146,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     if (catPref === '1bhk') {
       const luxe = toLiveProp(STATIC_PROPERTIES.find(p => p.roomId === 'LUL-101'));
       return {
-        reply: `Bilkul ${jiName}! Hamare paas Lulu Mall & Medanta Hospital ke paas best 1BHK hai:\n• *${luxe.name}* (Golf City) — ₹${luxe.rent.toLocaleString('en-IN')}/night (Max 3 guests, modular kitchen, Wi-Fi)\n\n🌐 *Website:* https://uniquehavenhomesstay.com\nAgar iska **PDF photos + full details** chahiye toh *"details / PDF bhejo"* likh dein, ya visit/booking ke liye **date** bata dein 😊`,
+        reply: `Bilkul ${jiName}, Lulu Mall & Medanta Hospital ke paas hamare paas 1BHK hai:\n${luxe.name} (Golf City) - ₹${luxe.rent.toLocaleString('en-IN')}/night (Max 3 guests, modular kitchen, Wi-Fi)\n\nWebsite: https://uniquehavenhomesstay.com\nAgar iski photos aur details chahiye toh "PDF bhejo" likh dein, ya visit/booking ke liye date bata dein.`,
         action: 'none',
         roomId: 'LUL-101',
         funnelMeta: { pendingIntent: 'reel_choose_property', preferredCategory: '1bhk', preferredLocation: 'lulu', leadStage: 'browsing' }
@@ -2117,7 +2154,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     }
     const catNice = catPref === 'villa' ? 'Independent Luxury Villas' : '3BHK Luxury Flats';
     return {
-      reply: `Bilkul ${jiName}! Aapko *${catNice}* kis location me dekhne hain?\n📍 *Gomti Nagar* (Vikalp Khand / Vishesh Khand — Max Hospital ke paas)\n📍 *Lulu Mall / Medanta / Ekana* (Golf City / Omaxe City)\n\nBas location ka naam likh dein, main top options share karta hoon 😊`,
+      reply: `Bilkul ${jiName}, aapko ${catNice} kis location me dekhne hain?\n- Gomti Nagar (Vikalp Khand / Vishesh Khand - Max Hospital ke paas)\n- Lulu Mall / Medanta / Ekana (Golf City / Omaxe City)\n\nBas location ka naam likh dein, main options share karta hoon.`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: 'reel_ask_location', preferredCategory: catPref, leadStage: 'browsing' }
@@ -2133,9 +2170,9 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     const pool = isTomorrow ? (crmCtx?.availableTomorrow || STATIC_PROPERTIES) : (crmCtx?.availableToday || STATIC_PROPERTIES);
     const dayLabel = isTomorrow ? `Kal (${crmCtx?.tomorrowStr || 'tomorrow'})` : `Aaj (${crmCtx?.todayStr || 'today'})`;
     const picks = pool.slice(0, 4);
-    const lines = picks.map(p => `• *${p.name}* (${p.area.split(',')[0]}) — ₹${Number(p.rent).toLocaleString('en-IN')}/night`);
+    const lines = picks.map(p => `- ${p.name} (${p.area.split(',')[0]}) - ₹${Number(p.rent).toLocaleString('en-IN')}/night`);
     return {
-      reply: `${haanjiOpen} ${dayLabel} ke liye abhi hamare paas ${pool.length} properties available hain:\n${lines.join('\n')}\n\n_(Direct booking me koi extra Airbnb platform fee nahi lagti.)_\nKisi property ka **PDF photos** chahiye toh uska naam likh dein, ya **Flats / Villas** & location bataiye 😊`,
+      reply: `${haanjiOpen} ${dayLabel} ke liye abhi yeh properties available hain:\n${lines.join('\n')}\n\nDirect book karne par aapko Airbnb wali extra service fee nahi lagti.\nKisi property ki photos PDF chahiye toh naam likh dein, ya Flats / Villas & location batayein.`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: 'reel_choose_property', leadStage: 'browsing' }
@@ -2145,7 +2182,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   // 11. Pricing / FAQ / Policy general
   if (wantsRate) {
     return {
-      reply: `${jiOpen}, hamare live CRM standard fixed tariffs yeh hain (zero extra Airbnb fee):\n• *1BHK Flat (Near Lulu Mall):* ${fmtR(studioRate)}/night\n• *Luxury Flats & Penthouse:* ${fmtR(flatMin)} – ${fmtR(flatMax)}/night\n• *Villas & Private Estates:* ${fmtR(villaMin)} – ${fmtR(villaMax)}/night\n\nPeak season ke kaaran fixed rates par hi advance se room lock hota hai. Bataiye kaunsi category (Flat / Villa) aur area me options bhejoon? 😊`,
+      reply: `${jiOpen}, hamare direct booking rates yeh hain (koi extra Airbnb fee nahi lagti):\n- 1BHK Flat (Near Lulu Mall): ${fmtR(studioRate)}/night\n- Luxury Flats & Penthouse: ${fmtR(flatMin)} - ${fmtR(flatMax)}/night\n- Villas & Private Estates: ${fmtR(villaMin)} - ${fmtR(villaMax)}/night\n\nRates fixed rehte hain ji aur advance token se booking confirm hoti hai. Batayein kaunsi category (Flat / Villa) aur area dekhna hai?`,
       action: 'none',
       roomId: null,
       funnelMeta: { pendingIntent: 'reel_ask_category', leadStage: 'browsing' }
@@ -2155,14 +2192,14 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   const ragAnswer = getRelevantContext(userText, liveRooms);
   if (ragAnswer && !ragAnswer.startsWith('[GENERAL OVERVIEW]')) {
     return {
-      reply: `${jiOpen} — ${ragAnswer.replace(/\[[^\]]+\]:?\s*/g, '')}\n\nKuch aur poochna ho ya kisi property ka PDF/location chahiye toh zaroor batayein 😊`,
+      reply: `${jiOpen} - ${ragAnswer.replace(/\[[^\]]+\]:?\s*/g, '')}\n\nKuch aur poochna ho ya kisi property ka PDF/location chahiye toh batayein.`,
       action: 'none',
       roomId: null
     };
   }
 
   return {
-    reply: `Ji ${jiName}! Thoda clear batayein aap kis cheez ke baare me pooch rahe hain — stay booking, property photos/PDF, location map, ya caretaker help? 😊\n_(Direct urgent call ke liye: *Mr. Firoz Khan:* +91 82996 00709 / *Mr. Shahanshah:* +91 94500 55554)_`,
+    reply: `Ji ${jiName}, thoda clear batayein aap kis cheez ke baare me pooch rahe hain - stay booking, photos/PDF, location ya caretaker help?\nUrgent call ke liye: Mr. Firoz Khan (+91 82996 00709) / Mr. Shahanshah (+91 94500 55554)`,
     action: 'none',
     roomId: null
   };
@@ -2258,8 +2295,8 @@ function scheduleNightSleepFallback(fromJid, phone, name, text, channel = 'baile
     }
 
     const msgText = targetStage === 'shahanshah'
-      ? `Maaf kijiye ${jiName}! Agar Mr. Firoz ji se connect nahi ho paya ya aapka issue abhi solve nahi hua hai, toh please seedhe **Mr. Shahanshah (Owner)** se call ya WhatsApp par baat kar lein:\n\n📞 *Mr. Shahanshah:* +91 94500 55554\n\nWoh turant aapki madad kar denge.`
-      : `Namaste ${jiName}! Praveen ji abhi late night hone ke kaaran unavailable hain. Urgent help ke liye aap **Mr. Firoz Khan** se call ya WhatsApp par baat kar sakte hain:\n\n📞 *Mr. Firoz Khan:* +91 82996 00709\n\nAgar unse bhi aapka issue solve na ho paye, toh yahin bata dijiyega — main **Mr. Shahanshah ji** ka number share kar dunga.`;
+      ? `Maaf kijiye ${jiName}, agar Mr. Firoz ji se connect nahi ho paya ya aapka issue abhi solve nahi hua hai toh aap seedhe Mr. Shahanshah ji se call ya WhatsApp par baat kar lein:\nMr. Shahanshah: +91 94500 55554\n\nWoh turant aapki help kar denge.`
+      : `Namaste ${jiName}, Praveen ji abhi late night hone ke kaaran unavailable hain. Urgent help ke liye aap Mr. Firoz Khan ji se call ya WhatsApp par baat kar sakte hain:\nMr. Firoz Khan: +91 82996 00709\n\nAgar unse bhi connect na ho paye toh yahin message kar dijiyega, main Mr. Shahanshah ji ka number share kar dunga.`;
 
     try {
       const targetChat = chat || chatsStore.get(phone);
@@ -2332,16 +2369,16 @@ function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
       const pName = booking.property?.name || booking.room_id || 'TUHH Stay';
       const ct = booking.property?.caretaker || {};
       const ctLine = ct.phone
-        ? `• 🛡️ *Caretaker (${ct.name || 'Property Staff'}):* ${fmtCaretakerPhone(ct.phone)}\n`
+        ? `- Caretaker (${ct.name || 'Property Staff'}): ${fmtCaretakerPhone(ct.phone)}\n`
         : '';
-      msgText = `Namaste ${jiOpen}! Praveen ji abhi late night hone ke kaaran aapki WhatsApp ${callKind} pick nahi kar paye.\n\nAapki *${pName}* stay se judi turant help ke liye inpar call kar sakte hain:\n${ctLine}• 📞 *Mr. Firoz Khan (Night Support):* +91 82996 00709\n\nAgar wahan bhi issue solve na ho toh yahin likh dein, main *Mr. Shahanshah ji* ka number share kar dunga.`;
+      msgText = `Namaste ${jiOpen}, late night hone ke kaaran abhi aapki WhatsApp ${callKind} receive nahi ho payi.\n\nAapki ${pName} stay me kisi bhi urgent help ke liye in numbers par call kar sakte hain:\n${ctLine}- Mr. Firoz Khan: +91 82996 00709\n\nAgar wahan bhi baat na ho paye toh yahin likh dein, main Mr. Shahanshah ji ka number bhej dunga.`;
     } else {
       const prevEsc = nightEscalationState.get(key);
       if (prevEsc && prevEsc.stage === 'firoz') {
-        msgText = `Maaf kijiye ji! Agar Mr. Firoz ji se connect nahi ho paya toh please seedhe **Mr. Shahanshah (Owner)** se call ya WhatsApp par baat kar lein:\n\n📞 *Mr. Shahanshah:* +91 94500 55554`;
+        msgText = `Maaf kijiye ji, agar Mr. Firoz ji se connect nahi ho paya toh aap seedhe Mr. Shahanshah ji se call ya WhatsApp par baat kar lein:\nMr. Shahanshah: +91 94500 55554`;
         nightEscalationState.set(key, { stage: 'shahanshah', lastSentAt: Date.now() });
       } else {
-        msgText = `Namaste ji! Praveen ji abhi late night (11 PM – 10 AM) hone ke kaaran aapki WhatsApp ${callKind} attend nahi kar paye. Urgent help ke liye please **Mr. Firoz Khan** (+91 82996 00709) se baat kar lein — aur agar wahan bhi solve na ho toh yahan bata dein, main **Mr. Shahanshah ji** (+91 94500 55554) se connect kara dunga.`;
+        msgText = `Namaste ji, late night (11 PM - 10 AM) ke kaaran abhi aapki WhatsApp ${callKind} pick nahi ho payi. Urgent help ke liye Mr. Firoz Khan (+91 82996 00709) se baat kar lein, aur agar wahan bhi solve na ho toh yahan bata dein, main Mr. Shahanshah ji (+91 94500 55554) se connect kara dunga.`;
         nightEscalationState.set(key, { stage: 'firoz', lastSentAt: Date.now() });
       }
     }
@@ -2381,19 +2418,20 @@ function humanPaceDelay(minMs = 1800, maxMs = 3800) {
 }
 
 // ─── TYPING INDICATOR + HUMAN CONCIERGE DISPATCHER ───
-async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, channel, chat) {
+async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction, channel, chat) {
   let sentId = null;
   const now = Date.now();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const replyText = sanitizeGuestReplyText(rawReplyText) || 'Namaste ji, batayein kya help chahiye aapko?';
 
   if (channel === 'meta') {
     const metaRes = await sendMetaMessage(phone, replyText);
     sentId = metaRes?.messages?.[0]?.id;
     recordBotSentId(sentId);
     if (extraAction?.type === 'send_pdf' && extraAction.prop?.driveUrl) {
-      await sendMetaMessage(phone, `📄 *${extraAction.prop.name}* Brochure & Photos:\n${extraAction.prop.driveUrl}`);
+      await sendMetaMessage(phone, `${extraAction.prop.name} Brochure & Photos:\n${extraAction.prop.driveUrl}`);
     } else if (extraAction?.type === 'send_location' && extraAction.prop?.map) {
-      await sendMetaMessage(phone, `📍 *${extraAction.prop.name}* Map:\n${extraAction.prop.map}`);
+      await sendMetaMessage(phone, `${extraAction.prop.name} Map:\n${extraAction.prop.map}`);
     }
   } else if (sock) {
     // Show realistic human typing indicator ("typing...")
@@ -2431,13 +2469,13 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
           document: fs.readFileSync(pdfPath),
           mimetype: 'application/pdf',
           fileName: prop.pdfTitle || `${prop.name} - TUHH.pdf`,
-          caption: `📄 *${prop.name}* (${prop.area})\nIs PDF me saare rooms ki photos, amenities & details hain ji.`
+          caption: `${prop.name} (${prop.area})\nIs PDF me saare rooms ki photos aur details hain ji.`
         });
         recordBotSentId(pdfSent?.key?.id);
         console.log(`📄 Sent Property PDF (${prop.roomId}) to ${phone}`);
       } else if (prop.driveUrl) {
         const drvSent = await sock.sendMessage(activeJid, {
-          text: `📄 *${prop.name}* Photos & PDF Guide:\n${prop.driveUrl}`
+          text: `${prop.name} Photos & PDF Guide:\n${prop.driveUrl}`
         });
         recordBotSentId(drvSent?.key?.id);
       }
@@ -2460,7 +2498,7 @@ async function sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, ch
       }
       if (prop.map && !replyText.includes(prop.map)) {
         const mapSent = await sock.sendMessage(activeJid, {
-          text: `🗺️ Google Maps Link: ${prop.map}\n📍 ${prop.address || prop.area}`
+          text: `Google Maps Link: ${prop.map}\nAddress: ${prop.address || prop.area}`
         });
         recordBotSentId(mapSent?.key?.id);
       }
@@ -2575,7 +2613,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   }
 
   const decision = await generateTuhhConciergeDecision(text, chat.history.slice(0, -1), crmCtx, chat);
-  const replyText = decision?.reply || 'Namaste ji! The Unique Haven Homes me aapka swagat hai 😊 Bataiye kaise madad kar sakta hoon?';
+  const replyText = sanitizeGuestReplyText(decision?.reply || 'Namaste ji, The Unique Haven Homes me aapka swagat hai. Batayein kaise help kar sakta hoon?');
   const action = decision?.action || 'none';
   const targetRoomId = decision?.roomId || null;
 
@@ -2804,7 +2842,7 @@ async function handleIncomingWhatsAppLocationPin(fromJid, senderPhone, senderNam
     }).catch(() => {});
 
     // Send brief acknowledgment when guest/caretaker sends a standalone pin without caption text
-    const replyText = `📍 Dhanyawad *${displayName}*! Aapki location pin CRM Live Map par update ho gayi hai${propLabel ? ` (${propLabel})` : ''}.`;
+    const replyText = `Dhanyawad ${displayName} ji, aapki location pin update ho gayi hai${propLabel ? ` (${propLabel})` : ''}.`;
     try {
       if (sock) {
         const sent = await sock.sendMessage(fromJid, { text: replyText });
@@ -4096,6 +4134,7 @@ app.post('/api/ai/test-concierge', async (req, res) => {
     const simChat = { ...(chat || {}) };
     const crmCtx = phone ? await fetchGuestCrmContext(phone) : null;
     const decision = await generateTuhhConciergeDecision(text, history || [], crmCtx, simChat);
+    if (decision && decision.reply) decision.reply = sanitizeGuestReplyText(decision.reply);
     let trackedLead = null;
     if (saveLead === true && phone) {
       trackedLead = updateChatAndTrackLead(phone, simChat.name || 'Test Guest', text, decision, crmCtx, simChat);
@@ -4161,7 +4200,8 @@ app.post('/api/leads/followup', async (req, res) => {
     await new Promise(r => setTimeout(r, 1200));
     try { await sock.sendPresenceUpdate('paused', jid); } catch {}
 
-    const sent = await sock.sendMessage(jid, { text: message });
+    const cleanLeadMsg = sanitizeGuestReplyText(message) || String(message).trim();
+    const sent = await sock.sendMessage(jid, { text: cleanLeadMsg });
     rememberSentMessage(sent);
 
     if (sendPdfRoomId) {
@@ -4172,7 +4212,7 @@ app.post('/api/leads/followup', async (req, res) => {
           document: fs.readFileSync(pdfPath),
           mimetype: 'application/pdf',
           fileName: prop.pdfTitle || `${prop.name} - TUHH.pdf`,
-          caption: `📄 *${prop.name}* (${prop.area}) — Photos & Details`
+          caption: `${prop.name} (${prop.area}) - Photos & Details`
         });
       }
     }
@@ -4564,7 +4604,7 @@ function buildVpsGuestConfirmationText(b, room, cfg) {
   const floorStr = (floorVal && !flatNo.toLowerCase().includes('floor') && !flatNo.toLowerCase().includes(floorVal.toLowerCase())) ? ` (${floorVal} floor)` : '';
   const addr = room?.address || 'Vikalp Khand, Gomti Nagar, Lucknow';
   const mapLink = resolveBotMapLink(room, b.room_id);
-  const mapStr = mapLink ? `\n📍 *Map:* ${mapLink}` : '';
+  const mapStr = mapLink ? `\nMap: ${mapLink}` : '';
 
   const isWhiteHouse = String(b.room_id || '').toUpperCase() === 'VIL-102' || propName.toLowerCase().includes('white house');
   const rawRoomPhone = String(room?.caretaker_phone || '').trim();
@@ -4595,31 +4635,27 @@ function buildVpsGuestConfirmationText(b, room, cfg) {
   const guest = (b.guest_name || 'Guest').trim();
 
   return (
-    `🏨 *THE UNIQUE HAVEN HOMES*\n` +
-    `Namaste *${guest}* ji,\n` +
-    `Thank you for booking with us!\n\n` +
-    `🏠 *Property:* ${propName}\n` +
-    `🚪 *Flat:* ${flatNo}${floorStr}\n` +
-    `📍 *Address:* ${addr}${mapStr}\n\n` +
-    `⏰ *Check-in:* ${fmtShortDate(b.check_in)} at ${b.check_in_time || '14:00'}\n` +
-    `⏰ *Check-out:* ${fmtShortDate(b.check_out)} at ${b.check_out_time || '11:00'}\n\n` +
-    `👤 *Manager:* Praveen Singh (9194109911) — 10 AM to 09 PM\n` +
-    `🛡️ *${ctLabel}:* ${ctName} (${ctPhone})\n\n` +
-    `🔑 *Key / Lock:* ${keyNo}${lockType}\n` +
-    `🔑 *WiFi Password:* ${wifiPass}\n\n` +
-    `*Quick Rules:*\n` +
-    `• Govt ID required at check-in\n\n` +
-    `House Rules⚠️\n` +
-    `• No loud music after 11 PM\n` +
-    `• Early check in/late check out subject to Availability\n` +
-    `• No wild parties or disruptive gatherings\n` +
-    `We want to keep the neighbourhood peaceful for everyone.\n\n` +
-    `*Contact*\n` +
-    `If you need anything, message me anytime or call directly\n` +
-    `📞Mr Shahansha 9450055554\n` +
-    `📞Mr Firoz khan 8299600709\n` +
-    `Happy to help whenever you need.\n` +
-    `🌐 https://uniquehavenhomesstay.com`
+    `*THE UNIQUE HAVEN HOMES*\n` +
+    `Namaste ${guest} ji,\n` +
+    `Booking ke liye dhanyawad, aapki stay details neeche hain:\n\n` +
+    `Property: ${propName}\n` +
+    `Flat: ${flatNo}${floorStr}\n` +
+    `Address: ${addr}${mapStr}\n\n` +
+    `Check-in: ${fmtShortDate(b.check_in)} at ${b.check_in_time || '14:00'}\n` +
+    `Check-out: ${fmtShortDate(b.check_out)} at ${b.check_out_time || '11:00'}\n\n` +
+    `Manager: Praveen Singh (9194109911) - 10 AM to 09 PM\n` +
+    `${ctLabel}: ${ctName} (${ctPhone})\n\n` +
+    `Key / Lock: ${keyNo}${lockType}\n` +
+    `WiFi Password: ${wifiPass}\n\n` +
+    `Quick Rules:\n` +
+    `- Check-in ke time Govt ID zaroori rahegi\n` +
+    `- Raat 11 PM ke baad loud music allow nahi hai\n` +
+    `- Early check-in / late check-out availability par depend karta hai\n` +
+    `- Shanti banaye rakhein, koi party ya shor-sharaba allow nahi hai\n\n` +
+    `Kisi bhi help ke liye message ya call kar sakte hain:\n` +
+    `Mr Shahansha: 9450055554\n` +
+    `Mr Firoz Khan: 8299600709\n` +
+    `Website: https://uniquehavenhomesstay.com`
   );
 }
 
@@ -4727,7 +4763,7 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
   if (cfg.send_welcome !== false && guestPhone && !isBookingEventAlreadyDispatched(bid, 'welcomeSent')) {
     try {
       await new Promise(r => setTimeout(r, 800));
-      const welcomeText = buildVpsGuestConfirmationText(fresh, room, cfg);
+      const welcomeText = sanitizeGuestReplyText(buildVpsGuestConfirmationText(fresh, room, cfg));
       const sentGuest = await sock.sendMessage(formatJid(guestPhone), { text: welcomeText });
       rememberSentMessage(sentGuest);
       markBookingEventDispatched(bid, 'welcomeSent');
@@ -5107,6 +5143,20 @@ function normalizePhoneDigits10(rawPhone) {
   return d.length === 10 ? '91' + d : d;
 }
 
+function buildVehicleRequestMessage(guestName, propList) {
+  const gName = (guestName || 'Guest').trim();
+  const prop = (propList || 'Stay').trim();
+  return sanitizeGuestReplyText(
+`Parking Arrangement - The Unique Haven Homes
+
+Namaste ${gName} ji,
+Aapke ${prop} stay par parking arrange karne ke liye agar aap car/bike se aa rahe hain toh kripya apni gaadi ka model aur registration number isi message par reply kar dein (jaise: Swift Dzire - UP32 XX 1234).
+
+Agar koi gaadi nahi hai toh "No Vehicle" reply kar dein. Dhanyavaad.
+The Unique Haven Homes`
+  );
+}
+
 async function build6PmVehiclePlan(targetDate, cfg) {
   const ist = getHotelISTParts();
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
@@ -5153,14 +5203,7 @@ async function build6PmVehiclePlan(targetDate, cfg) {
 
   const items = Array.from(byPhone.values()).map(entry => {
     const propList = entry.properties.join(' & ');
-    const message =
-`🚗 *Parking Arrangement — The Unique Haven Homes*
-
-Namaste *${entry.guest_name}* ji,
-Aapke *${propList}* stay ke liye proper parking arrange karne hetu, kripya apne *sabhi vehicles ka Car Model aur Registration Number* isi message par reply karein (jaise: _Swift Dzire - UP32 XX 1234_).
-
-Agar koi vehicle nahi hai to *"No Vehicle"* reply kar dein. Dhanyavaad! 😊
-_The Unique Haven Homes_`;
+    const message = buildVehicleRequestMessage(entry.guest_name, propList);
     return { ...entry, property: propList, message };
   });
 
@@ -5216,22 +5259,22 @@ async function build7PmGuestContactsPlan(targetDate, cfg) {
   const items = Array.from(grouped.values()).map(entry => {
     const propList = entry.properties.join(' & ');
     const ctLabel = entry.cluster.caretakers.length > 1 ? 'Caretakers' : 'Caretaker';
-    const ctLines = entry.cluster.caretakers.map(c => `• ${c.name}: ${c.phone}`).join('\n');
-    const ownLines = entry.cluster.owners.map(o => `• ${o.name}: ${o.phone}`).join('\n');
+    const ctLines = entry.cluster.caretakers.map(c => `- ${c.name}: ${c.phone}`).join('\n');
+    const ownLines = entry.cluster.owners.map(o => `- ${o.name}: ${o.phone}`).join('\n');
     const message =
-`Namaste *${entry.guest_name}* ji,
-*${propList}* me aapka swagat hai
+`Namaste ${entry.guest_name} ji,
+${propList} me aapka swagat hai.
 
-Stay ke dauran kisi bhi help ke liye contact karein:
+Stay ke dauran kisi bhi help ke liye in numbers par contact kar sakte hain:
 
-🛡️ *${ctLabel}:*
+${ctLabel}:
 ${ctLines}
 
-👑 *Owners:*
+Owners:
 ${ownLines}
 
-Have a pleasant stay! 😊
-_The Unique Haven Homes_`;
+Koi bhi zaroorat ho toh message kar dijiyega.
+The Unique Haven Homes`;
     return {
       key: entry.key,
       phone: entry.phone,
@@ -5268,7 +5311,8 @@ async function runDaily6PmVehicleDispatch({ force = false, triggerSource = 'auto
     for (const item of plan.items) {
       if (!force && item.alreadySent) { skippedCount++; continue; }
       try {
-        const sent = await sock.sendMessage(formatJid(item.phone), { text: item.message });
+        const cleanMsg = sanitizeGuestReplyText(item.message) || item.message;
+        const sent = await sock.sendMessage(formatJid(item.phone), { text: cleanMsg });
         rememberSentMessage(sent);
         if (!ledger[plan.dateStr].vehicles.includes(item.phone)) ledger[plan.dateStr].vehicles.push(item.phone);
         item.booking_ids.forEach(bid => {
@@ -5324,7 +5368,8 @@ async function runDaily7PmGuestDetailsDispatch({ force = false, triggerSource = 
     for (const item of plan.items) {
       if (!force && item.alreadySent) { skippedCount++; continue; }
       try {
-        const sent = await sock.sendMessage(formatJid(item.phone), { text: item.message });
+        const cleanMsg = sanitizeGuestReplyText(item.message) || item.message;
+        const sent = await sock.sendMessage(formatJid(item.phone), { text: cleanMsg });
         rememberSentMessage(sent);
         if (!ledger[plan.dateStr].guestContacts7pm.includes(item.key)) ledger[plan.dateStr].guestContacts7pm.push(item.key);
         item.booking_ids.forEach(bid => {
@@ -5649,19 +5694,20 @@ async function runDaily1PmDispatch({ force = false, triggerSource = 'auto_1pm', 
         const guestName = (b.guest_name || 'Guest').trim();
 
         const shortGuestMsg =
-`👋 Namaste *${guestName}*,
-Welcome to *${propName}${unitLabel}*! Aaj aapka check-in *2:00 PM* se hai.
+`Namaste ${guestName} ji,
+${propName}${unitLabel} me aapka swagat hai. Aaj aapka check-in 2:00 PM se hai.
 
-📍 *Google Maps:* ${mapLink}
-🛡️ *Caretaker:* ${careName} (${carePhone})
-📞 *Host Support:* 9450055554 / 8299600709
+Google Maps: ${mapLink}
+Caretaker: ${careName} (${carePhone})
+Support: 9450055554 / 8299600709
 
-Have a pleasant stay!
-_The Unique Haven Homes_`;
+Koi bhi help chahiye ho toh message kar dijiyega.
+The Unique Haven Homes`;
 
         try {
+          const cleanShortMsg = sanitizeGuestReplyText(shortGuestMsg) || shortGuestMsg;
           const jid = formatJid(digits);
-          const sent = await sock.sendMessage(jid, { text: shortGuestMsg });
+          const sent = await sock.sendMessage(jid, { text: cleanShortMsg });
           rememberSentMessage(sent);
           ledger[today].guests.push(b.booking_id);
           if (!ledger._sentGuestCheckinIds.includes(b.booking_id)) ledger._sentGuestCheckinIds.push(b.booking_id);
@@ -6600,14 +6646,7 @@ async function runPendingPostBookingVehicleDispatches() {
       const room = roomMap[b.room_id] || {};
       const propName = buildDailyPropDisplay(room, b.room_id);
       const guestName = (b.guest_name || item.guest_name || 'Guest').trim();
-      const message =
-`🚗 *Parking Arrangement — The Unique Haven Homes*
-
-Namaste *${guestName}* ji,
-Aapke *${propName}* stay ke liye proper parking arrange karne hetu, kripya apne *sabhi vehicles ka Car Model aur Registration Number* isi message par reply karein (jaise: _Swift Dzire - UP32 XX 1234_).
-
-Agar koi vehicle nahi hai to *"No Vehicle"* reply kar dein. Dhanyavaad! 😊
-_The Unique Haven Homes_`;
+      const message = buildVehicleRequestMessage(guestName, propName);
 
       try {
         const sent = await sock.sendMessage(formatJid(digits), { text: message });

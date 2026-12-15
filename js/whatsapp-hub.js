@@ -1344,7 +1344,7 @@ _The Unique Haven Homes_`;
       const flatNo = rm?.unit_no || b.room_id || '-';
       const floorStr = (rm?.floor && !String(flatNo).toLowerCase().includes('floor')) ? ` (${rm.floor} floor)` : '';
       const addr = rm?.address || 'Vikalp Khand, Gomti Nagar, Lucknow';
-      const mapStr = mapLink ? `\n📍 *Map:* ${mapLink}` : '';
+      const mapStr = mapLink ? `\nMap: ${mapLink}` : '';
       const isWhiteHouse = String(b.room_id || '').toUpperCase() === 'VIL-102' || propName.toLowerCase().includes('white house');
       const ctName = isWhiteHouse ? 'Kanchan' : (rm?.caretaker_name || 'Arman & Shuaib');
       const ctPhone = isWhiteHouse ? '7398004157 / 7307298408' : (rm?.caretaker_phone || '8467080284 / 8957725081');
@@ -1363,31 +1363,27 @@ _The Unique Haven Homes_`;
       };
 
       text =
-        `🏨 *THE UNIQUE HAVEN HOMES*\n` +
-        `Namaste *${guest}* ji,\n` +
-        `Thank you for booking with us!\n\n` +
-        `🏠 *Property:* ${propName}\n` +
-        `🚪 *Flat:* ${flatNo}${floorStr}\n` +
-        `📍 *Address:* ${addr}${mapStr}\n\n` +
-        `⏰ *Check-in:* ${fmtD(b.check_in)} at ${b.check_in_time || '14:00'}\n` +
-        `⏰ *Check-out:* ${fmtD(b.check_out)} at ${b.check_out_time || '11:00'}\n\n` +
-        `👤 *Manager:* Praveen Singh (9194109911) — 10 AM to 09 PM\n` +
-        `🛡️ *${ctLabel}:* ${ctName} (${ctPhone})\n\n` +
-        `🔑 *Key / Lock:* ${keyNo}${lockType}\n` +
-        `🔑 *WiFi Password:* ${wifiPass}\n\n` +
-        `*Quick Rules:*\n` +
-        `• Govt ID required at check-in\n\n` +
-        `House Rules⚠️\n` +
-        `• No loud music after 11 PM\n` +
-        `• Early check in/late check out subject to Availability\n` +
-        `• No wild parties or disruptive gatherings\n` +
-        `We want to keep the neighbourhood peaceful for everyone.\n\n` +
-        `*Contact*\n` +
-        `If you need anything, message me anytime or call directly\n` +
-        `📞Mr Shahansha 9450055554\n` +
-        `📞Mr Firoz khan 8299600709\n` +
-        `Happy to help whenever you need.\n` +
-        `🌐 https://uniquehavenhomesstay.com`;
+        `*THE UNIQUE HAVEN HOMES*\n` +
+        `Namaste ${guest} ji,\n` +
+        `Booking ke liye dhanyawad, aapki stay details neeche hain:\n\n` +
+        `Property: ${propName}\n` +
+        `Flat: ${flatNo}${floorStr}\n` +
+        `Address: ${addr}${mapStr}\n\n` +
+        `Check-in: ${fmtD(b.check_in)} at ${b.check_in_time || '14:00'}\n` +
+        `Check-out: ${fmtD(b.check_out)} at ${b.check_out_time || '11:00'}\n\n` +
+        `Manager: Praveen Singh (9194109911) - 10 AM to 09 PM\n` +
+        `${ctLabel}: ${ctName} (${ctPhone})\n\n` +
+        `Key / Lock: ${keyNo}${lockType}\n` +
+        `WiFi Password: ${wifiPass}\n\n` +
+        `Quick Rules:\n` +
+        `- Check-in ke time Govt ID zaroori rahegi\n` +
+        `- Raat 11 PM ke baad loud music allow nahi hai\n` +
+        `- Early check-in / late check-out availability par depend karta hai\n` +
+        `- Shanti banaye rakhein, koi party ya shor-sharaba allow nahi hai\n\n` +
+        `Kisi bhi help ke liye message ya call kar sakte hain:\n` +
+        `Mr Shahansha: 9450055554\n` +
+        `Mr Firoz Khan: 8299600709\n` +
+        `Website: https://uniquehavenhomesstay.com`;
     }
 
     console.log('📤 [triggerGuestBookingPass] Dispatching pass to:', b.phone);

@@ -401,7 +401,7 @@ const GLOBAL_FAQS = [
   {
     topic: 'Direct Booking & Rates',
     keywords: ['discount', 'less', 'kam', 'save', 'rate', 'price', 'kitna', 'charge', 'rent', 'advance', 'payment', 'direct', 'airbnb', 'book'],
-    answer: 'Peak wedding (lagan) season ke kaaran sabhi properties CRM ke standard fixed tariff par hi book hoti hain (koi discount nahi hai, bas direct booking par extra Airbnb platform fee nahi lagti). 30%–50% UPI advance se booking lock hoti hai.'
+    answer: 'Sabhi properties fixed direct rate par hi book hoti hain, extra discount nahi hota (bas direct booking par Airbnb wali extra service fee nahi lagti). 30% se 50% UPI advance par booking confirm hoti hai.'
   },
   {
     topic: 'Locations & Distance',
@@ -483,7 +483,7 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
       `• Type: ${matchedProp.type} | Floor: ${fl} | Max Capacity: ${matchedProp.maxGuests} guests\n` +
       `• Address: ${matchedProp.address}\n` +
       `• Map Link: ${matchedProp.map} (Lat: ${matchedProp.lat}, Lng: ${matchedProp.lng})\n` +
-      `• Standard CRM Tariff: ₹${Number(matchedProp.rent || 0).toLocaleString('en-IN')}/night (Fixed rate, no extra platform fee)\n` +
+      `• Rate: ₹${Number(matchedProp.rent || 0).toLocaleString('en-IN')}/night (Fixed direct rate, no extra platform fee)\n` +
       `• Wi-Fi: "${matchedProp.wifi.ssid}" | Password: "${matchedProp.wifi.pass}"\n` +
       `• Caretaker: ${matchedProp.caretaker.name} (${matchedProp.caretaker.phone})\n` +
       `• Highlights: ${matchedProp.features}`

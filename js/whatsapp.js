@@ -121,7 +121,7 @@ async function buildMessageData(bkId) {
       carePhone = '7398004157 / 7307298408';
     }
     const isMulti = careName.includes('&') || carePhone.includes('/');
-    caretakerBlock = `🛡️ *${isMulti ? 'Caretakers' : 'Caretaker'}:* ${careName} (${carePhone})`;
+    caretakerBlock = `${isMulti ? 'Caretakers' : 'Caretaker'}: ${careName} (${carePhone})`;
     primaryCaretaker = { name: careName, phone: carePhone };
   }
   // Scenario 2: Property has 2 separate caretakers (Day shift & Night shift)
@@ -129,15 +129,15 @@ async function buildMessageData(bkId) {
     const dC = dayCaretakers[0];
     const nC = nightCaretakers[0];
     caretakerBlock = 
-      `☀️ *Day Caretaker (9 AM – 9 PM):* ${dC.name} (${cleanPhone(dC.phone)})\n` +
-      `🌙 *Night Caretaker (9 PM – 9 AM):* ${nC.name} (${cleanPhone(nC.phone)})`;
+      `Day Caretaker (9 AM - 9 PM): ${dC.name} (${cleanPhone(dC.phone)})\n` +
+      `Night Caretaker (9 PM - 9 AM): ${nC.name} (${cleanPhone(nC.phone)})`;
     const nowH = new Date().getHours();
     primaryCaretaker = (nowH >= 21 || nowH < 9) ? nC : dC;
   } 
   // Scenario 3: Property has a single caretaker from employees (Single caretaker: NO shift name, 24h duty)
   else if (propertyStaff.length > 0) {
     const s = propertyStaff[0];
-    caretakerBlock = `🛡️ *Caretaker:* ${s.name} (${cleanPhone(s.phone)})`;
+    caretakerBlock = `Caretaker: ${s.name} (${cleanPhone(s.phone)})`;
     primaryCaretaker = s;
   } 
   // Scenario 4: Fallback to room's configured caretaker or default company caretaker
@@ -155,7 +155,7 @@ async function buildMessageData(bkId) {
       carePhone = '8467080284 / 8957725081';
     }
     const isMulti = careName.includes('&') || carePhone.includes('/');
-    caretakerBlock = `🛡️ *${isMulti ? 'Caretakers' : 'Caretaker'}:* ${careName} (${carePhone})`;
+    caretakerBlock = `${isMulti ? 'Caretakers' : 'Caretaker'}: ${careName} (${carePhone})`;
     primaryCaretaker = { name: careName, phone: carePhone };
   }
 
@@ -263,44 +263,39 @@ function fmtDate(d) {
 
 // ═══ 0. ALL-IN-ONE BOOKING CONFIRMATION & WELCOME PASS ═══
 function tplConfirmation(d) {
-  const mapStr = d.mapLink ? `\n📍 *Map:* ${d.mapLink}` : '';
+  const mapStr = d.mapLink ? `\nMap: ${d.mapLink}` : '';
   const flatLower = String(d.flat || '').toLowerCase();
   const floorLower = String(d.floor || '').toLowerCase();
   const floorStr = (d.floor && !flatLower.includes('floor') && !(floorLower && flatLower.includes(floorLower))) ? ` (${d.floor} floor)` : '';
   const lockStr = d.lockType ? ` (${String(d.lockType).includes('Lock') ? d.lockType : d.lockType + ' Lock'})` : '';
 
-  return `🏨 *THE UNIQUE HAVEN HOMES*
-Namaste *${d.guestName}* ji,
-Thank you for booking with us!
+  return `*THE UNIQUE HAVEN HOMES*
+Namaste ${d.guestName} ji,
+Booking ke liye dhanyawad, aapki stay details neeche hain:
 
-🏠 *Property:* ${d.propertyName}
-🚪 *Flat:* ${d.flat}${floorStr}
-📍 *Address:* ${d.address}${mapStr}
+Property: ${d.propertyName}
+Flat: ${d.flat}${floorStr}
+Address: ${d.address}${mapStr}
 
-⏰ *Check-in:* ${fmtDate(d.checkIn)} at ${d.checkInTime || '14:00'}
-⏰ *Check-out:* ${fmtDate(d.checkOut)} at ${d.checkOutTime || '11:00'}
+Check-in: ${fmtDate(d.checkIn)} at ${d.checkInTime || '14:00'}
+Check-out: ${fmtDate(d.checkOut)} at ${d.checkOutTime || '11:00'}
 
-👤 *Manager:* ${d.manager.name} (${d.manager.phone}) — ${d.manager.hours}
+Manager: ${d.manager.name} (${d.manager.phone}) - ${d.manager.hours}
 ${d.caretakerBlock}
 
-🔑 *Key / Lock:* ${d.keyNo}${lockStr}
-🔑 *WiFi Password:* ${d.wifiPass}
+Key / Lock: ${d.keyNo}${lockStr}
+WiFi Password: ${d.wifiPass}
 
-*Quick Rules:*
-• Govt ID required at check-in
+Quick Rules:
+- Check-in ke time Govt ID zaroori rahegi
+- Raat 11 PM ke baad loud music allow nahi hai
+- Early check-in / late check-out availability par depend karta hai
+- Shanti banaye rakhein, koi party ya shor-sharaba allow nahi hai
 
-House Rules⚠️
-• No loud music after 11 PM
-• Early check in/late check out subject to Availability
-• No wild parties or disruptive gatherings
-We want to keep the neighbourhood peaceful for everyone.
-
-*Contact*
-If you need anything, message me anytime or call directly
-📞Mr Shahansha 9450055554
-📞Mr Firoz khan 8299600709
-Happy to help whenever you need.
-🌐 ${d.websiteURL || 'https://uniquehavenhomesstay.com'}`;
+Kisi bhi help ke liye message ya call kar sakte hain:
+Mr Shahansha: 9450055554
+Mr Firoz Khan: 8299600709
+Website: ${d.websiteURL || 'https://uniquehavenhomesstay.com'}`;
 }
 
 // Alias for backwards compatibility
@@ -310,132 +305,121 @@ function tplWelcome(d) {
 
 // ═══ 0B. BOOKING CONFIRMATION & ADVANCE PAYMENT RECEIPT (NO GST) ═══
 function tplBookingReceipt(d) {
-  const mapStr = d.mapLink ? `\n📍 *Map:* ${d.mapLink}` : '';
+  const mapStr = d.mapLink ? `\nMap: ${d.mapLink}` : '';
   const floorStr = d.floor ? ` (${d.floor} floor)` : '';
   const total = Number(d.total || 0);
   const paid = Number(d.paid || 0);
   const due = Math.max(0, total - paid);
 
-  return `🏨 *THE UNIQUE HAVEN HOMES*
-*BOOKING CONFIRMATION & ADVANCE RECEIPT*
-Namaste *${d.guestName}* ji,
+  return `*THE UNIQUE HAVEN HOMES*
+BOOKING CONFIRMATION & ADVANCE RECEIPT
+Namaste ${d.guestName} ji,
 
-Thank you for choosing *The Unique Haven Homes*. Your direct reservation has been confirmed:
+Aapki booking confirm ho gayi hai, details neeche hain:
 
-📋 *Booking ID:* ${d.bk?.booking_id || '-'}
-🏠 *Property:* ${d.propertyName} (${d.flat}${floorStr})
-📍 *Address:* ${d.address}${mapStr}
+Booking ID: ${d.bk?.booking_id || '-'}
+Property: ${d.propertyName} (${d.flat}${floorStr})
+Address: ${d.address}${mapStr}
 
-📅 *Check-in:* ${fmtDate(d.checkIn)} at ${d.checkInTime || '14:00'}
-📅 *Check-out:* ${fmtDate(d.checkOut)} at ${d.checkOutTime || '11:00'}
-🌙 *Duration:* ${d.nights} Night(s) · ${d.bk?.guests || 1} Guest(s)
+Check-in: ${fmtDate(d.checkIn)} at ${d.checkInTime || '14:00'}
+Check-out: ${fmtDate(d.checkOut)} at ${d.checkOutTime || '11:00'}
+Duration: ${d.nights} Night(s) | ${d.bk?.guests || 1} Guest(s)
 
-💰 *PAYMENT BREAKDOWN:*
-━━━━━━━━━━━━━━━━━━━━
-▪️ *Total Booking Amount:* ₹${total.toLocaleString('en-IN')}
-▪️ *Advance Paid:* ₹${paid.toLocaleString('en-IN')} ✅
-▪️ *Balance Due:* ₹${due.toLocaleString('en-IN')} ${due > 0 ? '⚠️ (Payable at Check-in)' : '✅ (Fully Cleared)'}${d.secAmount > 0 ? `\n▪️ *Refundable Security Deposit:* ₹${d.secAmount.toLocaleString('en-IN')} (${d.secStatus === 'collected' ? '✅ Held / जमा है' : (d.secStatus === 'refunded' ? '🟢 Refunded' : '🟡 Pending Collection')})` : ''}
-━━━━━━━━━━━━━━━━━━━━
+PAYMENT BREAKDOWN:
+- Total Booking Amount: ₹${total.toLocaleString('en-IN')}
+- Advance Paid: ₹${paid.toLocaleString('en-IN')}
+- Balance Due: ₹${due.toLocaleString('en-IN')} ${due > 0 ? '(Check-in ke time clear karna hoga)' : '(Fully Cleared)'}${d.secAmount > 0 ? `\n- Refundable Security Deposit: ₹${d.secAmount.toLocaleString('en-IN')} (${d.secStatus === 'collected' ? 'Jama hai' : (d.secStatus === 'refunded' ? 'Refunded' : 'Pending Collection')})` : ''}
 
-👤 *Property Manager:* ${d.manager.name} (${d.manager.phone})
+Property Manager: ${d.manager.name} (${d.manager.phone})
 
-👑 *Company Owners:*
-• Mr. Shahanshah: 9450055554
-• Mr. Firoz Khan: 8299600709
+Owners Contact:
+- Mr. Shahanshah: 9450055554
+- Mr. Firoz Khan: 8299600709
 
-📋 *Key Check-in Instructions:*
-• Original Govt ID (Aadhaar/Passport/DL) mandatory for all guests.
-• Standard Check-in: 02:00 PM | Check-out: 11:00 AM.
-• Quiet hours post 11:00 PM.
+Key Check-in Instructions:
+- Sabhi guests ke liye Original Govt ID (Aadhaar/Passport/DL) zaroori hai.
+- Standard Check-in: 02:00 PM | Check-out: 11:00 AM.
+- Raat 11:00 PM ke baad quiet hours.
 
-🌐 ${d.websiteURL || 'https://uniquehavenhomesstay.com'}`;
+Website: ${d.websiteURL || 'https://uniquehavenhomesstay.com'}`;
 }
 
 // ═══ 2. REMINDER (Day Before Check-in) ═══
 function tplReminder(d) {
-  const mapStr = d.mapLink ? `\n📍 *Map:* ${d.mapLink}` : '';
+  const mapStr = d.mapLink ? `\nMap: ${d.mapLink}` : '';
 
-  return `🏨 *THE UNIQUE HAVEN HOMES*
-Hi *${d.guestName}*, your stay at *${d.propertyName}* starts tomorrow (${fmtDate(d.checkIn)} at ${d.checkInTime}).
+  return `*THE UNIQUE HAVEN HOMES*
+Namaste ${d.guestName} ji, ${d.propertyName} me aapka stay kal (${fmtDate(d.checkIn)} at ${d.checkInTime}) se start hai.
 
-📍 *Address:* ${d.address}${mapStr}
-📄 *Reminder:* Please carry Govt IDs (Aadhar/DL/Passport) for all guests.
+Address: ${d.address}${mapStr}
+Reminder: Sabhi guests apna Govt ID (Aadhaar/DL/Passport) saath rakhein.
 
-👤 *Manager:* ${d.manager.name} (${d.manager.phone}) — 10 AM to 10 PM
+Manager: ${d.manager.name} (${d.manager.phone}) - 10 AM to 10 PM
 ${d.caretakerBlock}
 
-Full Wi-Fi & access details will be sent 1 hour before check-in.`;
+Wi-Fi aur key access details check-in se pehle share kar di jayengi.`;
 }
 
 // ═══ 3. ARRIVAL DETAILS (1 hr before) ═══
 function tplArrival(d) {
-  const mapStr = d.mapLink ? `\n📍 *Map:* ${d.mapLink}` : '';
+  const mapStr = d.mapLink ? `\nMap: ${d.mapLink}` : '';
 
-  return `🏨 *THE UNIQUE HAVEN HOMES*
-Hi *${d.guestName}*, your stay is ready!
+  return `*THE UNIQUE HAVEN HOMES*
+Namaste ${d.guestName} ji, aapka stay ready hai!
 
-🏠 *${d.propertyName}* (${d.flat})${mapStr}
-🔑 *Key:* ${d.keyNo} (${d.lockType} Lock)
-🔑 *WiFi Password:* ${d.wifiPass}
+Property: ${d.propertyName} (${d.flat})${mapStr}
+Key: ${d.keyNo} (${d.lockType} Lock)
+WiFi Password: ${d.wifiPass}
 
-👤 *Manager:* ${d.manager.name} (${d.manager.phone}) — 10 AM to 10 PM
+Manager: ${d.manager.name} (${d.manager.phone}) - 10 AM to 10 PM
 ${d.caretakerBlock}
-${d.vehicle ? '🚗 Parking: ' + d.vehicle + '\n' : ''}
-Safe journey & see you soon!`;
+${d.vehicle ? 'Parking: ' + d.vehicle + '\n' : ''}
+Safe journey, milte hain jaldi.`;
 }
 
 // ═══ 4. ID REQUEST (Manual) ═══
 function tplIdRequest(d) {
-  return `🏨 *THE UNIQUE HAVEN HOMES*
-Hi *${d.guestName}*,
+  return `*THE UNIQUE HAVEN HOMES*
+Namaste ${d.guestName} ji,
 
-As per Govt hotel regulations, kindly share photo of Govt ID (Aadhar / DL / Passport) for all staying guests here on WhatsApp.
+Check-in formalities ke liye kripya sabhi guests ke Govt ID (Aadhaar / DL / Passport) ki photo isi WhatsApp par bhej dein.
 
-Takes just 1 minute & ensures quick contactless check-in.
-Thank you!`;
+Dhanyavaad.`;
 }
 
 // ═══ 5. CHECKOUT REMINDER ═══
 function tplCheckout(d) {
-  return `🏨 *THE UNIQUE HAVEN HOMES*
-Hi *${d.guestName}*, reminder that checkout is today at *${d.checkOutTime}* from *${d.propertyName}*.
+  return `*THE UNIQUE HAVEN HOMES*
+Namaste ${d.guestName} ji, yaad dilana tha ki aaj ${d.propertyName} se checkout timing ${d.checkOutTime} hai.
 
-• Hand over keys to Caretaker:
+- Keys Caretaker ko handover kar dein:
 ${d.caretakerBlock}
-• Please check all personal belongings
+- Kripya apna saara saaman check kar lein
 
-*Assistance / Queries:*
-📞 Mr. Shahanshah: 9450055554
-📞 Mr. Firoz Khan: 8299600709
+Kisi bhi help ke liye:
+Mr. Shahanshah: 9450055554
+Mr. Firoz Khan: 8299600709
 
-Need an extension? Reply here to check availability.
-Thank you for staying with us!`;
+Agar extend karna ho toh availability ke liye reply karein. Stay ke liye dhanyawad.`;
 }
 
 // ═══ 6a. GOOGLE REVIEW REQUEST ═══
 function tplGoogleReview(d) {
   const reviewLink = d.googleReview || d.companyReviewPortal || 'https://uniquehavenhomesstay.com/review.html';
-  return `Hi *${d.guestName}*,
+  return `Namaste ${d.guestName} ji,
 
-Thank you for choosing *The Unique Haven Homes* for your stay at *${d.propertyName}*!
+${d.propertyName} me stay karne ke liye bahut bahut dhanyawad! Umeed hai aapka experience accha raha hoga.
 
-We hope you had a pleasant, comfortable, and memorable experience with us.
+Agar stay pasand aaya toh kripya 30 seconds nikal kar ek chhota sa review share kar dein, hamari team ko kaafi help milti hai:
 
-If you enjoyed your stay, could you please take 30 seconds to rate us with a 5-star review? Your review helps our team and caretakers immensely:
-
-⭐ *Rate & Review Us Here:*
+Rate & Review Here:
 ${reviewLink}
 
-*Planning your next Lucknow visit?*
-Book directly with us to get guaranteed ${d.discount}% discount vs Airbnb & Booking.com:
-🌐 ${d.websiteURL}
+Agli baar Lucknow aane par direct hamse book karein:
+${d.websiteURL}
 
-Save our contact — we'd love to host you again!
-
-Warm regards,
-*Team The Unique Haven Homes Private Limited*
-📞 9450055554 / 8299600709
-📍 Reg. Off: P NO 39 & 40 Radhikapuri, Indira Nagar Takrohi, Lucknow`;
+The Unique Haven Homes Private Limited
+9450055554 / 8299600709`;
 }
 
 // ═══ 6b. AIRBNB REVIEW REQUEST ═══
@@ -472,26 +456,24 @@ _${BRAND_NAME}_`;
 function tplSecurityDepositReceipt(d) {
   const sec = d.securityDeposit || {};
   const amt = (sec.amount || 0).toLocaleString('en-IN');
-  return `🛡️ *SECURITY DEPOSIT RECEIPT*
-*${BRAND_NAME}*
-━━━━━━━━━━━━━━━━━━
-Dear *${d.guestName}*,
+  return `*SECURITY DEPOSIT RECEIPT*
+${BRAND_NAME}
+------------------
+Namaste ${d.guestName} ji,
 
-We have safely received your refundable Security Deposit:
-💰 *Deposit Amount:* ₹${amt}
-📅 *Date Received:* ${sec.receivedDate || fmtDate(d.checkIn)}
-💳 *Payment Mode:* ${sec.mode || 'UPI'}${sec.receivedBy ? '\n👤 *Received By:* ' + sec.receivedBy : ''}${sec.notes ? '\n🔖 *Ref/Note:* ' + sec.notes : ''}
+Aapka refundable Security Deposit receive ho gaya hai:
+- Deposit Amount: ₹${amt}
+- Date Received: ${sec.receivedDate || fmtDate(d.checkIn)}
+- Payment Mode: ${sec.mode || 'UPI'}${sec.receivedBy ? '\n- Received By: ' + sec.receivedBy : ''}${sec.notes ? '\n- Ref/Note: ' + sec.notes : ''}
 
-🏠 *Property:* ${d.propertyName} (${d.flat})
-🗓️ *Stay Dates:* ${fmtDate(d.checkIn)} ➔ ${fmtDate(d.checkOut)}
+- Property: ${d.propertyName} (${d.flat})
+- Stay Dates: ${fmtDate(d.checkIn)} to ${fmtDate(d.checkOut)}
 
-ℹ️ *Important Policy:*
-• This deposit is fully refundable at check-out after routine property inspection.
-• It protects against accidental damages, missing items, or policy violations.
-• We ensure a swift & smooth refund upon your departure.
+Important Policy:
+- Yeh deposit checkout par property check hone ke baad wapas refund ho jata hai.
 
-Thank you for choosing ${BRAND_NAME}!
-📞 Helpline: ${OWNERS[0].name} (${OWNERS[0].phone})`;
+Dhanyawad - ${BRAND_NAME}
+Helpline: ${OWNERS[0].name} (${OWNERS[0].phone})`;
 }
 
 // ═══ SECURITY DEPOSIT REFUND & DAMAGE SETTLEMENT ═══
@@ -502,27 +484,27 @@ function tplSecurityDepositRefund(d) {
   const netRefund = (sec.refundAmount || 0).toLocaleString('en-IN');
   const hasDeduction = (sec.deductedAmount || 0) > 0;
 
-  return `🛡️ *SECURITY DEPOSIT SETTLEMENT & REFUND*
-*${BRAND_NAME}*
-━━━━━━━━━━━━━━━━━━
-Dear *${d.guestName}*,
+  return `*SECURITY DEPOSIT SETTLEMENT & REFUND*
+${BRAND_NAME}
+------------------
+Namaste ${d.guestName} ji,
 
-Here is the final settlement statement for your Security Deposit:
+Aapke Security Deposit ka settlement summary neeche hai:
 
-🏠 *Property:* ${d.propertyName} (${d.flat})
-💰 *Initial Security Deposit:* ₹${initial}
+- Property: ${d.propertyName} (${d.flat})
+- Initial Security Deposit: ₹${initial}
 
-${hasDeduction ? `⚠️ *Damage / Penalty Deduction:* -₹${deducted}
-📝 *Reason for Deduction:* ${sec.deductionReason || 'Property damage / penalty'}
-━━━━━━━━━━━━━━━━━━
-💸 *NET REFUND PROCESSED:* ₹${netRefund}` : `✅ *Deduction:* ₹0 (No damage / Property in great condition!)
-━━━━━━━━━━━━━━━━━━
-💸 *FULL REFUND PROCESSED:* ₹${netRefund}`}
+${hasDeduction ? `- Damage / Penalty Deduction: -₹${deducted}
+- Reason: ${sec.deductionReason || 'Property damage / penalty'}
+------------------
+- NET REFUND PROCESSED: ₹${netRefund}` : `- Deduction: ₹0 (No damage)
+------------------
+- FULL REFUND PROCESSED: ₹${netRefund}`}
 
-📅 *Refund Date:* ${sec.refundDate || new Date().toISOString().slice(0, 10)}
-💳 *Refund Mode:* ${sec.refundMode || 'UPI'}${sec.refundedBy ? '\n👤 *Processed By:* ' + sec.refundedBy : ''}${sec.notes ? '\n🔖 *Reference / UTR:* ' + sec.notes : ''}
+- Refund Date: ${sec.refundDate || new Date().toISOString().slice(0, 10)}
+- Refund Mode: ${sec.refundMode || 'UPI'}${sec.refundedBy ? '\n- Processed By: ' + sec.refundedBy : ''}${sec.notes ? '\n- Reference / UTR: ' + sec.notes : ''}
 
-It was a pleasure hosting you. We look forward to welcoming you again!
+Stay ke liye bahut bahut dhanyawad!
 ${BRAND_URL}`;
 }
 
