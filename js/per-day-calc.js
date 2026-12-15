@@ -187,21 +187,125 @@
     };
   }
 
-  window.openBookingRateAuditModal = async function(initialMonth = 'all') {
+  function captureRateAuditContext(bookingId) {
+    const st = window._rateAuditState;
+    const body = document.getElementById('rateAuditModalBody');
+    return {
+      selectedMonth: st?.selectedMonth || 'all',
+      hideVerified: st ? !!st.hideVerified : true,
+      sourcePage: window.SESSION?.currentPage || 'bookings',
+      scrollTop: body ? body.scrollTop : 0,
+      bookingId: bookingId || null
+    };
+  }
+
+  window.captureRateAuditReturnContext = function(bookingId) {
+    if (!document.getElementById('rateAuditModalOverlay') && !window._rateAuditState) return null;
+    window._rateAuditReturnContext = captureRateAuditContext(bookingId);
+    return window._rateAuditReturnContext;
+  };
+
+  window.openRateAuditBookingDrawer = function(bookingId) {
+    if (!bookingId) return;
+    if (typeof window.openBookingDrawer === 'function') {
+      const ov = document.getElementById('rateAuditModalOverlay');
+      if (ov) {
+        ov.dataset.hiddenByDrawer = '1';
+        ov.style.display = 'none';
+      }
+      window.openBookingDrawer(bookingId);
+      return;
+    }
+    window.openRateAuditEditBooking(bookingId);
+  };
+
+  window.openRateAuditEditBooking = function(bookingId) {
+    if (!bookingId) return;
+    if (window.SESSION?.role === 'caretaker') {
+      if (window.fsn?.error) window.fsn.error('View Only', 'Caretakers booking edit nahi kar sakte.');
+      else alert('Read-Only Access: Caretakers booking edit nahi kar sakte.');
+      return;
+    }
+    window._rateAuditReturnContext = captureRateAuditContext(bookingId);
     document.getElementById('rateAuditModalOverlay')?.remove();
+    if (typeof window.editBooking === 'function') {
+      window.editBooking(bookingId);
+    } else if (typeof editBooking === 'function') {
+      editBooking(bookingId);
+    } else if (typeof window.openBookingDrawer === 'function') {
+      window._rateAuditReturnContext = null;
+      window.openBookingDrawer(bookingId);
+    } else {
+      window._rateAuditReturnContext = null;
+      alert('Edit booking function is unavailable.');
+    }
+  };
+
+  window.returnToRateAuditFromEdit = async function() {
+    const ctx = window._rateAuditReturnContext;
+    window._rateAuditReturnContext = null;
+    if (!ctx) {
+      if (typeof window.renderSmartManageBookings === 'function') await window.renderSmartManageBookings();
+      else if (typeof renderManageBookings === 'function') renderManageBookings();
+      return;
+    }
+    const targetPage = ctx.sourcePage || 'bookings';
+    if (targetPage && targetPage !== 'bookings' && typeof window.navigate === 'function') {
+      window.navigate(targetPage);
+    } else if (typeof window.renderSmartManageBookings === 'function') {
+      await window.renderSmartManageBookings();
+    } else if (typeof renderManageBookings === 'function') {
+      renderManageBookings();
+    }
+    await window.openBookingRateAuditModal(ctx.selectedMonth || 'all', {
+      hideVerified: typeof ctx.hideVerified === 'boolean' ? ctx.hideVerified : true,
+      scrollTop: ctx.scrollTop || 0
+    });
+  };
+
+  window.refreshRateAuditModalIfOpen = async function() {
+    const ov = document.getElementById('rateAuditModalOverlay');
+    const st = window._rateAuditState;
+    if (!ov || !st) return;
+    const body = document.getElementById('rateAuditModalBody');
+    const prevScroll = body ? body.scrollTop : 0;
+    window._rateAuditDirtyWhileOpen = false;
+    await window.openBookingRateAuditModal(st.selectedMonth || 'all', {
+      hideVerified: typeof st.hideVerified === 'boolean' ? st.hideVerified : true,
+      scrollTop: prevScroll
+    });
+  };
+
+  if (!window._rateAuditDataChangedHooked) {
+    window._rateAuditDataChangedHooked = true;
+    window.addEventListener('uhhs:dataChanged', function() {
+      if (window._rateAuditSelfSaving) return;
+      if (document.getElementById('rateAuditModalOverlay')) {
+        window._rateAuditDirtyWhileOpen = true;
+      }
+    });
+  }
+
+  window.openBookingRateAuditModal = async function(initialMonth = 'all', opts = {}) {
+    document.getElementById('rateAuditModalOverlay')?.remove();
+    window._rateAuditDirtyWhileOpen = false;
+    const hideVerifiedOpt = typeof opts.hideVerified === 'boolean' ? opts.hideVerified : true;
     const overlay = document.createElement('div');
     overlay.id = 'rateAuditModalOverlay';
     overlay.className = 'modal-overlay';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:999999;display:flex;align-items:center;justify-content:center;padding:12px;backdrop-filter:blur(3px);';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:999999;display:flex;align-items:center;justify-content:center;padding:12px;backdrop-filter:blur(3px);box-sizing:border-box;';
     overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
     overlay.innerHTML = `
       <div class="modal-box" style="background:#fff;border-radius:16px;width:100%;max-width:1040px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.35);" onclick="event.stopPropagation()">
-        <div style="background:linear-gradient(135deg,#9F1239 0%,#3A071E 100%);color:#fff;padding:15px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
-          <div>
-            <div style="font-size:17px;font-weight:900;">🚩 Month-Wise Booking Amount &amp; Per-Day Rate Audit</div>
-            <div style="font-size:11.5px;opacity:0.9;margin-top:2px;">Detects abnormal Check-in/Check-out totals, missing decimals, open-ended per-day overbilling &amp; fixes them cleanly</div>
+        <div style="background:linear-gradient(135deg,#9F1239 0%,#3A071E 100%);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:16.5px;font-weight:900;line-height:1.25;">🚩 Month-Wise Booking Amount &amp; Per-Day Rate Audit</div>
+            <div style="font-size:11.5px;opacity:0.9;margin-top:2px;line-height:1.35;">Detects abnormal Check-in/Check-out totals, missing decimals, open-ended per-day overbilling &amp; lets you open or edit any booking directly</div>
           </div>
-          <button type="button" onclick="document.getElementById('rateAuditModalOverlay')?.remove()" style="background:rgba(255,255,255,0.2);border:none;color:#fff;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px;font-weight:800;">✕</button>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <button type="button" onclick="window.refreshRateAuditModalIfOpen()" title="Refresh Rate Audit" style="background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.28);color:#fff;height:32px;padding:0 10px;border-radius:999px;cursor:pointer;font-size:11.5px;font-weight:800;">🔄 Refresh</button>
+            <button type="button" onclick="document.getElementById('rateAuditModalOverlay')?.remove()" style="background:rgba(255,255,255,0.2);border:none;color:#fff;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px;font-weight:800;">✕</button>
+          </div>
         </div>
         <div id="rateAuditModalBody" style="padding:24px;overflow-y:auto;flex:1;text-align:center;color:#64748B;">
           ⏳ Scanning all bookings month-by-month...
@@ -240,12 +344,16 @@
       window._rateAuditState = {
         findings,
         selectedMonth: initialMonth || 'all',
-        hideVerified: true,
+        hideVerified: hideVerifiedOpt,
         roomMap,
         paidMap
       };
 
       window.renderRateAuditModalContent();
+      if (opts.scrollTop) {
+        const bEl = document.getElementById('rateAuditModalBody');
+        if (bEl) bEl.scrollTop = opts.scrollTop;
+      }
     } catch (err) {
       const body = document.getElementById('rateAuditModalBody');
       if (body) body.innerHTML = `<div style="color:#DC2626;padding:24px;">❌ Failed to load bookings audit: ${escHtml(err.message)}</div>`;
@@ -272,6 +380,7 @@
 
     const criticalCount = visiblePool.filter(f => f.severity >= 2).length;
     const augJulCount = visiblePool.filter(f => f.month === '2026-07' || f.month === '2026-08').length;
+    const canEditBooking = window.SESSION?.role !== 'caretaker';
 
     body.style.textAlign = 'left';
     body.style.padding = '16px 18px';
@@ -310,24 +419,24 @@
             const recomTotalFromStd = it.nights * it.stdRate;
             const recomTotalFromPdr = it.pdr >= 1000 ? (it.nights * it.pdr) : recomTotalFromStd;
             return `
-              <div id="auditRow_${safeBid}" style="border:1.5px solid ${it.severity>=3?'#EF4444':(it.severity===2?'#F59E0B':'#FED7AA')};background:${it.isVerified?'#F8FAFC':'#FFFFFF'};border-radius:12px;padding:12px 14px;box-shadow:0 2px 6px rgba(0,0,0,0.03);">
+              <div id="auditRow_${safeBid}" style="border:1.5px solid ${it.severity>=3?'#EF4444':(it.severity===2?'#F59E0B':'#FED7AA')};background:${it.isVerified?'#F8FAFC':'#FFFFFF'};border-radius:12px;padding:12px 14px;box-shadow:0 2px 6px rgba(0,0,0,0.03);box-sizing:border-box;">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-                  <div>
+                  <div style="min-width:0;flex:1 1 260px;">
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      <strong style="font-size:14px;color:#0F172A;">${escHtml(bk.guest_name || 'Guest')}</strong>
+                      <strong onclick="window.openRateAuditBookingDrawer('${safeBid}')" title="Open Booking Details" style="font-size:14px;color:#0F172A;cursor:pointer;text-decoration:underline dotted #94A3B8;text-underline-offset:3px;">${escHtml(bk.guest_name || 'Guest')}</strong>
                       <span style="font-size:11px;font-weight:700;color:#3A071E;background:#FFFBEB;border:1px solid #FDE68A;padding:1px 7px;border-radius:6px;">${escHtml(it.unitName)}</span>
-                      <span style="font-size:10.5px;color:#64748B;font-family:monospace;">#${safeBid}</span>
+                      <span onclick="window.openRateAuditBookingDrawer('${safeBid}')" title="Open Booking Details" style="font-size:10.5px;color:#475569;font-family:monospace;cursor:pointer;">#${safeBid}</span>
                       ${it.isVerified ? '<span style="font-size:10px;background:#DCFCE7;color:#166534;padding:1px 6px;border-radius:999px;font-weight:800;">✓ Verified Safe</span>' : ''}
                     </div>
-                    <div style="font-size:12px;color:#475569;margin-top:4px;">
+                    <div style="font-size:12px;color:#475569;margin-top:4px;line-height:1.45;">
                       📅 <strong>${escHtml(it.ci)} → ${escHtml(it.co)}</strong> (<strong>${it.nights}N</strong>) ·
                       Std Rate: <strong>₹${it.stdRate.toLocaleString('en-IN')}/N</strong> ·
                       DB Per-Day: <strong>₹${it.pdr.toLocaleString('en-IN')}/N</strong> ·
                       Paid: <strong style="color:#059669;">₹${it.paid.toLocaleString('en-IN')}</strong>
                     </div>
-                    ${bk.notes ? `<div style="font-size:11px;color:#64748B;margin-top:3px;">📝 ${escHtml(bk.notes.slice(0, 140))}</div>` : ''}
+                    ${bk.notes ? `<div style="font-size:11px;color:#64748B;margin-top:3px;word-break:break-word;">📝 ${escHtml(bk.notes.slice(0, 140))}</div>` : ''}
                   </div>
-                  <div style="text-align:right;">
+                  <div style="text-align:right;flex-shrink:0;">
                     <div style="font-size:18px;font-weight:900;color:#DC2626;">₹${it.tot.toLocaleString('en-IN')}</div>
                     <div style="font-size:11.5px;font-weight:800;color:#991B1B;">Calc Rate: ₹${it.calcPerDay.toLocaleString('en-IN')}/night</div>
                   </div>
@@ -339,22 +448,28 @@
                 </div>
 
                 <!-- Quick Fix Controls -->
-                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding-top:9px;border-top:1px dashed #E2E8F0;background:#F8FAFC;margin:-4px -6px -4px -6px;padding:8px 10px;border-radius:8px;">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:7px;border-top:1px dashed #E2E8F0;background:#F8FAFC;margin:4px 0 0 0;padding:8px 10px;border-radius:8px;box-sizing:border-box;">
                   ${it.suggestedFix ? `
-                    <button type="button" onclick="window.applyBookingRateAuditFix('${safeBid}', { total_amount: ${it.suggestedFix.total_amount}, check_out: ${it.suggestedFix.check_out ? `'${it.suggestedFix.check_out}'` : 'null'}, per_day_rate: ${it.suggestedFix.per_day_rate || 0}, alsoFixPayment: ${!!it.suggestedFix.alsoFixPayment} })" style="background:#059669;color:#fff;border:none;padding:6px 11px;border-radius:7px;font-size:11.5px;font-weight:800;cursor:pointer;">
+                    <button type="button" onclick="window.applyBookingRateAuditFix('${safeBid}', { total_amount: ${it.suggestedFix.total_amount}, check_out: ${it.suggestedFix.check_out ? `'${it.suggestedFix.check_out}'` : 'null'}, per_day_rate: ${it.suggestedFix.per_day_rate || 0}, alsoFixPayment: ${!!it.suggestedFix.alsoFixPayment} })" style="background:#059669;color:#fff;border:none;padding:6px 11px;border-radius:7px;font-size:11.5px;font-weight:800;cursor:pointer;max-width:100%;text-align:left;">
                       ${escHtml(it.suggestedFix.label)}
                     </button>
                   ` : ''}
-                  <div style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #CBD5E1;border-radius:7px;padding:3px 6px;">
+                  <div style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;background:#fff;border:1px solid #CBD5E1;border-radius:7px;padding:4px 7px;max-width:100%;box-sizing:border-box;">
                     <span style="font-size:10.5px;color:#64748B;font-weight:700;">Total ₹:</span>
-                    <input type="number" id="auditTotInp_${safeBid}" value="${it.pdr >= 1000 && it.pdr * it.nights < it.tot ? recomTotalFromPdr : it.tot}" style="width:88px;border:none;font-size:12px;font-weight:800;color:#0F172A;outline:none;" />
+                    <input type="number" id="auditTotInp_${safeBid}" value="${it.pdr >= 1000 && it.pdr * it.nights < it.tot ? recomTotalFromPdr : it.tot}" style="width:84px;border:none;font-size:12px;font-weight:800;color:#0F172A;outline:none;background:transparent;" />
                     <span style="font-size:10.5px;color:#64748B;font-weight:700;">Out:</span>
-                    <input type="date" id="auditCoInp_${safeBid}" value="${escHtml(it.co)}" style="border:none;font-size:11px;font-weight:700;color:#0F172A;outline:none;" />
+                    <input type="date" id="auditCoInp_${safeBid}" value="${escHtml(it.co)}" style="border:none;font-size:11px;font-weight:700;color:#0F172A;outline:none;background:transparent;" />
                     <button type="button" onclick="window.saveCustomAuditFix('${safeBid}', '${escHtml(it.ci)}')" style="background:#3A071E;color:#fff;border:none;padding:4px 9px;border-radius:5px;font-size:11px;font-weight:800;cursor:pointer;">💾 Save</button>
                   </div>
-                  ${!it.isVerified ? `
-                    <button type="button" onclick="window.markAuditRateVerified('${safeBid}')" style="margin-left:auto;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:5px 9px;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;">✓ Mark Valid</button>
-                  ` : ''}
+                  <div style="margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <button type="button" onclick="window.openRateAuditBookingDrawer('${safeBid}')" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:5px 9px;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;" title="Open Booking Drawer (Details, Payments, Receipts)">📋 Open</button>
+                    ${canEditBooking ? `
+                      <button type="button" onclick="window.openRateAuditEditBooking('${safeBid}')" style="background:#FFF1F2;color:#9F1239;border:1px solid #FECDD3;padding:5px 9px;border-radius:7px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;" title="Open &amp; Edit Full Booking Directly">✏️ Edit Booking</button>
+                    ` : ''}
+                    ${!it.isVerified ? `
+                      <button type="button" onclick="window.markAuditRateVerified('${safeBid}')" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:5px 9px;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">✓ Mark Valid</button>
+                    ` : ''}
+                  </div>
                 </div>
               </div>
             `;
@@ -413,7 +528,12 @@
       if (window.fsn?.success) fsn.success('Fixed Booking', `✅ Updated ${bk.guest_name}: ₹${nextTot.toLocaleString('en-IN')} (${nights}N @ ₹${Math.round(nextTot/nights).toLocaleString('en-IN')}/N)`);
       window.renderRateAuditModalContent();
 
-      if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
+      window._rateAuditSelfSaving = true;
+      try {
+        if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
+      } finally {
+        window._rateAuditSelfSaving = false;
+      }
       if (window.SESSION?.currentPage === 'analytics' && typeof window.renderExecutiveDashboard === 'function') window.renderExecutiveDashboard();
       if (['calendar', 'reports'].includes(window.SESSION?.currentPage) && typeof window.renderReports === 'function') window.renderReports();
     } catch (err) {

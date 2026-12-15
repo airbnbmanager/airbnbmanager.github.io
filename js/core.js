@@ -2903,6 +2903,7 @@ function navigate(page) {
   const backdropEl = document.getElementById('sidebarBackdrop');
   if (sidebarEl) sidebarEl.classList.remove('mobile-drawer-open');
   if (backdropEl) backdropEl.classList.remove('active');
+  window._rateAuditReturnContext = null;
   document.getElementById('guest360ModalOverlay')?.remove();
   if (typeof window.closeBookingDrawer === 'function') window.closeBookingDrawer();
   document.querySelectorAll('.modal-overlay').forEach(m => {

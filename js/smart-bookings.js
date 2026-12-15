@@ -2096,6 +2096,12 @@ window.switchDrawerTab = function(tabName) {
 };
 
 window.drawerEditBooking = function(bookingId) {
+  if (document.getElementById('rateAuditModalOverlay')) {
+    if (typeof window.captureRateAuditReturnContext === 'function') {
+      window.captureRateAuditReturnContext(bookingId);
+    }
+    document.getElementById('rateAuditModalOverlay')?.remove();
+  }
   window.closeBookingDrawer();
   if (typeof window.editBooking === 'function') {
     window.editBooking(bookingId);
@@ -2486,6 +2492,16 @@ window.closeBookingDrawer = function() {
   window._currentDrawerBooking = null;
   window._currentDrawerBookingId = null;
   if (window._sbkState) window._sbkState.drawerBookingId = null;
+  const auditOv = document.getElementById('rateAuditModalOverlay');
+  if (auditOv) {
+    if (auditOv.dataset.hiddenByDrawer === '1') {
+      delete auditOv.dataset.hiddenByDrawer;
+      auditOv.style.display = 'flex';
+    }
+    if (window._rateAuditDirtyWhileOpen && typeof window.refreshRateAuditModalIfOpen === 'function') {
+      window.refreshRateAuditModalIfOpen();
+    }
+  }
 };
 
 // =====================================================================
