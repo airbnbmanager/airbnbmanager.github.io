@@ -624,7 +624,8 @@ body,
   }
 
   .topbar-property-selector select {
-    max-width: 130px !important;
+    min-width: 155px;
+    max-width: 195px !important;
   }
 
   .app-topbar {
@@ -8255,10 +8256,9 @@ textarea:focus {
   background: var(--card);
   border-bottom: 1.5px solid var(--border);
   padding: 10px 20px;
-  margin: -16px -16px 18px -16px;
-  position: sticky;
-  top: 64px;
-  z-index: 100;
+  margin: 0 0 14px 0;
+  position: relative;
+  z-index: 20;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
 }
 
@@ -10458,7 +10458,8 @@ textarea:focus {
   font-weight: 700 !important;
   cursor: pointer !important;
   padding: 2px 4px !important;
-  max-width: 175px;
+  min-width: 155px;
+  max-width: 220px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

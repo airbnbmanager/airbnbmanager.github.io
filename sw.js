@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v629';
-const RUNTIME_CACHE = 'tuhh-runtime-v629';
+const CACHE_NAME = 'tuhh-live-v630';
+const RUNTIME_CACHE = 'tuhh-runtime-v630';
 
 const CORE_ASSETS = [
   '/admin.html',
@@ -61,6 +61,7 @@ const CORE_ASSETS = [
   '/js/notifications.js',
   '/js/live-location.js',
   '/js/claims.js',
+  '/js/per-day-calc.js',
   '/js/uhhs-od-manager.js',
   '/js/company-advances.js',
   '/js/analytics.js',

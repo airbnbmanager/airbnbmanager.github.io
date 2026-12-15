@@ -144,7 +144,10 @@ window.openOdDecOpeningBalanceModal = function() {
             </div>
 
             <div style="margin-bottom:14px;">
-                <label style="font-weight:700;font-size:13px;display:block;margin-bottom:5px;color:#EA580C;">🏢 Company Opening Balance (₹) *</label>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                    <label style="font-weight:700;font-size:13px;color:#EA580C;margin:0;">🏢 Company Opening Balance (₹) *</label>
+                    <button type="button" onclick="const inp=document.getElementById('companyDecBalInput');if(inp)inp.value='0';" style="padding:2px 8px;border-radius:6px;border:1px solid #FDBA74;background:#FFF7ED;color:#C2410C;font-size:11px;font-weight:800;cursor:pointer;">Reset to ₹0</button>
+                </div>
                 <input id="companyDecBalInput" type="number" step="any" value="${curCompBal}" placeholder="0" style="width:100%;padding:10px 12px;border:1.5px solid #EA580C;border-radius:8px;font-size:16px;box-sizing:border-box;font-weight:800;" />
             </div>
 
@@ -299,12 +302,53 @@ window.saveOdDecOpeningBalance = async function() {
 
 window.setOdCycle = function(cycle) {
     window._tuhhOdCycle = cycle;
+    if (window._claimsState) {
+        if (cycle === 'dec2026') {
+            window._claimsState.fromDate = '2026-12-01';
+            window._claimsState.cleanDecStart = true;
+        } else {
+            window._claimsState.fromDate = '2026-09-17';
+            window._claimsState.cleanDecStart = false;
+        }
+    }
     const client = window.sb || window.supabase;
     if (window.UHHSODManager && window.UHHSODManager.calculateBalance) {
         window.UHHSODManager.calculateBalance(client);
     }
     if (typeof window.renderClaims === 'function') {
         window.renderClaims();
+    }
+};
+
+window.resetCompanyOpeningBalanceZero = async function() {
+    const client = window.sb || window.supabaseClient || window.supabase;
+    window._tuhhCompanyDecOpeningBalance = 0;
+    const odBal = Number(window._tuhhDecOpeningBalance ?? DEFAULT_DEC_OD_OPENING_BALANCE);
+    const note = window._tuhhDecOpeningNote || 'Opening balance as of 1 Dec 2026';
+    const configPayload = {
+        openingDate: '2026-12-01',
+        openingBalance: odBal,
+        companyOpeningBalance: 0,
+        openingNote: note,
+        updated_at: new Date().toISOString()
+    };
+    try { localStorage.setItem(OD_DEC_LOCAL_KEY, JSON.stringify(configPayload)); } catch (e) {}
+    if (client) {
+        try {
+            await client.from('app_settings').upsert({
+                key: 'tuhh_od_dec_config',
+                value: JSON.stringify(configPayload)
+            }, { onConflict: 'key' });
+        } catch (e) { console.warn('resetCompanyOpeningBalanceZero error:', e); }
+    }
+    if (window.UHHSODManager?.calculateCompanyBalance) {
+        await window.UHHSODManager.calculateCompanyBalance(client);
+    }
+    if (window.UHHSODManager?.calculateBalance) {
+        await window.UHHSODManager.calculateBalance(client);
+    }
+    if (window.fsn?.success) {
+        fsn.success('Company Opening Reset', '✅ Company 1-Dec-2026 Opening Balance set to ₹0');
     }
 };
 
@@ -1179,7 +1223,7 @@ window.renderClosingStatementForDate = function(startDate, endDate) {
                 <div style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;background:#FFFFFF;">
                     <div style="background:#F8FAFC;padding:7px 12px;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;color:#334155;">
                         <span>📋 ${isRange ? 'PERIOD TRANSACTIONS' : 'SAME-DAY TRANSACTIONS'} (${periodTxns.length})</span>
-                        <span style="color:#64748B;font-weight:600;">OD + Company in Single Proof</span>
+                        <span style="color:${isCompany ? '#EA580C' : '#3A071E'};font-weight:700;">${isCompany ? '🏢 Company Account Only (1-Dec Opening: ₹' + Number(window._tuhhCompanyDecOpeningBalance ?? 0).toLocaleString('en-IN') + ')' : '🏦 TUHH-OD Account Only'}</span>
                     </div>
                     <div style="max-height:220px;overflow-y:auto;">
                         ${periodTxns.map(t => `

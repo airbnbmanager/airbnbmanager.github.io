@@ -131,6 +131,7 @@ async function renderDailyReport(selectedDate) {
           <button onclick="navigate('dashboard')" class="btn-sm" style="background:#EF4444;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:6px;cursor:pointer;height:38px;box-shadow:0 2px 6px rgba(239,68,68,0.35);" title="Close Report (ESC)">
             ✕ Close
           </button>
+          ${window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton('height:38px;padding:6px 12px;') : ''}
         </div>
       </div>
     </div>
@@ -176,10 +177,10 @@ async function renderDailyReport(selectedDate) {
 
       <!-- Secondary Status Overview -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:12px;margin-bottom:22px;">
-        <div style="background:#fff;border:1px solid #E2E8F0;border-left:4px solid ${totalDueOverall > 0 ? '#DC2626' : '#059669'};padding:14px 16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
-          <div style="font-size:10.5px;color:#64748B;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">⚠️ Total Pending Dues</div>
-          <div style="font-size:24px;font-weight:800;color:${totalDueOverall > 0 ? '#DC2626' : '#059669'};margin-top:2px;">₹${totalDueOverall.toLocaleString('en-IN')}</div>
-          <div style="font-size:11.5px;color:#64748B;margin-top:2px;">Active guest accounts</div>
+        <div style="background:#fff;border:1px solid #E2E8F0;border-left:4px solid ${window.isGuestDuesVisible?.() ? (totalDueOverall > 0 ? '#DC2626' : '#059669') : '#94A3B8'};padding:14px 16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+          <div style="font-size:10.5px;color:#64748B;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">${window.isGuestDuesVisible?.() ? '⚠️ Total Pending Dues' : '🙈 Guest Dues'}</div>
+          <div style="font-size:24px;font-weight:800;color:${window.isGuestDuesVisible?.() ? (totalDueOverall > 0 ? '#DC2626' : '#059669') : '#64748B'};margin-top:2px;">${window.isGuestDuesVisible?.() ? '₹' + totalDueOverall.toLocaleString('en-IN') : 'Hidden'}</div>
+          <div style="font-size:11.5px;color:#64748B;margin-top:2px;">${window.isGuestDuesVisible?.() ? 'Active guest accounts' : 'Toggle ON above to view'}</div>
         </div>
         <div style="background:#fff;border:1px solid #E2E8F0;border-left:4px solid #3A071E;padding:14px 16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
           <div style="font-size:10.5px;color:#64748B;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">🏠 Currently Staying</div>
@@ -193,7 +194,7 @@ async function renderDailyReport(selectedDate) {
         </div>
       </div>
 
-      ${checkoutsDue.length > 0 || totalDueOverall > 0 ? `
+      ${window.isGuestDuesVisible?.() && (checkoutsDue.length > 0 || totalDueOverall > 0) ? `
       <div style="margin-bottom:22px;background:#FFFDF7;border:1px solid #FDE68A;border-left:4px solid #D97706;border-radius:8px;padding:14px 18px;box-shadow:0 1px 2px rgba(0,0,0,0.02);">
         <div style="font-size:13px;font-weight:700;color:#92400E;display:flex;align-items:center;gap:6px;margin-bottom:8px;">
           <span>⚠️</span> Priority Actions Required (Pending Settlements)
@@ -243,7 +244,7 @@ async function renderDailyReport(selectedDate) {
                     <td style="padding:10px 12px;color:#64748B;">${b.check_in_time || '2 PM'}</td>
                     <td style="padding:10px 12px;text-align:right;font-weight:600;">₹${(b.total_amount || 0).toLocaleString('en-IN')}</td>
                     <td style="padding:10px 12px;text-align:right;color:#059669;font-weight:600;">₹${paid.toLocaleString('en-IN')}</td>
-                    <td style="padding:10px 12px;text-align:right;color:${due > 0 ? '#DC2626' : '#059669'};font-weight:700;">₹${due.toLocaleString('en-IN')}</td>
+                    <td style="padding:10px 12px;text-align:right;color:${due > 0 ? (window.isGuestDuesVisible?.() ? '#DC2626' : '#94A3B8') : '#059669'};font-weight:700;">${due > 0 && !window.isGuestDuesVisible?.() ? '—' : '₹' + due.toLocaleString('en-IN')}</td>
                   </tr>`;
                 }).join('')}
               </tbody>
@@ -278,14 +279,14 @@ async function renderDailyReport(selectedDate) {
                 ${checkouts.map(b => {
                   const paid = paidMapFull[b.booking_id] || 0;
                   const due = Math.max((b.total_amount || 0) - paid, 0);
-                  return `<tr style="border-bottom:1px solid #F1F5F9;${due > 0 ? 'background:#FEF2F2;' : ''}">
+                  return `<tr style="border-bottom:1px solid #F1F5F9;${(window.isGuestDuesVisible?.() && due > 0) ? 'background:#FEF2F2;' : ''}">
                     <td style="padding:10px 12px;"><strong>${b.guest_name}</strong></td>
                     <td style="padding:10px 12px;color:#334155;">${b.rooms?.nickname || b.room_id}</td>
                     <td style="padding:10px 12px;font-size:11.5px;color:#64748B;">${b.guest_phone || '-'}</td>
                     <td style="padding:10px 12px;color:#64748B;">${b.check_out_time || '11 AM'}</td>
                     <td style="padding:10px 12px;text-align:right;font-weight:600;">₹${(b.total_amount || 0).toLocaleString('en-IN')}</td>
                     <td style="padding:10px 12px;text-align:right;color:#059669;font-weight:600;">₹${paid.toLocaleString('en-IN')}</td>
-                    <td style="padding:10px 12px;text-align:right;color:${due > 0 ? '#DC2626' : '#059669'};font-weight:700;">₹${due.toLocaleString('en-IN')}${due>0?' ⚠️':''}</td>
+                    <td style="padding:10px 12px;text-align:right;color:${due > 0 ? (window.isGuestDuesVisible?.() ? '#DC2626' : '#94A3B8') : '#059669'};font-weight:700;">${due > 0 && !window.isGuestDuesVisible?.() ? '—' : '₹' + due.toLocaleString('en-IN') + (due > 0 ? ' ⚠️' : '')}</td>
                   </tr>`;
                 }).join('')}
               </tbody>
@@ -325,7 +326,7 @@ async function renderDailyReport(selectedDate) {
                     <td style="padding:10px 12px;font-size:11.5px;color:#64748B;">${b.check_in || '-'}</td>
                     <td style="padding:10px 12px;font-size:11.5px;color:#64748B;">${b.check_out || '-'}</td>
                     <td style="padding:10px 12px;font-size:11.5px;color:#64748B;">${b.guest_phone || '-'}</td>
-                    <td style="padding:10px 12px;text-align:right;color:${due > 0 ? '#DC2626' : '#059669'};font-weight:700;">₹${due.toLocaleString('en-IN')}</td>
+                    <td style="padding:10px 12px;text-align:right;color:${due > 0 ? (window.isGuestDuesVisible?.() ? '#DC2626' : '#94A3B8') : '#059669'};font-weight:700;">${due > 0 && !window.isGuestDuesVisible?.() ? '—' : '₹' + due.toLocaleString('en-IN')}</td>
                   </tr>`;
                 }).join('')}
               </tbody>
@@ -534,7 +535,9 @@ async function whatsappDailyReport(date) {
   msg += '*📥 Check-ins:* ' + checkins.length + NL;
   msg += '*📤 Check-outs:* ' + checkouts.length + NL;
   msg += '*💰 Payments:* Rs.' + totalPay.toLocaleString('en-IN') + NL;
-  msg += '*⚠️ Total Due:* Rs.' + totalDue.toLocaleString('en-IN') + NL;
+  if (window.isGuestDuesVisible?.()) {
+    msg += '*⚠️ Total Due:* Rs.' + totalDue.toLocaleString('en-IN') + NL;
+  }
   msg += '━━━━━━━━━━━━━━━━━' + NL + NL;
 
   if (checkins.length > 0) {
@@ -545,7 +548,7 @@ async function whatsappDailyReport(date) {
       msg += (i+1) + '. ' + b.guest_name + NL;
       msg += '   ' + (b.rooms?.nickname || b.room_id) + NL;
       msg += '   Total: Rs.' + (b.total_amount||0).toLocaleString('en-IN');
-      if (due > 0) msg += ' (Due: Rs.' + due.toLocaleString('en-IN') + ')';
+      if (window.isGuestDuesVisible?.() && due > 0) msg += ' (Due: Rs.' + due.toLocaleString('en-IN') + ')';
       msg += NL + NL;
     });
   }
@@ -1564,15 +1567,18 @@ function renderCaretakerDeskModalUI(repDate) {
             🚫 Cancelled/Freed (${cancelledCount})
           </span>
           ` : ''}
+          ${window.isGuestDuesVisible?.() ? `
           <button onclick="filterDeskCards('dues')" class="desk-chip" data-chip="dues" style="padding:4px 10px;border-radius:20px;border:1px solid #FDE047;background:#FEFCE8;color:#A16207;font-weight:800;font-size:11.5px;cursor:pointer;">
             ⚠️ Pending Dues
-          </button>
+          </button>` : ''}
+          ${window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton() : ''}
         </div>
 
         <div style="display:flex;align-items:center;gap:12px;font-size:12px;font-weight:800;">
+          ${window.isGuestDuesVisible?.() ? `
           <span style="color:${totalPending > 0 ? '#DC2626' : '#15803D'};background:${totalPending > 0 ? '#FEF2F2' : '#F0FDF4'};padding:3px 10px;border-radius:6px;border:1px solid ${totalPending > 0 ? '#FECACA' : '#BBF7D0'};">
             ${totalPending > 0 ? `⚠️ Dues to Collect: ₹${totalPending.toLocaleString('en-IN')}` : `✅ All Payments Cleared`}
-          </span>
+          </span>` : `<span style="color:#64748B;background:#F1F5F9;padding:3px 10px;border-radius:6px;border:1px solid #CBD5E1;">🙈 Guest Dues Ignored</span>`}
         </div>
       </div>
 
@@ -1630,17 +1636,22 @@ function renderCaretakerDeskModalUI(repDate) {
                         <span style="color:#64748B;font-weight:600;">Paid Amt:</span>
                         <strong style="color:#15803D;">₹${it.paidAmt.toLocaleString('en-IN')}</strong>
                       </div>
-                      <div style="margin-top:6px;padding:4px 8px;border-radius:6px;font-size:11.5px;font-weight:900;display:flex;justify-content:space-between;align-items:center;background:${hasPending ? '#FEF2F2' : '#F0FDF4'};color:${hasPending ? '#B91C1C' : '#15803D'};border:1px solid ${hasPending ? '#FECACA' : '#BBF7D0'};">
-                        <span>${hasPending ? '⚠️ Pending Payment:' : '✅ Pending Payment:'}</span>
-                        <span>₹${it.pendingAmt.toLocaleString('en-IN')} ${hasPending ? '(COLLECT)' : '(PAID)'}</span>
-                      </div>
+                      ${hasPending ? (
+                        window.isGuestDuesVisible?.()
+                          ? `<div style="margin-top:6px;padding:4px 8px;border-radius:6px;font-size:11.5px;font-weight:900;display:flex;justify-content:space-between;align-items:center;background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;"><span>⚠️ Pending Payment:</span><span>₹${it.pendingAmt.toLocaleString('en-IN')} (COLLECT)</span></div>`
+                          : `<div style="margin-top:6px;padding:4px 8px;border-radius:6px;font-size:11.5px;font-weight:800;display:flex;justify-content:space-between;align-items:center;background:#F8FAFC;color:#475569;border:1px solid #CBD5E1;"><span>Status:</span><span>Booked (Dues Off)</span></div>`
+                      ) : `
+                      <div style="margin-top:6px;padding:4px 8px;border-radius:6px;font-size:11.5px;font-weight:900;display:flex;justify-content:space-between;align-items:center;background:#F0FDF4;color:#15803D;border:1px solid #BBF7D0;">
+                        <span>✅ Pending Payment:</span>
+                        <span>₹0 (PAID)</span>
+                      </div>`}
                     </div>
                   ` : (isKhali ? `
                     <div style="margin-top:14px;padding:12px 8px;border-radius:8px;background:#DCFCE7;border:1px solid #86EFAC;text-align:center;">
                       <div style="font-size:13px;color:#15803D;font-weight:900;">🟢 FLAT KHALI HAI</div>
                       <div style="font-size:11px;color:#166534;margin-top:2px;">No guest booked &bull; Ready for check-in</div>
                       ${it.cancelledGuest ? `<div style="margin-top:6px;padding:3px 6px;border-radius:5px;background:#FFF7ED;border:1px solid #FDBA74;color:#9A3412;font-size:10.5px;font-weight:700;">🚫 Cancelled: ${escapeHtml(it.cancelledGuest)} (${escapeHtml(it.cancelledReason || 'No-show')})</div>` : ''}
-                      ${it.outGuestNote ? `<div style="margin-top:5px;padding:2px 6px;border-radius:5px;background:#F8FAFC;border:1px solid #CBD5E1;color:#475569;font-size:10.5px;font-weight:700;">📤 Out today: ${escapeHtml(it.outGuestNote)}${it.outPendingAmt > 0 ? ` · <span style="color:#DC2626;">Due ₹${it.outPendingAmt.toLocaleString('en-IN')}</span>` : ''}</div>` : ''}
+                      ${it.outGuestNote ? `<div style="margin-top:5px;padding:2px 6px;border-radius:5px;background:#F8FAFC;border:1px solid #CBD5E1;color:#475569;font-size:10.5px;font-weight:700;">📤 Out today: ${escapeHtml(it.outGuestNote)}${(window.isGuestDuesVisible?.() && it.outPendingAmt > 0) ? ` · <span style="color:#DC2626;">Due ₹${it.outPendingAmt.toLocaleString('en-IN')}</span>` : ''}</div>` : ''}
                     </div>
                   ` : `
                     <div style="margin-top:14px;padding:12px 8px;border-radius:8px;background:#F1F5F9;border:1px solid #CBD5E1;text-align:center;">
@@ -1813,9 +1824,10 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
             Available: ${vacantCount}
           </span>
           ${blockedCount > 0 ? `<span style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:4px;background:#F1F5F9;color:#334155;border:1.2px solid #475569;">Blocked: ${blockedCount}</span>` : ''}
+          ${window.isGuestDuesVisible?.() ? `
           <span style="font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:4px;background:${totalPending > 0 ? '#FEF2F2' : '#F0FDF4'};color:${totalPending > 0 ? '#991B1B' : '#15803D'};border:1.5px solid ${totalPending > 0 ? '#DC2626' : '#15803D'};">
             ${totalPending > 0 ? `⚠️ Dues: ₹${totalPending.toLocaleString('en-IN')}` : `Dues: ₹0`}
-          </span>
+          </span>` : ''}
         </div>
       </div>
 
@@ -1869,10 +1881,15 @@ function generateCaretakerDeskSheetHTML(targetDate, orientation = 'portrait') {
                     <span style="color:#334155;font-weight:600;">Paid:</span>
                     <strong style="color:#15803D;font-weight:800;">₹${it.paidAmt.toLocaleString('en-IN')}</strong>
                   </div>
-                  <div style="margin-top:auto;padding:2px 5px;border-radius:4px;font-weight:900;font-size:${detailFont};display:flex;justify-content:space-between;align-items:center;background:${hasPending ? '#FEF2F2' : '#F0FDF4'};color:${hasPending ? '#991B1B' : '#14532D'};border:1.3px solid ${hasPending ? '#DC2626' : '#15803D'};">
-                    <span>${hasPending ? 'Due:' : 'Status:'}</span>
-                    <span>₹${it.pendingAmt.toLocaleString('en-IN')} ${hasPending ? '(COLLECT)' : '(PAID)'}</span>
-                  </div>
+                  ${hasPending ? (
+                    window.isGuestDuesVisible?.()
+                      ? `<div style="margin-top:auto;padding:2px 5px;border-radius:4px;font-weight:900;font-size:${detailFont};display:flex;justify-content:space-between;align-items:center;background:#FEF2F2;color:#991B1B;border:1.3px solid #DC2626;"><span>Due:</span><span>₹${it.pendingAmt.toLocaleString('en-IN')} (COLLECT)</span></div>`
+                      : `<div style="margin-top:auto;padding:2px 5px;border-radius:4px;font-weight:800;font-size:${detailFont};display:flex;justify-content:space-between;align-items:center;background:#F8FAFC;color:#475569;border:1px solid #94A3B8;"><span>Status:</span><span>BOOKED</span></div>`
+                  ) : `
+                  <div style="margin-top:auto;padding:2px 5px;border-radius:4px;font-weight:900;font-size:${detailFont};display:flex;justify-content:space-between;align-items:center;background:#F0FDF4;color:#14532D;border:1.3px solid #15803D;">
+                    <span>Status:</span>
+                    <span>₹0 (PAID)</span>
+                  </div>`}
                 </div>
               ` : (isKhali ? `
                 <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;margin-top:1.3mm;padding:2mm;background:#DCFCE7;border:1.5px solid #15803D;border-radius:5px;text-align:center;">
@@ -2014,7 +2031,7 @@ async function copyCaretakerDeskWhatsApp(targetDate) {
     `🏨 *THE UNIQUE HAVEN HOMES — DAILY ROOM STATUS*`,
     `📅 *Date*: ${dateStr}`,
     `📊 *Status*: ${bookedCount} Busy | ${vacantCount} Available`,
-    `⚠️ *Dues to Collect*: ₹${totalPending.toLocaleString('en-IN')}`,
+    ...(window.isGuestDuesVisible?.() ? [`⚠️ *Dues to Collect*: ₹${totalPending.toLocaleString('en-IN')}`] : []),
     `──────────────────────────`
   ];
 
@@ -2024,7 +2041,9 @@ async function copyCaretakerDeskWhatsApp(targetDate) {
     } else if (it.isBlocked) {
       lines.push(`${it.idx}. *${it.flatName}*: ⚠️ Busy (🔒 Blocked Slot)`);
     } else {
-      const pendingMarker = it.pendingAmt > 0 ? ` | *Due: ₹${it.pendingAmt.toLocaleString('en-IN')}* 🔴` : ` | Paid: Full ✅`;
+      const pendingMarker = it.pendingAmt > 0
+        ? (window.isGuestDuesVisible?.() ? ` | *Due: ₹${it.pendingAmt.toLocaleString('en-IN')}* 🔴` : '')
+        : ` | Paid: Full ✅`;
       lines.push(`${it.idx}. *${it.flatName}*: ⚠️ Busy (${it.guestName}) | 📞 ${it.mobile}${pendingMarker}`);
     }
   });

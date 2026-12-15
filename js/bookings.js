@@ -2930,7 +2930,7 @@ async function renderManageBookings() {
                 ? `<span class="badge yellow" style="font-size:10.5px;font-weight:700;display:inline-block;padding:2px 7px;">⏳ Pending CSV</span>`
                 : `<strong>₹${(b.total_amount || 0).toLocaleString('en-IN')}</strong>`)}</td>
           <td style="color:var(--green);">${((b.booking_mode === 'Online-Airbnb' || b.airbnb_confirmation_code) && (b.total_amount === 0 || b.payment_status === 'Pending CSV Payout')) ? '<span style="color:#94A3B8;">—</span>' : '₹' + pd.toLocaleString('en-IN')}</td>
-          <td>${((b.booking_mode === 'Online-Airbnb' || b.airbnb_confirmation_code) && (b.total_amount === 0 || b.payment_status === 'Pending CSV Payout')) ? '<span style="color:#94A3B8;">—</span>' : `<strong class="${bal > 0.99 ? 'metric-value warn' : ''}">₹${Math.abs(bal) < 1 ? '0' : bal.toLocaleString('en-IN')}</strong>`}</td>
+          <td>${((b.booking_mode === 'Online-Airbnb' || b.airbnb_confirmation_code) && (b.total_amount === 0 || b.payment_status === 'Pending CSV Payout')) ? '<span style="color:#94A3B8;">—</span>' : (bal > 0.99 && !window.isGuestDuesVisible?.() ? '<span style="color:#94A3B8;font-size:11px;">Hidden</span>' : `<strong class="${bal > 0.99 ? 'metric-value warn' : ''}">₹${Math.abs(bal) < 1 ? '0' : bal.toLocaleString('en-IN')}</strong>`)}</td>
           ${canM ? `<td class="table-actions">
             <button class="btn-sm" style="background:#0F172A;color:#fff;" onclick="window.openBookingReceiptModal('${b.booking_id}')" title="Booking Receipt & Advance Voucher (No GST)">📄</button>
             <button class="btn-sm" onclick="editBooking('${b.booking_id}')" title="Edit">✏️</button>

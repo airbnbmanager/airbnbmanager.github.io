@@ -563,6 +563,12 @@ async function renderSmartManageBookings(forceRefresh = false) {
             ${activeFilterCount > 0 ? `<span class="airbnb-pill-num" style="background:#3A071E;color:#fff;padding:1px 6px;border-radius:10px;font-size:10.5px;">${activeFilterCount}</span>` : ''}
           </button>
 
+          <!-- Rate Audit Trigger Button -->
+          <button type="button" class="airbnb-filter-trigger" onclick="window.openBookingRateAuditModal && window.openBookingRateAuditModal()" title="Audit Month-wise Booking Per-Day Rates & Red-Flag Anomalies" style="display:inline-flex;align-items:center;gap:4px;background:#FFF1F2;border:1.5px solid #FECDD3;border-radius:22px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:800;color:#9F1239;flex-shrink:0;">
+            <span>🚩</span>
+            <span class="airbnb-filter-text">Audit Rates</span>
+          </button>
+
           <!-- Refresh Button -->
           <button type="button" class="airbnb-filter-trigger" onclick="window.renderSmartManageBookings(true)" title="Refresh bookings from server" style="display:inline-flex;align-items:center;gap:4px;background:#ffffff;border:1.5px solid #CBD5E1;border-radius:22px;padding:7px 11px;cursor:pointer;font-size:13.5px;color:#475569;flex-shrink:0;">
             <span>🔄</span>
@@ -642,11 +648,12 @@ async function renderSmartManageBookings(forceRefresh = false) {
           <button type="button" onclick="window.scrollToSection('sbkSecUpcoming')" style="font-size:11.5px;font-weight:700;background:#F8FAFC;color:#475569;padding:4px 10px;border-radius:999px;border:1px solid #E2E8F0;cursor:pointer;">
             📅 ${upcomingCount} Upcoming
           </button>
-          ${dueCount > 0 ? `
+          ${(window.isGuestDuesVisible?.() && dueCount > 0) ? `
             <button type="button" onclick="window.setBookingTab('due')" style="font-size:11.5px;font-weight:700;background:#FFFBEB;color:#B45309;padding:4px 10px;border-radius:999px;border:1px solid #FDE68A;cursor:pointer;">
               💰 ${dueCount} Due
             </button>
           ` : ''}
+          ${window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton() : ''}
         </div>
       ` : ''}
 
@@ -954,9 +961,11 @@ function renderSingleAirbnbResCard(b, paidMap, canM, today) {
           <span class="airbnb-chip ${bSrc ? bSrc.chipClass : (isOnline ? 'airbnb' : 'direct')}">
             ${bSrc ? bSrc.badge : (isOnline ? '🌐 Airbnb' : '🏠 Direct')}
           </span>
-          ${bal > 0.99 ? `
-            <span class="airbnb-chip due">⚠️ ₹${Math.round(bal).toLocaleString('en-IN')} Due</span>
-          ` : (isOnline && (dynamicTotal === 0 || b.payment_status === 'Pending CSV Payout')) ? `
+          ${bal > 0.99 ? (
+            window.isGuestDuesVisible?.()
+              ? `<span class="airbnb-chip due">⚠️ ₹${Math.round(bal).toLocaleString('en-IN')} Due</span>`
+              : `<span class="airbnb-chip" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">₹${dynamicTotal.toLocaleString('en-IN')} Total</span>`
+          ) : (isOnline && (dynamicTotal === 0 || b.payment_status === 'Pending CSV Payout')) ? `
             <span class="airbnb-chip" style="background:#FEF3C7;color:#92400E;font-weight:700;border:1px solid #FDE68A;">⏳ Awaiting Airbnb Payout</span>
           ` : `
             <span class="airbnb-chip paid">✅ Paid ₹${dynamicTotal.toLocaleString('en-IN')}</span>
@@ -1232,8 +1241,8 @@ function renderAirbnbFollowupsHtml(allBookings, paidMap, canM, today) {
       });
     }
 
-    // 4. Balance Due
-    if (bal > 0.99 && (!isOnline || tot > 0)) {
+    // 4. Balance Due (only when Guest Dues toggle is ON)
+    if (window.isGuestDuesVisible?.() && bal > 0.99 && (!isOnline || tot > 0)) {
       balanceDue.push({
         type: 'due',
         title: `Collect ₹${Math.round(bal).toLocaleString('en-IN')} balance`,
@@ -1394,9 +1403,11 @@ function renderBookingCardsHtml(bookings, paidMap, canM, today) {
               </div>
               <div style="text-align:right;">
                 <span style="font-size:11px;color:var(--muted);text-transform:uppercase;">Balance</span><br>
-                <strong class="sbk-amt-pill ${bal > 0.99 ? 'due' : 'paid'}">
-                  ${bal > 0.99 ? `₹${Math.round(bal).toLocaleString('en-IN')} Due` : '✅ Paid'}
-                </strong>
+                ${bal > 0.99 ? (
+                  window.isGuestDuesVisible?.()
+                    ? `<strong class="sbk-amt-pill due">₹${Math.round(bal).toLocaleString('en-IN')} Due</strong>`
+                    : `<strong class="sbk-amt-pill" style="background:#F1F5F9;color:#64748B;">Hidden</strong>`
+                ) : `<strong class="sbk-amt-pill paid">✅ Paid</strong>`}
               </div>
             </div>
 
@@ -1415,7 +1426,7 @@ function renderBookingCardsHtml(bookings, paidMap, canM, today) {
                 ⚡ Details
               </button>
 
-              ${bal > 0.99 && canM ? `
+              ${(window.isGuestDuesVisible?.() && bal > 0.99 && canM) ? `
                 <button class="sbk-action-btn" onclick="showPaymentModal('${b.booking_id}')" style="background:#ECFDF5;border-color:#10B981;color:#047857;flex:1 1 auto;font-weight:700;">
                   💰 Collect ₹${Math.round(bal).toLocaleString('en-IN')}
                 </button>
@@ -1530,9 +1541,11 @@ function renderBookingTableHtml(bookings, paidMap, canM, today) {
                     ₹${pd.toLocaleString('en-IN')}
                   </td>
                   <td style="padding:12px 16px;text-align:right;white-space:nowrap;vertical-align:middle;">
-                    <strong class="${bal > 0.99 ? 'sbk-amt-pill due' : 'sbk-amt-pill paid'}" style="white-space:nowrap;">
-                      ${bal > 0.99 ? `₹${Math.round(bal).toLocaleString('en-IN')} Due` : '✅ Paid'}
-                    </strong>
+                    ${bal > 0.99 ? (
+                      window.isGuestDuesVisible?.()
+                        ? `<strong class="sbk-amt-pill due" style="white-space:nowrap;">₹${Math.round(bal).toLocaleString('en-IN')} Due</strong>`
+                        : `<span style="color:#94A3B8;font-size:11.5px;font-weight:600;">Hidden</span>`
+                    ) : `<strong class="sbk-amt-pill paid" style="white-space:nowrap;">✅ Paid</strong>`}
                   </td>
                   <td style="padding:12px 16px;text-align:center;white-space:nowrap;vertical-align:middle;">
                     <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
@@ -1544,7 +1557,7 @@ function renderBookingTableHtml(bookings, paidMap, canM, today) {
                           💬
                         </button>
                       ` : ''}
-                      ${bal > 0.99 && canM ? `
+                      ${(window.isGuestDuesVisible?.() && bal > 0.99 && canM) ? `
                         <button class="btn-sm" style="background:#ECFDF5;border-color:#10B981;color:#047857;padding:6px 10px;font-weight:700;" onclick="showPaymentModal('${b.booking_id}')" title="Record Payment">
                           💰 Collect
                         </button>
@@ -1737,8 +1750,8 @@ window.openBookingDrawer = async function(bookingId) {
                   <div style="font-size:13.5px;font-weight:900;color:#059669;">₹${pd.toLocaleString('en-IN')}</div>
                 </div>
                 <div>
-                  <div style="font-size:10px;color:${bal > 0 ? '#DC2626' : '#059669'};font-weight:700;text-transform:uppercase;">${bal > 0 ? 'Due' : 'Cleared'}</div>
-                  <div style="font-size:13.5px;font-weight:900;color:${bal > 0 ? '#DC2626' : '#059669'};">₹${Math.max(0, Math.round(bal)).toLocaleString('en-IN')}</div>
+                  <div style="font-size:10px;color:${bal > 0 ? (window.isGuestDuesVisible?.() ? '#DC2626' : '#64748B') : '#059669'};font-weight:700;text-transform:uppercase;">${bal > 0 ? (window.isGuestDuesVisible?.() ? 'Due' : 'Due Hidden') : 'Cleared'}</div>
+                  <div style="font-size:13.5px;font-weight:900;color:${bal > 0 ? (window.isGuestDuesVisible?.() ? '#DC2626' : '#94A3B8') : '#059669'};">${bal > 0 && !window.isGuestDuesVisible?.() ? '—' : '₹' + Math.max(0, Math.round(bal)).toLocaleString('en-IN')}</div>
                 </div>
               </div>
             </div>
@@ -1985,8 +1998,8 @@ window.openBookingDrawer = async function(bookingId) {
                   <strong style="font-size:13.5px;color:#059669;">${(isOnline && tot === 0 && pd === 0) ? '<span style="color:#4F46E5;font-size:11.5px;">Via Channel</span>' : `₹${pd.toLocaleString('en-IN')}`}</strong>
                 </div>
                 <div>
-                  <span style="font-size:10px;color:var(--muted);">Balance Due</span><br>
-                  <strong style="font-size:13.5px;color:${bal > 0 ? '#DC2626' : '#059669'};">₹${Math.max(0, Math.round(bal)).toLocaleString('en-IN')}</strong>
+                  <span style="font-size:10px;color:var(--muted);">${bal > 0 && !window.isGuestDuesVisible?.() ? 'Dues Hidden' : 'Balance Due'}</span><br>
+                  <strong style="font-size:13.5px;color:${bal > 0 ? (window.isGuestDuesVisible?.() ? '#DC2626' : '#94A3B8') : '#059669'};">${bal > 0 && !window.isGuestDuesVisible?.() ? '—' : '₹' + Math.max(0, Math.round(bal)).toLocaleString('en-IN')}</strong>
                 </div>
               </div>
 
