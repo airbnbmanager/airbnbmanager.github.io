@@ -1698,14 +1698,14 @@ Otherwise respond ONLY with valid JSON: {"audible":true,"language":"hi|en|hingli
     }
   });
 
-  const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
+  const models = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
   for (const model of models) {
     try {
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: postData,
-        signal: AbortSignal.timeout(20000)
+        signal: AbortSignal.timeout(12000)
       });
       if (!resp.ok) {
         console.warn(`⚠️ Voice transcription ${model} HTTP ${resp.status}`);
