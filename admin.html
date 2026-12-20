@@ -8,7 +8,7 @@
     /* Build 635 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
     (function () {
       try {
-        var TARGET = '641';
+        var TARGET = '642';
         if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
           localStorage.setItem('tuhh_synced_build', TARGET);
           var tasks = [];
@@ -124,7 +124,7 @@
   <script src="js/airbnb-audit-data.js?v=492"></script>
   <script src="js/ca-audit-pack.js?v=626"></script>
   <script src="js/per-day-calc.js?v=633"></script>
-  <script src="js/properties.js?v=640"></script>
+  <script src="js/properties.js?v=642"></script>
   <script src="js/employees.js?v=641"></script>
   <script src="js/directory-manager.js?v=626"></script>
   <script src="js/expenses.js?v=626"></script>
@@ -160,7 +160,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=641').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=642').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

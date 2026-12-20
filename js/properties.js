@@ -106,14 +106,26 @@ window.DEFAULT_PROPERTY_PDF_GUIDES = {
   'Flat 502': 'https://drive.google.com/file/d/1qOyOphUHLqlhUOc9THclpT92RJHImVT3/view?usp=sharing'
 };
 
-// Gets the active PDF guide URL for any room (custom > property default > master folder)
+// Helper: extract [PDF_URL: ...] stored directly on a room record
+window._extractRoomNotePdf = function(notes) {
+  const m = String(notes || '').match(/\[PDF_URL:\s*([^\]]+)\]/i);
+  return m && m[1] ? m[1].trim() : '';
+};
+
+// Gets the active PDF guide URL for any room (rooms.notes > custom localStorage > property default > master folder)
 window.getPropertyPdfUrl = function(roomId) {
   let guides = {};
   try {
     guides = JSON.parse(localStorage.getItem('tuhh_property_pdf_guides') || '{}');
   } catch(err) {}
 
-  const url = (guides && guides[roomId]) 
+  const roomObj = Array.isArray(window._allRoomsCache)
+    ? window._allRoomsCache.find(r => r.room_id === roomId)
+    : null;
+  const notePdf = window._extractRoomNotePdf(roomObj?.notes);
+
+  const url = (notePdf && !notePdf.includes('/folders/') ? notePdf : '')
+    || (guides && guides[roomId])
     || (window.DEFAULT_PROPERTY_PDF_GUIDES && window.DEFAULT_PROPERTY_PDF_GUIDES[roomId]);
 
   // If the stored URL is missing or points to a generic folder, prefer the exact property PDF from defaults
@@ -145,7 +157,13 @@ window.downloadPropertyPdf = function(roomId, e) {
 
   let guides = {};
   try { guides = JSON.parse(localStorage.getItem('tuhh_property_pdf_guides') || '{}'); } catch(_) {}
-  const customUrl = guides && guides[roomId] && !String(guides[roomId]).includes('/drive/folders/') ? guides[roomId] : '';
+  const roomObj = Array.isArray(window._allRoomsCache)
+    ? window._allRoomsCache.find(r => r.room_id === roomId)
+    : null;
+  const notePdf = window._extractRoomNotePdf(roomObj?.notes);
+  const customUrl = (notePdf && !notePdf.includes('/drive/folders/'))
+    ? notePdf
+    : (guides && guides[roomId] && !String(guides[roomId]).includes('/drive/folders/') ? guides[roomId] : '');
   const defaultUrl = window.DEFAULT_PROPERTY_PDF_GUIDES && window.DEFAULT_PROPERTY_PDF_GUIDES[roomId] && !String(window.DEFAULT_PROPERTY_PDF_GUIDES[roomId]).includes('/drive/folders/')
     ? window.DEFAULT_PROPERTY_PDF_GUIDES[roomId]
     : '';
@@ -242,7 +260,16 @@ window.getPropertyPdfGuides = async function() {
       } catch(e) {}
     }
 
-    const merged = { ...cached, ...defaults, ...(remoteGuides || {}) };
+    let noteGuides = {};
+    if (Array.isArray(window._allRoomsCache)) {
+      window._allRoomsCache.forEach(r => {
+        const nu = window._extractRoomNotePdf(r?.notes);
+        if (nu) noteGuides[r.room_id] = nu;
+      });
+    }
+
+    // Priority: remoteGuides + defaults + localStorage custom overrides + rooms.notes [PDF_URL]
+    const merged = { ...defaults, ...(remoteGuides || {}), ...cached, ...noteGuides };
     Object.keys(merged).forEach(k => {
       // If any cached/remote entry points to the folder, prefer the specific property default
       if (defaults[k] && merged[k] && merged[k].includes('/folders/')) {
@@ -253,13 +280,24 @@ window.getPropertyPdfGuides = async function() {
 
     localStorage.setItem('tuhh_property_pdf_guides', JSON.stringify(merged));
 
-    // If remote did not have the keys yet and we have an authenticated user/client, push merged in background
-    if (window.sb && (!fetchedRemote || Object.keys(defaults).some(k => !remoteGuides[k]))) {
+    // Push any local/default/room keys missing in remoteGuides up to app_settings
+    const needsRemoteSync = !fetchedRemote || Object.keys(merged).some(k => merged[k] !== (remoteGuides || {})[k]);
+    if (window.sb && needsRemoteSync) {
       sb.from('app_settings').upsert({
         key: 'property_pdf_guides',
         value: JSON.stringify(merged),
         updated_at: new Date().toISOString()
       }, { onConflict: 'key' }).then().catch(() => {});
+    }
+
+    // Auto-backfill any locally-saved custom link (e.g. VIL-110 saved in browser) into rooms.notes
+    if (window.sb && Array.isArray(window._allRoomsCache)) {
+      for (const r of window._allRoomsCache) {
+        const localUrl = cached[r.room_id];
+        if (localUrl && !String(localUrl).includes('/folders/') && !noteGuides[r.room_id]) {
+          window.syncRoomNotePdf(r.room_id, localUrl).catch(() => {});
+        }
+      }
     }
 
     return merged;
@@ -274,18 +312,45 @@ window.getPropertyPdfGuides = async function() {
   }
 };
 
-window.savePropertyPdfGuides = async function(guidesMap) {
+window.syncRoomNotePdf = async function(roomId, pdfUrl) {
+  if (!window.sb || !roomId) return false;
+  try {
+    const { data: rm, error: selErr } = await sb.from('rooms').select('notes').eq('room_id', roomId).maybeSingle();
+    if (selErr || !rm) return false;
+    const stripped = String(rm.notes || '').replace(/\s*\[PDF_URL:\s*[^\]]*\]/gi, '').trim();
+    const cleanUrl = String(pdfUrl || '').trim();
+    const nextNotes = cleanUrl ? [stripped, `[PDF_URL: ${cleanUrl}]`].filter(Boolean).join(' ') : (stripped || null);
+    const { error: updErr } = await sb.from('rooms').update({ notes: nextNotes }).eq('room_id', roomId);
+    if (!updErr && Array.isArray(window._allRoomsCache)) {
+      const cachedR = window._allRoomsCache.find(r => r.room_id === roomId);
+      if (cachedR) cachedR.notes = nextNotes;
+    }
+    return !updErr;
+  } catch (e) {
+    return false;
+  }
+};
+
+window.savePropertyPdfGuides = async function(guidesMap, changedRoomIds = []) {
   try {
     const valStr = JSON.stringify(guidesMap || {});
     localStorage.setItem('tuhh_property_pdf_guides', valStr);
+    let syncedCloud = false;
     if (window.sb) {
-      await sb.from('app_settings').upsert({
+      if (Array.isArray(changedRoomIds) && changedRoomIds.length > 0) {
+        for (const rid of changedRoomIds) {
+          const okRm = await window.syncRoomNotePdf(rid, (guidesMap || {})[rid] || '');
+          if (okRm) syncedCloud = true;
+        }
+      }
+      const { error } = await sb.from('app_settings').upsert({
         key: 'property_pdf_guides',
         value: valStr,
         updated_at: new Date().toISOString()
       }, { onConflict: 'key' });
+      if (!error) syncedCloud = true;
     }
-    return true;
+    return syncedCloud || true;
   } catch(err) {
     console.error('Error saving property_pdf_guides:', err);
     return false;
@@ -2868,7 +2933,7 @@ window.saveSingleRoomPdf = async function(roomId) {
   } else {
     delete current[roomId];
   }
-  const ok = await window.savePropertyPdfGuides(current);
+  const ok = await window.savePropertyPdfGuides(current, [roomId]);
   if (ok) {
     if (window.fsn) fsn.success('Saved', `Property PDF link saved for ${roomId}!`);
     if (typeof window.renderManageRooms === 'function') window.renderManageRooms();
@@ -2880,10 +2945,12 @@ window.saveSingleRoomPdf = async function(roomId) {
 window.saveAllRoomPdfs = async function() {
   const inputs = document.querySelectorAll('input[id^="pdf_input_"]');
   const current = await window.getPropertyPdfGuides();
+  const changedIds = [];
   let count = 0;
   for (const inp of inputs) {
     const roomId = inp.id.replace('pdf_input_', '');
     const url = inp.value.trim();
+    if (url !== (current[roomId] || '')) changedIds.push(roomId);
     if (url) {
       current[roomId] = url;
       count++;
@@ -2891,7 +2958,7 @@ window.saveAllRoomPdfs = async function() {
       delete current[roomId];
     }
   }
-  const ok = await window.savePropertyPdfGuides(current);
+  const ok = await window.savePropertyPdfGuides(current, changedIds);
   if (ok) {
     if (window.fsn) fsn.success('Saved', `Successfully saved PDF links for ${count} properties!`);
     const modal = document.getElementById('quickPdfModal');
