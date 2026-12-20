@@ -1503,6 +1503,28 @@ async function submitBookingRequest() {
       } else {
         console.log('✅ Booking successfully saved to guest_register as pending approval:', bData);
 
+        // Notify Follow-up Leads WhatsApp group (Praveen, Firoz & Shahanshah) non-blocking
+        try {
+          const gwUrl = (window.TuhhSmsService && typeof window.TuhhSmsService.getGatewayUrl === 'function')
+            ? window.TuhhSmsService.getGatewayUrl()
+            : 'https://tuhh-gw.103-169-176-42.sslip.io';
+          fetch(`${gwUrl}/api/leads/website-inquiry`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name,
+              phone: phone91,
+              roomId: selectedProp.id,
+              propertyName: selectedProp.name,
+              checkIn: ci,
+              checkOut: co,
+              guests: parseInt(guests, 10) || 2,
+              notes: notesText,
+              bookingId
+            })
+          }).catch(() => {});
+        } catch (_) {}
+
         // Dispatch confirmation SMS via OpenSMS Android Gateway
         if (window.TuhhSmsService) {
           window.TuhhSmsService.sendBookingConfirmationSms({

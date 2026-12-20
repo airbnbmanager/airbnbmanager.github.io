@@ -75,7 +75,8 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v648';
+const BOT_VERSION = 'v649';
+const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
   os.platform() === 'darwin'
@@ -512,6 +513,147 @@ function upsertWhatsAppLead(phone, patch = {}) {
 }
 
 loadLeadsStore();
+
+const INTERNAL_LEAD_SKIP_PHONES = new Set([
+  '8299600709', '9450055554', '8957725081', '8467080284',
+  '9214246820', '8858034382', '7398004157', '7307298408', '9194109911'
+]);
+
+function buildShortLeadShareText(lead = {}, opts = {}) {
+  const p10 = String(lead.phone10 || lead.phone || '').replace(/\D/g, '').slice(-10);
+  const rawName = String(lead.name || '').trim();
+  const displayName = (!rawName || /^Guest\s+\d+$/i.test(rawName)) ? 'WhatsApp Guest' : rawName;
+
+  let propText = String(lead.propertyName || '').trim();
+  if (!propText && lead.roomId && typeof STATIC_PROPERTIES !== 'undefined') {
+    const found = STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(lead.roomId).toLowerCase());
+    if (found) propText = found.name + (found.area ? ` (${found.area})` : '');
+  }
+  if (!propText) {
+    const catLoc = [lead.category, lead.location].filter(Boolean).join(' · ');
+    propText = catLoc || 'Exploring Stays';
+  } else if (lead.location && !propText.toLowerCase().includes(String(lead.location).toLowerCase())) {
+    propText = `${propText} (${lead.location})`;
+  }
+
+  const dateParts = [lead.requestedDate, lead.requestedTime].filter(Boolean);
+  const dateStr = dateParts.join(' · ');
+
+  const stageNames = {
+    new: 'New Inquiry',
+    browsing: 'Browsing',
+    pdf_sent: 'PDF Sent',
+    visit_or_booking_requested: '🔥 Hot (Visit / Dates)',
+    follow_up_needed: '🤝 Follow-Up Needed',
+    follow_up_sent: 'Follow-Up Sent',
+    website_request: '🌐 Website Request'
+  };
+  const stageLabel = stageNames[lead.stage] || 'New Inquiry';
+  const sourceLabel = opts.source || lead.source || 'WhatsApp';
+  const msgSample = String(opts.userText || lead.lastMessage || '').replace(/\s+/g, ' ').trim().slice(0, 110);
+
+  const lines = [
+    opts.isUpdate ? '🔄 *Lead Update — Follow-up*' : '🔥 *New Lead — Follow-up*',
+    `👤 *Name:* ${displayName}`,
+    `📱 *Mo No:* ${p10 ? `+91 ${p10}` : (lead.phone || 'Unknown')}${p10 ? ` · wa.me/91${p10}` : ''}`,
+    `🏡 *Property:* ${propText}`
+  ];
+  if (dateStr) lines.push(`📅 *Dates:* ${dateStr}`);
+  if (lead.guestsCount) lines.push(`👥 *Guests:* ${lead.guestsCount}`);
+  if (lead.stayedBefore && lead.returningGuestPhone) {
+    lines.push(`⭐ *Returning Guest:* Old No +91 ${lead.returningGuestPhone}`);
+  } else if (lead.stayedBefore === true) {
+    lines.push(`⭐ *Returning Guest:* Yes`);
+  }
+  lines.push(`📌 *Stage:* ${stageLabel} · _${sourceLabel}_`);
+  if (msgSample) lines.push(`💬 *Msg:* "${msgSample}"`);
+  return lines.join('\n');
+}
+
+function getLeadShareDigest(lead = {}) {
+  const rawName = String(lead.name || '').trim();
+  const realName = (rawName && !/^Guest\s+\d+$/i.test(rawName)) ? rawName.toLowerCase() : '';
+  const prop = String(lead.roomId || lead.propertyName || lead.category || lead.location || '').toLowerCase().trim();
+  const dt = String(lead.requestedDate || lead.requestedTime || '').toLowerCase().trim();
+  const hot = (lead.stage === 'visit_or_booking_requested' || lead.stage === 'follow_up_needed' || lead.stage === 'pdf_sent') ? lead.stage : '';
+  return [realName, prop, dt, hot].join('|');
+}
+
+async function shareLeadToFollowupGroup(lead, opts = {}) {
+  if (!lead) return { ok: false, reason: 'missing_lead' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_not_connected' };
+  const cfg = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
+  const targetGroup = String(cfg.leads_group_id || DEFAULT_LEADS_GROUP_ID).trim();
+  if (!targetGroup || !targetGroup.endsWith('@g.us')) return { ok: false, reason: 'invalid_leads_group_id' };
+
+  const text = buildShortLeadShareText(lead, opts);
+  const sent = await sock.sendMessage(targetGroup, { text });
+  recordBotSentId(sent?.key?.id);
+  const p10 = String(lead.phone10 || lead.phone || '').replace(/\D/g, '').slice(-10);
+  recordAuditLog({
+    id: sent?.key?.id,
+    to: targetGroup,
+    isGroup: true,
+    text,
+    type: 'lead_group_share',
+    guestName: lead.name || p10,
+    status: 'sent',
+    gateway: `${GATEWAY_BASE_LABEL} (Follow-up Leads)`
+  });
+
+  if (p10) {
+    upsertWhatsAppLead(p10, {
+      lastGroupSharedDigest: opts.digest || getLeadShareDigest(lead),
+      lastGroupSharedAt: new Date().toISOString()
+    });
+  }
+  return { ok: true, groupId: targetGroup, messageId: sent?.key?.id || null, text };
+}
+
+async function maybeShareLeadToFollowupGroup(lead, opts = {}) {
+  try {
+    if (!lead) return { ok: false, skipped: true, reason: 'no_lead' };
+    const cfg = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
+    if (cfg.auto_send_enabled === false) return { ok: false, skipped: true, reason: 'master_automation_paused' };
+    if (cfg.send_leads_group === false) return { ok: false, skipped: true, reason: 'leads_group_disabled' };
+
+    const p10 = String(lead.phone10 || lead.phone || '').replace(/\D/g, '').slice(-10);
+    if (!p10 || INTERNAL_LEAD_SKIP_PHONES.has(p10)) return { ok: false, skipped: true, reason: 'internal_team' };
+    if ((lead.isBookedGuest || opts.crmCtx?.primaryBooking) && !opts.force) {
+      return { ok: false, skipped: true, reason: 'already_booked_guest' };
+    }
+
+    const digest = getLeadShareDigest(lead);
+    const prevDigest = String(lead.lastGroupSharedDigest || '');
+    const lastAt = lead.lastGroupSharedAt ? new Date(lead.lastGroupSharedAt).getTime() : 0;
+    const isFirstShare = !lastAt;
+
+    if (!opts.force) {
+      const msgLen = String(opts.userText || lead.lastMessage || '').trim().length;
+      const hasRichSignal = Boolean(
+        lead.propertyName || lead.roomId || lead.category || lead.location ||
+        lead.requestedDate || (lead.name && !/^Guest\s+\d+$/i.test(lead.name)) ||
+        ['pdf_sent', 'visit_or_booking_requested', 'follow_up_needed', 'browsing'].includes(lead.stage)
+      );
+      if (isFirstShare && !hasRichSignal && msgLen < 3) {
+        return { ok: false, skipped: true, reason: 'waiting_for_meaningful_lead' };
+      }
+      if (!isFirstShare) {
+        if (digest === prevDigest) return { ok: false, skipped: true, reason: 'duplicate_digest' };
+        if (Date.now() - lastAt < 15000) return { ok: false, skipped: true, reason: 'cooldown_15s' };
+      }
+    }
+
+    return await shareLeadToFollowupGroup(lead, {
+      ...opts,
+      digest,
+      isUpdate: !isFirstShare && !opts.forceNewHeader
+    });
+  } catch (err) {
+    console.warn('⚠️ Follow-up group lead share error:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
 
 // ─── HELPER: Clean & Close Socket ───
 async function cleanupSocket() {
@@ -4349,9 +4491,17 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     targetProp = STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(targetRoomId).toLowerCase()) || null;
   }
 
-  // Update chat memory & log/enrich CRM WhatsApp Lead
-  updateChatAndTrackLead(phone, chat.name, queryText, decision, crmCtx, chat);
+  // Update chat memory & log/enrich CRM WhatsApp Lead + auto-share short card to Follow-up Leads group
+  const trackedLead = updateChatAndTrackLead(phone, chat.name, queryText, decision, crmCtx, chat);
   saveChatsStore();
+  if (trackedLead) {
+    maybeShareLeadToFollowupGroup(trackedLead, {
+      userText: queryText,
+      decision,
+      crmCtx,
+      source: channel === 'meta' ? 'WhatsApp (Cloud)' : 'WhatsApp'
+    }).catch(() => {});
+  }
 
   const extraAction = (action === 'send_payment_qr' || action === 'send_company_payment_qr')
     ? { type: action, paymentQr: getPaymentQrConfig(), prop: targetProp }
@@ -6369,6 +6519,66 @@ app.post('/api/leads/followup', async (req, res) => {
       status: 'sent'
     });
     res.json({ ok: true, lead: updated });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/leads/share-group', async (req, res) => {
+  try {
+    const { phone, shareRecentUnshared } = req.body || {};
+    if (shareRecentUnshared) {
+      const candidates = Array.from(leadsStore.values())
+        .filter(l => !l.isBookedGuest && !['booked_guest', 'converted', 'closed'].includes(l.stage) && !l.lastGroupSharedAt && !INTERNAL_LEAD_SKIP_PHONES.has(l.phone10))
+        .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+        .slice(0, 8);
+      const shared = [];
+      for (const lead of candidates) {
+        const out = await shareLeadToFollowupGroup(lead, { source: lead.source || 'WhatsApp', forceNewHeader: true });
+        if (out.ok) shared.push(lead.phone10);
+        await new Promise(r => setTimeout(r, 700));
+      }
+      return res.json({ ok: true, sharedCount: shared.length, phones: shared });
+    }
+    if (!phone) return res.status(400).json({ ok: false, error: 'phone or shareRecentUnshared is required' });
+    const digits = String(phone).replace(/\D/g, '').slice(-10);
+    const lead = leadsStore.get(digits);
+    if (!lead) return res.status(404).json({ ok: false, error: 'Lead not found for ' + digits });
+    const out = await shareLeadToFollowupGroup(lead, { source: lead.source || 'WhatsApp', forceNewHeader: true });
+    if (!out.ok) return res.status(500).json({ ok: false, error: out.reason || 'Failed to share lead' });
+    res.json({ ok: true, groupId: out.groupId, messageId: out.messageId });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/leads/website-inquiry', async (req, res) => {
+  try {
+    const { name, phone, roomId, propertyName, checkIn, checkOut, guests, notes, bookingId } = req.body || {};
+    const digits = String(phone || '').replace(/\D/g, '').slice(-10);
+    if (!digits || digits.length < 10) {
+      return res.status(400).json({ ok: false, error: 'Valid 10-digit phone is required' });
+    }
+    const ciShort = checkIn ? fmtShortDate(checkIn) : '';
+    const coShort = checkOut ? fmtShortDate(checkOut) : '';
+    const dateRange = (ciShort && coShort) ? `${ciShort} - ${coShort}` : (ciShort || checkIn || '');
+    const lead = upsertWhatsAppLead(digits, {
+      name: String(name || '').trim() || undefined,
+      roomId: roomId || undefined,
+      propertyName: propertyName || undefined,
+      requestedDate: dateRange || undefined,
+      guestsCount: guests ? parseInt(guests, 10) || undefined : undefined,
+      stage: 'visit_or_booking_requested',
+      source: 'Website Direct',
+      lastMessage: bookingId ? `Website Booking Req ${bookingId}${notes ? ' · ' + notes : ''}` : (notes || 'Website Direct Request')
+    });
+    const out = await maybeShareLeadToFollowupGroup(lead, {
+      userText: lead.lastMessage,
+      source: 'Website Direct',
+      force: true,
+      forceNewHeader: true
+    });
+    res.json({ ok: true, lead, shared: out });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }

@@ -28,6 +28,7 @@
     gemini_api_key: '', // Optional Gemini 2.5 Flash API Key for smart natural Hinglish replies
     send_welcome: true, // 🔑 Direct Guest Welcome & Check-in Details on new booking
     send_booking_group: true, // 🛎️ 📒Booking Data Group Alert (ON by default)
+    send_leads_group: true, // 🎯 Auto-Share New Leads to Follow-up Group (Praveen, Firoz & Shahanshah)
     send_investor_booking: false, // 💼 Instant per-booking investor alert OFF (Use 11 PM schedule / Send to Investors button)
     require_investor_preview: true, // 👁️ Preview-First Safety Lock (never auto-blasts investors without review)
     send_daily_1pm_checkin: false, // 🕐 1:00 PM Guest Check-in Pass (OFF until explicitly enabled)
@@ -59,6 +60,7 @@
 
     // Group Identifiers (Auto-discovered from your WhatsApp)
     booking_group_id: '120363425834560086@g.us', // 📒Booking Data
+    leads_group_id: '120363431219140163@g.us', // 🎯 TUHH — Follow-up Leads
     housekeeping_group_id: '120363426832875312@g.us', // Chinhat All booking offline
     investor_groups: {
       // Owners Group (8 Properties: Visheshkhand 3, Madhavkunj 4, Celebrity Garden 1)
@@ -402,6 +404,7 @@
     if (HUB.config.auto_send_enabled === undefined) HUB.config.auto_send_enabled = true;
     if (HUB.config.send_welcome === undefined) HUB.config.send_welcome = true;
     if (HUB.config.send_booking_group === undefined) HUB.config.send_booking_group = true;
+    if (HUB.config.send_leads_group === undefined) HUB.config.send_leads_group = true;
     if (HUB.config.send_investor_booking === undefined) HUB.config.send_investor_booking = false;
     if (HUB.config.send_daily_1pm_checkin === undefined) HUB.config.send_daily_1pm_checkin = false;
     if (HUB.config.send_daily_6pm_vehicle === undefined) HUB.config.send_daily_6pm_vehicle = true;
@@ -419,6 +422,9 @@
 
     if (!HUB.config.booking_group_id) {
       HUB.config.booking_group_id = DEFAULT_WA_CONFIG.booking_group_id;
+    }
+    if (!HUB.config.leads_group_id) {
+      HUB.config.leads_group_id = DEFAULT_WA_CONFIG.leads_group_id;
     }
     const mergedVer = Number(HUB.config.config_client_version || 0);
     const gwCur = String(HUB.config.gateway_url || '').trim();
@@ -2803,6 +2809,7 @@ _The Unique Haven Homes_`;
     else if (id === 'cfgAiAutoReply') HUB.config.ai_auto_reply_enabled = isChecked;
     else if (id === 'cfgSendWelcome') HUB.config.send_welcome = isChecked;
     else if (id === 'cfgSendBookingGroup') HUB.config.send_booking_group = isChecked;
+    else if (id === 'cfgSendLeadsGroup') HUB.config.send_leads_group = isChecked;
     else if (id === 'cfgSendInvestorBooking') HUB.config.send_investor_booking = isChecked;
     else if (id === 'cfgDaily1PmCheckin') HUB.config.send_daily_1pm_checkin = isChecked;
     else if (id === 'cfgDaily6PmVehicle') HUB.config.send_daily_6pm_vehicle = isChecked;
@@ -3028,6 +3035,12 @@ _The Unique Haven Homes_`;
             subtitle: 'Har new booking turant 📒Booking Data group me dalta hai.'
           })}
           ${renderSwitchCard({
+            id: 'cfgSendLeadsGroup',
+            checked: c.send_leads_group !== false,
+            title: '🎯 Follow-up Leads Group Auto-Share',
+            subtitle: 'Har new lead ka short message (Name, Mo No, Property) Follow-up Group me bhejta hai.'
+          })}
+          ${renderSwitchCard({
             id: 'cfgSendInvestorBooking',
             checked: c.send_investor_booking === true,
             title: '⚡ Instant Investor Alert (OFF Rakhein)',
@@ -3128,13 +3141,22 @@ _The Unique Haven Homes_`;
         </div>
 
         <h4 style="margin:0 0 10px 0;color:#0F172A;">👥 General Booking Group Identifier</h4>
-        <div class="form-group" style="margin-bottom:18px;background:#F8FAFC;padding:12px 14px;border-radius:10px;border:1px solid #E2E8F0;">
+        <div class="form-group" style="margin-bottom:14px;background:#F8FAFC;padding:12px 14px;border-radius:10px;border:1px solid #E2E8F0;">
           <label style="font-weight:700;font-size:12.5px;display:block;margin-bottom:4px;color:#0F172A;">
             🛎️ Operations / 📒Booking Data Group ID or Phone
           </label>
           <input type="text" id="cfgBookingGroup" value="${c.booking_group_id || '120363425834560086@g.us'}" style="width:100%;box-sizing:border-box;font-family:monospace;padding:8px;border-radius:6px;border:1px solid #CBD5E1;" />
           <div style="font-size:11.5px;color:#64748B;margin-top:4px;">
-            Target group receives immediate notification for every booking across all properties when "📒Booking Data Group Alert" toggle is ON.
+            Target group receives check-in confirmation alerts 4–5 hrs before arrival when "📒Booking Data Group Alert" toggle is ON.
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:18px;background:#FFF7ED;padding:12px 14px;border-radius:10px;border:1px solid #FED7AA;">
+          <label style="font-weight:700;font-size:12.5px;display:block;margin-bottom:4px;color:#9A3412;">
+            🎯 Follow-up Leads Group ID (Praveen, Firoz &amp; Shahanshah)
+          </label>
+          <input type="text" id="cfgLeadsGroup" value="${c.leads_group_id || '120363431219140163@g.us'}" style="width:100%;box-sizing:border-box;font-family:monospace;padding:8px;border-radius:6px;border:1px solid #FDBA74;" />
+          <div style="font-size:11.5px;color:#9A3412;margin-top:4px;">
+            Every new WhatsApp or Website lead is auto-summarized here in short (Name, Mobile No., Property &amp; Dates) for fast team follow-up.
           </div>
         </div>
 
@@ -3324,6 +3346,7 @@ _The Unique Haven Homes_`;
       auto_send_enabled: document.getElementById('cfgAutoSend') ? document.getElementById('cfgAutoSend').checked : (HUB.config.auto_send_enabled !== false),
       send_welcome: document.getElementById('cfgSendWelcome') ? document.getElementById('cfgSendWelcome').checked : (HUB.config.send_welcome === true),
       send_booking_group: document.getElementById('cfgSendBookingGroup') ? document.getElementById('cfgSendBookingGroup').checked : (HUB.config.send_booking_group !== false),
+      send_leads_group: document.getElementById('cfgSendLeadsGroup') ? document.getElementById('cfgSendLeadsGroup').checked : (HUB.config.send_leads_group !== false),
       send_investor_booking: document.getElementById('cfgSendInvestorBooking') ? document.getElementById('cfgSendInvestorBooking').checked : (HUB.config.send_investor_booking === true),
       send_daily_1pm_checkin: document.getElementById('cfgDaily1PmCheckin') ? document.getElementById('cfgDaily1PmCheckin').checked : (HUB.config.send_daily_1pm_checkin === true),
       send_daily_6pm_vehicle: document.getElementById('cfgDaily6PmVehicle') ? document.getElementById('cfgDaily6PmVehicle').checked : (HUB.config.send_daily_6pm_vehicle !== false),
@@ -3340,6 +3363,7 @@ _The Unique Haven Homes_`;
       send_investor_reports: document.getElementById('cfgSendInvestor')?.checked === true,
       send_checkout: document.getElementById('cfgSendCheckout')?.checked === true,
       booking_group_id: document.getElementById('cfgBookingGroup')?.value?.trim() || '120363425834560086@g.us',
+      leads_group_id: document.getElementById('cfgLeadsGroup')?.value?.trim() || '120363431219140163@g.us',
       gemini_api_key: document.getElementById('cfgGeminiApiKey') ? (document.getElementById('cfgGeminiApiKey').value.trim() || HUB.config.gemini_api_key || '') : (HUB.config.gemini_api_key || ''),
       housekeeping_group_id: '',
       investor_groups: invGroups,
@@ -3963,9 +3987,12 @@ _The Unique Haven Homes_`;
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
           <div>
             <h3 style="margin:0;color:#0F172A;font-size:16px;">🎯 AI WhatsApp Leads &amp; Follow-Up Tracker</h3>
-            <p style="margin:3px 0 0 0;font-size:12px;color:#64748B;">Har guest inquiry automatically yahan capture hoti hai — interested property, date/time aur 1-click WhatsApp follow-up.</p>
+            <p style="margin:3px 0 0 0;font-size:12px;color:#64748B;">Har guest inquiry automatically yahan capture hoti hai — aur short card <b>🎯 TUHH — Follow-up Leads</b> WhatsApp group (Praveen, Firoz &amp; Shahanshah) me share hota hai.</p>
           </div>
-          <button type="button" onclick="window.renderLeadsTab(true)" style="background:#0F172A;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">🔄 Refresh Leads</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="window.shareLeadToFollowupGroup('', true)" style="background:#EA580C;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">📤 Share Unshared to Group</button>
+            <button type="button" onclick="window.renderLeadsTab(true)" style="background:#0F172A;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">🔄 Refresh Leads</button>
+          </div>
         </div>
 
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
@@ -4008,6 +4035,7 @@ _The Unique Haven Homes_`;
                       ${Object.entries(stageLabels).map(([k, v]) => `<option value="${k}" ${l.stage === k ? 'selected' : ''}>${v.label}</option>`).join('')}
                     </select>
                     <a href="tel:+91${escapeH(p10)}" style="text-decoration:none;padding:6px 10px;border-radius:7px;background:#F1F5F9;color:#0F172A;font-size:11.5px;font-weight:700;">📞 Call</a>
+                    <button type="button" onclick="window.shareLeadToFollowupGroup('${escapeH(p10)}', false)" title="Share short lead card to Follow-up Group" style="padding:6px 9px;border-radius:7px;border:1px solid #FDBA74;background:#FFF7ED;color:#C2410C;font-size:11.5px;font-weight:800;cursor:pointer;">📤 Group</button>
                     <button type="button" onclick="window.openLeadFollowUpModal('${escapeH(p10)}')" style="padding:6px 10px;border-radius:7px;border:none;background:#16A34A;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">
                       📲 Follow-Up${l.followUpCount ? ' (' + l.followUpCount + ')' : ''}
                     </button>
@@ -4021,6 +4049,26 @@ _The Unique Haven Homes_`;
     `;
   }
   window.renderLeadsTab = renderLeadsTab;
+
+  window.shareLeadToFollowupGroup = async function(phone, shareRecentUnshared = false) {
+    try {
+      const payload = shareRecentUnshared ? { shareRecentUnshared: true } : { phone };
+      const { data } = await gatewayFetch('/api/leads/share-group', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }, { timeoutMs: 25000 });
+      if (!data?.ok) throw new Error(data?.error || 'Could not share to Follow-up group');
+      const msg = shareRecentUnshared
+        ? `✅ ${data.sharedCount || 0} unshared lead(s) posted to 🎯 TUHH — Follow-up Leads!`
+        : `✅ Short lead card posted to 🎯 TUHH — Follow-up Leads!`;
+      if (window.fsn?.success) fsn.success('Shared to Follow-up Group', msg);
+      else alert(msg);
+      if (shareRecentUnshared) await renderLeadsTab(true);
+    } catch (err) {
+      alert('❌ Share failed: ' + err.message);
+    }
+  };
 
   window.triggerManual1PmDispatch = async function() {
     const btn = document.getElementById('btnRun1PmNow');
