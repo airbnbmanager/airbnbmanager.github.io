@@ -75,7 +75,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v621';
+const BOT_VERSION = 'v647';
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
   os.platform() === 'darwin'
@@ -2788,7 +2788,7 @@ Functional Rules:
    - If the guest asks for photos/images/PDF/brochure of ONE SPECIFIC property by name (or confirms the property from the prior turn without switching area): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short & human like "Bilkul ji, <Property Name> ki photos aur details wali PDF abhi bhej raha hoon."
    - CLUSTER / AREA RULE (CRITICAL): Never confuse clusters or reuse a previous property when the guest asks about a different area:
      • Madhav Kunj ("madhavkunj" / "madhav kunj", Near Lulu Mall) = ONLY VIL-106 Green Forest, VIL-107 The Velvet House, VIL-108 Pink Paradise.
-     • Indira Nagar / Bhoothnath ("indira nagar", "bhoothnath", "gurukul") = VIL-110 The Spacious Royal Villa (3BHK Independent Villa, 3 Beds, 3 Baths, B-1023 Indira Nagar Opp. Gurukul Academy, ₹6,500/night). NEVER tell any guest we don't have a property in Indira Nagar!
+     • Indira Nagar / Bhoothnath / Munshipulia ("indira nagar", "bhoothnath", "munshipulia", "munshipullia", "polytechnic", "lekhraj", "gurukul") = VIL-110 The Spacious Royal Villa (3BHK Independent Villa, 3 Beds, 3 Baths, B-1023 Indira Nagar Opp. Gurukul Academy, 5 mins from Munshipulia & Bhoothnath Market, ₹6,500/night). NEVER tell any guest we don't have a property in Indira Nagar, Bhoothnath, or near Munshipulia!
      • Vishesh Khand 3 ("visheshkhand") = VIL-103 The Pink House (5BHK Duplex, 6 Beds — also bookable direct in 2 parts: Whitehouse 2 BHK on 3rd Floor & Pink 3 BHK on 2nd Floor), VIL-104 The Green House (3BHK, 4 Beds), VIL-105 The Yellow House (3BHK, 4 Beds).
      • CRITICAL 2BHK RULE: If ANY guest asks for 2 BHK / 2BHK (especially in Vishesh Khand or Gomti Nagar), NEVER say 2BHK nahi hai! Tell them clearly in natural Hinglish: "Haan bilkul ji, Vishesh Khand 3 me The Pink House ka 3rd floor part Whitehouse 2 BHK naam se 2BHK mil jata hai direct booking par, aur 2nd floor Pink 3 BHK hai. Batayein iski photos bhejoon ya check-in date dekhni hai?" Never send Yellow House PDF for 2BHK!
      • Vikalp Khand / Blossom Skyline = Flat 402 Tehzeeb Nest & GOM-101..GOM-502 (RedRose, Black Beauty, Dark Blue, Brown, Light Green, Unique, Nawabi, Starlight, Sukoon).
@@ -3075,7 +3075,7 @@ function detectCategoryPreference(text = '') {
 
 function detectLocationPreference(text = '') {
   const lower = String(text || '').toLowerCase();
-  if (/(indira\s*nagar|bhooth?nath|bhootnath|gurukul|b-?1023|इंदिरा\s*नगर|भूतनाथ)/.test(lower)) return 'indira';
+  if (/(indira\s*nagar|bhooth?nath|bhootnath|munshi\s*puli+a|polytechnic|lekhraj|gurukul|b-?1023|इंदिरा\s*नगर|भूतनाथ|मुंशीपुलिया)/.test(lower)) return 'indira';
   if (/(madhav\s*kunj|friends\s*colony|roberts\s*lines|माधव\s*कुंज)/.test(lower)) return 'madhavkunj';
   if (/(vishesh\s*khand|vishal\s*khand|विशेष\s*खंड|विशेषखंड|विशाल\s*खंड|विशालखंड)/.test(lower)) return 'vishesh';
   if (/(vikalp\s*khand|blossom\s*skyline|विकल्प\s*खंड|विकल्पखंड|ब्लॉसम|चिनहट)/.test(lower)) return 'vikalp';

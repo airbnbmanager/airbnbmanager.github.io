@@ -477,7 +477,7 @@ const STATIC_PROPERTIES = [
     pdfFile: 'VIL-110.pdf',
     pdfTitle: 'The Spacious Royal Villa - 3 BHK Villa (B-1023 Indira Nagar, Bhoothnath).pdf',
     features: 'Expansive 3BHK independent luxury villa in B-Block Indira Nagar opposite Gurukul Academy & 2 min from Bhoothnath Metro/Market, private lawn, 3 AC bedrooms, 3 baths, free parking, up to 10 guests',
-    aliases: ['spacious royal villa', 'spacious villa', 'the spacious royal villa', 'indira nagar', 'bhoothnath', 'bhootnath', 'gurukul', 'vil-110', 'vil 110']
+    aliases: ['spacious royal villa', 'spacious villa', 'the spacious royal villa', 'indira nagar', 'bhoothnath', 'bhootnath', 'munshipulia', 'munshipullia', 'munshi pulia', 'polytechnic', 'lekhraj', 'gurukul', 'vil-110', 'vil 110']
   }
 ];
 
@@ -623,7 +623,7 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
       `• Caretaker: ${matchedProp.caretaker.name} (${matchedProp.caretaker.phone})\n` +
       `• Highlights: ${matchedProp.features}${statusLine}`
     );
-  } else if (/indira\s*nagar|bhooth?nath|bhootnath|gurukul|b-?1023/i.test(q)) {
+  } else if (/indira\s*nagar|bhooth?nath|bhootnath|munshi\s*puli+a|polytechnic|lekhraj|gurukul|b-?1023/i.test(q)) {
     const indiraPool = pool.filter(p => p.cluster === 'indira' || p.roomId === 'VIL-110');
     contextChunks.push(
       `[CLUSTER: INDIRA NAGAR / BHOOTHNATH MARKET]:\n` +
