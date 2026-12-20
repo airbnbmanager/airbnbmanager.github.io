@@ -1082,6 +1082,16 @@ function parseStayDateRange(userText = '', crmCtx = null, chat = {}) {
   };
 }
 
+function inferClusterFromRoom(dbRoom, staticProp) {
+  if (staticProp?.cluster) return staticProp.cluster;
+  const txt = `${dbRoom?.address || ''} ${dbRoom?.building_name || ''} ${dbRoom?.nickname || ''} ${dbRoom?.property_name || ''}`.toLowerCase();
+  if (/indira\s*nagar|bhooth?nath|gurukul|b-?1023/.test(txt)) return 'indira';
+  if (/vishesh/.test(txt)) return 'vishesh';
+  if (/vikalp|blossom|chinhat/.test(txt)) return 'vikalp';
+  if (/lulu|medanta|golf|madhav|shaheed|omaxe|ekana/.test(txt)) return 'lulu';
+  return 'other';
+}
+
 function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
   const idStr = typeof propOrId === 'string' ? propOrId : (propOrId?.roomId || propOrId?.room_id || '');
   const staticProp = STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(idStr).toLowerCase()) ||
@@ -1089,17 +1099,20 @@ function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
   const dbRoom = (dbRooms || []).find(r => String(r.room_id || '').toLowerCase() === String(idStr).toLowerCase());
   if (!staticProp && !dbRoom) return null;
   const rid = staticProp?.roomId || dbRoom?.room_id;
+  const dispName = staticProp?.name || dbRoom?.nickname || dbRoom?.property_name || rid;
+  const addrStr = (dbRoom?.address && dbRoom.address !== 'TBD') ? dbRoom.address : (staticProp?.address || staticProp?.area || 'Lucknow');
   return {
     ...(staticProp || {}),
     roomId: rid,
-    name: staticProp?.name || dbRoom?.property_name || rid,
+    name: dispName,
     type: staticProp?.type || dbRoom?.unit_type || 'Luxury Homestay',
+    cluster: inferClusterFromRoom(dbRoom, staticProp),
     bedrooms: staticProp?.bedrooms || null,
     beds: staticProp?.beds || null,
     baths: staticProp?.baths || null,
     floor: dbRoom?.floor_info || dbRoom?.floor || staticProp?.floor || '',
-    area: staticProp?.area || dbRoom?.address || 'Lucknow',
-    address: (dbRoom?.address && dbRoom.address !== 'TBD') ? dbRoom.address : (staticProp?.address || staticProp?.area || 'Lucknow'),
+    area: staticProp?.area || addrStr || 'Lucknow',
+    address: addrStr,
     rent: Number(dbRoom?.rent_per_night || staticProp?.rent || 5200),
     maxGuests: Number(dbRoom?.max_guests || staticProp?.maxGuests || 6),
     bookable: dbRoom ? (dbRoom.bookable !== false && String(dbRoom.mode || 'On').toLowerCase() !== 'off') : true,
@@ -1118,7 +1131,8 @@ function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
     },
     driveUrl: (pdfGuides && pdfGuides[rid]) || staticProp?.driveUrl || '',
     pdfFile: staticProp?.pdfFile || `${String(rid).replace(/\s+/g, '_')}.pdf`,
-    pdfTitle: staticProp?.pdfTitle || `${staticProp?.name || dbRoom?.property_name || rid} - TUHH.pdf`
+    pdfTitle: staticProp?.pdfTitle || `${dispName} - TUHH.pdf`,
+    features: staticProp?.features || `${dbRoom?.unit_type || 'Luxury Homestay'} at ${addrStr}`
   };
 }
 
@@ -1270,8 +1284,18 @@ async function fetchGuestCrmContext(phone) {
   const primaryBooking = active || upcoming || null;
 
   const tempCtx = { todayStr, tomorrowStr, calendarByRoom, hasLiveCalendarData };
-  const allRoomsMerged = STATIC_PROPERTIES.map(p => {
+  const staticIdsLower = new Set(STATIC_PROPERTIES.map(p => String(p.roomId).toLowerCase()));
+  const dynamicExtraRooms = (Array.isArray(dbRooms) ? dbRooms : []).filter(r =>
+    r?.room_id &&
+    !staticIdsLower.has(String(r.room_id).toLowerCase()) &&
+    !/^flat\s*(402|502)$/i.test(r.room_id) &&
+    r.bookable !== false &&
+    String(r.mode || 'On').toLowerCase() !== 'off'
+  );
+  const combinedSource = [...STATIC_PROPERTIES, ...dynamicExtraRooms];
+  const allRoomsMerged = combinedSource.map(p => {
     const merged = mergePropertyWithDb(p, dbRooms, pdfGuides);
+    if (!merged) return null;
     tempCtx.allRooms = [merged];
     const stToday = getRoomAvailabilityForRange(merged.roomId, todayStr, tomorrowStr, tempCtx);
     const stTom = getRoomAvailabilityForRange(merged.roomId, tomorrowStr, dayAfterStr, tempCtx);
@@ -1289,7 +1313,7 @@ async function fetchGuestCrmContext(phone) {
       todayStatusText,
       upcomingOccupancies: calendarByRoom[merged.roomId] || []
     };
-  });
+  }).filter(Boolean);
 
   return {
     todayStr,
@@ -1404,13 +1428,14 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   const replyIsMenuQuestion = /\?/.test(decision.reply || '') && /(inme se|kis\b|kaun|jaise|or\b|ya\b)/i.test(replyLower);
 
   const resolveSingleRoomId = () => {
-    if (decision.roomId && STATIC_PROPERTIES.some(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase())) {
-      return STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase()).roomId;
+    const livePool = crmCtx?.allRooms || STATIC_PROPERTIES;
+    if (decision.roomId && livePool.some(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase())) {
+      return livePool.find(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase()).roomId;
     }
-    const fromUser = findPropertyMatch(userText);
+    const fromUser = findPropertyMatch(userText, livePool);
     if (fromUser) return fromUser.roomId;
     if (!replyIsMenuQuestion) {
-      const fromReply = findPropertyMatch(decision.reply || '');
+      const fromReply = findPropertyMatch(decision.reply || '', livePool);
       if (fromReply) return fromReply.roomId;
     }
     if (chat?.lastPropertyId && !replyIsMenuQuestion) return chat.lastPropertyId;
@@ -4679,8 +4704,92 @@ app.get('/status', (req, res) => {
   });
 });
 
-// 1b. Clean 1-Click Server Restart (PM2 / systemd auto-respawns cleanly without losing WhatsApp QR session)
-app.post('/api/server/restart', (req, res) => {
+// 1b. Clean 1-Click Server Restart + GitHub Self-Updater (PM2 / systemd auto-respawns cleanly without losing WhatsApp QR session)
+const BOT_COMMIT_SHA_FILE = path.join(__dirname, 'auth_session', 'bot_commit_sha.txt');
+let _autoUpdateInProgress = false;
+
+async function checkAndApplyBotSelfUpdate({ force = false, restartOnUpdate = true } = {}) {
+  if (_autoUpdateInProgress || process.env.SKIP_WA_CONNECT === '1') return { ok: false, skipped: true };
+  // Only auto-apply in Linux Cloud VPS / Pi production or when explicitly enabled
+  const autoAllowed = process.platform === 'linux' || process.env.AUTO_UPDATE_BOT === '1' || force;
+  if (!autoAllowed) return { ok: false, skipped: 'dev_environment' };
+  _autoUpdateInProgress = true;
+  try {
+    const apiRes = await fetch('https://api.github.com/repos/airbnbmanager/airbnbmanager.github.io/commits?path=whatsapp-bot&per_page=1', {
+      headers: { 'User-Agent': 'TUHH-WhatsApp-Bot' }
+    });
+    if (!apiRes.ok) return { ok: false, error: `GitHub API ${apiRes.status}` };
+    const commits = await apiRes.json();
+    const latestSha = commits?.[0]?.sha || '';
+    if (!latestSha) return { ok: false, error: 'No commit SHA returned' };
+
+    let curSha = '';
+    try { curSha = fs.readFileSync(BOT_COMMIT_SHA_FILE, 'utf8').trim(); } catch {}
+    if (!force && curSha && curSha === latestSha) {
+      return { ok: true, updated: false, sha: latestSha };
+    }
+
+    // Download & syntax-verify updated whatsapp-bot code files atomically before replacing
+    const filesToSync = [
+      { rel: 'server.js', isJs: true },
+      { rel: 'knowledge-rag.js', isJs: true },
+      { rel: 'vision-parser.js', isJs: true },
+      { rel: 'package.json', isJs: false }
+    ];
+    const staged = [];
+    for (const f of filesToSync) {
+      const rawUrl = `https://raw.githubusercontent.com/airbnbmanager/airbnbmanager.github.io/${latestSha}/whatsapp-bot/${f.rel}`;
+      const r = await fetch(rawUrl, { headers: { 'User-Agent': 'TUHH-WhatsApp-Bot' } });
+      if (!r.ok) throw new Error(`Download failed for ${f.rel} (${r.status})`);
+      const txt = await r.text();
+      if (!txt || txt.length < 200) throw new Error(`Downloaded ${f.rel} looks truncated`);
+      const tmpPath = path.join(__dirname, `.update_tmp_${f.rel}`);
+      fs.writeFileSync(tmpPath, txt, 'utf8');
+      if (f.isJs) {
+        const chk = require('child_process').spawnSync(process.execPath, ['--check', tmpPath], { encoding: 'utf8' });
+        if (chk.status !== 0) {
+          throw new Error(`Syntax check failed for ${f.rel}: ${chk.stderr}`);
+        }
+      }
+      staged.push({ tmpPath, destPath: path.join(__dirname, f.rel), rel: f.rel });
+    }
+
+    for (const s of staged) {
+      fs.renameSync(s.tmpPath, s.destPath);
+    }
+    fs.mkdirSync(path.dirname(BOT_COMMIT_SHA_FILE), { recursive: true });
+    fs.writeFileSync(BOT_COMMIT_SHA_FILE, latestSha, 'utf8');
+    console.log(`✅ [AUTO-UPDATE] Synced whatsapp-bot to commit ${latestSha.slice(0, 7)}`);
+
+    if (restartOnUpdate) {
+      try { saveChatsStore(); saveAuditLogs(); saveLeadsStore(); } catch {}
+      setTimeout(() => {
+        try { sock?.end?.(); } catch {}
+        process.exit(0);
+      }, 600);
+    }
+    return { ok: true, updated: true, sha: latestSha };
+  } catch (err) {
+    console.warn('⚠️ [AUTO-UPDATE] Check skipped:', err.message);
+    return { ok: false, error: err.message };
+  } finally {
+    _autoUpdateInProgress = false;
+  }
+}
+
+app.post('/api/server/auto-update', async (req, res) => {
+  const result = await checkAndApplyBotSelfUpdate({ force: req.body?.force === true, restartOnUpdate: true });
+  res.json(result);
+});
+
+app.post('/api/server/restart', async (req, res) => {
+  let updResult = null;
+  try {
+    updResult = await Promise.race([
+      checkAndApplyBotSelfUpdate({ force: false, restartOnUpdate: false }),
+      new Promise(r => setTimeout(() => r({ ok: false, timeout: true }), 5000))
+    ]);
+  } catch {}
   try {
     saveChatsStore();
     saveAuditLogs();
@@ -4690,10 +4799,11 @@ app.post('/api/server/restart', (req, res) => {
   res.json({
     ok: true,
     restarting: true,
+    autoUpdate: updResult,
     pid: process.pid,
     botVersion: BOT_VERSION,
     hostLabel: getHostLabel(),
-    message: 'Server is restarting via process manager (1-3 seconds)...'
+    message: updResult?.updated ? 'Updated from GitHub & restarting (2-3 seconds)...' : 'Server is restarting via process manager (1-3 seconds)...'
   });
   setTimeout(() => {
     try { sock?.end?.(); } catch (e) {}
@@ -9691,6 +9801,14 @@ if (process.env.SKIP_WA_CONNECT !== '1') {
   setInterval(() => {
     runNewBookingWatcherTick().catch(e => console.warn('Booking watcher tick notice:', e.message));
   }, 20 * 1000);
+
+  // Auto-check GitHub for new whatsapp-bot updates every 15 minutes (active on Linux VPS/Pi)
+  setTimeout(() => {
+    checkAndApplyBotSelfUpdate({ force: false, restartOnUpdate: true }).catch(() => {});
+  }, 45 * 1000);
+  setInterval(() => {
+    checkAndApplyBotSelfUpdate({ force: false, restartOnUpdate: true }).catch(() => {});
+  }, 15 * 60 * 1000);
 }
 
 // ─── START SERVER & DAEMON ───

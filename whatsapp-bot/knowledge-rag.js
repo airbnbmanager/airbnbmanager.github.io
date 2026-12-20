@@ -524,13 +524,23 @@ function tokenMatchesQuery(q, tok) {
   return q.includes(tok);
 }
 
-function findAllPropertyMatches(query = '') {
+function findAllPropertyMatches(query = '', liveRooms = null) {
   const q = String(query || '').toLowerCase().trim();
   if (!q) return [];
+  const baseIds = new Set(STATIC_PROPERTIES.map(p => String(p.roomId).toLowerCase()));
+  const extraRooms = Array.isArray(liveRooms)
+    ? liveRooms.filter(r => r?.roomId && !baseIds.has(String(r.roomId).toLowerCase()))
+    : [];
+  const pool = [...STATIC_PROPERTIES, ...extraRooms];
   const bestByRoom = new Map();
-  for (const p of STATIC_PROPERTIES) {
-    const tokens = [p.name.toLowerCase(), p.roomId.toLowerCase(), ...(p.aliases || [])];
-    for (const tok of tokens) {
+  for (const p of pool) {
+    const dynamicTokens = [
+      p.name?.toLowerCase(),
+      p.roomId?.toLowerCase(),
+      ...(Array.isArray(p.aliases) ? p.aliases : []),
+      ...(p.area ? [String(p.area).split(',')[0].trim().toLowerCase()] : [])
+    ].filter(Boolean);
+    for (const tok of dynamicTokens) {
       if (tokenMatchesQuery(q, tok)) {
         const prev = bestByRoom.get(p.roomId);
         if (!prev || tok.length > prev.score) {
@@ -544,8 +554,8 @@ function findAllPropertyMatches(query = '') {
     .map(x => x.prop);
 }
 
-function findPropertyMatch(query = '') {
-  const all = findAllPropertyMatches(query);
+function findPropertyMatch(query = '', liveRooms = null) {
+  const all = findAllPropertyMatches(query, liveRooms);
   return all.length > 0 ? all[0] : null;
 }
 
@@ -593,7 +603,7 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
   const contextChunks = [];
   const pool = (Array.isArray(liveRooms) && liveRooms.length > 0) ? liveRooms : STATIC_PROPERTIES;
 
-  const baseMatch = findPropertyMatch(q);
+  const baseMatch = findPropertyMatch(q, pool);
   const matchedProp = baseMatch
     ? (pool.find(p => String(p.roomId).toLowerCase() === String(baseMatch.roomId).toLowerCase()) || baseMatch)
     : null;
@@ -671,7 +681,7 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
 
   if (contextChunks.length === 0) {
     contextChunks.push(
-      `[GENERAL OVERVIEW]: The Unique Haven Homes manages 21 luxury homestays & private villas in Lucknow (Gomti Nagar: Vikalp Khand / Vishesh Khand, Indira Nagar / Bhoothnath: The Spacious Royal Villa VIL-110, and Near Lulu Mall / Medanta / Ekana). Standard Check-in 2:00 PM, Check-out 11:00 AM. 100% Couple-Friendly, High-Speed WiFi (Airbnb.in1), Modular Kitchens, Free Parking.`
+      `[GENERAL OVERVIEW]: The Unique Haven Homes manages ${pool.length} luxury homestays & private villas in Lucknow (Gomti Nagar: Vikalp Khand / Vishesh Khand, Indira Nagar / Bhoothnath: The Spacious Royal Villa VIL-110, and Near Lulu Mall / Medanta / Ekana). Standard Check-in 2:00 PM, Check-out 11:00 AM. 100% Couple-Friendly, High-Speed WiFi (Airbnb.in1), Modular Kitchens, Free Parking.`
     );
   }
 
