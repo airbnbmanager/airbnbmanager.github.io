@@ -75,7 +75,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v649';
+const BOT_VERSION = 'v650';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -619,7 +619,11 @@ async function maybeShareLeadToFollowupGroup(lead, opts = {}) {
 
     const p10 = String(lead.phone10 || lead.phone || '').replace(/\D/g, '').slice(-10);
     if (!p10 || INTERNAL_LEAD_SKIP_PHONES.has(p10)) return { ok: false, skipped: true, reason: 'internal_team' };
-    if ((lead.isBookedGuest || opts.crmCtx?.primaryBooking) && !opts.force) {
+    const isFreshInquiryFromReturning = Boolean(
+      opts.chat?.pendingCheckIn && opts.crmCtx?.primaryBooking?.checkin &&
+      opts.chat.pendingCheckIn !== String(opts.crmCtx.primaryBooking.checkin).slice(0, 10)
+    ) || ['pdf_sent', 'visit_or_booking_requested', 'follow_up_needed'].includes(lead.stage) && Boolean(opts.chat?.pendingCheckIn || opts.decision?.action === 'send_payment_qr' || opts.decision?.action === 'send_pdf');
+    if ((lead.isBookedGuest || opts.crmCtx?.primaryBooking) && !isFreshInquiryFromReturning && !opts.force) {
       return { ok: false, skipped: true, reason: 'already_booked_guest' };
     }
 
@@ -1612,19 +1616,26 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
     return decision;
   }
 
-  if (decision.action === 'send_pdf' || (decision.action === 'none' && (replyPromisesPdf || userAskedPdf))) {
+  // Location takes explicit priority when guest asks "Location bhi" / "Map bhejo" without asking for PDF again
+  if (decision.action === 'send_location' || (userAskedLocation && !userAskedPdf && (decision.action === 'none' || decision.action === 'send_pdf')) || (decision.action === 'none' && replyPromisesLocation && !userAskedPdf)) {
     const rid = resolveSingleRoomId();
     if (rid) {
-      decision.action = 'send_pdf';
+      decision.action = 'send_location';
       decision.roomId = rid;
+      // Clean up misleading "aur photos wali PDF bhej raha hoon" text if Gemini echoed PDF while guest asked only for Location
+      if (userAskedLocation && !userAskedPdf && /pdf|brochure/i.test(decision.reply || '')) {
+        const livePool = crmCtx?.allRooms || STATIC_PROPERTIES;
+        const propObj = livePool.find(p => p.roomId.toLowerCase() === rid.toLowerCase());
+        decision.reply = `Bilkul ji, ye rahi ${propObj ? propObj.name : 'property'} ki exact Google Maps location.`;
+      }
       return decision;
     }
   }
 
-  if (decision.action === 'send_location' || (decision.action === 'none' && (replyPromisesLocation || userAskedLocation))) {
+  if (decision.action === 'send_pdf' || (decision.action === 'none' && (userAskedPdf || (replyPromisesPdf && !userAskedLocation)))) {
     const rid = resolveSingleRoomId();
     if (rid) {
-      decision.action = 'send_location';
+      decision.action = 'send_pdf';
       decision.roomId = rid;
       return decision;
     }
@@ -1653,12 +1664,18 @@ function resolvePaymentAndGstDecision(userText, crmCtx = null, chat = {}) {
   const ctxProp = explicitProp || booking?.property || (chat?.lastPropertyId ? STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId) : null) || null;
   const activePropId = ctxProp?.roomId || booking?.room_id || null;
 
+  const parsedStay = parseStayDateRange(userText, crmCtx, chat);
+  const effectiveCi = (parsedStay?.explicitDateProvided && !parsedStay.fromMemory) ? parsedStay.checkIn : (chat?.pendingCheckIn || null);
+  const isNewStayInquiry = Boolean(
+    (effectiveCi && booking?.checkin && effectiveCi !== String(booking.checkin).slice(0, 10)) ||
+    (booking && ctxProp && String(booking.room_id).toLowerCase() !== String(ctxProp.roomId).toLowerCase())
+  );
+
   // Never share payment QR to book a specific unit/date that is currently occupied in live calendar
-  const isGuestOwnBookedUnit = Boolean(booking && activePropId && String(booking.room_id).toLowerCase() === String(activePropId).toLowerCase());
+  const isGuestOwnBookedUnit = Boolean(!isNewStayInquiry && booking && activePropId && String(booking.room_id).toLowerCase() === String(activePropId).toLowerCase());
   if (!isGuestOwnBookedUnit && ctxProp && crmCtx?.hasLiveCalendarData) {
-    const req = parseStayDateRange(userText, crmCtx, chat);
     const splitIntent = /\b(white\s*house|2\s*bhk|2bhk)\b/i.test(lower) ? 'whitehouse' : (/\bpink\s*3\s*bhk\b/i.test(lower) ? 'pink3' : null);
-    const st = getRoomAvailabilityForRange(ctxProp.roomId, req.checkIn, req.checkOut, crmCtx, { splitIntent });
+    const st = getRoomAvailabilityForRange(ctxProp.roomId, parsedStay.checkIn, parsedStay.checkOut, crmCtx, { splitIntent });
     if (st.available === false) {
       return null;
     }
@@ -1681,7 +1698,7 @@ function resolvePaymentAndGstDecision(userText, crmCtx = null, chat = {}) {
           : `${jiOpen}, booking payment ke liye hamara Official Company Payment QR (${pCfg.companyAccountName} - ICICI Bank) neeche bhej raha hoon. Payment complete hone ke baad screenshot yahin share kar dijiyega${ctxProp ? ` (${ctxProp.name})` : ''}.`,
         action: 'send_company_payment_qr',
         roomId: activePropId,
-        funnelMeta: { leadStage: booking ? 'booked_guest' : 'visit_or_booking_requested' }
+        funnelMeta: { leadStage: (booking && !isNewStayInquiry) ? 'booked_guest' : 'visit_or_booking_requested' }
       };
     }
 
@@ -1693,14 +1710,14 @@ function resolvePaymentAndGstDecision(userText, crmCtx = null, chat = {}) {
     };
   }
 
-  const dueLine = (booking && booking.pending_due > 0)
+  const dueLine = (!isNewStayInquiry && booking && booking.pending_due > 0)
     ? ` Aapka remaining balance ₹${booking.pending_due.toLocaleString('en-IN')} hai.`
     : '';
   return {
     reply: `${jiOpen}, booking payment ke liye hamara Payment QR neeche bhej raha hoon (${pCfg.firozAccountName} - Kotak Bank).${dueLine}\nAgar aap PhonePe, Google Pay ya Paytm mobile number se pay karna chahein toh is number par kar sakte hain:\nMobile / UPI Number: ${pCfg.firozPhone}\nUPI ID: ${pCfg.firozUpiId}\n\nPayment complete hone ke baad screenshot yahin share kar dijiyega${ctxProp ? ` (${ctxProp.name})` : ''}.`,
     action: 'send_payment_qr',
     roomId: activePropId,
-    funnelMeta: { leadStage: booking ? 'booked_guest' : 'visit_or_booking_requested' }
+    funnelMeta: { leadStage: (booking && !isNewStayInquiry) ? 'booked_guest' : 'visit_or_booking_requested' }
   };
 }
 
@@ -3413,9 +3430,15 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
     ? (STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase()) || null)
     : (chat.lastPropertyId ? STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId) : null);
 
+  const isNewStayInquiryLead = Boolean(
+    (chat?.pendingCheckIn && booking?.checkin && chat.pendingCheckIn !== String(booking.checkin).slice(0, 10)) ||
+    (matchedProp && booking?.room_id && matchedProp.roomId.toLowerCase() !== String(booking.room_id).toLowerCase()) ||
+    action === 'send_pdf' || action === 'send_payment_qr' || action === 'send_company_payment_qr'
+  );
+
   let nextStage = meta.leadStage || null;
   if (!nextStage) {
-    if (booking) nextStage = 'booked_guest';
+    if (booking && !isNewStayInquiryLead) nextStage = 'booked_guest';
     else if (action === 'send_pdf') nextStage = 'pdf_sent';
     else if (meta.pendingIntent === 'reel_ask_visit_date' || meta.pendingIntent === 'reel_ask_visit_time') nextStage = 'visit_or_booking_requested';
     else if (meta.pendingIntent === 'reel_choose_property' || meta.pendingIntent === 'reel_ask_location') nextStage = 'browsing';
@@ -3424,8 +3447,8 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
 
   const detectedCat = detectCategoryPreference(userText);
   const detectedLoc = detectLocationPreference(userText);
-  const detectedDate = meta.pendingDate || extractDateFromText(userText);
-  const detectedTime = meta.pendingTime || extractTimeFromText(userText);
+  const detectedDate = meta.pendingDate || extractDateFromText(userText) || chat?.pendingDate || null;
+  const detectedTime = meta.pendingTime || extractTimeFromText(userText) || chat?.pendingTime || null;
 
   const catLabel = meta.category || (chat.preferredCategory === 'villa' ? 'Independent Villas' : chat.preferredCategory === '1bhk' ? '1BHK Studio' : chat.preferredCategory === 'flat' ? 'Luxury Flats' : (detectedCat === 'villa' ? 'Independent Villas' : detectedCat === '1bhk' ? '1BHK Studio' : detectedCat === 'flat' ? 'Luxury Flats' : null));
   const locLabel = meta.location || (chat.preferredLocation === 'lulu' ? 'Lulu Mall / Medanta' : chat.preferredLocation === 'gomti' ? 'Gomti Nagar' : (detectedLoc === 'lulu' ? 'Lulu Mall / Medanta' : detectedLoc === 'gomti' ? 'Gomti Nagar' : null));
@@ -3443,7 +3466,7 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
     requestedDate: detectedDate || undefined,
     requestedTime: detectedTime || undefined,
     stage: nextStage || undefined,
-    isBookedGuest: booking ? true : undefined,
+    isBookedGuest: (booking && !isNewStayInquiryLead) ? true : false,
     returningGuestPhone: chat?.inquiryProfile?.pastPhone10 || undefined,
     stayedBefore: chat?.inquiryProfile?.stayedBefore !== undefined ? chat.inquiryProfile.stayedBefore : undefined,
     lastMessage: userText,
@@ -4499,6 +4522,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
       userText: queryText,
       decision,
       crmCtx,
+      chat,
       source: channel === 'meta' ? 'WhatsApp (Cloud)' : 'WhatsApp'
     }).catch(() => {});
   }
