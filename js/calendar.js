@@ -13,7 +13,8 @@ async function renderReports(forceRefresh = false) {
     renderShell(`<div class="loading">📅 Loading calendar...</div>`, currentKey);
   }
 
-  // Background Auto-Sync iCal from Airbnb & OTAs (debounced 3 mins)
+  try {
+    // Background Auto-Sync iCal from Airbnb & OTAs (debounced 3 mins)
   if (window.ICAL_SYNC && typeof window.ICAL_SYNC.syncAll === 'function') {
     const lastSync = window._lastCalAutoSync || 0;
     if (Date.now() - lastSync > 3 * 60 * 1000) {
@@ -35,16 +36,17 @@ async function renderReports(forceRefresh = false) {
     roomsData = calCache.roomsData;
     allActiveBookings = calCache.allBks;
   } else {
-    // Fetch rooms & first 1000 active bookings in parallel
+    // Fetch rooms & first 1000 active bookings in parallel (wrap Postgrest builders with Promise.resolve before .catch)
     const [roomsRes, bksFirstRes] = await Promise.all([
-      sb.from('rooms').select('*').order('unit_no').catch(e => ({ error: e })),
-      sb.from('guest_register')
-        .select('booking_id, room_id, check_in, check_out, check_in_time, check_out_time, guest_name, phone, booking_mode, total_amount, is_cancelled, verification_status, notes, has_vehicle, vehicle_name, vehicle_number, client_rating')
-        .neq('is_cancelled', true)
-        .neq('verification_status', 'rejected')
-        .order('check_in', { ascending: true })
-        .range(0, 999)
-        .catch(e => ({ error: e }))
+      Promise.resolve(sb.from('rooms').select('*').order('unit_no')).catch(e => ({ error: e })),
+      Promise.resolve(
+        sb.from('guest_register')
+          .select('booking_id, room_id, check_in, check_out, check_in_time, check_out_time, guest_name, phone, booking_mode, total_amount, is_cancelled, verification_status, notes, has_vehicle, vehicle_name, vehicle_number, client_rating')
+          .neq('is_cancelled', true)
+          .neq('verification_status', 'rejected')
+          .order('check_in', { ascending: true })
+          .range(0, 999)
+      ).catch(e => ({ error: e }))
     ]);
 
     if (!roomsRes.error && roomsRes.data && roomsRes.data.length > 0) {
@@ -85,12 +87,14 @@ async function renderReports(forceRefresh = false) {
       while (offset < 8000) {
         const batchOffsets = [offset, offset + 1000, offset + 2000];
         const batchRes = await Promise.all(batchOffsets.map(off =>
-          sb.from('guest_register')
-            .select('booking_id, room_id, check_in, check_out, check_in_time, check_out_time, guest_name, phone, booking_mode, total_amount, is_cancelled, verification_status, notes, has_vehicle, vehicle_name, vehicle_number, client_rating')
-            .neq('is_cancelled', true)
-            .neq('verification_status', 'rejected')
-            .order('check_in', { ascending: true })
-            .range(off, off + 999)
+          Promise.resolve(
+            sb.from('guest_register')
+              .select('booking_id, room_id, check_in, check_out, check_in_time, check_out_time, guest_name, phone, booking_mode, total_amount, is_cancelled, verification_status, notes, has_vehicle, vehicle_name, vehicle_number, client_rating')
+              .neq('is_cancelled', true)
+              .neq('verification_status', 'rejected')
+              .order('check_in', { ascending: true })
+              .range(off, off + 999)
+          ).catch(e => ({ error: e }))
         ));
         let done = false;
         for (const r of batchRes) {
@@ -1406,6 +1410,10 @@ async function renderReports(forceRefresh = false) {
   renderShell(html, currentKey);
   window._calM = mo;
   window._calY = yr;
+  } catch (err) {
+    console.error('[renderReports] Calendar error:', err);
+    renderShell(`<div class="card"><div class="error">❌ Calendar loading error: ${typeof escapeHtml === 'function' ? escapeHtml(err?.message || String(err)) : (err?.message || err)}<br><br><button class="btn-primary" onclick="window._calDataCache=null;renderReports(true)">🔄 Retry</button></div></div>`, currentKey);
+  }
 }
 
 // ═══════════════════════════════════════════════════════════
