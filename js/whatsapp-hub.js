@@ -49,6 +49,7 @@
     auto_10am_investor_enabled: true, // ☀️ 10:00 AM Morning Catch-up Auto-Send for Late-Night Bookings
     motor_reminder_3h_enabled: true, // 🚿 Every 3 Hours Hindi Motor Duty Reminder in 📒Booking Data
     send_daily_checkout_list: true, // 🚪 Daily 9:30 AM "Aaj Checkout Hai" Flat List in 📒Booking Data
+    send_checkout_review: true, // ⭐ Daily 11:15 AM Checkout Thank-You & Google Review Link to Guests
     pending_pay_id_8pm_enabled: true, // ⚠️ Daily 8:00 PM Pending Payment & ID Collection Alert
     car_photo_10pm_enabled: true, // 🚗 Daily 10:00 PM Car Photo Reminder (Aniket, Shuaib & Arman)
     laptop_reminder_1230_enabled: false, // OFF on 24x7 Cloud VPS
@@ -414,6 +415,7 @@
     if (HUB.config.auto_1159pm_investor_enabled === undefined) HUB.config.auto_1159pm_investor_enabled = true;
     if (HUB.config.motor_reminder_3h_enabled === undefined) HUB.config.motor_reminder_3h_enabled = true;
     if (HUB.config.send_daily_checkout_list === undefined) HUB.config.send_daily_checkout_list = true;
+    if (HUB.config.send_checkout_review === undefined) HUB.config.send_checkout_review = true;
     if (HUB.config.pending_pay_id_8pm_enabled === undefined) HUB.config.pending_pay_id_8pm_enabled = true;
     if (HUB.config.car_photo_10pm_enabled === undefined) HUB.config.car_photo_10pm_enabled = true;
     if (HUB.config.laptop_reminder_1230_enabled === undefined) HUB.config.laptop_reminder_1230_enabled = false;
@@ -2820,6 +2822,7 @@ _The Unique Haven Homes_`;
       HUB.config.auto_10am_investor_enabled = isChecked;
     }
     else if (id === 'cfgDailyCheckoutList') HUB.config.send_daily_checkout_list = isChecked;
+    else if (id === 'cfgCheckoutReview') HUB.config.send_checkout_review = isChecked;
     else if (id === 'cfgPendingPayId8Pm') HUB.config.pending_pay_id_8pm_enabled = isChecked;
     else if (id === 'cfgCarPhoto10Pm') HUB.config.car_photo_10pm_enabled = isChecked;
     else if (id === 'cfgLaptopReminder1230') HUB.config.laptop_reminder_1230_enabled = isChecked;
@@ -3075,6 +3078,12 @@ _The Unique Haven Homes_`;
             checked: c.send_daily_checkout_list !== false,
             title: '🚪 9:30 AM "Aaj Checkout Hai" + Caretaker Alerts',
             subtitle: '9:30 AM group list + Caretakers ko 9AM/12:30PM/9PM property alerts.'
+          })}
+          ${renderSwitchCard({
+            id: 'cfgCheckoutReview',
+            checked: c.send_checkout_review !== false,
+            title: '⭐ 11:15 AM Google Review Auto-Ask',
+            subtitle: 'Checkout ke baad guest ko Thank-You + Google Review link bhejta hai.'
           })}
           ${renderSwitchCard({
             id: 'cfgPendingPayId8Pm',
@@ -3353,6 +3362,7 @@ _The Unique Haven Homes_`;
       send_daily_7pm_guest_details: document.getElementById('cfgDaily7PmGuestDetails') ? document.getElementById('cfgDaily7PmGuestDetails').checked : (HUB.config.send_daily_7pm_guest_details !== false),
       motor_reminder_3h_enabled: document.getElementById('cfgMotorReminder3h') ? document.getElementById('cfgMotorReminder3h').checked : (HUB.config.motor_reminder_3h_enabled !== false),
       send_daily_checkout_list: document.getElementById('cfgDailyCheckoutList') ? document.getElementById('cfgDailyCheckoutList').checked : (HUB.config.send_daily_checkout_list !== false),
+      send_checkout_review: document.getElementById('cfgCheckoutReview') ? document.getElementById('cfgCheckoutReview').checked : (HUB.config.send_checkout_review !== false),
       pending_pay_id_8pm_enabled: document.getElementById('cfgPendingPayId8Pm') ? document.getElementById('cfgPendingPayId8Pm').checked : (HUB.config.pending_pay_id_8pm_enabled !== false),
       car_photo_10pm_enabled: document.getElementById('cfgCarPhoto10Pm') ? document.getElementById('cfgCarPhoto10Pm').checked : (HUB.config.car_photo_10pm_enabled !== false),
       auto_1159pm_investor_enabled: document.getElementById('cfgAuto1159PmInvestor') ? document.getElementById('cfgAuto1159PmInvestor').checked : (HUB.config.auto_1159pm_investor_enabled !== false),

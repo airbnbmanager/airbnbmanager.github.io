@@ -75,7 +75,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v650';
+const BOT_VERSION = 'v651';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -8384,6 +8384,137 @@ async function runDailyCheckoutListDispatch({ force = false, triggerSource = 'au
   }
 }
 
+async function fetchLiveReviewUrls() {
+  let googleReviewUrl = '';
+  let airbnbReviewUrl = '';
+  try {
+    const sets = await fetchSupabaseJson('app_settings?select=key,value&key=in.(google_review_link,airbnb_review_link)').catch(() => []);
+    for (const row of (sets || [])) {
+      const val = String(row.value || '').trim();
+      if (row.key === 'google_review_link' && val && !val.includes('YOUR_GOOGLE_ID')) googleReviewUrl = val;
+      if (row.key === 'airbnb_review_link' && val) airbnbReviewUrl = val;
+    }
+    if (!googleReviewUrl) {
+      const cfgRows = await fetchSupabaseJson('company_config?select=google_review_url,airbnb_host_url&id=eq.1&limit=1').catch(() => []);
+      const row = (cfgRows || [])[0];
+      if (row?.google_review_url && !String(row.google_review_url).includes('YOUR_GOOGLE_ID')) {
+        googleReviewUrl = String(row.google_review_url).trim();
+      }
+      if (!airbnbReviewUrl && row?.airbnb_host_url) airbnbReviewUrl = String(row.airbnb_host_url).trim();
+    }
+  } catch {}
+  return { googleReviewUrl, airbnbReviewUrl };
+}
+
+async function buildCheckoutReviewPlan(targetDate) {
+  const ist = getISTParts();
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
+  const dateLabel = fmtShortDate(dateStr);
+
+  const [checkoutsRaw, roomsRaw, links] = await Promise.all([
+    fetchSupabaseJson(`guest_register?select=*&check_out=eq.${dateStr}`),
+    fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name`),
+    fetchLiveReviewUrls()
+  ]);
+
+  const roomMap = {};
+  (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+
+  const items = [];
+  for (const b of (checkoutsRaw || [])) {
+    if (!isValidDispatchBooking(b)) continue;
+    if (String(b.check_out || '').slice(0, 10) !== dateStr) continue;
+    const phone = extractCleanWhatsAppPhone(b);
+    if (!phone) continue;
+
+    const rm = roomMap[b.room_id] || {};
+    const stProp = STATIC_PROPERTIES.find(p => p.roomId === b.room_id) || {};
+    const propName = rm.nickname || rm.property_name || stProp.name || b.room_id || 'The Unique Haven Homes';
+    const guestFirst = String(b.guest_name || 'Guest').trim().split(/\s+/)[0] || 'Guest';
+    const portalUrl = `https://uniquehavenhomesstay.com/review.html?b=${encodeURIComponent(b.booking_id || '')}&guest=${encodeURIComponent(guestFirst)}&prop=${encodeURIComponent(propName)}`;
+    const directGoogleLine = links.googleReviewUrl ? `\n\n🌟 *Direct Google Review:* ${links.googleReviewUrl}` : '';
+
+    const message =
+      `Namaste ${guestFirst} ji! 🙏\n\n` +
+      `*${propName}* (The Unique Haven Homes, Lucknow) me hamare saath stay karne ke liye dil se shukriya! Ummeed hai aapka stay comfortable aur memorable raha.\n\n` +
+      `Agar aapko hamari service pasand aayi, toh bas 30 seconds nikal kar apna 5-star review zaroor share karein — isse hamari local team ko bahut support milta hai:\n\n` +
+      `⭐ *Quick 5-Star Review & 10% Next-Stay Gift:*\n${portalUrl}` +
+      directGoogleLine +
+      `\n\nNext visit ke liye coupon *REPEAT10* use karke direct 10% OFF paayein. Safe travels!`;
+
+    items.push({
+      booking_id: b.booking_id,
+      phone,
+      guest_name: b.guest_name || guestFirst,
+      property: propName,
+      portalUrl,
+      message
+    });
+  }
+
+  return { dateStr, dateLabel, count: items.length, googleReviewUrl: links.googleReviewUrl || '', items };
+}
+
+let _isRunningCheckoutReviews = false;
+async function runDailyCheckoutReviewDispatch({ force = false, triggerSource = 'auto_1115am_ist' } = {}) {
+  if (_isRunningCheckoutReviews) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  const cfg = loadPersistentConfig() || {};
+  if (!force && cfg.auto_send_enabled === false) return { ok: false, reason: 'master_automation_paused' };
+  if (!force && cfg.send_checkout_review === false) return { ok: false, reason: 'checkout_review_disabled' };
+
+  const ist = getISTParts();
+  _isRunningCheckoutReviews = true;
+  try {
+    const plan = await buildCheckoutReviewPlan(ist.dateStr);
+    if (plan.count === 0) return { ok: true, sent: 0, skipped: 0, reason: 'no_checkouts_with_phone' };
+
+    const ledger = loadDailyLedger();
+    const alreadySent = new Set(Array.isArray(ledger[ist.dateStr]?.checkoutReviews) ? ledger[ist.dateStr].checkoutReviews : []);
+    const logoFile = resolveBrandLogoFile();
+    let sentCount = 0;
+    let skippedCount = 0;
+
+    for (const item of plan.items) {
+      if (!force && alreadySent.has(item.booking_id)) {
+        skippedCount++;
+        continue;
+      }
+      // Lock synchronously before send so no double delivery happens
+      alreadySent.add(item.booking_id);
+      updateDailyLedger(l => {
+        if (!l[ist.dateStr]) l[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+        l[ist.dateStr].checkoutReviews = Array.from(alreadySent);
+      });
+      try {
+        const jid = formatJid(item.phone);
+        const sent = logoFile
+          ? await sock.sendMessage(jid, { image: fs.readFileSync(logoFile), caption: item.message })
+          : await sock.sendMessage(jid, { text: item.message });
+        rememberSentMessage(sent);
+        sentCount++;
+        recordAuditLog({
+          id: sent?.key?.id,
+          to: item.phone,
+          isGroup: false,
+          text: item.message,
+          type: 'checkout_google_review',
+          guestName: item.guest_name,
+          propertyName: item.property,
+          status: 'sent',
+          gateway: `Post-Checkout Review (${triggerSource})`
+        });
+        await humanPaceDelay(1800, 3200);
+      } catch (e) {
+        console.warn(`⚠️ Checkout review failed for ${item.booking_id}:`, e.message);
+      }
+    }
+    return { ok: true, dateStr: plan.dateStr, sent: sentCount, skipped: skippedCount };
+  } finally {
+    _isRunningCheckoutReviews = false;
+  }
+}
+
 async function build8PmPendingPayIdPlan(targetDate, cfg) {
   const ist = getHotelISTParts();
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
@@ -9239,6 +9370,12 @@ async function runDailySchedulerTick() {
       await runDailyCheckoutListDispatch({ force: false, triggerSource: 'auto_930am_ist' });
     }
 
+    // 0b-2) 11:15 AM IST Auto Checkout Thank-You & 5-Star Google Review Link to Checked-out Guests
+    const isPostCheckoutReviewWindow = (ist.hour === 11 && ist.minute >= 15) || ist.hour === 12;
+    if (isPostCheckoutReviewWindow && cfg.send_checkout_review !== false) {
+      await runDailyCheckoutReviewDispatch({ force: false, triggerSource: 'auto_1115am_ist' });
+    }
+
     // 0c) Property-Wise Individual Caretaker Notifications (9:00 AM Checkout+Due, 12:30 PM Check-In Kiosk, 9:00 PM Night Due+Prep)
     if (cfg.caretaker_alerts_enabled !== false) {
       if ((ist.hour === 9 || (ist.hour === 10 && ist.minute < 45)) && !loadDailyLedger()[ist.dateStr]?.caretakerMorningSent) {
@@ -9803,6 +9940,21 @@ app.get('/api/preview-checkout-list', async (req, res) => {
 app.post('/api/run-daily-checkout-list', async (req, res) => {
   const force = req.body?.force !== false;
   const result = await runDailyCheckoutListDispatch({ force, triggerSource: 'manual_trigger' });
+  res.json(result);
+});
+
+app.get('/api/preview-checkout-reviews', async (req, res) => {
+  try {
+    const plan = await buildCheckoutReviewPlan(req.query?.date);
+    res.json({ ok: true, ...plan });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/run-checkout-reviews', async (req, res) => {
+  const force = req.body?.force !== false;
+  const result = await runDailyCheckoutReviewDispatch({ force, triggerSource: 'manual_trigger' });
   res.json(result);
 });
 

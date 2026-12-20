@@ -4794,6 +4794,9 @@ async function renderSettings() {
             <a href="https://business.google.com/create" target="_blank" class="btn-sm outline" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
               📍 Setup Google Business Profile
             </a>
+            <button type="button" class="btn-sm" style="background:#D97706;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:5px;" onclick="if(window.openTUHHBrandKitModal) window.openTUHHBrandKitModal('gmb');">
+              🪧 Print GMB Door Board &amp; Review QR Standee
+            </button>
           </div>
         </div>
 

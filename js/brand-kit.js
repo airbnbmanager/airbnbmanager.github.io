@@ -175,6 +175,7 @@
             <button type="button" data-bktab="logos" style="flex:1;min-height:40px;border:none;border-radius:9px;font-weight:700;font-size:12.5px;cursor:pointer;${activeTab === 'logos' ? 'background:#fff;color:#3A071E;' : 'background:transparent;color:rgba(255,255,255,0.85);'}">Official Logos</button>
             <button type="button" data-bktab="letterhead" style="flex:1;min-height:40px;border:none;border-radius:9px;font-weight:700;font-size:12.5px;cursor:pointer;${activeTab === 'letterhead' ? 'background:#fff;color:#3A071E;' : 'background:transparent;color:rgba(255,255,255,0.85);'}">A4 Letterhead Sample</button>
             <button type="button" data-bktab="visiting" style="flex:1;min-height:40px;border:none;border-radius:9px;font-weight:700;font-size:12.5px;cursor:pointer;${activeTab === 'visiting' ? 'background:#fff;color:#3A071E;' : 'background:transparent;color:rgba(255,255,255,0.85);'}">Visiting Card Sample</button>
+            <button type="button" data-bktab="gmb" style="flex:1;min-height:40px;border:none;border-radius:9px;font-weight:700;font-size:12.5px;cursor:pointer;${activeTab === 'gmb' ? 'background:#FDE68A;color:#140B04;' : 'background:transparent;color:#FDE68A;'}">📍 GMB &amp; Review QR Kit</button>
           </div>
         </div>
 
@@ -392,6 +393,113 @@
               </div>
             </div>
           ` : ''}
+
+          ${activeTab === 'gmb' ? (() => {
+            const revPortalUrl = 'https://uniquehavenhomesstay.com/review.html';
+            const revQrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=10&color=140B04&bgcolor=FFFFFF&data=' + encodeURIComponent(revPortalUrl);
+            const gmbFields = [
+              { label: 'Business Name (Exact MCA Name)', val: 'The Unique Haven Homes Private Limited' },
+              { label: 'Primary Category', val: 'Holiday apartment rental' },
+              { label: 'Additional Categories', val: 'Serviced accommodation, Villa, Corporate office' },
+              { label: 'Registered Address (Pin: 26.897965, 81.010463)', val: 'Plot No. 39 & 40, Radhikapuri Colony, Takrohi, Indira Nagar, Lucknow, Uttar Pradesh 226016' },
+              { label: 'Official Support Phone', val: '+91 91941 09911' },
+              { label: 'Secondary Phone', val: '+91 94500 55554' },
+              { label: 'Website URL', val: 'https://uniquehavenhomesstay.com' },
+              { label: 'Email', val: 'hello@uniquehavenhomes.com' },
+              { label: 'Business Hours', val: 'Open 24 hours (Monday - Sunday)' },
+              { label: 'GMB 750-Char Description', val: 'The Unique Haven Homes Private Limited offers curated luxury 3BHK serviced apartments, private villas, penthouses & 1BHK studios across Lucknow (Gomti Nagar, Indira Nagar, Shaheed Path near Lulu Mall & Medanta Hospital). Verified gated homes with high-speed Wi-Fi, modular kitchens, daily housekeeping, dedicated parking & 24x7 caretaker support — ideal for families, corporate travelers & NRIs. Direct zero-fee bookings at uniquehavenhomesstay.com.' }
+            ];
+            return `
+            <div style="display:grid;gap:18px;">
+              <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+                  <div>
+                    <div style="font-weight:800;font-size:15px;color:#3A071E;">📍 Google Business Profile (GMB) — Copy-Paste Setup &amp; Video Shoot Guide</div>
+                    <div style="font-size:12px;color:#6B5C50;">Ghar pahunch kar video record karne se pehle ye fields <a href="https://business.google.com/create" target="_blank" style="color:#3A071E;font-weight:700;">business.google.com/create</a> par paste karein aur neeche diya Door Board print lagayein.</div>
+                  </div>
+                  <a href="https://business.google.com/create" target="_blank" style="text-decoration:none;padding:9px 14px;border-radius:10px;background:#1A73E8;color:#fff;font-weight:700;font-size:12px;">🚀 Open Google Business Setup</a>
+                </div>
+
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:14px;">
+                  ${gmbFields.map(f => `
+                    <div style="background:#FAF7F2;border:1px solid #E5D7C3;border-radius:10px;padding:10px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                        <span style="font-size:11px;font-weight:800;color:#8C6218;text-transform:uppercase;">${f.label}</span>
+                        <button type="button" class="bk-copy-field" data-val="${f.val.replace(/"/g, '&quot;')}" style="border:1px solid #D9CCBD;background:#fff;color:#140B04;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;">📋 Copy</button>
+                      </div>
+                      <div style="font-size:12px;color:#140B04;font-weight:600;line-height:1.4;word-break:break-word;">${f.val}</div>
+                    </div>
+                  `).join('')}
+                </div>
+
+                <div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:12px 14px;font-size:12px;color:#78350F;line-height:1.55;">
+                  <div style="font-weight:800;font-size:13px;margin-bottom:6px;color:#92400E;">🎥 60-Second Google Video Verification Checklist (1-Take Continuous Video, No Cuts):</div>
+                  <div><b>1. Bahar Street &amp; House No. (0–15 sec):</b> Ghar ke bahar road/gali dikhate hue Plot No. 39 &amp; 40 ya Gate Board dikhayein.</div>
+                  <div><b>2. Permanent Signage / Door Nameplate (15–30 sec):</b> Neeche wala <b>Official Door Signage Board</b> print karke main gate/door par lagayein aur clear zoom karein.</div>
+                  <div><b>3. Keys Unlock + Office Desk + Proof (30–60 sec):</b> Taala/door khol kar andar aayein, desk par printed <b>TUHH Visiting Card, Letterhead, MCA Certificate (CIN: U55101UP2026PTC244637) ya Electricity Bill</b> aur guest keys/laptop CRM dikhayein.</div>
+                </div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+                <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <div>
+                      <div style="font-weight:800;font-size:13.5px;color:#140B04;">1. GMB Gate / Office Door Nameplate</div>
+                      <div style="font-size:11.5px;color:#6B5C50;">Video shoot se pehle main gate / office desk par print lagayein</div>
+                    </div>
+                    <div style="display:flex;gap:6px;">
+                      <button type="button" id="bkDlDoorPngBtn" style="padding:6px 10px;border-radius:8px;border:1px solid #D9CCBD;background:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">⬇️ PNG</button>
+                      <button type="button" id="bkPrintDoorBtn" style="padding:6px 12px;border-radius:8px;border:none;background:#3A071E;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">🖨️ Print A4</button>
+                    </div>
+                  </div>
+                  <div id="bkGmbDoorBoard" style="background:linear-gradient(155deg,#140B04 0%,#2D160B 55%,#3A071E 100%);color:#FFF8F2;border-radius:14px;padding:24px 20px;text-align:center;border:3px solid #D4AF37;position:relative;">
+                    <div style="position:absolute;inset:8px;border:1px solid rgba(212,175,55,0.45);border-radius:9px;pointer-events:none;"></div>
+                    <img src="assets/logo-transparent.png" alt="TUHH" style="width:68px;height:68px;object-fit:contain;margin-bottom:8px;" />
+                    <div style="font-size:10px;font-weight:800;letter-spacing:2.4px;color:#FDE68A;text-transform:uppercase;">REGISTERED CORPORATE OFFICE</div>
+                    <div style="font-family:'Fraunces',Georgia,serif;font-size:18px;font-weight:700;letter-spacing:0.8px;color:#FFFFFF;margin-top:4px;line-height:1.25;">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</div>
+                    <div style="font-size:11.5px;color:#FCD34D;font-weight:600;margin-top:6px;">Luxury Serviced Apartments, Private Villas &amp; Hospitality</div>
+                    <div style="margin:12px auto;height:1px;background:rgba(212,175,55,0.4);max-width:85%;"></div>
+                    <div style="font-size:11px;line-height:1.55;color:rgba(255,248,242,0.92);">
+                      <div><b>Plot No. 39 &amp; 40, Radhikapuri Colony, Takrohi</b></div>
+                      <div>Indira Nagar, Lucknow, Uttar Pradesh – 226016</div>
+                      <div style="margin-top:6px;color:#FDE68A;"><b>CIN:</b> U55101UP2026PTC244637 &nbsp;|&nbsp; <b>GSTIN:</b> 09AAMCT8448C1ZX</div>
+                      <div style="margin-top:4px;"><b>Desk:</b> +91 91941 09911 / +91 94500 55554</div>
+                      <div><b>Web:</b> uniquehavenhomesstay.com</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <div>
+                      <div style="font-weight:800;font-size:13.5px;color:#140B04;">2. Guest Review QR Standee Poster</div>
+                      <div style="font-size:11.5px;color:#6B5C50;">Har Villa/Flat table par rakhein — 5★ Google Review + 10% Voucher</div>
+                    </div>
+                    <div style="display:flex;gap:6px;">
+                      <button type="button" id="bkDlStandeePngBtn" style="padding:6px 10px;border-radius:8px;border:1px solid #D9CCBD;background:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">⬇️ PNG</button>
+                      <button type="button" id="bkPrintStandeeBtn" style="padding:6px 12px;border-radius:8px;border:none;background:#E05A34;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">🖨️ Print A4</button>
+                    </div>
+                  </div>
+                  <div id="bkReviewStandee" style="background:#FFF8F2;color:#140B04;border-radius:14px;padding:20px 18px;text-align:center;border:3px solid #3A071E;position:relative;">
+                    <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px;">
+                      <img src="assets/logo-emblem.png?v=623" alt="TUHH" style="width:32px;height:32px;border-radius:8px;" />
+                      <span style="font-family:'Fraunces',Georgia,serif;font-size:15px;font-weight:700;color:#3A071E;">THE UNIQUE HAVEN HOMES</span>
+                    </div>
+                    <div style="font-size:19px;font-weight:800;color:#140B04;line-height:1.2;">Enjoyed Your Stay? ⭐</div>
+                    <div style="font-size:11.5px;color:#5C4D42;margin-top:3px;">Scan below in 30 seconds to share a <b>5-Star Google Review</b></div>
+                    <div style="background:#fff;display:inline-block;padding:10px;border-radius:14px;border:2px solid #D4AF37;margin:12px 0;box-shadow:0 6px 18px rgba(58,7,30,0.08);">
+                      <img src="${revQrSrc}" alt="Review QR" style="width:155px;height:155px;display:block;" crossorigin="anonymous" />
+                    </div>
+                    <div style="font-size:11px;font-weight:800;color:#3A071E;letter-spacing:0.3px;">uniquehavenhomesstay.com/review.html</div>
+                    <div style="margin-top:8px;background:#ECFDF5;border:1px dashed #10B981;color:#065F46;font-size:11px;font-weight:700;padding:6px 10px;border-radius:8px;">
+                      🎁 Bonus: Unlock <b>10% OFF (REPEAT10)</b> on your next direct stay!
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            `;
+          })() : ''}
         </div>
       `;
 
@@ -434,6 +542,42 @@
             `<div style="max-width:740px;margin:20px auto;display:grid;gap:24px;">${el.innerHTML}</div>`,
             `TUHH Visiting Card — ${holder.name}`,
             '@page { size: A4; margin: 14mm; } button { display:none !important; }'
+          );
+        }
+      });
+      modal.querySelectorAll('.bk-copy-field').forEach(btn => {
+        btn.onclick = () => {
+          const val = btn.getAttribute('data-val') || '';
+          navigator.clipboard.writeText(val).then(() => {
+            const orig = btn.textContent;
+            btn.textContent = '✓ Copied';
+            setTimeout(() => { btn.textContent = orig; }, 1600);
+          }).catch(() => {});
+        };
+      });
+      modal.querySelector('#bkDlDoorPngBtn')?.addEventListener('click', () => {
+        exportElementAsPng('bkGmbDoorBoard', 'TUHH-GMB-Door-Nameplate.png');
+      });
+      modal.querySelector('#bkPrintDoorBtn')?.addEventListener('click', () => {
+        const el = document.getElementById('bkGmbDoorBoard');
+        if (el) {
+          printBrandDocument(
+            `<div style="max-width:680px;margin:30px auto;">${el.outerHTML}</div>`,
+            'TUHH GMB Gate & Office Nameplate',
+            '@page { size: A4 landscape; margin: 12mm; }'
+          );
+        }
+      });
+      modal.querySelector('#bkDlStandeePngBtn')?.addEventListener('click', () => {
+        exportElementAsPng('bkReviewStandee', 'TUHH-Guest-Review-QR-Standee.png');
+      });
+      modal.querySelector('#bkPrintStandeeBtn')?.addEventListener('click', () => {
+        const el = document.getElementById('bkReviewStandee');
+        if (el) {
+          printBrandDocument(
+            `<div style="max-width:460px;margin:24px auto;">${el.outerHTML}</div>`,
+            'TUHH Guest Review QR Standee',
+            '@page { size: A4 portrait; margin: 14mm; }'
           );
         }
       });
