@@ -450,7 +450,7 @@ function updateMosaicPhotos(showData) {
     if (showData.photos) {
       if (Array.isArray(showData.photos)) {
         showData.photos.forEach(url => {
-          if (typeof url === 'string' && url.startsWith('http') && !currentPhotosList.includes(url)) {
+          if (typeof url === 'string' && (url.startsWith('http') || url.startsWith('assets/')) && !currentPhotosList.includes(url)) {
             currentPhotosList.push(url);
           }
         });
@@ -458,7 +458,7 @@ function updateMosaicPhotos(showData) {
         Object.values(showData.photos).forEach(val => {
           if (Array.isArray(val)) {
             val.forEach(url => {
-              if (typeof url === 'string' && url.startsWith('http') && !currentPhotosList.includes(url)) {
+              if (typeof url === 'string' && (url.startsWith('http') || url.startsWith('assets/')) && !currentPhotosList.includes(url)) {
                 currentPhotosList.push(url);
               }
             });
