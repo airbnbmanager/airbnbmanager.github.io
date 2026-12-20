@@ -46,6 +46,12 @@ const MAP_CLUSTERS = {
     lat: 26.8646526,
     lng: 81.0167618,
     address: '3/64 Vishesh Khand 3, Gomti Nagar, Lucknow'
+  },
+  INDIRA_NAGAR: {
+    map: 'https://maps.app.goo.gl/jiwfK6EhCcsSQaUz6',
+    lat: 26.8742,
+    lng: 80.9968,
+    address: 'B-1023 Indira Nagar Opposite Gurukul Academy, Near Bhoothnath Market, Lucknow 226016'
   }
 };
 
@@ -452,6 +458,26 @@ const STATIC_PROPERTIES = [
     driveUrl: 'https://drive.google.com/file/d/1DLY90HRpIKU9__lXHibImrjq9mh6UoFD/view?usp=sharing',
     features: 'Top floor with terrace view, 3BHK (3 AC bedrooms, 3 King Beds, 3 attached baths), 3rd Floor, high-speed WiFi',
     aliases: ['pink paradise', 'paradise', 'vil-108', 'vil 108']
+  },
+  {
+    roomId: 'VIL-110',
+    name: 'The Spacious Royal Villa',
+    type: '3BHK Independent Villa · 3 Beds',
+    bedrooms: 3,
+    beds: 3,
+    baths: 3,
+    floor: 'Full Independent Estate Villa',
+    area: 'B-1023 Indira Nagar (Opp. Gurukul Academy, Near Bhoothnath Market)',
+    cluster: 'indira',
+    rent: 6500,
+    maxGuests: 10,
+    wifi: { ssid: 'Airtel_TheSpaciousRoyalVilla', pass: 'Airbnb.in1' },
+    caretaker: { name: 'Aniket', phone: '9214246820' },
+    ...MAP_CLUSTERS.INDIRA_NAGAR,
+    pdfFile: 'VIL-110.pdf',
+    pdfTitle: 'The Spacious Royal Villa - 3 BHK Villa (B-1023 Indira Nagar, Bhoothnath).pdf',
+    features: 'Expansive 3BHK independent luxury villa in B-Block Indira Nagar opposite Gurukul Academy & 2 min from Bhoothnath Metro/Market, private lawn, 3 AC bedrooms, 3 baths, free parking, up to 10 guests',
+    aliases: ['spacious royal villa', 'spacious villa', 'the spacious royal villa', 'indira nagar', 'bhoothnath', 'bhootnath', 'gurukul', 'vil-110', 'vil 110']
   }
 ];
 
@@ -484,8 +510,8 @@ const GLOBAL_FAQS = [
   },
   {
     topic: 'Locations & Distance',
-    keywords: ['location', 'distance', 'lulu', 'medanta', 'ekana', 'airport', 'charbagh', 'station', 'kaha', 'address', 'map', 'pin'],
-    answer: 'We have properties in two prime Lucknow hubs: (1) Gomti Nagar (Vikalp Khand / Vishesh Khand 3 — near Max Hospital, Cinepolis, Indira Gandhi Pratishthan) and (2) Near Lulu Mall / Medanta / Ekana Stadium (Golf City & Shaheed Path).'
+    keywords: ['location', 'distance', 'lulu', 'medanta', 'ekana', 'airport', 'charbagh', 'station', 'kaha', 'address', 'map', 'pin', 'indira', 'bhoothnath', 'bhootnath'],
+    answer: 'We have 21 properties across three prime Lucknow hubs: (1) Gomti Nagar (Vikalp Khand / Vishesh Khand 3 — near Max Hospital, Cinepolis, Indira Gandhi Pratishthan), (2) Indira Nagar (B-1023 near Bhoothnath Market & Gurukul Academy: The Spacious Royal Villa VIL-110), and (3) Near Lulu Mall / Medanta / Ekana Stadium (Golf City & Shaheed Path).'
   }
 ];
 
@@ -549,7 +575,8 @@ const FLOOR_MAP = {
   'VIL-105': 'Ground Floor',
   'VIL-106': '2nd Floor',
   'VIL-107': '1st Floor',
-  'VIL-108': '3rd Floor'
+  'VIL-108': '3rd Floor',
+  'VIL-110': 'Full Independent Estate Villa'
 };
 
 function getPropertyDirectoryText(liveRooms = null) {
@@ -585,6 +612,13 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
       `• Wi-Fi: "${matchedProp.wifi.ssid}" | Password: "${matchedProp.wifi.pass}"\n` +
       `• Caretaker: ${matchedProp.caretaker.name} (${matchedProp.caretaker.phone})\n` +
       `• Highlights: ${matchedProp.features}${statusLine}`
+    );
+  } else if (/indira\s*nagar|bhooth?nath|bhootnath|gurukul|b-?1023/i.test(q)) {
+    const indiraPool = pool.filter(p => p.cluster === 'indira' || p.roomId === 'VIL-110');
+    contextChunks.push(
+      `[CLUSTER: INDIRA NAGAR / BHOOTHNATH MARKET]:\n` +
+      indiraPool.map(p => `• ${p.roomId} | ${p.name} (${p.type}, B-1023 Indira Nagar Opp. Gurukul Academy) — ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night${p.todayStatusText ? ` [${p.todayStatusText}]` : ''}`).join('\n') +
+      `\n• Verified Caretaker: Aniket (+91 92142 46820)`
     );
   } else if (/madhav\s*kunj|friends\s*colony|lulu|medanta|golf\s*city|ekana|celebrity/.test(q)) {
     const mk = pool.filter(p => p.cluster === 'lulu' && p.roomId !== 'VIL-102');
@@ -623,7 +657,7 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
     contextChunks.push(
       `[VERIFIED CLUSTER CARETAKERS]:\n` +
       `• Chinhat / Vikalp Khand / Blossom Skyline (Flat 402, GOM-101..GOM-502): Arman Commandar (+91 84670 80284) & Shuaib (+91 89577 25081)\n` +
-      `• Vishesh Khand 3 (Pink House, Green House, Yellow House) & Gomti Grand Villa (VIL-101): Aniket (+91 92142 46820)\n` +
+      `• Vishesh Khand 3 (Pink House, Green House, Yellow House), Gomti Grand Villa (VIL-101) & Indira Nagar (The Spacious Royal Villa VIL-110): Aniket (+91 92142 46820)\n` +
       `• Madhav Kunj, Golf City, Luxe Haven & Celebrity Garden (VIL-106, VIL-107, VIL-108, LUL-101, LUL-402): Shrwan / Sarvan (+91 88580 34382)\n` +
       `• Royal White House (VIL-102): Kanchan (+91 73980 04157 / +91 73072 98408)`
     );
@@ -637,7 +671,7 @@ function getRelevantContext(userQuery = '', liveRooms = null) {
 
   if (contextChunks.length === 0) {
     contextChunks.push(
-      `[GENERAL OVERVIEW]: The Unique Haven Homes manages 20 luxury homestays & private villas in Lucknow (Gomti Nagar: Vikalp Khand / Vishesh Khand, and Near Lulu Mall / Medanta / Ekana). Standard Check-in 2:00 PM, Check-out 11:00 AM. 100% Couple-Friendly, High-Speed WiFi (Airbnb.in1), Modular Kitchens, Free Parking.`
+      `[GENERAL OVERVIEW]: The Unique Haven Homes manages 21 luxury homestays & private villas in Lucknow (Gomti Nagar: Vikalp Khand / Vishesh Khand, Indira Nagar / Bhoothnath: The Spacious Royal Villa VIL-110, and Near Lulu Mall / Medanta / Ekana). Standard Check-in 2:00 PM, Check-out 11:00 AM. 100% Couple-Friendly, High-Speed WiFi (Airbnb.in1), Modular Kitchens, Free Parking.`
     );
   }
 

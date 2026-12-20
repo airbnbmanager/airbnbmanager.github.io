@@ -2125,6 +2125,7 @@ function pickAvailableAlternatives(category, location, reqCi, reqCo, crmCtx, exc
     return list;
   };
   const filterByLoc = (list, loc) => {
+    if (loc === 'indira') return list.filter(p => p.cluster === 'indira' || p.roomId === 'VIL-110');
     if (loc === 'madhavkunj') return list.filter(p => ['VIL-106', 'VIL-107', 'VIL-108'].includes(p.roomId));
     if (loc === 'vishesh') return list.filter(p => p.cluster === 'vishesh');
     if (loc === 'vikalp') return list.filter(p => p.cluster === 'vikalp');
@@ -2160,7 +2161,7 @@ function formatUnavailablePropertyReply({ targetProp = null, occStatus = null, r
     const specTxt = `${targetProp.bedrooms ? targetProp.bedrooms + 'BHK' : targetProp.type}, ${targetProp.beds || 3} Beds`;
     leadLine = `Maaf kijiye ${jiName}, ${targetProp.name} (${targetProp.roomId} - ${specTxt}) ${dateLabel} ke liye available nahi hai — yeh ${nextStr} tak already booked hai.`;
   } else {
-    const locName = requestedLoc === 'vikalp' ? 'Vikalp Khand (Blossom Skyline)' : (requestedLoc === 'vishesh' ? 'Vishesh Khand 3' : (requestedLoc === 'madhavkunj' ? 'Madhav Kunj' : (requestedLoc === 'lulu' ? 'Lulu Mall side' : 'is location')));
+    const locName = requestedLoc === 'indira' ? 'Indira Nagar (Bhoothnath Market)' : (requestedLoc === 'vikalp' ? 'Vikalp Khand (Blossom Skyline)' : (requestedLoc === 'vishesh' ? 'Vishesh Khand 3' : (requestedLoc === 'madhavkunj' ? 'Madhav Kunj' : (requestedLoc === 'lulu' ? 'Lulu Mall side' : 'is location'))));
     leadLine = `Maaf kijiye ${jiName}, ${dateLabel} ke liye ${locName} ki sabhi matching properties abhi booked hain.`;
   }
 
@@ -2751,6 +2752,7 @@ Functional Rules:
      • VIL-103 The Pink House = 5BHK Duplex Villa with 6 Beds (offline floor split: Pink 3 BHK 2nd Floor & Whitehouse 2 BHK 3rd Floor).
      • VIL-106 Green Forest, VIL-107 The Velvet House, VIL-108 Pink Paradise = 3BHK with 3 King Beds.
      • LUL-101 The Luxe Haven = 1BHK with 2 Beds (Queen + Sofa-Bed).
+     • VIL-110 The Spacious Royal Villa (Indira Nagar, Bhoothnath Market, B-1023 Opp. Gurukul Academy) = 3BHK Independent Estate Villa with 3 Beds & 3 Baths (up to 10 guests, Rs 6,500/night).
      • Vikalp Khand 3BHK flats (Flat 402, GOM-101..GOM-502 except GOM-501) & Vishesh Khand VIL-104/VIL-105 = 3BHK with 4 Beds (3 King + 1 Living Bed).
 1. NEVER send "Reply 1, 2, 3" menus! Talk warmly and directly in Hinglish/English.
 1B. GENERAL CONVERSATION & SMALL TALK:
@@ -2761,6 +2763,7 @@ Functional Rules:
    - If the guest asks for photos/images/PDF/brochure of ONE SPECIFIC property by name (or confirms the property from the prior turn without switching area): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short & human like "Bilkul ji, <Property Name> ki photos aur details wali PDF abhi bhej raha hoon."
    - CLUSTER / AREA RULE (CRITICAL): Never confuse clusters or reuse a previous property when the guest asks about a different area:
      • Madhav Kunj ("madhavkunj" / "madhav kunj", Near Lulu Mall) = ONLY VIL-106 Green Forest, VIL-107 The Velvet House, VIL-108 Pink Paradise.
+     • Indira Nagar / Bhoothnath ("indira nagar", "bhoothnath", "gurukul") = VIL-110 The Spacious Royal Villa (3BHK Independent Villa, 3 Beds, 3 Baths, B-1023 Indira Nagar Opp. Gurukul Academy, ₹6,500/night). NEVER tell any guest we don't have a property in Indira Nagar!
      • Vishesh Khand 3 ("visheshkhand") = VIL-103 The Pink House (5BHK Duplex, 6 Beds — also bookable direct in 2 parts: Whitehouse 2 BHK on 3rd Floor & Pink 3 BHK on 2nd Floor), VIL-104 The Green House (3BHK, 4 Beds), VIL-105 The Yellow House (3BHK, 4 Beds).
      • CRITICAL 2BHK RULE: If ANY guest asks for 2 BHK / 2BHK (especially in Vishesh Khand or Gomti Nagar), NEVER say 2BHK nahi hai! Tell them clearly in natural Hinglish: "Haan bilkul ji, Vishesh Khand 3 me The Pink House ka 3rd floor part Whitehouse 2 BHK naam se 2BHK mil jata hai direct booking par, aur 2nd floor Pink 3 BHK hai. Batayein iski photos bhejoon ya check-in date dekhni hai?" Never send Yellow House PDF for 2BHK!
      • Vikalp Khand / Blossom Skyline = Flat 402 Tehzeeb Nest & GOM-101..GOM-502 (RedRose, Black Beauty, Dark Blue, Brown, Light Green, Unique, Nawabi, Starlight, Sukoon).
@@ -2772,7 +2775,7 @@ Functional Rules:
 5. CARETAKER & WI-FI FLOW (ZERO GUESSING):
    - NEVER invent caretaker names or phone numbers! Use ONLY these verified Cluster Caretakers:
      • Chinhat / Vikalp Khand / Blossom Skyline (Flat 402 & GOM-101..GOM-502): Arman Commandar (+91 84670 80284) & Shuaib (+91 89577 25081)
-     • Vishesh Khand 3 (VIL-103, VIL-104, VIL-105) & Gomti Grand Villa (VIL-101): Aniket (+91 92142 46820)
+     • Vishesh Khand 3 (VIL-103, VIL-104, VIL-105), Gomti Grand Villa (VIL-101) & Indira Nagar Spacious Royal Villa (VIL-110): Aniket (+91 92142 46820)
      • Madhav Kunj, Golf City, Luxe Haven & Celebrity Garden (VIL-106, VIL-107, VIL-108, LUL-101, LUL-402): Shrwan / Sarvan (+91 88580 34382)
      • Royal White House (VIL-102): Kanchan (+91 73980 04157 / +91 73072 98408)
    - Always share verified Caretaker phone / Wi-Fi from the tables below when asked.
@@ -2796,7 +2799,7 @@ Functional Rules:
 === REFERENCE CONTEXT (DO NOT MENTION SOURCE TO GUEST) ===
 ${crmSummary}
 
-=== ALL 20 PROPERTIES ===
+=== ALL 21 PROPERTIES ===
 ${propDir}
 
 === KNOWLEDGE NOTES ===
@@ -3047,6 +3050,7 @@ function detectCategoryPreference(text = '') {
 
 function detectLocationPreference(text = '') {
   const lower = String(text || '').toLowerCase();
+  if (/(indira\s*nagar|bhooth?nath|bhootnath|gurukul|b-?1023|इंदिरा\s*नगर|भूतनाथ)/.test(lower)) return 'indira';
   if (/(madhav\s*kunj|friends\s*colony|roberts\s*lines|माधव\s*कुंज)/.test(lower)) return 'madhavkunj';
   if (/(vishesh\s*khand|vishal\s*khand|विशेष\s*खंड|विशेषखंड|विशाल\s*खंड|विशालखंड)/.test(lower)) return 'vishesh';
   if (/(vikalp\s*khand|blossom\s*skyline|विकल्प\s*खंड|विकल्पखंड|ब्लॉसम|चिनहट)/.test(lower)) return 'vikalp';
@@ -3089,7 +3093,9 @@ function formatFilteredPropertyList(category, location, crmCtx, jiName, userText
     pool = pool.filter(p => p.roomId.startsWith('GOM-') || p.roomId === 'Flat 402' || p.roomId === 'LUL-101');
   }
 
-  if (location === 'madhavkunj') {
+  if (location === 'indira') {
+    pool = pool.filter(p => p.cluster === 'indira' || p.roomId === 'VIL-110');
+  } else if (location === 'madhavkunj') {
     pool = pool.filter(p => ['VIL-106', 'VIL-107', 'VIL-108'].includes(p.roomId));
   } else if (location === 'vishesh') {
     pool = pool.filter(p => p.cluster === 'vishesh');
@@ -3102,6 +3108,7 @@ function formatFilteredPropertyList(category, location, crmCtx, jiName, userText
   }
 
   const locLabels = {
+    indira: 'Indira Nagar (Near Bhoothnath Market)',
     madhavkunj: 'Madhav Kunj (Near Lulu Mall & Medanta)',
     vishesh: 'Vishesh Khand 3, Gomti Nagar',
     vikalp: 'Vikalp Khand (Blossom Skyline, Gomti Nagar)',
@@ -3475,7 +3482,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
       };
     }
     return {
-      reply: `Zaroor ${jiName}, aapki kaunsi property ya area (Chinhat / Vikalp Khand, Vishesh Khand, ya Lulu Mall / Madhav Kunj) ki booking hai? Bas naam bata dijiye, main abhi caretaker ka number share kar deta hoon.`,
+      reply: `Zaroor ${jiName}, aapki kaunsi property ya area (Chinhat / Vikalp Khand, Vishesh Khand, Indira Nagar / Bhoothnath, ya Lulu Mall / Madhav Kunj) ki booking hai? Bas naam bata dijiye, main abhi caretaker ka number share kar deta hoon.`,
       action: 'ask_caretaker_property',
       roomId: null
     };
@@ -3539,7 +3546,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
       };
     }
     return {
-      reply: `Zaroor ${jiName}, hamare paas Gomti Nagar (Black Beauty, Nawabi Stay, Starlight Penthouse, Yellow House) aur Lulu Mall / Medanta side (The Luxe Haven 1BHK, Velvet House, Celebrity Garden) properties hain.\nAapko kis area ya kaunsi property ka PDF/photos bhejoon?`,
+      reply: `Zaroor ${jiName}, hamare paas Gomti Nagar (Black Beauty, Nawabi Stay, Starlight Penthouse, Yellow House), Indira Nagar / Bhoothnath (The Spacious Royal Villa), aur Lulu Mall / Medanta side (The Luxe Haven 1BHK, Velvet House, Celebrity Garden) properties hain.\nAapko kis area ya kaunsi property ka PDF/photos bhejoon?`,
       action: 'ask_pdf_property',
       roomId: null
     };
@@ -3556,7 +3563,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
       };
     }
     return {
-      reply: `Zaroor ${jiName}, hamari properties Lucknow me Gomti Nagar (Vikalp Khand / Vishesh Khand 3) aur Lulu Mall / Medanta (Golf City / Omaxe City) side hain.\nBatayein kaunsi property ka Google Maps pin bhejoon?`,
+      reply: `Zaroor ${jiName}, hamari properties Lucknow me Gomti Nagar (Vikalp Khand / Vishesh Khand 3), Indira Nagar (Bhoothnath Market: The Spacious Royal Villa), aur Lulu Mall / Medanta (Golf City / Omaxe City) side hain.\nBatayein kaunsi property ka Google Maps pin bhejoon?`,
       action: 'ask_location_property',
       roomId: null
     };
