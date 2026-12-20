@@ -8,7 +8,7 @@
     /* Build 635 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
     (function () {
       try {
-        var TARGET = '640';
+        var TARGET = '641';
         if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
           localStorage.setItem('tuhh_synced_build', TARGET);
           var tasks = [];
@@ -103,14 +103,14 @@
   <!-- App Modules — order matters -->
   <script src="js/glassy-otp.js?v=635"></script>
   <script src="js/biometric-auth.js?v=635"></script>
-  <script src="js/core.js?v=636"></script>
+  <script src="js/core.js?v=641"></script>
   <script src="js/user-audit.js?v=626"></script>
   <script src="js/notifications.js?v=626"></script>
   <script src="js/live-location.js?v=636"></script>
   <script src="js/dashboard.js?v=630"></script>
   <script src="js/daily-report.js?v=636"></script>
   <script src="js/reminders.js?v=492"></script>
-  <script src="js/showcase-data.js?v=634"></script>
+  <script src="js/showcase-data.js?v=641"></script>
   <script src="js/calendar.js?v=639"></script>
   <script src="js/bookings.js?v=633"></script>
   <script src="js/seasonal-pricing.js?v=492"></script>
@@ -125,7 +125,7 @@
   <script src="js/ca-audit-pack.js?v=626"></script>
   <script src="js/per-day-calc.js?v=633"></script>
   <script src="js/properties.js?v=640"></script>
-  <script src="js/employees.js?v=626"></script>
+  <script src="js/employees.js?v=641"></script>
   <script src="js/directory-manager.js?v=626"></script>
   <script src="js/expenses.js?v=626"></script>
   <script src="js/store.js?v=492"></script>
@@ -160,7 +160,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=640').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=641').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

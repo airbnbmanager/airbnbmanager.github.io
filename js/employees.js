@@ -89,6 +89,51 @@ window._empRoleFilter = window._empRoleFilter || 'All';
 window._empSearchQuery = window._empSearchQuery || '';
 window._empViewMode = window._empViewMode || (window.innerWidth < 768 ? 'cards' : 'table');
 
+// Auto-seed newly requested staff members when an authenticated Owner/Admin opens CRM
+window.ensureSeededEmployees = async function(existingEmps = null) {
+  if (!window.sb || !window.SESSION || !['owner', 'admin', 'moderator', 'developer'].includes(window.SESSION.role)) return existingEmps;
+  if (localStorage.getItem('tuhh_seeded_arun_9839638509') === '1') return existingEmps;
+  try {
+    let list = Array.isArray(existingEmps) ? existingEmps : null;
+    if (!list) {
+      const { data, error } = await sb.from('employees').select('emp_id, name, phone');
+      if (error || !Array.isArray(data)) return existingEmps;
+      list = data;
+    }
+    const alreadyExists = list.some(e =>
+      String(e.phone || '').replace(/\D/g, '').endsWith('9839638509') ||
+      String(e.name || '').trim().toLowerCase() === 'arun singh'
+    );
+    if (!alreadyExists) {
+      const arunRow = {
+        emp_id: 'E1797000098396',
+        name: 'Arun Singh',
+        phone: '9839638509',
+        role: 'Caretaker',
+        property_role: 'Caretaker',
+        monthly_salary: 13000,
+        shift: 'day',
+        in_whatsapp_template: true,
+        whatsapp_display_role: 'Caretaker',
+        joining_date: '2026-12-10',
+        assigned_rooms: null,
+        status: 'Active',
+        is_active: true,
+        notes: 'Caretaker · Joining: 10 Dec 2026 · Salary: ₹13,000'
+      };
+      const { data: inserted, error: insErr } = await sb.from('employees').upsert(arunRow, { onConflict: 'emp_id' }).select();
+      if (!insErr) {
+        localStorage.setItem('tuhh_seeded_arun_9839638509', '1');
+        if (Array.isArray(existingEmps)) existingEmps.push((inserted && inserted[0]) || arunRow);
+        if (window.fsn) fsn.success('Staff Synced', 'Caretaker Arun Singh (9839638509, ₹13,000) added to Employees!');
+      }
+    } else {
+      localStorage.setItem('tuhh_seeded_arun_9839638509', '1');
+    }
+  } catch (e) {}
+  return existingEmps;
+};
+
 async function renderManageEmployees() {
   renderShell(`<div class="loading">Loading staff directory...</div>`, 'employees');
 
@@ -102,6 +147,8 @@ async function renderManageEmployees() {
       renderShell(`<div class="card"><div class="error">Failed to load employees: ${empErr.message}</div></div>`, 'employees');
       return;
     }
+
+    await window.ensureSeededEmployees(emps);
 
     // Async storage check without blocking UI
     let storageInfo = { files: 0, label: '1 GB' };

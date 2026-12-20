@@ -3287,6 +3287,57 @@
       amenities: ['AC in all 3 Bedrooms', 'High-Speed Wi-Fi', 'Modular Kitchen with Utensils', 'Balcony with Skyline View', 'Geyser Hot Water', 'Elevator Access', 'Dedicated Car Parking', '24/7 Host Concierge', 'Power Backup'],
       landmarks: [{ name: 'Blossom Skyline', time: 'On-site' }, { name: 'Max Hospital', time: '5 min' }, { name: 'Lulu Mall & Shaheed Path', time: '14 min' }],
       description: 'Luxe 3BHK serviced residence at Blossom Skyline, Gomti Nagar. Features serene Sukoon Stay decor, panoramic 5th floor views, elevator access, high-speed WiFi, and direct hospitality by Superhosts Firoz & Shahanshah.'
+    },
+    'VIL-110': {
+      id: 'VIL-110',
+      slug: 'spacious-royal-villa',
+      name: 'The Spacious Royal Villa',
+      type: '3BHK Independent Luxury Villa',
+      category: 'villa',
+      area: 'gomti',
+      area_name: 'B-1023 Indira Nagar (Opp. Gurukul Academy)',
+      address: 'B-1023 Indira Nagar Opposite Gurukul Academy, Bhoothnath Market, Lucknow 226016',
+      base_price: 6500,
+      airbnb_price: 7670,
+      max_guests: 10,
+      bedrooms: 3,
+      bathrooms: 3,
+      beds: '3 Beds · 3 Bedrooms · 3 Bathrooms',
+      rating: 4.95,
+      reviews: 18,
+      map_link: 'https://maps.app.goo.gl/jiwfK6EhCcsSQaUz6',
+      cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/c07675e6-7e20-4603-8897-0072a5921d21.png',
+      photos: {
+        all: [
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/c07675e6-7e20-4603-8897-0072a5921d21.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/506d7628-0ffa-4319-a003-ef7332ba264a.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/05d6770b-962b-4910-bb35-06ace9d571e9.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/61b5b2d9-6dec-41b0-9245-5df317ef138e.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/9e023899-4c3b-4cfc-9da8-c2db774bcaef.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/08a933d3-b70c-44bc-8218-781ed918890e.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/69aa5b5c-c740-44ea-86c2-4f21b02eb7dd.jpeg',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/b3a2fc1b-7d77-46cd-b9e4-bd4548264a8b.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/b9fc7eac-5b67-4090-b3e9-35bd0c6b448e.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/a71c88a0-6589-4bf8-9c37-4f6ec51f7c61.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/aded43f8-a022-4fb9-b699-89bb11d99357.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/a68f27b0-8d74-4cd4-8e8b-8a3031728687.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/17841e78-a6dd-403d-9f16-056cff0ba483.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/4e46db3f-3fdd-4680-b080-d1b324ea75d2.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/28067489-c65d-47a7-8715-5b89625791ef.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/d390db01-82dd-403a-8dcd-429af43a57e8.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/9c6ef71d-b357-458a-880f-54936e2eaca8.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/60b8661f-53a1-4968-b836-e9e521aabfef.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/19fec024-c33a-491b-90e9-c4398b79975c.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/28572f75-cb78-429d-a063-0cc05df99f38.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/0321030a-0a53-4ba9-9baf-911ccdb2f987.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/3126c063-e819-48f7-938b-9eb06514f4fb.jpeg',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/7cee2c8e-77de-449d-a07a-12b347a9bc93.png',
+          'https://a0.muscache.com/im/pictures/hosting/Hosting-1842322838608162638/original/cb74c757-8e24-4c8b-bde7-f1e1d81b3263.jpeg'
+        ]
+      },
+      amenities: ['3 Air-Conditioned Bedrooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Private Lawn & Gate', '3 Attached Bathrooms', 'Dedicated Car Parking', '24/7 Caretaker Support', 'Power Backup'],
+      landmarks: [{ name: 'Bhoothnath Market & Metro', time: '2 min' }, { name: 'Gurukul Academy', time: 'Opposite' }, { name: 'Gomti Nagar', time: '8 min' }],
+      description: 'The Spacious Royal Villa is an expansive 3BHK independent villa located in prime B-Block, Indira Nagar near Bhoothnath Market. Features regal colonial facade, landscaped lawn, airy bedrooms, 3 bathrooms, and dedicated parking.'
     }
   };
 

@@ -270,11 +270,13 @@ function init() {
             const pUrl = new URLSearchParams(window.location.search).get('property') || new URLSearchParams(window.location.search).get('p');
             const cur = pUrl || sel.value;
             populatePropertySelect(sel);
+            const cntChip = document.getElementById('allStaysChipCount');
+            if (cntChip) cntChip.textContent = `All ${PROPERTIES.length} Stays`;
             if (cur) {
               const hit = PROPERTIES.find(x => x.id.toLowerCase() === cur.toLowerCase() || (x.slug && x.slug.toLowerCase() === cur.toLowerCase()));
               if (hit) {
                 sel.value = hit.id;
-                if (typeof onPropChange === 'function') onPropChange();
+                if (typeof onPropertyChange === 'function') onPropertyChange();
               } else if (cur) sel.value = cur;
             }
           }
@@ -383,7 +385,9 @@ function onPropertyChange() {
 
   const locEl = document.getElementById('listingLocation');
   if (locEl) {
-    locEl.textContent = showData?.area_name ? `${showData.area_name}, Lucknow` : 'Gomti Nagar & near Lulu Mall, Lucknow';
+    locEl.textContent = showData?.area_name
+      ? `${showData.area_name}, Lucknow`
+      : (selectedProp.areaLabel ? `${selectedProp.areaLabel}, Lucknow` : 'Gomti Nagar & near Lulu Mall, Lucknow');
   }
 
   // Update Host Specs & Heading

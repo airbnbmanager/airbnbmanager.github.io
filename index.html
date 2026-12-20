@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8"/>
 <script>
-  /* Build 640 Multi-Device Force-Sync */
+  /* Build 641 Multi-Device Force-Sync */
   (function () {
     try {
-      var TARGET = '640';
+      var TARGET = '641';
       if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
         localStorage.setItem('tuhh_synced_build', TARGET);
         var tasks = [];
@@ -757,6 +757,7 @@
                   <div class="mg-card-footer">
                     <div><span class="vesper-stay-price">₹${rate.toLocaleString('en-IN')} <small>/ night</small></span></div>
                     <div class="mg-card-btns">
+                      <a class="mg-btn-view" href="book.html?property=${encodeURIComponent(r.room_id)}">Explore</a>
                       <a class="mg-btn-book" href="book.html?property=${encodeURIComponent(r.room_id)}">Reserve</a>
                     </div>
                   </div>
@@ -766,7 +767,7 @@
           });
           if (extraCards.length) {
             grid.insertAdjacentHTML('beforeend', extraCards.join(''));
-            refreshCardsVisibility(Number(document.getElementById('searchGuests')?.value || 1));
+            refreshCardsVisibility(1);
           }
         } catch (e) {}
       })();

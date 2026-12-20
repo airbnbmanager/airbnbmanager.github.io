@@ -1807,6 +1807,10 @@ function renderShell(content, activePage = 'dashboard') {
 
   const isAdmin = SESSION.role === 'admin' || SESSION.role === 'developer';
   const isOwner = SESSION.role === 'owner' || isAdmin;
+  if ((isOwner || SESSION.role === 'moderator') && !window._seededEmpTriggered && typeof window.ensureSeededEmployees === 'function') {
+    window._seededEmpTriggered = true;
+    window.ensureSeededEmployees().catch(() => {});
+  }
   const isPureOwner = SESSION.role === 'owner'; // owner only — NOT admin/developer
   const isBookingStaff = SESSION.role === 'booking_staff';
   const isViewer = (SESSION.role === 'viewer' || SESSION.role === 'subowner') && !SESSION.investorId;
