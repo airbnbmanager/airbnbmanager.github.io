@@ -8,7 +8,7 @@
     /* Build 635 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
     (function () {
       try {
-        var TARGET = '637';
+        var TARGET = '638';
         if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
           localStorage.setItem('tuhh_synced_build', TARGET);
           var tasks = [];
@@ -56,7 +56,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
   <link rel="stylesheet" href="style.css?v=635" />
   <!-- HomeyIndia CRM Design System Overhaul -->
-  <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=636" />
+  <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=638" />
   <!-- AppCrafting Native UI & Motion Layer -->
   <link rel="stylesheet" href="css/appcrafting-ui.css?v=635" />
   <script>
@@ -146,7 +146,7 @@
   <script src="js/my-ledger.js?v=492"></script>
   <script src="js/employee-ledger.js?v=583"></script>
   <script src="js/analytics.js?v=492"></script>
-  <script src="js/whatsapp-hub.js?v=637"></script>
+  <script src="js/whatsapp-hub.js?v=638"></script>
   <script src="js/showcase-admin.js?v=490"></script>
   <script src="js/property-sync-engine.js?v=637"></script>
   <script src="js/review-followup.js?v=598"></script>
@@ -160,7 +160,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=637').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=638').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

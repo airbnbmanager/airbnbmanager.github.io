@@ -3390,27 +3390,57 @@ _The Unique Haven Homes_`;
 
   window.openWhatsAppControlPanel = async function() {
     document.getElementById('waControlPanelModal')?.remove();
-    const prevBodyOverflow = document.body.style.overflow;
+    const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    const mainEl = document.querySelector('.main-content');
+    const mainScrollTop = mainEl ? mainEl.scrollTop : 0;
+    const prevBodyStyle = {
+      overflow: document.body.style.overflow,
+      position: document.body.style.position,
+      top: document.body.style.top,
+      left: document.body.style.left,
+      right: document.body.style.right,
+      width: document.body.style.width
+    };
     const prevHtmlOverflow = document.documentElement.style.overflow;
+
     const closePanel = () => {
       document.getElementById('waControlPanelModal')?.remove();
+      document.documentElement.classList.remove('tuhh-modal-open');
       document.body.classList.remove('tuhh-modal-open');
-      document.body.style.overflow = prevBodyOverflow || '';
       document.documentElement.style.overflow = prevHtmlOverflow || '';
+      document.body.style.overflow = prevBodyStyle.overflow || '';
+      document.body.style.position = prevBodyStyle.position || '';
+      document.body.style.top = prevBodyStyle.top || '';
+      document.body.style.left = prevBodyStyle.left || '';
+      document.body.style.right = prevBodyStyle.right || '';
+      document.body.style.width = prevBodyStyle.width || '';
+      try { window.scrollTo(0, scrollY); } catch (e) {}
+      if (mainEl) mainEl.scrollTop = mainScrollTop;
     };
     window._closeWaControlPanel = closePanel;
+    document.documentElement.classList.add('tuhh-modal-open');
     document.body.classList.add('tuhh-modal-open');
-    document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.style.width = '100%';
 
     const overlay = document.createElement('div');
     overlay.id = 'waControlPanelModal';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:100100;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;overscroll-behavior:contain;touch-action:none;';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:200000;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;overscroll-behavior:none;touch-action:none;';
     overlay.onclick = e => { if (e.target === overlay) closePanel(); };
+    overlay.addEventListener('touchmove', (e) => {
+      if (!e.target.closest('#waControlPanelScrollBody')) {
+        e.preventDefault();
+      }
+    }, { passive: false });
 
     overlay.innerHTML = `
-      <div style="background:#fff;width:100%;max-width:740px;max-height:92vh;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.32);touch-action:pan-y;" onclick="event.stopPropagation()">
-        <div style="padding:14px 18px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <div style="background:#fff;width:100%;max-width:740px;max-height:90vh;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.32);touch-action:none;" onclick="event.stopPropagation()">
+        <div style="padding:14px 18px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;touch-action:none;">
           <div style="min-width:0;">
             <div style="font-size:16px;font-weight:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>💬 WhatsApp Control Panel</span>
@@ -3420,7 +3450,7 @@ _The Unique Haven Homes_`;
           <button type="button" onclick="window._closeWaControlPanel?.()" style="background:rgba(255,255,255,0.14);color:#fff;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
         </div>
 
-        <div style="padding:14px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;flex:1;background:#F8FAFC;">
+        <div id="waControlPanelScrollBody" style="padding:14px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;flex:1;background:#F8FAFC;">
           <!-- Active Rule Strip -->
           <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:11.5px;color:#3A071E;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <span>🛎️ <b>New Booking:</b> ${HUB.config?.send_booking_group === false ? 'Booking Group OFF' : '📒Booking Data Group ON'} · ${HUB.config?.send_welcome === false ? 'Guest Welcome OFF' : 'Guest Welcome ON'}</span>

@@ -5593,3 +5593,46 @@ html, body {
     display: none !important;
   }
 }
+
+/* ═══ ROCK-SOLID MOBILE & DESKTOP MODAL SCROLL LOCK (STOPS BACKGROUND SCROLLING) ═══ */
+html:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal),
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal),
+html.tuhh-modal-open,
+body.tuhh-modal-open {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  height: 100% !important;
+  touch-action: none !important;
+}
+
+body.tuhh-modal-open #app,
+body.tuhh-modal-open .app-shell,
+body.tuhh-modal-open .main-content,
+body.tuhh-modal-open #mainContent,
+body.tuhh-modal-open .content,
+body.tuhh-modal-open .dashboard-container,
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) #app,
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) .app-shell,
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) .main-content,
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) #mainContent,
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) .content {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+
+body.tuhh-modal-open #pwa-bottom-nav,
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) #pwa-bottom-nav {
+  z-index: 900 !important;
+  pointer-events: none !important;
+}
+
+.modal-overlay,
+#waControlPanelModal,
+#propAutoSyncModalOverlay,
+#pdfCreatorModalOverlay,
+#caretakerDeskSheetModalOverlay,
+#invPreviewModal {
+  z-index: 200000 !important;
+  overscroll-behavior: contain !important;
+}
