@@ -1171,50 +1171,229 @@ function removeCoupon() {
   updateSummary();
 }
 
-// ─── SMS OTP VERIFICATION HELPERS (Safe non-blocking mode when Baileys OTP disabled) ───
+// ─── WHATSAPP OTP FIRST + DATABASE AUTO-FILL FLOW ───
+window._bookingOtpVerifiedPhone = '';
+window._bookingOtpSkipped = false;
+
 window.onPhoneInputChanged = function () {
-  const rawPhone = document.getElementById('guestPhone')?.value.trim().replace(/\D/g, '');
+  const rawPhone = (document.getElementById('guestPhone')?.value || '').trim().replace(/\D/g, '');
   const tag = document.getElementById('phoneVerifiedTag');
-  const btn = document.getElementById('btnVerifySms');
+  const changeBtn = document.getElementById('btnChangePhone');
+  const verifiedLast10 = (window._bookingOtpVerifiedPhone || '').slice(-10);
+  const currentLast10 = rawPhone.slice(-10);
 
-  if (!window.TuhhSmsService || !window.TuhhSmsService.isOtpEnabled || !window.TuhhSmsService.isOtpEnabled()) {
-    if (tag) tag.style.display = 'none';
-    if (btn) btn.style.display = 'none';
-    return;
-  }
-
-  if (window.TuhhSmsService.isPhoneVerified(rawPhone)) {
+  if (verifiedLast10 && currentLast10 === verifiedLast10 && rawPhone.length >= 10) {
     if (tag) tag.style.display = 'inline-block';
-    if (btn) btn.style.display = 'none';
+    if (changeBtn) changeBtn.style.display = 'inline-block';
   } else {
     if (tag) tag.style.display = 'none';
-    if (btn) btn.style.display = 'inline-block';
+    if (changeBtn) changeBtn.style.display = 'none';
   }
 };
 
-window.triggerPhoneOtpVerification = function (onSuccessCallback) {
-  const rawPhone = document.getElementById('guestPhone')?.value.trim().replace(/\D/g, '');
-  const name = document.getElementById('guestName')?.value.trim() || 'Guest';
+window.resetGuestOtpStep = function () {
+  window._bookingOtpVerifiedPhone = '';
+  window._bookingOtpSkipped = false;
+  const phoneInp = document.getElementById('guestPhone');
+  if (phoneInp) {
+    phoneInp.readOnly = false;
+    phoneInp.style.background = '#fff';
+    phoneInp.focus();
+  }
+  const sendBtn = document.getElementById('btnSendWaOtp');
+  if (sendBtn) {
+    sendBtn.style.display = 'inline-flex';
+    sendBtn.disabled = false;
+    sendBtn.innerHTML = '📲 Send WhatsApp OTP';
+  }
+  const otpRow = document.getElementById('waOtpInputRow');
+  if (otpRow) otpRow.style.display = 'none';
+  const detailsEl = document.getElementById('guestDetailsFields');
+  if (detailsEl) detailsEl.style.display = 'none';
+  const tag = document.getElementById('phoneVerifiedTag');
+  if (tag) tag.style.display = 'none';
+  const changeBtn = document.getElementById('btnChangePhone');
+  if (changeBtn) changeBtn.style.display = 'none';
+  const statusEl = document.getElementById('waOtpStatusMsg');
+  if (statusEl) statusEl.textContent = '';
+  const fb = document.getElementById('waOtpManualFallback');
+  if (fb) fb.style.display = 'none';
+};
+
+window._applyGuestAutoFillResult = async function (rawPhone, serverGuest) {
+  let guest = serverGuest;
+  // Client-side Supabase fallback lookup ONLY after WhatsApp OTP has been verified
+  if (!guest && sb && window._bookingOtpVerifiedPhone) {
+    try {
+      const last10 = String(rawPhone || '').replace(/\D/g, '').slice(-10);
+      if (last10.length === 10) {
+        const { data } = await sb.from('guest_register')
+          .select('guest_name, phone, notes, check_in, booking_mode')
+          .ilike('phone', `%${last10}`)
+          .neq('is_cancelled', true)
+          .order('check_in', { ascending: false })
+          .limit(10);
+        const match = (data || []).find(r =>
+          r?.guest_name && !/blocked slot|🔒/i.test(r.guest_name) && !/^offline-blocked$/i.test(r.booking_mode || '')
+        );
+        if (match) {
+          const notes = String(match.notes || '');
+          const locMatch = notes.match(/Guest Location:\s*([^|]+)/i)?.[1]?.trim() || '';
+          let city = '', country = 'India';
+          if (locMatch) {
+            const parts = locMatch.split(',').map(s => s.trim()).filter(Boolean);
+            if (parts.length > 1) {
+              country = parts[parts.length - 1];
+              city = parts.slice(0, -1).join(', ');
+            } else if (parts.length === 1) city = parts[0];
+          }
+          const purposeRaw = notes.match(/Purpose:\s*([^|]+)/i)?.[1]?.trim().toLowerCase() || '';
+          let purpose = 'leisure';
+          if (purposeRaw.includes('family')) purpose = 'family';
+          else if (purposeRaw.includes('business') || purposeRaw.includes('corp')) purpose = 'business';
+          else if (purposeRaw.includes('wedding')) purpose = 'wedding';
+          else if (purposeRaw.includes('medical')) purpose = 'medical';
+          else if (purposeRaw.includes('other')) purpose = 'other';
+          guest = { guest_name: match.guest_name.trim(), city, country, purpose };
+        }
+      }
+    } catch (_) {}
+  }
+
+  const detailsEl = document.getElementById('guestDetailsFields');
+  if (detailsEl) detailsEl.style.display = 'block';
+  const banner = document.getElementById('guestLookupBanner');
+  const nameInp = document.getElementById('guestName');
+  const cityInp = document.getElementById('guestCity');
+  const countryInp = document.getElementById('guestCountry');
+  const purposeSel = document.getElementById('stayPurpose');
+
+  if (guest && guest.guest_name) {
+    if (nameInp) nameInp.value = guest.guest_name;
+    if (cityInp && guest.city) cityInp.value = guest.city;
+    if (countryInp) countryInp.value = guest.country || 'India';
+    if (purposeSel && guest.purpose) purposeSel.value = guest.purpose;
+    if (banner) {
+      banner.style.display = 'block';
+      banner.style.background = '#ECFDF5';
+      banner.style.border = '1px solid #86EFAC';
+      banner.style.color = '#166534';
+      banner.innerHTML = `👋 <strong>Welcome back, ${guest.guest_name}!</strong> Your previous stay details were found in our database and auto-filled below. You can review or edit them anytime.`;
+    }
+    if (cityInp && !cityInp.value.trim()) cityInp.focus();
+  } else {
+    if (nameInp && !nameInp.value.trim()) nameInp.value = '';
+    if (cityInp && !cityInp.value.trim()) cityInp.value = '';
+    if (countryInp && !countryInp.value.trim()) countryInp.value = 'India';
+    if (banner) {
+      banner.style.display = 'block';
+      banner.style.background = '#EFF6FF';
+      banner.style.border = '1px solid #93C5FD';
+      banner.style.color = '#1E40AF';
+      banner.innerHTML = `✨ <strong>WhatsApp Verified!</strong> We did not find a prior booking for this number — please enter your name &amp; city below.`;
+    }
+    if (nameInp) nameInp.focus();
+  }
+};
+
+window.sendGuestBookingOtp = async function () {
+  const phoneInp = document.getElementById('guestPhone');
+  const rawPhone = (phoneInp?.value || '').trim().replace(/\D/g, '');
+  const statusEl = document.getElementById('waOtpStatusMsg');
+  const btn = document.getElementById('btnSendWaOtp');
+  const fb = document.getElementById('waOtpManualFallback');
 
   if (!rawPhone || rawPhone.length < 10) {
-    alert('Please enter a valid 10-digit mobile number first.');
-    document.getElementById('guestPhone')?.focus();
+    if (statusEl) statusEl.innerHTML = '<span style="color:#DC2626;font-weight:700;">⚠️ Please enter a valid 10-digit WhatsApp number first.</span>';
+    phoneInp?.focus();
     return;
   }
 
-  if (window.TuhhSmsService) {
-    window.TuhhSmsService.showOtpModal(rawPhone, name, function (verifiedPhone) {
-      const tag = document.getElementById('phoneVerifiedTag');
-      const btn = document.getElementById('btnVerifySms');
-      if (tag) tag.style.display = 'inline-block';
-      if (btn) btn.style.display = 'none';
-      if (typeof onSuccessCallback === 'function') {
-        onSuccessCallback();
-      }
-    });
-  } else {
-    alert('SMS Verification service is initializing. Please wait a moment.');
+  if (!window.TuhhSmsService || typeof window.TuhhSmsService.sendBookingWhatsAppOtp !== 'function') {
+    window.skipGuestOtpFallback('OTP service unavailable — please enter your details directly.');
+    return;
   }
+
+  if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Sending OTP...'; }
+  if (statusEl) statusEl.innerHTML = '<span style="color:#0F172A;">Sending 6-digit OTP to your WhatsApp...</span>';
+  if (fb) fb.style.display = 'none';
+
+  const propLabel = selectedProp?.name || 'The Unique Haven Homes';
+  const res = await window.TuhhSmsService.sendBookingWhatsAppOtp(rawPhone, propLabel);
+
+  if (btn) { btn.disabled = false; btn.innerHTML = '📲 Send WhatsApp OTP'; }
+
+  if (res.success) {
+    const otpRow = document.getElementById('waOtpInputRow');
+    if (otpRow) otpRow.style.display = 'block';
+    const codeInp = document.getElementById('waOtpCode');
+    if (codeInp) { codeInp.value = ''; codeInp.focus(); }
+    if (statusEl) statusEl.innerHTML = '<span style="color:#15803D;font-weight:700;">✅ OTP sent on WhatsApp! Check your phone and enter the 6-digit code above.</span>';
+  } else {
+    if (statusEl) statusEl.innerHTML = `<span style="color:#DC2626;font-weight:700;">⚠️ ${res.error || 'Could not send OTP right now.'}</span>`;
+    if (fb) fb.style.display = 'block';
+  }
+};
+
+window.verifyGuestBookingOtp = async function () {
+  const phoneInp = document.getElementById('guestPhone');
+  const rawPhone = (phoneInp?.value || '').trim().replace(/\D/g, '');
+  const code = (document.getElementById('waOtpCode')?.value || '').trim().replace(/\D/g, '');
+  const statusEl = document.getElementById('waOtpStatusMsg');
+  const btn = document.getElementById('btnVerifyWaOtp');
+
+  if (code.length !== 6) {
+    if (statusEl) statusEl.innerHTML = '<span style="color:#DC2626;font-weight:700;">⚠️ Please enter all 6 digits of your WhatsApp OTP.</span>';
+    document.getElementById('waOtpCode')?.focus();
+    return;
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Verifying...'; }
+  const res = await window.TuhhSmsService.verifyBookingWhatsAppOtp(rawPhone, code);
+  if (btn) { btn.disabled = false; btn.textContent = '✓ Verify & Auto-Fill'; }
+
+  if (!res.verified) {
+    if (statusEl) statusEl.innerHTML = `<span style="color:#DC2626;font-weight:700;">❌ ${res.error || 'Invalid OTP. Please try again.'}</span>`;
+    return;
+  }
+
+  window._bookingOtpVerifiedPhone = rawPhone;
+  if (phoneInp) {
+    phoneInp.readOnly = true;
+    phoneInp.style.background = '#F0FDF4';
+  }
+  const sendBtn = document.getElementById('btnSendWaOtp');
+  if (sendBtn) sendBtn.style.display = 'none';
+  const otpRow = document.getElementById('waOtpInputRow');
+  if (otpRow) otpRow.style.display = 'none';
+  const tag = document.getElementById('phoneVerifiedTag');
+  if (tag) tag.style.display = 'inline-block';
+  const changeBtn = document.getElementById('btnChangePhone');
+  if (changeBtn) changeBtn.style.display = 'inline-block';
+  const fb = document.getElementById('waOtpManualFallback');
+  if (fb) fb.style.display = 'none';
+  if (statusEl) statusEl.innerHTML = '<span style="color:#15803D;font-weight:700;">✅ WhatsApp number verified!</span>';
+
+  await window._applyGuestAutoFillResult(rawPhone, res.guest);
+};
+
+window.skipGuestOtpFallback = function (customMsg) {
+  window._bookingOtpSkipped = true;
+  const detailsEl = document.getElementById('guestDetailsFields');
+  if (detailsEl) detailsEl.style.display = 'block';
+  const banner = document.getElementById('guestLookupBanner');
+  if (banner) {
+    banner.style.display = 'block';
+    banner.style.background = '#FFFBEB';
+    banner.style.border = '1px solid #FDE68A';
+    banner.style.color = '#92400E';
+    banner.innerHTML = customMsg || '📝 <strong>Manual Entry Mode:</strong> Please fill in your guest details below to complete your booking request.';
+  }
+  document.getElementById('guestName')?.focus();
+};
+
+window.triggerPhoneOtpVerification = function () {
+  window.sendGuestBookingOtp();
 };
 
 // ─── SUBMISSION ENGINE ───
@@ -1231,18 +1410,16 @@ async function submitBookingRequest() {
 
   if (!selectedProp) { alert('Please select a property.'); return; }
   if (!ci || !co) { alert('Please select your check-in and checkout dates.'); return; }
-  if (!name) { alert('Please enter your full name as on Government ID.'); document.getElementById('guestName')?.focus(); return; }
-  if (!rawPhone || rawPhone.length < 10) { alert('Please enter a valid 10-digit mobile number.'); document.getElementById('guestPhone')?.focus(); return; }
-  if (!city) { alert('Please enter your City / State (Mandatory for stay registration).'); document.getElementById('guestCity')?.focus(); return; }
-  if (!country) { alert('Please enter your Country (Mandatory).'); document.getElementById('guestCountry')?.focus(); return; }
-
-  // Check OTP verification only if explicitly enabled (disabled by default to protect WhatsApp number)
-  if (window.TuhhSmsService && window.TuhhSmsService.isOtpEnabled && window.TuhhSmsService.isOtpEnabled() && !window.TuhhSmsService.isPhoneVerified(rawPhone)) {
-    window.triggerPhoneOtpVerification(function () {
-      submitBookingRequest();
-    });
+  if (!rawPhone || rawPhone.length < 10) { alert('Please enter your 10-digit WhatsApp mobile number first.'); document.getElementById('guestPhone')?.focus(); return; }
+  const detailsBox = document.getElementById('guestDetailsFields');
+  if (detailsBox && detailsBox.style.display === 'none') {
+    document.getElementById('guestPhone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    alert('Please click "Send WhatsApp OTP" and verify your number first (returning guests will auto-fill!).');
     return;
   }
+  if (!name) { alert('Please enter your full name as on Government ID.'); document.getElementById('guestName')?.focus(); return; }
+  if (!city) { alert('Please enter your City / State (Mandatory for stay registration).'); document.getElementById('guestCity')?.focus(); return; }
+  if (!country) { alert('Please enter your Country (Mandatory).'); document.getElementById('guestCountry')?.focus(); return; }
 
   const nights = Math.round((new Date(co) - new Date(ci)) / 86400000);
   if (nights <= 0) { alert('Checkout date must be after check-in.'); return; }

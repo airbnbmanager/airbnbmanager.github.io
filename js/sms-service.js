@@ -75,6 +75,71 @@
       return Boolean(SMS_CONFIG.otpEnabled && SMS_CONFIG.gatewayUrl);
     },
 
+    /**
+     * Interactive Direct-Booking WhatsApp OTP (triggered only when guest clicks Send OTP)
+     */
+    sendBookingWhatsAppOtp: async function (rawPhone, purpose) {
+      const phone = this.cleanPhone(rawPhone);
+      if (!phone || phone.length < 10) {
+        return { success: false, error: 'Please enter a valid 10-digit WhatsApp mobile number.' };
+      }
+      try {
+        const resp = await fetch(`${SMS_CONFIG.waGatewayUrl}/api/otp/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phone,
+            guestName: 'Guest',
+            purpose: purpose || 'Direct Stay Booking'
+          })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data?.ok) {
+          return {
+            success: false,
+            offline: resp.status === 503 || resp.status === 502 || resp.status === 404,
+            error: data?.error || `WhatsApp gateway error (${resp.status})`
+          };
+        }
+        return { success: true, phone, channel: data.channel || 'whatsapp', expiresIn: data.expiresIn || 300 };
+      } catch (e) {
+        return { success: false, offline: true, error: e?.message || 'WhatsApp gateway unreachable.' };
+      }
+    },
+
+    verifyBookingWhatsAppOtp: async function (rawPhone, enteredCode) {
+      const phone = this.cleanPhone(rawPhone);
+      const cleanOtp = String(enteredCode || '').replace(/\D/g, '').trim();
+      if (!phone || cleanOtp.length !== 6) {
+        return { success: false, verified: false, error: 'Please enter the 6-digit OTP received on WhatsApp.' };
+      }
+      try {
+        const resp = await fetch(`${SMS_CONFIG.waGatewayUrl}/api/otp/verify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, otp: cleanOtp })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data?.verified) {
+          return { success: false, verified: false, error: data?.error || 'Invalid OTP code. Check WhatsApp and try again.' };
+        }
+        sessionStorage.setItem('tuhh_otp_state_' + phone, JSON.stringify({
+          phone,
+          verified: true,
+          expiresAt: Date.now() + (60 * 60 * 1000)
+        }));
+        return {
+          success: true,
+          verified: true,
+          phone,
+          found: Boolean(data.found),
+          guest: data.guest || null
+        };
+      } catch (e) {
+        return { success: false, verified: false, error: e?.message || 'Verification server unreachable.' };
+      }
+    },
+
     sendOtp: async function (rawPhone, guestName, purpose) {
       if (!this.isOtpEnabled()) {
         const phone = this.cleanPhone(rawPhone);

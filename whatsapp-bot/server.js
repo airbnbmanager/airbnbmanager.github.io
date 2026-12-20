@@ -5462,22 +5462,18 @@ app.post('/api/otp/send', async (req, res) => {
 
     const now = Date.now();
     const prev = _waOtpStore.get(phone);
-    const windowStart = now - 10 * 60 * 1000;
+    const windowStart = now - 15 * 60 * 1000;
     const recentSends = (prev?.sentTimestamps || []).filter(ts => ts > windowStart);
-    if (recentSends.length >= 5) {
-      return res.status(429).json({ ok: false, error: 'Too many OTP requests. Please wait a few minutes.' });
+    if (recentSends.length >= 3) {
+      return res.status(429).json({ ok: false, error: 'Too many OTP requests. Please wait 15 minutes before requesting again.' });
+    }
+    if (recentSends.length > 0 && (now - recentSends[recentSends.length - 1]) < 35 * 1000) {
+      return res.status(429).json({ ok: false, error: 'Please wait 35 seconds before resending OTP.' });
     }
 
     const code = String(crypto.randomInt(100000, 1000000));
-    _waOtpStore.set(phone, {
-      code,
-      expiresAt: now + 5 * 60 * 1000,
-      attempts: 0,
-      sentTimestamps: [...recentSends, now]
-    });
-
     const guestName = String(req.body?.guestName || 'Guest').trim().slice(0, 60);
-    const purpose = String(req.body?.purpose || 'Guest Stay Portal').trim().slice(0, 60);
+    const purpose = String(req.body?.purpose || 'Direct Stay Booking').trim().slice(0, 60);
     const otpText =
       `🔐 *THE UNIQUE HAVEN HOMES*\n` +
       `Namaste ${guestName},\n\n` +
@@ -5486,24 +5482,55 @@ app.post('/api/otp/send', async (req, res) => {
       `⏱️ Valid for 5 minutes. Never share this code with anyone.`;
 
     if (META_ACCESS_TOKEN) {
-      const metaRes = await sendMetaMessage(phone, otpText);
+      try {
+        const metaRes = await sendMetaMessage(phone, otpText);
+        _waOtpStore.set(phone, {
+          code,
+          expiresAt: now + 5 * 60 * 1000,
+          attempts: 0,
+          sentTimestamps: [...recentSends, now]
+        });
+        recordAuditLog({
+          id: metaRes?.messages?.[0]?.id,
+          to: phone,
+          isGroup: false,
+          text: `[OTP] Verification code sent via Meta (${purpose})`,
+          type: 'whatsapp_otp',
+          guestName,
+          status: 'sent',
+          gateway: 'Meta Cloud API'
+        });
+        return res.json({ ok: true, channel: 'whatsapp_meta', phone, expiresIn: 300 });
+      } catch (metaErr) {
+        console.warn('⚠️ Meta OTP send failed, falling back to Baileys if connected:', metaErr?.message || metaErr);
+      }
+    }
+
+    // Controlled Baileys fallback ONLY when user explicitly initiates booking/portal OTP and gateway is connected (strictly rate-limited 3 per 15m)
+    if (isConnected && sock) {
+      const sent = await sock.sendMessage(formatJid(phone), { text: otpText });
+      _waOtpStore.set(phone, {
+        code,
+        expiresAt: now + 5 * 60 * 1000,
+        attempts: 0,
+        sentTimestamps: [...recentSends, now]
+      });
       recordAuditLog({
-        id: metaRes?.messages?.[0]?.id,
+        id: sent?.key?.id,
         to: phone,
         isGroup: false,
-        text: `[OTP] Verification code sent via Meta (${purpose})`,
+        text: `[OTP] Booking verification OTP sent (${purpose})`,
         type: 'whatsapp_otp',
         guestName,
         status: 'sent',
-        gateway: 'Meta Cloud API'
+        gateway: 'Baileys Web'
       });
-      return res.json({ ok: true, channel: 'whatsapp_meta', phone, expiresIn: 300 });
+      return res.json({ ok: true, channel: 'whatsapp_baileys', phone, expiresIn: 300 });
     }
 
-    // Never send bulk/unsolicited OTP codes over Baileys personal/business linked device (prevents WhatsApp spam flags).
     return res.status(503).json({
       ok: false,
-      error: 'OTP delivery via personal WhatsApp is disabled for safety. Official Meta Cloud API token required.'
+      error: 'WhatsApp Gateway is currently offline. Please continue manually or retry shortly.'
     });
   } catch (err) {
     console.error('❌ /api/otp/send error:', err);
@@ -5511,7 +5538,7 @@ app.post('/api/otp/send', async (req, res) => {
   }
 });
 
-app.post('/api/otp/verify', (req, res) => {
+app.post('/api/otp/verify', async (req, res) => {
   try {
     const phone = normalizeOtpPhone(req.body?.phone);
     const entered = String(req.body?.otp || '').replace(/\D/g, '').trim();
@@ -5539,7 +5566,57 @@ app.post('/api/otp/verify', (req, res) => {
     }
 
     _waOtpStore.delete(phone);
-    return res.json({ ok: true, verified: true, phone });
+
+    // Securely look up returning guest in guest_register AFTER OTP verification passes
+    let found = false;
+    let guest = null;
+    try {
+      const last10 = phone.slice(-10);
+      if (last10.length === 10) {
+        const rows = await fetchSupabaseJson(
+          `guest_register?select=guest_name,phone,notes,check_in,booking_mode&phone=ilike.*${last10}&is_cancelled=neq.true&order=check_in.desc&limit=10`
+        );
+        const match = (Array.isArray(rows) ? rows : []).find(r =>
+          r?.guest_name && !/blocked slot|🔒/i.test(r.guest_name) && !/^offline-blocked$/i.test(r.booking_mode || '')
+        );
+        if (match) {
+          found = true;
+          const notes = String(match.notes || '');
+          const locMatch = notes.match(/Guest Location:\s*([^|]+)/i)?.[1]?.trim() || '';
+          let city = '';
+          let country = 'India';
+          if (locMatch) {
+            const parts = locMatch.split(',').map(s => s.trim()).filter(Boolean);
+            if (parts.length > 1) {
+              country = parts[parts.length - 1];
+              city = parts.slice(0, -1).join(', ');
+            } else if (parts.length === 1) {
+              city = parts[0];
+            }
+          }
+          const purposeRaw = notes.match(/Purpose:\s*([^|]+)/i)?.[1]?.trim().toLowerCase() || '';
+          let purpose = 'leisure';
+          if (purposeRaw.includes('family')) purpose = 'family';
+          else if (purposeRaw.includes('business') || purposeRaw.includes('corp')) purpose = 'business';
+          else if (purposeRaw.includes('wedding')) purpose = 'wedding';
+          else if (purposeRaw.includes('medical')) purpose = 'medical';
+          else if (purposeRaw.includes('other')) purpose = 'other';
+
+          guest = {
+            guest_name: String(match.guest_name || '').trim(),
+            phone: last10,
+            city,
+            country: country || 'India',
+            purpose,
+            last_stay: match.check_in || ''
+          };
+        }
+      }
+    } catch (lookupErr) {
+      console.warn('⚠️ Guest lookup after OTP verify failed:', lookupErr.message);
+    }
+
+    return res.json({ ok: true, verified: true, phone, found, guest });
   } catch (err) {
     return res.status(500).json({ ok: false, verified: false, error: err.message || 'Verification failed' });
   }
