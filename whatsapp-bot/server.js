@@ -75,7 +75,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v647';
+const BOT_VERSION = 'v648';
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
   os.platform() === 'darwin'
@@ -2069,6 +2069,9 @@ function sanitizeGuestReplyText(rawText) {
     .replace(/\b(?:from|in|via|on)\s+(?:our\s+|the\s+)?(?:crm|supabase|database|rag\s+system)\b/gi, '')
     .replace(/\b(?:crm|supabase)\b/gi, '')
     .replace(/\b(?:standard\s+)?tariff\b/gi, 'rate')
+    .replace(/\(\s*undefined\s*(?:se|to|-|–|—)\s*undefined\s*\)/gi, '')
+    .replace(/\bundefined\s*(?:se|to|-|–|—)\s*undefined\b/gi, '')
+    .replace(/\bundefined\b/gi, '')
     .replace(/\*\*([^*\n]+)\*\*/g, '*$1*');
 
   out = out
@@ -2526,6 +2529,18 @@ function getGuestAddressing(crmCtx, chat) {
   };
 }
 
+// Detects whether a guest message is written in English rather than Hindi/Hinglish (treats honorifics like "ji" as language-neutral)
+function isLikelyEnglishGuestMsg(rawText) {
+  const txt = String(rawText || '').trim();
+  if (!txt) return false;
+  if (/[\u0900-\u097F]/.test(txt)) return false;
+  const clean = txt.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean) return false;
+  const hasHinglishCue = /\b(kya|hai|hain|kaise|kaisa|kaisi|ho|h|bhej|bhejo|bhejiye|chahiye|chahte|aap|aapka|aapki|apna|apni|apne|nahi|nhi|haan|han|haanji|hanji|karo|karna|karoon|karu|batayein|batao|batana|bata|kab|kaha|kahan|kidhar|kitna|kitne|kaun|kon|kisi|kuch|koi|shukriya|dhanyawad|dhanyavad|namaste|namaskar|assalam|aslam|salam|bhai|bhaiya|yaar|accha|achha|acha|thik|theek|thk|samajh|chalta|chalte|badhiya|badiya|abhi|bilkul|zaroor|zaroori|matlab|liye|me|mein|par|pe|se|ko|ka|ki|ke|wala|wali|wale)\b/i.test(clean);
+  if (hasHinglishCue) return false;
+  return /[a-z]/i.test(clean);
+}
+
 // Handles natural everyday conversation (thanks, greetings, how are you, presence checks, acks, compliments, goodbyes, apologies)
 function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { preGeminiOnly = false } = {}) {
   const raw = String(userText || '').trim();
@@ -2533,6 +2548,7 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const lower = raw.toLowerCase().replace(/\s+/g, ' ').trim();
   const clean = lower.replace(/[^\p{L}\p{N}\s?]/gu, ' ').replace(/\s+/g, ' ').trim();
   const wordCount = clean ? clean.split(/\s+/).length : 0;
+  const isEng = isLikelyEnglishGuestMsg(raw);
   const { booking, first, jiName, jiOpen } = getGuestAddressing(crmCtx, chat);
   const lastProp = chat?.lastPropertyId
     ? STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(chat.lastPropertyId).toLowerCase())
@@ -2542,7 +2558,9 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const pendingPropAsk = ['ask_pdf_property', 'ask_location_property', 'ask_caretaker_property', 'ask_wifi_property', 'ask_visit_property'].includes(chat?.pendingIntent || '');
 
   // If guest wrote a specific hospitality/property request alongside chat, let the AI/property handlers handle it
-  if (hasExplicitHospitalityIntent(raw)) return null;
+  // (ignore host names used purely as polite salutations like "Ok Praveen ji" / "Thanks Firoz bhai")
+  const textForIntentCheck = raw.replace(/\b(?:praveen|firoz|shahanshah)(?:\s+(?:ji|bhai|sir))?\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  if (textForIntentCheck && hasExplicitHospitalityIntent(textForIntentCheck)) return null;
 
   // 1. Gratitude / Thanks
   const isPureThanks =
@@ -2550,10 +2568,15 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
     /^[🙏🤝👍👌❤️💕]+$/.test(raw);
   if (isPureThanks) {
     const propMention = ctxPropName ? ` ${ctxPropName} me` : '';
+    const reply = isEng
+      ? (booking
+          ? `Most welcome ${jiName}, let us know if you need anything else during your stay.`
+          : `Most welcome ${jiName}, feel free to message anytime if you need help with stays or bookings.`)
+      : (booking
+          ? `Most welcome ${jiName},${propMention} koi bhi help chahiye ho toh message kar dijiyega.`
+          : `Most welcome ${jiName}, stay ya booking ke liye jab bhi help chahiye ho toh message kar dijiyega.`);
     return {
-      reply: booking
-        ? `Most welcome ${jiName},${propMention} koi bhi help chahiye ho toh message kar dijiyega.`
-        : `Most welcome ${jiName}, stay ya booking ke liye jab bhi help chahiye ho toh message kar dijiyega.`,
+      reply,
       action: 'none',
       roomId: ctxProp?.roomId || null,
       funnelMeta: { pendingIntent: null }
@@ -2566,7 +2589,9 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
     /^(?:are\s+you\s+there|u\s+there|koi\s+hai|reply(?:\s+do|\s+karo|\s+plz|\s+please)?|sun\s+rahe\s+ho|busy\s+ho(?:\s+kya)?|hello\?+|bolo(?:\s+bhai|\s+ji)?|wake\s+up)\?*$/i.test(clean);
   if (isPresencePing) {
     return {
-      reply: `${first ? `Haanji ${jiName}` : 'Haanji'}, yahin hoon ji, thoda busy tha. Batayein kya help karoon?`,
+      reply: isEng
+        ? `Yes ${jiName}, I'm right here! How can I help you?`
+        : `${first ? `Haanji ${jiName}` : 'Haanji'}, yahin hoon ji, thoda busy tha. Batayein kya help karoon?`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
@@ -2576,7 +2601,9 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const isGoodNight = !raw.includes('?') && wordCount <= 5 && /\b(good\s*night|gn|gud\s*nyt|shubh\s*ratri)\b/i.test(clean);
   if (isGoodNight) {
     return {
-      reply: `Good night ${jiName}, koi zaroorat ho toh message kar dijiyega.`,
+      reply: isEng
+        ? `Good night ${jiName}, rest well and message anytime if you need anything.`
+        : `Good night ${jiName}, koi zaroorat ho toh message kar dijiyega.`,
       action: 'none',
       roomId: ctxProp?.roomId || null,
       funnelMeta: { pendingIntent: null }
@@ -2585,7 +2612,9 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const isGoodbye = !raw.includes('?') && wordCount <= 7 && /\b(bye+|bye\s*bye|see\s+(?:you|u)|talk\s+(?:to\s+you\s+)?later|ttyl|take\s+care|chalta\s+hoon|chalte\s+hain)\b/i.test(clean);
   if (isGoodbye) {
     return {
-      reply: `Ji bilkul ${jiName}, jab bhi zaroorat ho message kar dijiyega. Take care.`,
+      reply: isEng
+        ? `Take care ${jiName}, message anytime if you need anything.`
+        : `Ji bilkul ${jiName}, jab bhi zaroorat ho message kar dijiyega. Take care.`,
       action: 'none',
       roomId: ctxProp?.roomId || null,
       funnelMeta: { pendingIntent: null }
@@ -2596,7 +2625,9 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const isHowAreYou = wordCount <= 8 && /\b(how\s+(?:are|r)\s+(?:you|u)|how\s+(?:you|u)\s+doing|hru|kaise\s+(?:ho|hain)|kya\s+(?:haal|hal)|sab\s+badhiya|aur\s+batao|what'?s\s+up|wassup)\b/i.test(clean);
   if (isHowAreYou) {
     return {
-      reply: `Main bilkul badhiya hoon ${jiName}, aap batayein kaise hain? Koi stay ya booking dekh rahe hain kya?`,
+      reply: isEng
+        ? `I'm doing great ${jiName}, thank you! How can I help you today?`
+        : `Main bilkul badhiya hoon ${jiName}, aap batayein kaise hain? Koi stay ya booking dekh rahe hain kya?`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
@@ -2604,56 +2635,65 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const isWhoAreYou = wordCount <= 8 && /\b(who\s+(?:are|r)\s+(?:you|u)|aap\s+kaun|kaun\s+(?:bol\s+raha|hai)|bot\s+ho\s+kya|kya\s+kaam\s+karte\s+ho)\b/i.test(clean);
   if (isWhoAreYou) {
     return {
-      reply: `Namaste ${jiName}, The Unique Haven Homes, Lucknow se baat ho rahi hai. Batayein aapko stay, photos ya booking ke baare me kya help chahiye?`,
+      reply: isEng
+        ? `Hi ${jiName}, this is The Unique Haven Homes, Lucknow. How can I assist you with your stay or booking?`
+        : `Namaste ${jiName}, The Unique Haven Homes, Lucknow se baat ho rahi hai. Batayein aapko stay, photos ya booking ke baare me kya help chahiye?`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
   }
 
-  // 5. Bare / Time-of-day Greetings
+  // 5. Bare / Time-of-day Greetings (keep natural, concise, no robotic booking summary or IVR menu dumps)
   const isBareGreeting =
     !pendingPropAsk &&
     wordCount <= 6 &&
     /^(?:(?:ji|haan|han)\s+)?(?:ji|haan|han|hi+|hy+|hlo|hello+|he+y+|namaste|namaskar|नमस्ते|जी|हां|good\s*(?:morning|afternoon|evening)|gm|assalam(?:u\s*alaikum)?|aslam\s*alaikum|walaikum\s*assalam|salam|radhe\s*radhe|jai\s*shri\s*ram|ram\s*ram|sat\s*sri\s*akal|har\s*har\s*mahadev)(?:\s+(?:ji|sir|ma'?am|bro|bhai|everyone|all))*\?*$/i.test(clean);
   if (isBareGreeting) {
-    if (booking) {
-      const pName = booking.property?.name || booking.room_id;
-      return {
-        reply: `${jiOpen}, The Unique Haven Homes me aapka swagat hai. Aapki ${pName} ki booking (${booking.check_in} se ${booking.check_out}) confirmed hai. Batayein location, Wi-Fi ya caretaker number me se kya chahiye?`,
-        action: 'none',
-        roomId: booking.room_id
-      };
-    }
     if (/assalam|aslam|salam/.test(clean)) {
       return {
-        reply: `Walaikum Assalam ${jiName}, The Unique Haven Homes, Lucknow me aapka swagat hai. Batayein aapko kis area (Gomti Nagar / Lulu Mall) ya kis property ki details chahiye?`,
+        reply: booking
+          ? `Walaikum Assalam ${jiName}, batayein kaise help kar sakta hoon?`
+          : `Walaikum Assalam ${jiName}, The Unique Haven Homes, Lucknow me aapka swagat hai. Batayein kaise help karoon?`,
         action: 'none',
-        roomId: null
+        roomId: booking?.room_id || null
       };
     }
     const timeGreet = /good\s*morning|^gm\b/.test(clean)
       ? 'Good morning'
       : (/good\s*afternoon/.test(clean)
           ? 'Good afternoon'
-          : (/good\s*evening/.test(clean) ? 'Good evening' : 'Namaste'));
+          : (/good\s*evening/.test(clean) ? 'Good evening' : (isEng ? 'Hi' : 'Namaste')));
+    if (booking) {
+      return {
+        reply: isEng
+          ? `${timeGreet} ${jiName}, how can I help you?`
+          : `${timeGreet} ${jiName}, batayein kaise help karoon?`,
+        action: 'none',
+        roomId: booking.room_id
+      };
+    }
     return {
-      reply: `${timeGreet} ${jiName}, The Unique Haven Homes Lucknow se baat ho rahi hai. Batayein aaj stay, rates ya kisi property ke baare me kya help karoon?`,
+      reply: isEng
+        ? `${timeGreet} ${jiName}, thanks for messaging The Unique Haven Homes, Lucknow. How can I help you today?`
+        : `${timeGreet} ${jiName}, The Unique Haven Homes Lucknow se baat ho rahi hai. Batayein stay ya booking me kya help karoon?`,
       action: 'none',
       roomId: null
     };
   }
 
-  // 6. Bare Acknowledgements
+  // 6. Bare Acknowledgements ("ok", "ok Praveen ji", "got it", "noted")
   const isBareAck =
     !pendingPropAsk &&
     !raw.includes('?') &&
     wordCount <= 5 &&
-    /^(?:ok+|okay+|kk|k|hmm+|hm+|aha+|achha|acha|accha|thik(?:\s*hai)?|theek(?:\s*hai)?|thk(?:\s*hai)?|samajh\s*gaya|got\s*it|noted|sure|alright|fine|done|np|no\s*problem|no\s*worries|koi\s*baat\s*nahi|welcome|you'?re\s*welcome|my\s*pleasure)(?:\s+(?:ji|bro|bhai|sir))*$/i.test(clean);
+    /^(?:ok+|okay+|kk|k|hmm+|hm+|aha+|achha|acha|accha|thik(?:\s*hai)?|theek(?:\s*hai)?|thk(?:\s*hai)?|samajh\s*gaya|got\s*it|noted|sure|alright|fine|done|np|no\s*problem|no\s*worries|koi\s*baat\s*nahi|welcome|you'?re\s*welcome|my\s*pleasure)(?:\s+[a-z\u0900-\u097F]+)?(?:\s+(?:ji|bro|bhai|sir))*\s*$/i.test(clean);
   if (isBareAck) {
     return {
-      reply: ctxPropName
-        ? `Ji bilkul ${jiName}, ${ctxPropName} ya kisi aur cheez ke baare me kuch poochna ho toh message kar dijiyega.`
-        : `Ji bilkul ${jiName}, jab bhi koi details ya booking help chahiye ho toh message kar dena.`,
+      reply: isEng
+        ? `Sure ${jiName}, let us know anytime if you need anything!`
+        : (ctxPropName
+            ? `Ji bilkul ${jiName}, ${ctxPropName} ya kisi aur cheez ke baare me kuch poochna ho toh message kar dijiyega.`
+            : `Ji bilkul ${jiName}, jab bhi koi details ya booking help chahiye ho toh message kar dena.`),
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
@@ -2663,7 +2703,9 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const isCompliment = !raw.includes('?') && wordCount <= 6 && /^(?:(?:it(?:'?s|\s+is)|that(?:'?s|\s+was)|very|so|really|bahut|bohot|looking|looks|sounds)\s+)*(?:nice|great|awesome|amazing|superb?|good|mast|badhiya|shandar|wonderful|fantastic|loved\s+it|cool|perfect|helpful)(?:\s+(?:ji|bro|bhai|sir|place|service))*$/i.test(clean);
   if (isCompliment) {
     return {
-      reply: `Shukriya ${jiName}, sun kar accha laga. Jab bhi photos ya booking dates check karni hon bas message kar dijiyega.`,
+      reply: isEng
+        ? `Thank you so much ${jiName}! Glad to hear that. Let us know anytime if you need anything.`
+        : `Shukriya ${jiName}, sun kar accha laga. Jab bhi photos ya booking dates check karni hon bas message kar dijiyega.`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
@@ -2671,7 +2713,9 @@ function resolveGeneralConversationReply(userText, crmCtx = null, chat = {}, { p
   const isSorry = wordCount <= 8 && /\b(sorry|sry|my\s*bad|by\s*mistake|galti\s*se|wrong\s*message|oops)\b/i.test(clean);
   if (isSorry) {
     return {
-      reply: `Arrey koi baat nahi ${jiName}, tension mat lijiye. Batayein agar kisi cheez me help chahiye ho.`,
+      reply: isEng
+        ? `No worries at all ${jiName}, let me know if I can help with anything.`
+        : `Arrey koi baat nahi ${jiName}, tension mat lijiye. Batayein agar kisi cheez me help chahiye ho.`,
       action: 'none',
       roomId: ctxProp?.roomId || null
     };
@@ -2763,7 +2807,7 @@ Write EXACTLY like a warm, everyday Indian host typing naturally on WhatsApp —
 CRITICAL STYLE RULES (MUST FOLLOW 100%):
 A. ZERO EMOJIS ANYWHERE: Never use ANY emoji, smiley, hand gesture, heart, pin, icon, star, or decorative symbol in your reply. Use plain text only.
 B. NEVER MENTION INTERNAL TOOLS OR SYSTEM: Never write "CRM", "CRM tariff", "CRM se data", "database", "Supabase", "record se pick", "AI", "bot", or "system". Sound completely natural as a person texting.
-C. NATURAL HUMAN HINGLISH TYPING: Use natural casual Hinglish typing (1-3 short conversational sentences max, like "Namaste ji, batayein kaise help karoon?" / "Bilkul ji, bhej raha hoon"). NEVER use over-dramatic phrases like "Haath jod kar maafi chahte hain!" or "lagan season ke kaaran strictly standard tariff". NEVER use "**double asterisks**" (only plain text or minimal single *bold* for a property name).
+C. MIRROR GUEST'S LANGUAGE & NATURAL HUMAN TYPING: Match the guest's language naturally — if the guest writes in English (e.g. "Hello", "I booked this place for a small get together"), reply in crisp, warm, natural English (1-2 short sentences like "Hi Charu ji, how can I help you?" or "No issue at all, please enjoy your stay cleanly without disturbing neighbours and let us know if you need anything else."). If they write in Hinglish/Hindi, reply in casual everyday Hinglish (like "Namaste ji, batayein kaise help karoon?" / "Bilkul ji, bhej raha hoon"). NEVER dump scripted menus or repeat full booking confirmations ("aapki booking confirmed hai, location, Wi-Fi ya caretaker me se kya chahiye") on a casual "Hello" or remark. NEVER use over-dramatic phrases like "Haath jod kar maafi chahte hain!" or "**double asterisks**".
 
 Functional Rules:
 0. STRICT LIVE AVAILABILITY & PROPERTY FACTS (ZERO MISTAKES — NON-NEGOTIABLE):
@@ -3449,16 +3493,18 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
 
   // 3. Greeting with guest booking context OR category opener
   if (isGreeting || isNewInquiryNoBooking) {
+    const eng = isLikelyEnglishGuestMsg(userText);
     if (booking) {
-      const pName = booking.property?.name || booking.room_id;
-      const statusText = booking.state === 'active'
-        ? `aap abhi ${pName} me stay kar rahe hain (Check-out: ${booking.checkoutFmt}, 11:00 AM)`
-        : `aapki ${pName} me booking confirmed hai (${booking.checkinFmt} - ${booking.checkoutFmt})`;
+      const ciFmt = booking.checkinFmt || fmtShortDate(booking.checkin || booking.check_in);
+      const coFmt = booking.checkoutFmt || fmtShortDate(booking.checkout || booking.check_out);
+      const datesNote = (ciFmt && coFmt && ciFmt !== 'undefined' && coFmt !== 'undefined') ? ` (${ciFmt} - ${coFmt})` : '';
       return {
-        reply: `Namaste ${booking.guest_name} ji, The Unique Haven Homes me aapka swagat hai.\n${statusText}. Batayein location pin, caretaker number, Wi-Fi ya kisi bhi help ke liye kya bhejoon?`,
+        reply: eng
+          ? `Hi ${booking.guest_name || ''} ji, how can I help you?`.replace(/\s+/g, ' ').trim()
+          : `Namaste ${booking.guest_name || ''} ji, batayein kaise help karoon?`.replace(/\s+/g, ' ').trim(),
         action: 'none',
         roomId: booking.room_id,
-        funnelMeta: { leadStage: 'booked_guest' }
+        funnelMeta: { leadStage: 'booked_guest', stayDates: datesNote }
       };
     }
     if (past) {
