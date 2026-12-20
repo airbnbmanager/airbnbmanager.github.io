@@ -75,7 +75,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v652';
+const BOT_VERSION = 'v653';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -8546,7 +8546,7 @@ async function buildCheckoutReviewPlan(targetDate) {
   for (const b of (checkoutsRaw || [])) {
     if (!isValidDispatchBooking(b)) continue;
     if (String(b.check_out || '').slice(0, 10) !== dateStr) continue;
-    const phone = extractCleanWhatsAppPhone(b);
+    const phone = normalizePhoneDigits10(b.phone);
     if (!phone) continue;
 
     const rm = roomMap[b.room_id] || {};
