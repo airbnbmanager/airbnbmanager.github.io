@@ -512,6 +512,9 @@ async function renderManageRooms() {
             <button onclick="renderQuickPdfManager()" style="background:#0F172A;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(15,23,42,0.25);" title="Manage & Attach Google Drive PDFs for all homestays">
               <span>⚙️</span> Manage PDFs
             </button>
+            <button onclick="window.openPropertyPdfCreatorModal()" style="background:linear-gradient(135deg,#B45309 0%,#D97706 100%);color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 8px rgba(180,83,9,0.3);" title="Create branded Property Brochure PDF from Logo, Contact & Airbnb URL">
+              <span>📄</span> PDF Creator
+            </button>
             <a href="https://drive.google.com/drive/folders/1DxckJITuNECeSN-SRSj4auwMsL_FOF_K?usp=sharing" target="_blank" rel="noopener" style="background:#166534;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(22,101,52,0.25);" title="Open Master Google Drive Folder with all 20 property PDFs">
               <span>📂</span> Drive PDFs
             </a>
@@ -554,9 +557,10 @@ async function renderManageRooms() {
         const careName = care?.name || r.caretaker_name || '-';
         const carePhone = care?.phone || r.caretaker_phone || '';
 
+        const noteCover = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
         const scProp = (window.ShowcaseData && window.ShowcaseData.getProperty ? window.ShowcaseData.getProperty(r.room_id) : null) ||
                        (window.ShowcaseData && window.ShowcaseData.BASELINE ? window.ShowcaseData.BASELINE[r.room_id] : null);
-        const coverImg = scProp?.cover_image || r.cover_image || 'assets/logo-emblem.png';
+        const coverImg = noteCover || scProp?.cover_image || r.cover_image || 'assets/logo-emblem.png';
         const displayName = r.nickname || scProp?.name || r.property_name || r.room_id;
         const areaName = scProp?.area_name || r.building_name || r.address || '';
         const isBookable = r.bookable !== false && r.mode !== 'Off';
@@ -749,6 +753,25 @@ function roomFormFields(r = {}, emps = []) {
       </div>
     </div>
 
+    <div class="section-title" style="margin-top:12px;">🖼️ Property Cover Photo (CRM &amp; Website)</div>
+    <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px;margin-bottom:12px;">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <img id="roomCoverPreviewImg" src="${(() => {
+          const nc = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
+          const sc = (window.ShowcaseData && window.ShowcaseData.getProperty) ? window.ShowcaseData.getProperty(r.room_id) : null;
+          return nc || sc?.cover_image || 'assets/logo-emblem.png';
+        })()}" style="width:72px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #CBD5E1;background:#fff;" onerror="this.src='assets/logo-emblem.png'" />
+        <div style="flex:1;min-width:210px;">
+          <input id="roomCoverImageUrl" value="${(() => {
+            const nc = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
+            const sc = (window.ShowcaseData && window.ShowcaseData.getProperty) ? window.ShowcaseData.getProperty(r.room_id) : null;
+            return nc || sc?.cover_image || '';
+          })()}" placeholder="Paste Airbnb/Web Cover Image URL (https://...)" oninput="const p=document.getElementById('roomCoverPreviewImg'); if(p && this.value) p.src=this.value;" style="width:100%;box-sizing:border-box;font-size:12px;margin-bottom:6px;" />
+          <input type="file" accept="image/*" style="font-size:11.5px;" onchange="window.handleRoomCoverUpload?.(this)" />
+        </div>
+      </div>
+    </div>
+
     <div class="section-title" style="margin-top:12px;">📍 Location</div>
     <div class="form-group"><label>Address</label><input id="address" value="${r.address || ''}" placeholder="Full address" /></div>
     <div class="form-group"><label>Google Map Link</label><input id="mapLink" value="${r.map_link || ''}" placeholder="https://maps.app.goo.gl/..." /></div>
@@ -938,12 +961,14 @@ function collectRoomForm() {
       n = n.replace(/\[BOOKING_ICAL:\s*([^\]]+)\]/g, '')
            .replace(/\[AGODA_ICAL:\s*([^\]]+)\]/g, '')
            .replace(/\[MMT_ICAL:\s*([^\]]+)\]/g, '')
-           .replace(/\[CUSTOM_ICAL:\s*([^\]]+)\]/g, '').trim();
+           .replace(/\[CUSTOM_ICAL:\s*([^\]]+)\]/g, '')
+           .replace(/\[COVER_IMG:\s*([^\]]+)\]/g, '').trim();
 
       const bcom = document.getElementById('bookingComIcalUrl')?.value.trim() || '';
       const agoda = document.getElementById('agodaIcalUrl')?.value.trim() || '';
       const mmt = document.getElementById('mmtIcalUrl')?.value.trim() || '';
       const custom = document.getElementById('customIcalUrl')?.value.trim() || '';
+      const coverUrl = document.getElementById('roomCoverImageUrl')?.value.trim() || '';
 
       const roomId = document.getElementById('roomId')?.value?.trim();
       if (roomId) {
@@ -964,6 +989,7 @@ function collectRoomForm() {
       if (agoda) n = (n ? n + ' ' : '') + `[AGODA_ICAL: ${agoda}]`;
       if (mmt) n = (n ? n + ' ' : '') + `[MMT_ICAL: ${mmt}]`;
       if (custom) n = (n ? n + ' ' : '') + `[CUSTOM_ICAL: ${custom}]`;
+      if (coverUrl) n = (n ? n + ' ' : '') + `[COVER_IMG: ${coverUrl}]`;
 
       return n || null;
     })(),
@@ -997,6 +1023,74 @@ async function renderAddRoom() {
     </div>`, 'rooms');
 }
 
+window.handleRoomCoverUpload = async function(input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+  try {
+    const blob = typeof compressImage === 'function' ? await compressImage(file, 1200, 0.8) : file;
+    const roomId = (document.getElementById('roomId')?.value || ('prop_' + Date.now())).trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filePath = `property-covers/${roomId}_${Date.now()}.jpg`;
+    const { error: upErr } = await sb.storage.from('id-proofs').upload(filePath, blob, { contentType: blob.type || 'image/jpeg', upsert: true });
+    let finalUrl = '';
+    if (!upErr) {
+      const { data: pub } = sb.storage.from('id-proofs').getPublicUrl(filePath);
+      if (pub?.publicUrl) finalUrl = pub.publicUrl;
+    }
+    if (!finalUrl) {
+      finalUrl = await new Promise(res => {
+        const fr = new FileReader();
+        fr.onload = e => res(e.target.result);
+        fr.readAsDataURL(blob);
+      });
+    }
+    const urlInp = document.getElementById('roomCoverImageUrl');
+    const prev = document.getElementById('roomCoverPreviewImg');
+    if (urlInp) urlInp.value = finalUrl;
+    if (prev) prev.src = finalUrl;
+    if (window.fsn?.success) fsn.success('Photo Ready', 'Cover photo uploaded — click Save/Update Property to publish!');
+  } catch (e) {
+    alert('Cover upload error: ' + e.message);
+  }
+};
+
+async function syncRoomToWebsiteShowcase(roomObj, roomId) {
+  try {
+    const coverUrl = document.getElementById('roomCoverImageUrl')?.value?.trim() || '';
+    const { data: scRow } = await sb.from('app_settings').select('value').eq('key', 'tuhh_showcase_data').maybeSingle();
+    let scObj = {};
+    try { scObj = scRow?.value ? JSON.parse(scRow.value) : {}; } catch (e) {}
+    const existing = scObj[roomId] || {};
+    const name = roomObj.nickname || existing.name || roomObj.property_name || roomId;
+    const addr = roomObj.address || existing.area_name || 'Gomti Nagar, Lucknow';
+    const rate = Number(roomObj.rent_per_night || existing.base_price || 5500);
+    const isVilla = /villa|house/i.test((roomObj.unit_type || '') + ' ' + name);
+    scObj[roomId] = {
+      ...existing,
+      id: roomId,
+      slug: existing.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || roomId.toLowerCase(),
+      name,
+      property_name: roomObj.property_name || existing.property_name || name,
+      type: roomObj.unit_type || existing.type || (isVilla ? 'Luxury Villa' : 'Luxury Stay'),
+      category: isVilla ? 'villa' : 'flat',
+      area: /lulu|medanta|golf|madhav/i.test(addr) ? 'lulu' : 'gomti',
+      area_name: addr,
+      address: addr,
+      max_guests: Number(roomObj.max_guests || existing.max_guests || 8),
+      base_price: rate,
+      airbnb_price: Math.round(rate * 1.18),
+      map_link: roomObj.map_link || existing.map_link || '',
+      ...(coverUrl ? { cover_image: coverUrl } : {})
+    };
+    await sb.from('app_settings').upsert({
+      key: 'tuhh_showcase_data',
+      value: JSON.stringify(scObj),
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'key' });
+  } catch (e) {
+    console.warn('Website showcase sync notice:', e.message);
+  }
+}
+
 async function saveNewRoom() {
   const o = collectRoomForm();
   if (!o.room_id || !o.unit_no) {
@@ -1006,6 +1100,8 @@ async function saveNewRoom() {
   const { error } = await sb.from('rooms').insert(o);
   if (error) { document.getElementById('addErr').innerHTML = `<div class="error">${error.message}</div>`; return; }
   await sb.from('flats_status').insert({ room_id: o.room_id, status: 'Free', cleaning_status: 'Clean' });
+  await syncRoomToWebsiteShowcase(o, o.room_id);
+  window._calDataCache = null;
   renderManageRooms();
 }
 
@@ -1034,6 +1130,8 @@ async function updateRoom(id) {
   if (!o.unit_no) { document.getElementById('editErr').innerHTML = '<div class="error">Unit No required</div>'; return; }
   const { error } = await sb.from('rooms').update(o).eq('room_id', id);
   if (error) { document.getElementById('editErr').innerHTML = `<div class="error">${error.message}</div>`; return; }
+  await syncRoomToWebsiteShowcase(o, id);
+  window._calDataCache = null;
   renderManageRooms();
 }
 
@@ -2799,5 +2897,303 @@ window.saveAllRoomPdfs = async function() {
     if (typeof window.renderManageRooms === 'function') window.renderManageRooms();
   } else {
     if (window.fsn) fsn.error('Error', 'Could not save PDF links.');
+  }
+};
+
+window.renderManageRooms = renderManageRooms;
+
+// ═══════════════════════════════════════════════════════════════════════
+// 📄 BRANDED PROPERTY PDF CREATOR MODULE
+// Upload Logo + Contact Details + Airbnb URL -> Instant Luxury PDF Brochure
+// ═══════════════════════════════════════════════════════════════════════
+window.openPropertyPdfCreatorModal = function() {
+  document.getElementById('pdfCreatorModalOverlay')?.remove();
+  window._pdfCreatorLogoDataUrl = 'assets/logo.png';
+  window._pdfCreatorPhotos = [];
+
+  const overlay = document.createElement('div');
+  overlay.id = 'pdfCreatorModalOverlay';
+  overlay.className = 'modal-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.75);backdrop-filter:blur(5px);z-index:100100;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;';
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+
+  overlay.innerHTML = `
+    <div style="background:#fff;width:100%;max-width:860px;max-height:92vh;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);" onclick="event.stopPropagation()">
+      <div style="padding:16px 20px;background:linear-gradient(135deg,#140B04 0%,#3A071E 100%);color:#FDE68A;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <div style="font-size:17px;font-weight:900;">📄 Property PDF Brochure Creator</div>
+          <div style="font-size:11.5px;color:#FDE68A;opacity:0.85;">Upload Logo, Contact Details &amp; Airbnb URL → Auto-Create Luxury PDF</div>
+        </div>
+        <button type="button" onclick="document.getElementById('pdfCreatorModalOverlay')?.remove()" style="background:rgba(255,255,255,0.16);color:#fff;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+
+      <div style="padding:18px 20px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;background:#F8FAFC;">
+        <!-- 1. Airbnb Auto-Fill Bar -->
+        <div style="background:#fff;border:1.5px solid #FECDD3;border-radius:12px;padding:14px;margin-bottom:14px;">
+          <label style="font-size:12px;font-weight:800;color:#9F1239;display:block;margin-bottom:6px;">
+            1. Airbnb Listing URL (Auto-fills Title, Photos, Specs &amp; Amenities)
+          </label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" id="pdfCreatorAirbnbUrl" placeholder="https://www.airbnb.co.in/rooms/123456789..." style="flex:1;min-width:220px;padding:9px 12px;border:1.5px solid #CBD5E1;border-radius:8px;font-size:13px;" />
+            <button type="button" id="btnPdfCreatorFetch" onclick="window._pdfCreatorFetchAirbnb()" style="background:#FF385C;color:#fff;border:none;border-radius:8px;padding:9px 16px;font-weight:800;font-size:12.5px;cursor:pointer;">
+              🚀 Fetch from Airbnb
+            </button>
+          </div>
+          <div id="pdfCreatorFetchStatus" style="font-size:11.5px;color:#64748B;margin-top:6px;">Paste any public Airbnb /rooms/ link or fill the fields below manually.</div>
+        </div>
+
+        <!-- 2. Brand Logo & Contact Details -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:14px;">
+          <div style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:14px;">
+            <div style="font-size:13px;font-weight:800;color:#0F172A;margin-bottom:8px;">2. Brand Logo &amp; Identity</div>
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+              <img id="pdfCreatorLogoPreview" src="assets/logo.png" style="width:58px;height:58px;object-fit:contain;border-radius:10px;border:1px solid #CBD5E1;background:#FAFBFD;padding:4px;" />
+              <div style="flex:1;">
+                <label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:4px;">Upload Custom Logo (Optional)</label>
+                <input type="file" id="pdfCreatorLogoFile" accept="image/*" style="font-size:11.5px;width:100%;" onchange="window._pdfCreatorHandleLogo(this)" />
+              </div>
+            </div>
+            <label style="font-size:11px;font-weight:700;color:#334155;">Brand / Company Name</label>
+            <input type="text" id="pdfCreatorBrandName" value="THE UNIQUE HAVEN HOMES PRIVATE LIMITED" style="width:100%;padding:7px 10px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;margin-top:3px;box-sizing:border-box;" />
+          </div>
+
+          <div style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:14px;">
+            <div style="font-size:13px;font-weight:800;color:#0F172A;margin-bottom:8px;">3. Contact Details (Shown in PDF Footer)</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div>
+                <label style="font-size:11px;font-weight:700;color:#334155;">Contact Name</label>
+                <input type="text" id="pdfCreatorContactName" value="Mr. Shahanshah / Mr. Firoz Khan" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:11.5px;margin-top:2px;box-sizing:border-box;" />
+              </div>
+              <div>
+                <label style="font-size:11px;font-weight:700;color:#334155;">Phone / WhatsApp</label>
+                <input type="text" id="pdfCreatorPhone" value="+91 94500 55554 / +91 82996 00709" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:11.5px;margin-top:2px;box-sizing:border-box;" />
+              </div>
+              <div>
+                <label style="font-size:11px;font-weight:700;color:#334155;">Email</label>
+                <input type="text" id="pdfCreatorEmail" value="hello@uniquehavenhomes.com" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:11.5px;margin-top:2px;box-sizing:border-box;" />
+              </div>
+              <div>
+                <label style="font-size:11px;font-weight:700;color:#334155;">Website</label>
+                <input type="text" id="pdfCreatorWebsite" value="https://uniquehavenhomesstay.com" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:11.5px;margin-top:2px;box-sizing:border-box;" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Property Specifications & Content -->
+        <div style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:14px;margin-bottom:14px;">
+          <div style="font-size:13px;font-weight:800;color:#0F172A;margin-bottom:8px;">4. Property Details, Tariff &amp; House Rules</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:8px;">
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#334155;">Property Title *</label>
+              <input type="text" id="pdfCreatorTitle" placeholder="e.g. Royal White House Villa" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;margin-top:2px;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#334155;">Location / Area</label>
+              <input type="text" id="pdfCreatorArea" value="Gomti Nagar, Lucknow" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;margin-top:2px;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#334155;">Configuration &amp; Guests</label>
+              <input type="text" id="pdfCreatorSpecs" value="3 BHK · Up to 8 Guests" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;margin-top:2px;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#334155;">Direct Tariff (₹/Night)</label>
+              <input type="text" id="pdfCreatorPrice" value="₹5,500 / night" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;margin-top:2px;box-sizing:border-box;" />
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#334155;">Google Map Pin URL</label>
+              <input type="text" id="pdfCreatorMapUrl" placeholder="https://maps.app.goo.gl/..." style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;margin-top:2px;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#334155;">Upload Additional Local Photos (Optional)</label>
+              <input type="file" id="pdfCreatorLocalPhotos" accept="image/*" multiple style="font-size:11.5px;margin-top:4px;width:100%;" onchange="window._pdfCreatorAddLocalPhotos(this)" />
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#334155;">Description &amp; Amenities</label>
+              <textarea id="pdfCreatorDesc" rows="3" placeholder="Spacious AC bedrooms, High-speed WiFi, Modular Kitchen, Dedicated Parking..." style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;margin-top:2px;box-sizing:border-box;"></textarea>
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#334155;">Check-in &amp; House Rules</label>
+              <textarea id="pdfCreatorRules" rows="3" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;margin-top:2px;box-sizing:border-box;">• Check-in: 2:00 PM | Check-out: 11:00 AM
+• Valid Govt ID mandatory for all guests at check-in
+• Quiet hours after 11:00 PM — No loud music or parties</textarea>
+            </div>
+          </div>
+          <div id="pdfCreatorPhotosCount" style="font-size:11.5px;color:#059669;font-weight:700;margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <div style="padding:12px 20px;background:#fff;border-top:1px solid #E2E8F0;display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" onclick="document.getElementById('pdfCreatorModalOverlay')?.remove()" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:9px;padding:9px 16px;font-size:12.5px;font-weight:700;cursor:pointer;">Cancel</button>
+        <button type="button" onclick="window._pdfCreatorGeneratePdf()" style="background:linear-gradient(135deg,#140B04 0%,#3A071E 100%);color:#FDE68A;border:none;border-radius:9px;padding:9px 20px;font-size:13px;font-weight:800;cursor:pointer;">
+          ✨ Generate &amp; Save PDF Brochure
+        </button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+};
+
+window._pdfCreatorHandleLogo = function(inp) {
+  const file = inp?.files?.[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = (e) => {
+    window._pdfCreatorLogoDataUrl = e.target.result;
+    const img = document.getElementById('pdfCreatorLogoPreview');
+    if (img) img.src = e.target.result;
+  };
+  r.readAsDataURL(file);
+};
+
+window._pdfCreatorAddLocalPhotos = function(inp) {
+  const files = Array.from(inp?.files || []).slice(0, 12);
+  files.forEach(file => {
+    const r = new FileReader();
+    r.onload = (e) => {
+      window._pdfCreatorPhotos = window._pdfCreatorPhotos || [];
+      window._pdfCreatorPhotos.push(e.target.result);
+      const cnt = document.getElementById('pdfCreatorPhotosCount');
+      if (cnt) cnt.textContent = `📸 ${window._pdfCreatorPhotos.length} photo(s) ready for PDF brochure.`;
+    };
+    r.readAsDataURL(file);
+  });
+};
+
+window._pdfCreatorFetchAirbnb = async function() {
+  const url = document.getElementById('pdfCreatorAirbnbUrl')?.value?.trim();
+  const statusEl = document.getElementById('pdfCreatorFetchStatus');
+  const btn = document.getElementById('btnPdfCreatorFetch');
+  if (!url) { alert('Airbnb listing URL enter karein!'); return; }
+  if (!window.AIRBNB_IMPORTER) { alert('Airbnb Importer module not loaded.'); return; }
+  const listingId = window.AIRBNB_IMPORTER.extractListingId(url);
+  if (!listingId) {
+    if (statusEl) statusEl.innerHTML = '<span style="color:#DC2626;">⚠️ Valid Airbnb /rooms/ID URL paste karein (iCal .ics me photos nahi hoti).</span>';
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Fetching...'; }
+  if (statusEl) statusEl.textContent = 'Connecting to Airbnb & extracting photos...';
+  try {
+    const html = await window.AIRBNB_IMPORTER.fetchListingHtml(listingId);
+    const data = window.AIRBNB_IMPORTER.parseListing(html, listingId);
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+    setVal('pdfCreatorTitle', data.title);
+    setVal('pdfCreatorArea', data.locality || 'Lucknow');
+    setVal('pdfCreatorSpecs', `${data.bedrooms || 3} BHK · ${data.beds || data.bedrooms || 3} Beds · ${data.bathrooms || 2} Baths · Max ${data.maxGuests || 6} Guests`);
+    const amenText = (data.amenities || []).map(a => `${a.icon} ${a.name}`).join(' · ');
+    setVal('pdfCreatorDesc', `${data.description || ''}\n\nAmenities: ${amenText}`.trim());
+    window._pdfCreatorPhotos = (data.photos || []).slice(0, 10);
+    const cnt = document.getElementById('pdfCreatorPhotosCount');
+    if (cnt) cnt.textContent = `✅ ${window._pdfCreatorPhotos.length} high-res Airbnb photos imported for PDF!`;
+    if (statusEl) statusEl.innerHTML = `<span style="color:#15803D;font-weight:700;">✅ Imported "${escapeHtml(data.title)}" (${window._pdfCreatorPhotos.length} photos)</span>`;
+  } catch (err) {
+    if (statusEl) statusEl.innerHTML = `<span style="color:#DC2626;">❌ Fetch failed: ${escapeHtml(err.message)}</span>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🚀 Fetch from Airbnb'; }
+  }
+};
+
+window._pdfCreatorGeneratePdf = function() {
+  const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const brand = document.getElementById('pdfCreatorBrandName')?.value?.trim() || 'THE UNIQUE HAVEN HOMES';
+  const contactName = document.getElementById('pdfCreatorContactName')?.value?.trim() || '';
+  const phone = document.getElementById('pdfCreatorPhone')?.value?.trim() || '';
+  const email = document.getElementById('pdfCreatorEmail')?.value?.trim() || '';
+  const website = document.getElementById('pdfCreatorWebsite')?.value?.trim() || '';
+  const title = document.getElementById('pdfCreatorTitle')?.value?.trim() || 'Luxury Homestay Brochure';
+  const area = document.getElementById('pdfCreatorArea')?.value?.trim() || 'Lucknow';
+  const specs = document.getElementById('pdfCreatorSpecs')?.value?.trim() || '';
+  const price = document.getElementById('pdfCreatorPrice')?.value?.trim() || '';
+  const mapUrl = document.getElementById('pdfCreatorMapUrl')?.value?.trim() || '';
+  const desc = document.getElementById('pdfCreatorDesc')?.value?.trim() || '';
+  const rules = document.getElementById('pdfCreatorRules')?.value?.trim() || '';
+  const logoSrc = window._pdfCreatorLogoDataUrl || 'assets/logo.png';
+  const photos = (window._pdfCreatorPhotos || []).slice(0, 9);
+  const heroPhoto = photos[0] || '';
+  const gallery = photos.slice(1);
+
+  const html = `
+    <style>
+      @page { size: A4 portrait; margin: 10mm; }
+      body { font-family: 'Plus Jakarta Sans', Arial, sans-serif; color: #140B04; margin: 0; background: #fff; }
+      .pdf-page { page-break-after: always; break-after: page; }
+      .pdf-page:last-child { page-break-after: auto; break-after: auto; }
+      .pdf-hdr { display:flex; align-items:center; justify-content:space-between; border-bottom:2.5px solid #B5892D; padding-bottom:10px; margin-bottom:14px; }
+      .pdf-hero { width:100%; height:260px; object-fit:cover; border-radius:14px; border:1px solid #E2E8F0; margin-bottom:14px; }
+      .pdf-badge { display:inline-block; background:#3A071E; color:#FDE68A; font-size:11px; font-weight:800; padding:4px 10px; border-radius:999px; letter-spacing:0.4px; }
+      .pdf-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px; }
+      .pdf-box { background:#FAFBFD; border:1px solid #E2E8F0; border-radius:10px; padding:12px; }
+      .pdf-gallery { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:12px; }
+      .pdf-gallery img { width:100%; height:195px; object-fit:cover; border-radius:10px; border:1px solid #E2E8F0; }
+      .pdf-ftr { margin-top:16px; padding-top:10px; border-top:1.5px solid #E2E8F0; font-size:11px; color:#475569; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+    </style>
+    <div class="pdf-page">
+      <div class="pdf-hdr">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <img src="${logoSrc}" style="height:48px;width:auto;max-width:110px;object-fit:contain;" />
+          <div>
+            <div style="font-size:15px;font-weight:900;color:#140B04;">${esc(brand)}</div>
+            <div style="font-size:11px;color:#8C6218;font-weight:700;">Official Property Brochure</div>
+          </div>
+        </div>
+        ${price ? `<div style="text-align:right;"><div style="font-size:10px;color:#64748B;font-weight:700;">DIRECT TARIFF</div><div style="font-size:17px;font-weight:900;color:#3A071E;">${esc(price)}</div></div>` : ''}
+      </div>
+
+      ${heroPhoto ? `<img src="${heroPhoto}" class="pdf-hero" />` : ''}
+
+      <div style="margin-bottom:10px;">
+        <span class="pdf-badge">📍 ${esc(area)}</span>
+        <h1 style="margin:8px 0 4px;font-size:24px;font-weight:900;color:#140B04;">${esc(title)}</h1>
+        ${specs ? `<div style="font-size:13px;font-weight:700;color:#5C4D42;">${esc(specs)}</div>` : ''}
+      </div>
+
+      <div class="pdf-grid">
+        <div class="pdf-box">
+          <div style="font-size:12px;font-weight:800;color:#3A071E;margin-bottom:6px;">✨ Highlights &amp; Amenities</div>
+          <div style="font-size:11.5px;line-height:1.55;white-space:pre-line;color:#1E293B;">${esc(desc || 'Luxury fully-furnished accommodation with Wi-Fi, AC, modular kitchen & dedicated parking.')}</div>
+        </div>
+        <div class="pdf-box">
+          <div style="font-size:12px;font-weight:800;color:#3A071E;margin-bottom:6px;">📋 Check-in &amp; House Rules</div>
+          <div style="font-size:11.5px;line-height:1.55;white-space:pre-line;color:#1E293B;">${esc(rules)}</div>
+          ${mapUrl ? `<div style="margin-top:8px;font-size:11px;font-weight:700;color:#166534;">🗺️ Map: ${esc(mapUrl)}</div>` : ''}
+        </div>
+      </div>
+
+      <div class="pdf-ftr">
+        <div><strong>${esc(contactName)}</strong> · 📞 ${esc(phone)}</div>
+        <div>${email ? `✉️ ${esc(email)} · ` : ''}${esc(website)}</div>
+      </div>
+    </div>
+
+    ${gallery.length > 0 ? `
+      <div class="pdf-page">
+        <div class="pdf-hdr">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <img src="${logoSrc}" style="height:36px;width:auto;object-fit:contain;" />
+            <div style="font-size:14px;font-weight:900;">${esc(title)} — Photo Gallery</div>
+          </div>
+          <div style="font-size:11px;font-weight:700;color:#64748B;">${esc(area)}</div>
+        </div>
+        <div class="pdf-gallery">
+          ${gallery.map(u => `<img src="${u}" />`).join('')}
+        </div>
+        <div class="pdf-ftr">
+          <div>Book Direct &amp; Save: <strong>${esc(phone)}</strong></div>
+          <div>${esc(website)}</div>
+        </div>
+      </div>
+    ` : ''}
+  `;
+
+  if (typeof window.printDocumentHTML === 'function') {
+    window.printDocumentHTML(html, `${title} - Brochure`, { orientation: 'portrait', compactPage: false });
+  } else {
+    const w = window.open('', '_blank');
+    w.document.write(`<!DOCTYPE html><html><head><title>${esc(title)}</title></head><body>${html}<script>window.print();<\/script></body></html>`);
+    w.document.close();
   }
 };

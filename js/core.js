@@ -1553,18 +1553,11 @@ function renderLogin() {
             </span>
           </div>
 
-          <!-- Google Button -->
+          <!-- Google Button (Primary Login) -->
           <button class="uhh-google-btn" onclick="loginWithGoogle()">
             <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" style="width:18px;height:18px;" />
             Continue with Google
           </button>
-
-          ${window.BiometricAuth && window.BiometricAuth.hasPasswordVault() ? `
-            <button id="bioLoginBtn" onclick="loginWithBiometrics()" style="width:100%;margin-top:10px;padding:12px 16px;border-radius:12px;border:1px solid rgba(181,137,45,0.45);background:linear-gradient(135deg,#240B13 0%,#3A071E 100%);color:#FDE68A;font-size:13.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(58,7,30,0.18);transition:all 0.2s;">
-              <i class="ti ti-fingerprint" style="font-size:18px;"></i>
-              <span>${window.BiometricAuth.getButtonLabel()}</span>
-            </button>
-          ` : `<div id="bioStatusPill" style="display:none;margin-top:10px;padding:8px 12px;border-radius:10px;background:rgba(181,137,45,0.08);border:1px dashed rgba(181,137,45,0.35);color:#78350F;font-size:11.5px;font-weight:600;text-align:center;"></div>`}
 
           <!-- Separator -->
           <div class="uhh-sep">
@@ -1586,21 +1579,9 @@ function renderLogin() {
               onkeydown="if(event.key==='Enter'){loginWithEmail();}" />
           </div>
 
-          <!-- Optional Biometric Enrollment on First Email Login -->
-          <label id="bioEnrollWrap" style="display:none;align-items:center;gap:10px;margin-bottom:14px;padding:9px 12px;border-radius:10px;background:#FFFBEB;border:1px solid rgba(181,137,45,0.28);cursor:pointer;font-size:12px;font-weight:600;color:#451A03;">
-            <input id="enrollBioAfterEmail" type="checkbox" style="width:16px !important;height:16px !important;min-width:16px !important;padding:0 !important;margin:0 !important;border-radius:4px !important;accent-color:#3A071E;cursor:pointer;appearance:checkbox !important;-webkit-appearance:checkbox !important;flex-shrink:0;" />
-            <span id="bioEnrollLabel">Enable 1-tap Touch ID / Face ID for next login</span>
-          </label>
-
           <!-- Sign In Button -->
           <button id="loginBtn" class="uhh-signin-btn" onclick="loginWithEmail()">
             ✦ &nbsp;Sign In to CRM
-          </button>
-
-          <!-- Email OTP Sign-In (Dark-Gold Glassy OTP UI) -->
-          <button id="emailOtpBtn" type="button" onclick="loginWithEmailOtp()" style="width:100%;margin-top:9px;padding:11px 14px;border-radius:12px;border:1px solid rgba(181,137,45,0.42);background:linear-gradient(135deg,#1C100B 0%,#2E111B 100%);color:#FDE68A;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 14px rgba(20,11,4,0.14);transition:all 0.2s;">
-            <i class="ti ti-key" style="font-size:16px;color:#EAB308;"></i>
-            <span>Sign In with 6-Digit Email OTP</span>
           </button>
 
           <div id="loginErr" style="margin-top:10px;font-size:13px;color:#EF4444;font-weight:600;"></div>
@@ -1615,25 +1596,34 @@ function renderLogin() {
       </div>
     </div>
   `;
-
-  if (window.BiometricAuth && !window.BiometricAuth.hasPasswordVault()) {
-    window.BiometricAuth.isPlatformAvailable().then((avail) => {
-      if (!avail) return;
-      const label = window.BiometricAuth.getDeviceLabel();
-      const pill = document.getElementById("bioStatusPill");
-      if (pill) {
-        pill.innerHTML = `<i class="ti ti-shield-lock" style="vertical-align:-2px;margin-right:4px;"></i> ${label} supported — sign in once to activate 1-tap passkey`;
-        pill.style.display = "block";
-      }
-      const wrap = document.getElementById("bioEnrollWrap");
-      const lblEl = document.getElementById("bioEnrollLabel");
-      if (lblEl) lblEl.textContent = `Enable 1-tap ${label} for next login`;
-      if (wrap) wrap.style.display = "flex";
-    }).catch(() => {});
-  }
 }
 
 async function loginWithGoogle() {
+  // If direct Google Identity Services (GIS) Client ID is configured and authorized for this domain,
+  // sign in directly via uniquehavenhomesstay.com without exposing the supabase.co callback URL.
+  if (window.GOOGLE_CLIENT_ID && window.google?.accounts?.id) {
+    try {
+      window.google.accounts.id.initialize({
+        client_id: window.GOOGLE_CLIENT_ID,
+        callback: async (response) => {
+          if (!response?.credential) return;
+          const { error } = await sb.auth.signInWithIdToken({
+            provider: 'google',
+            token: response.credential
+          });
+          if (error) {
+            const errEl = document.getElementById('loginErr');
+            if (errEl) errEl.innerHTML = `<div class="error">${error.message}</div>`;
+          }
+        }
+      });
+      window.google.accounts.id.prompt();
+      return;
+    } catch (e) {
+      console.warn('Direct GIS fallback to OAuth:', e);
+    }
+  }
+
   const { error } = await sb.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -3008,7 +2998,21 @@ function navigate(page) {
     dashboard: () => (window.renderDashboard || renderDashboard)(),
     reports: () => (window.renderReports || window.renderCalendar || (() => {}))(),
     calendar: () => (window.renderCalendar || window.renderReports || (() => {}))(),
-    rooms: () => (window.renderManageRooms || renderManageRooms)(),
+    rooms: () => {
+      const fn = window.renderManageRooms || (typeof renderManageRooms === 'function' ? renderManageRooms : null);
+      if (typeof fn === 'function') return fn();
+      renderShell(`<div class="loading">Loading Properties Module...</div>`, 'rooms');
+      const s = document.createElement('script');
+      s.src = 'js/properties.js?v=636';
+      s.onload = () => {
+        if (typeof window.renderManageRooms === 'function') window.renderManageRooms();
+        else if (window.fsn) fsn.error('Page Error', 'Properties module failed to initialize. Please hard refresh.');
+      };
+      s.onerror = () => {
+        if (window.fsn) fsn.error('Network Error', 'Could not load Properties module. Check internet and refresh.');
+      };
+      document.head.appendChild(s);
+    },
     flats: () => (window.renderFlatsStatus || renderFlatsStatus)(),
     properties: () => (window.renderFlatsStatus || renderFlatsStatus)(),
     'task-and-housekeeping': () => (window.renderEmployeeTasks || renderEmployeeTasks)(),
@@ -3241,16 +3245,20 @@ async function getPaidMap(ids) {
   const m = {};
   try {
     const uniqueIds = [...new Set(ids.filter(Boolean))];
-    const chunkSize = 100;
+    const chunkSize = 150;
+    const chunks = [];
     for (let i = 0; i < uniqueIds.length; i += chunkSize) {
-      const chunk = uniqueIds.slice(i, i + chunkSize);
-      const { data, error } = await sb.from('payment_history').select('booking_id, amount').in('booking_id', chunk);
-      if (error) {
-        console.warn('getPaidMap chunk error:', error);
-        continue;
-      }
-      (data || []).forEach(p => { m[p.booking_id] = (m[p.booking_id] || 0) + (Number(p.amount) || 0); });
+      chunks.push(uniqueIds.slice(i, i + chunkSize));
     }
+    const results = await Promise.all(chunks.map(chunk =>
+      sb.from('payment_history').select('booking_id, amount').in('booking_id', chunk)
+        .then(res => res)
+        .catch(err => ({ error: err }))
+    ));
+    results.forEach(({ data, error }) => {
+      if (error) { console.warn('getPaidMap chunk error:', error); return; }
+      (data || []).forEach(p => { m[p.booking_id] = (m[p.booking_id] || 0) + (Number(p.amount) || 0); });
+    });
   } catch (err) {
     console.error('getPaidMap error:', err);
   }

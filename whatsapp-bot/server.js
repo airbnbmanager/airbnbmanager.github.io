@@ -59,8 +59,17 @@ app.use(express.json({ limit: '15mb' }));
 const BOT_ASSETS_DIR = path.join(__dirname, 'assets');
 const FIROZ_PAYMENT_QR_PATH = path.join(BOT_ASSETS_DIR, 'firoz-payment-qr.png');
 const COMPANY_PAYMENT_QR_PATH = path.join(BOT_ASSETS_DIR, 'company-payment-qr.png');
+const BRAND_PREVIEW_PATH = path.join(__dirname, '..', 'assets', 'og-tuhh-preview.jpg');
+const BRAND_LOGO_PATH = path.join(__dirname, '..', 'assets', 'logo.png');
+const BRAND_PREVIEW_URL = 'https://uniquehavenhomesstay.com/assets/og-tuhh-preview.jpg';
 const FIROZ_UPI_ID = '8299600709@ybl';
 const FIROZ_UPI_PHONE = '+91 82996 00709';
+
+function resolveBrandLogoFile() {
+  if (fs.existsSync(BRAND_PREVIEW_PATH)) return BRAND_PREVIEW_PATH;
+  if (fs.existsSync(BRAND_LOGO_PATH)) return BRAND_LOGO_PATH;
+  return null;
+}
 if (fs.existsSync(BOT_ASSETS_DIR)) {
   app.use('/assets', express.static(BOT_ASSETS_DIR));
 }
@@ -153,7 +162,9 @@ function getPaymentQrConfig() {
   const companyQrEnabled = pCfg.companyQrEnabled !== false && (hasCompanyQrFile || Boolean(String(pCfg.companyQrUrl || '').trim()));
   const rawGstMode = String(pCfg.gstMode || 'tbd').toLowerCase();
   const gstMode = ['including', 'excluding', 'tbd'].includes(rawGstMode) ? rawGstMode : 'tbd';
+  const activeQrMode = (pCfg.activeQrMode === 'company' && companyQrEnabled) ? 'company' : 'firoz';
   return {
+    activeQrMode,
     firozQrPath: hasFirozQr ? FIROZ_PAYMENT_QR_PATH : null,
     firozQrUrl: pCfg.firozQrPublicUrl || 'https://uniquehavenhomesstay.com/whatsapp-bot/assets/firoz-payment-qr.png',
     firozPhone: FIROZ_UPI_PHONE,
@@ -162,8 +173,8 @@ function getPaymentQrConfig() {
     companyQrPath: (companyQrEnabled && hasCompanyQrFile) ? COMPANY_PAYMENT_QR_PATH : null,
     companyQrUrl: companyQrEnabled ? companyQrUrl : null,
     companyQrAvailable: Boolean(companyQrEnabled),
-    companyUpiId: String(pCfg.companyUpiId || '').trim(),
-    companyAccountName: String(pCfg.companyAccountName || 'The Unique Haven Homes Pvt. Ltd.').trim(),
+    companyUpiId: String(pCfg.companyUpiId || 'M/S THE UNIQUE HAVEN HOMES (ICICI)').trim(),
+    companyAccountName: String(pCfg.companyAccountName || 'M/S. THE UNIQUE HAVEN HOMES PRIVATE LIMITED').trim(),
     companyMobile: String(pCfg.companyMobile || '').trim(),
     gstMode
   };
@@ -1418,8 +1429,8 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   if (decision.action === 'send_payment_qr' || decision.action === 'send_company_payment_qr') {
     const pCfg = getPaymentQrConfig();
     const { wantsGstBill } = detectPaymentOrGstIntent(userText);
-    if (wantsGstBill) {
-      decision.action = pCfg.companyQrAvailable ? 'send_company_payment_qr' : 'none';
+    if (wantsGstBill || pCfg.activeQrMode === 'company') {
+      decision.action = pCfg.companyQrAvailable ? 'send_company_payment_qr' : 'send_payment_qr';
     }
     return decision;
   }
@@ -1428,7 +1439,9 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   if (decision.action === 'none' && replyPromisesPaymentQr) {
     const pCfg = getPaymentQrConfig();
     const { wantsGstBill } = detectPaymentOrGstIntent(userText);
-    decision.action = wantsGstBill ? (pCfg.companyQrAvailable ? 'send_company_payment_qr' : 'none') : 'send_payment_qr';
+    decision.action = (wantsGstBill || pCfg.activeQrMode === 'company')
+      ? (pCfg.companyQrAvailable ? 'send_company_payment_qr' : 'send_payment_qr')
+      : 'send_payment_qr';
     return decision;
   }
 
@@ -1485,8 +1498,9 @@ function resolvePaymentAndGstDecision(userText, crmCtx = null, chat = {}) {
   }
 
   const pCfg = getPaymentQrConfig();
+  const useCompanyDefault = pCfg.activeQrMode === 'company' && pCfg.companyQrAvailable;
 
-  if (wantsGstBill) {
+  if (wantsGstBill || useCompanyDefault) {
     const gstRuleLine = pCfg.gstMode === 'including'
       ? 'Company QR par online GST bill lene par amount me GST included rahega.'
       : (pCfg.gstMode === 'excluding'
@@ -1495,7 +1509,9 @@ function resolvePaymentAndGstDecision(userText, crmCtx = null, chat = {}) {
 
     if (pCfg.companyQrAvailable) {
       return {
-        reply: `${jiOpen}, online GST bill ke liye payment hamare Company account par lena hota hai.\n${gstRuleLine}\n\nCompany Payment QR neeche bhej raha hoon${pCfg.companyUpiId ? ` (UPI: ${pCfg.companyUpiId})` : ''}${pCfg.companyMobile ? `, mobile number: ${pCfg.companyMobile}` : ''}. Exact bill details ke liye Mr. Firoz Khan (+91 82996 00709) ya Mr. Shahanshah (+91 94500 55554) se bhi connect kar sakte hain.`,
+        reply: wantsGstBill
+          ? `${jiOpen}, online GST bill ke liye payment hamare Company account par lena hota hai.\n${gstRuleLine}\n\nCompany Payment QR neeche bhej raha hoon${pCfg.companyUpiId ? ` (${pCfg.companyUpiId})` : ''}${pCfg.companyMobile ? `, mobile number: ${pCfg.companyMobile}` : ''}. Exact bill details ke liye Mr. Firoz Khan (+91 82996 00709) ya Mr. Shahanshah (+91 94500 55554) se bhi connect kar sakte hain.`
+          : `${jiOpen}, booking payment ke liye hamara Official Company Payment QR (${pCfg.companyAccountName} - ICICI Bank) neeche bhej raha hoon. Payment complete hone ke baad screenshot yahin share kar dijiyega${ctxProp ? ` (${ctxProp.name})` : ''}.`,
         action: 'send_company_payment_qr',
         roomId: activePropId,
         funnelMeta: { leadStage: booking ? 'booked_guest' : 'visit_or_booking_requested' }
@@ -5147,7 +5163,7 @@ function isDuplicateDispatch(to, text, bookingId) {
   return false;
 }
 
-function verifyGatewayFirewall(to, text, type, isGroupMsg) {
+function verifyGatewayFirewall(to, text, type, isGroupMsg, meta = {}) {
   if (!text || !String(text).trim()) {
     return { allowed: false, reason: 'empty_message_blocked' };
   }
@@ -5174,6 +5190,25 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg) {
   if (isBookingGroupTarget) {
     if (cfg.send_booking_group === false || cfg.send_booking_group === 'disabled' || cfg.send_booking_group === 'off') {
       return { allowed: false, reason: 'booking_data_group_alerts_disabled' };
+    }
+    // Enforce 4-5 hour pre-check-in rule at gateway firewall too (blocks premature alerts from cached clients)
+    if (!meta.force && (type === 'new_booking_group' || type === 'booking_group_alert' || (text && text.includes('NEW BOOKING CONFIRMED')))) {
+      let ciDate = meta.checkIn ? String(meta.checkIn).slice(0, 10) : '';
+      let ciTime = meta.checkInTime || '14:00';
+      if (!ciDate && text) {
+        const m = String(text).match(/Check-in:\*?\s*([0-9]{1,2}\s+[A-Za-z]{3}\s+[0-9]{4})(?:\s*\(([0-9]{1,2}:[0-9]{2})\))?/i);
+        if (m) {
+          const parsed = Date.parse(m[1] + ' 00:00:00 GMT+0530');
+          if (Number.isFinite(parsed)) ciDate = new Date(parsed + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+          if (m[2]) ciTime = m[2];
+        }
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(ciDate)) {
+        const ciMs = getCheckInIstEpochMs(ciDate, ciTime);
+        if (ciMs && (ciMs - Date.now()) / 3600000 > 5) {
+          return { allowed: false, reason: 'deferred_until_pre_checkin_4_5h' };
+        }
+      }
     }
     return { allowed: true };
   }
@@ -5252,8 +5287,12 @@ app.post('/send-message', async (req, res) => {
 
   const isGroupMsg = !!isGroup || String(to).includes('@g.us') || String(to).includes('-');
 
-  // 🛡️ GATEWAY FIREWALL ENFORCEMENT (Stops disabled alerts at hardware/server level)
-  const firewall = verifyGatewayFirewall(to, message, req.body.type, isGroupMsg);
+  // 🛡️ GATEWAY FIREWALL ENFORCEMENT (Stops disabled or premature alerts at hardware/server level)
+  const firewall = verifyGatewayFirewall(to, message, req.body.type, isGroupMsg, {
+    checkIn: req.body.checkIn,
+    checkInTime: req.body.checkInTime,
+    force: !!req.body.force
+  });
   if (!firewall.allowed) {
     console.log(`🛑 [GATEWAY FIREWALL BLOCKED] Target: ${to} | Reason: ${firewall.reason}`);
     return res.json({
@@ -5287,11 +5326,20 @@ app.post('/send-message', async (req, res) => {
     });
   }
 
+  const shouldAttachLogo = !isGroupMsg && (
+    req.body.includeLogo === true ||
+    req.body.type === 'guest_welcome' ||
+    req.body.type === 'guest_confirmation' ||
+    req.body.type === 'guest_pass_manual'
+  );
+
   // 🛡️ DUAL-ENGINE FALLBACK: If Baileys is offline and recipient is a guest/individual phone:
   if (!isGroupMsg && (connectionStatus !== 'connected' || !sock) && META_ACCESS_TOKEN) {
     try {
       console.log(`🔀 Baileys offline. Smart failover: Sending guest message to ${to} via Meta Cloud API...`);
-      const metaRes = await sendMetaMessage(to, message);
+      const metaRes = shouldAttachLogo
+        ? await sendMetaImageMessage(to, BRAND_PREVIEW_URL, message).catch(() => sendMetaMessage(to, message))
+        : await sendMetaMessage(to, message);
       const metaId = metaRes?.messages?.[0]?.id;
       if (req.body.bookingId && bookingSlot) markBookingEventDispatched(req.body.bookingId, bookingSlot);
       recordAuditLog({
@@ -5334,7 +5382,10 @@ app.post('/send-message', async (req, res) => {
 
   try {
     const jid = formatJid(to);
-    const result = await sock.sendMessage(jid, { text: message });
+    const logoFile = shouldAttachLogo ? resolveBrandLogoFile() : null;
+    const result = logoFile
+      ? await sock.sendMessage(jid, { image: fs.readFileSync(logoFile), caption: message })
+      : await sock.sendMessage(jid, { text: message });
     rememberSentMessage(result);
     const msgId = result?.key?.id;
     if (req.body.bookingId && bookingSlot) markBookingEventDispatched(req.body.bookingId, bookingSlot);
@@ -5632,6 +5683,7 @@ app.post('/api/config/payment-qr', (req, res) => {
     }
     const nextQr = {
       ...prevQr,
+      ...(body.activeQrMode !== undefined ? { activeQrMode: body.activeQrMode === 'company' ? 'company' : 'firoz' } : {}),
       ...(body.gstMode !== undefined ? { gstMode: body.gstMode } : {}),
       ...(body.companyQrEnabled !== undefined ? { companyQrEnabled: Boolean(body.companyQrEnabled) } : {}),
       ...(body.companyQrUrl !== undefined ? { companyQrUrl: String(body.companyQrUrl || '').trim() } : {}),
@@ -5642,6 +5694,51 @@ app.post('/api/config/payment-qr', (req, res) => {
     };
     savePersistentConfig({ ...existing, payment_qr: nextQr });
     res.json({ ok: true, paymentQr: getPaymentQrConfig() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// 11C. Direct QR Send Endpoint (Respects Company vs Firoz Toggle or Explicit Mode)
+app.post('/api/send-payment-qr', async (req, res) => {
+  try {
+    const toRaw = String(req.body?.to || '').trim();
+    if (!toRaw) return res.status(400).json({ ok: false, error: 'Recipient phone or group is required.' });
+    if (connectionStatus !== 'connected' || !sock) {
+      return res.status(503).json({ ok: false, error: 'WhatsApp gateway is not connected.' });
+    }
+    const pCfg = getPaymentQrConfig();
+    const mode = req.body?.qrMode === 'company'
+      ? 'company'
+      : (req.body?.qrMode === 'firoz' ? 'firoz' : pCfg.activeQrMode);
+    const isCompany = mode === 'company' && pCfg.companyQrAvailable;
+    const qrFilePath = isCompany ? pCfg.companyQrPath : pCfg.firozQrPath;
+    if (!qrFilePath || !fs.existsSync(qrFilePath)) {
+      return res.status(404).json({ ok: false, error: `QR image missing for mode: ${mode}` });
+    }
+    const guestName = String(req.body?.guestName || 'Guest').trim();
+    const customNote = String(req.body?.caption || '').trim();
+    const caption = customNote || (isCompany
+      ? `*THE UNIQUE HAVEN HOMES PRIVATE LIMITED*\nOfficial Company Payment QR (ICICI Bank)\n${pCfg.companyUpiId ? `Account/UPI: ${pCfg.companyUpiId}\n` : ''}Please share payment screenshot after transfer.`
+      : `*THE UNIQUE HAVEN HOMES*\nPayment QR — ${pCfg.firozAccountName} (Kotak Bank)\nPhonePe / GPay / Paytm: ${pCfg.firozPhone}\nUPI ID: ${pCfg.firozUpiId}\nPlease share payment screenshot after transfer.`);
+
+    const jid = formatJid(toRaw);
+    const sent = await sock.sendMessage(jid, {
+      image: fs.readFileSync(qrFilePath),
+      caption
+    });
+    rememberSentMessage(sent);
+    recordAuditLog({
+      id: sent?.key?.id,
+      to: toRaw,
+      isGroup: jid.endsWith('@g.us'),
+      text: `[QR: ${isCompany ? 'Company' : 'Firoz'}] ${caption}`,
+      type: isCompany ? 'send_company_payment_qr' : 'send_payment_qr',
+      guestName,
+      status: 'sent',
+      gateway: getHostLabel()
+    });
+    res.json({ ok: true, qrMode: isCompany ? 'company' : 'firoz', messageId: sent?.key?.id || null });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -6432,6 +6529,28 @@ async function seedKnownBookingsOnBoot() {
   }
 }
 
+function getCheckInIstEpochMs(checkInStr, checkInTimeStr) {
+  const ciDate = String(checkInStr || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ciDate)) return null;
+  let hh = 14, mm = 0;
+  const tm = String(checkInTimeStr || '14:00').trim().match(/^(\d{1,2}):(\d{2})/);
+  if (tm) {
+    hh = Math.min(23, Math.max(0, parseInt(tm[1], 10)));
+    mm = Math.min(59, Math.max(0, parseInt(tm[2], 10)));
+  }
+  const iso = `${ciDate}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00+05:30`;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function isWithinPreCheckinWindow(b, hoursBefore = 5) {
+  const ciMs = getCheckInIstEpochMs(b?.check_in, b?.check_in_time);
+  if (!ciMs) return true;
+  const diffHours = (ciMs - Date.now()) / 3600000;
+  // Send immediately if check-in is within `hoursBefore` hours (or already checked in / active today)
+  return diffHours <= hoursBefore;
+}
+
 async function dispatchNewBookingAutoMessages(b, cfg) {
   const bid = String(b.booking_id);
   const [freshRows, roomRows, payRows] = await Promise.all([
@@ -6457,9 +6576,14 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
   const paidAmt = (Array.isArray(payRows) ? payRows : []).reduce((s, p) => s + Number(p.amount || 0), 0);
   const evRec = { booking_id: bid, guest_name: fresh.guest_name, room_id: fresh.room_id, at: new Date().toISOString(), groupSent: false, welcomeSent: false };
 
-  // 1. Booking Data Group Alert
+  // 1. Booking Data Group Alert: ONLY send immediately if within 4-5 hours of check-in;
+  // otherwise defer until 4-5 hours before check-in (handled by runPreCheckin4h5hSchedulerTick).
   const bookingGroupId = cfg.booking_group_id || '120363425834560086@g.us';
-  if (cfg.send_booking_group !== false && bookingGroupId && !isBookingEventAlreadyDispatched(bid, 'groupSent')) {
+  const sendGroupNow = isWithinPreCheckinWindow(fresh, 5);
+  if (!sendGroupNow) {
+    console.log(`⏳ [Booking Watcher] Deferred Booking Data group alert for ${bid} (${fresh.check_in} ${fresh.check_in_time || '14:00'}) until 4-5 hrs before check-in.`);
+  }
+  if (sendGroupNow && cfg.send_booking_group !== false && bookingGroupId && !isBookingEventAlreadyDispatched(bid, 'groupSent')) {
     try {
       const grpText = buildVpsBookingGroupAlertText(fresh, room, paidAmt);
       const sentGrp = await sock.sendMessage(formatJid(bookingGroupId), { text: grpText });
@@ -6484,13 +6608,16 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
     }
   }
 
-  // 2. Guest Booking Confirmation Pass
+  // 2. Guest Booking Confirmation Pass (ALWAYS immediate with brand logo!)
   const guestPhone = normalizePhoneDigits10(fresh.phone);
   if (cfg.send_welcome !== false && guestPhone && !isBookingEventAlreadyDispatched(bid, 'welcomeSent')) {
     try {
       await new Promise(r => setTimeout(r, 800));
       const welcomeText = sanitizeGuestReplyText(buildVpsGuestConfirmationText(fresh, room, cfg));
-      const sentGuest = await sock.sendMessage(formatJid(guestPhone), { text: welcomeText });
+      const logoFile = resolveBrandLogoFile();
+      const sentGuest = logoFile
+        ? await sock.sendMessage(formatJid(guestPhone), { image: fs.readFileSync(logoFile), caption: welcomeText })
+        : await sock.sendMessage(formatJid(guestPhone), { text: welcomeText });
       rememberSentMessage(sentGuest);
       markBookingEventDispatched(bid, 'welcomeSent');
       evRec.welcomeSent = true;
@@ -6507,7 +6634,7 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
         gateway: `VPS Auto Booking Watcher (${getHostLabel()})`
       });
       appendOutgoingToChatStore(guestPhone, fresh.guest_name || 'Guest', sentGuest?.key?.id, welcomeText);
-      console.log(`🏨 [Booking Watcher] Sent Guest Confirmation for ${bid} to ${guestPhone}`);
+      console.log(`🏨 [Booking Watcher] Sent Guest Confirmation (with Logo) for ${bid} to ${guestPhone}`);
     } catch (err) {
       console.error(`❌ [Booking Watcher] Guest pass failed for ${bid}:`, err.message);
     }
@@ -6518,7 +6645,7 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
     if (_bookingWatcherState.recentAutoDispatches.length > 25) _bookingWatcherState.recentAutoDispatches.length = 25;
   }
 
-  // 3. Queue 30-Minute Delayed Car Registration Message if active/arriving today & no vehicle entered yet
+  // 3. Queue Car Registration Message ONLY AFTER check-in time (strictly after 2:00 PM IST / +30 min post check-in)
   try {
     const ci = String(fresh.check_in || '').slice(0, 10);
     const co = String(fresh.check_out || '').slice(0, 10);
@@ -6527,6 +6654,9 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
     const isActiveOrToday = (ci && co && ((ci <= hotelToday && co > hotelToday) || ci === calToday));
     const hasVeh = !!(fresh.vehicle_number && String(fresh.vehicle_number).trim());
     if (isActiveOrToday && guestPhone && !hasVeh && cfg.send_daily_6pm_vehicle !== false) {
+      const ciMs = getCheckInIstEpochMs(fresh.check_in, fresh.check_in_time || '14:00') || Date.now();
+      const twoFifteenTodayMs = getCheckInIstEpochMs(ci, '14:15') || Date.now();
+      const dueAt = Math.max(Date.now() + (30 * 60 * 1000), ciMs + (30 * 60 * 1000), twoFifteenTodayMs);
       updateDailyLedger(l => {
         if (!Array.isArray(l._pendingVehicleQueue)) l._pendingVehicleQueue = [];
         if (!Array.isArray(l._askedVehicleIds)) l._askedVehicleIds = [];
@@ -6536,12 +6666,12 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
             phone: guestPhone,
             guest_name: fresh.guest_name || 'Guest',
             room_id: fresh.room_id || '',
-            dueAt: Date.now() + (30 * 60 * 1000)
+            dueAt
           });
           if (l._pendingVehicleQueue.length > 100) l._pendingVehicleQueue = l._pendingVehicleQueue.slice(-100);
         }
       });
-      console.log(`🚗 [Car Alert Queued +30m] Scheduled Car Registration prompt for ${bid} (${fresh.guest_name}) in 30 mins.`);
+      console.log(`🚗 [Car Alert Queued Post-2PM] Scheduled Car Registration prompt for ${bid} (${fresh.guest_name}) for ${new Date(dueAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}.`);
     }
   } catch (vehQErr) {
     console.warn('Vehicle 30-min queue warning:', vehQErr.message);
@@ -7145,11 +7275,18 @@ async function buildInvestorDispatchPlan(targetDate, cfg) {
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
   const dateLabel = fmtShortDate(dateStr);
 
-  const [todayActiveRaw, roomsRaw, groupData] = await Promise.all([
+  const [todayActiveRaw, roomsRaw, groupData, maintTodayRaw] = await Promise.all([
     fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}`),
     fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone,map_link,whatsapp_group_name&order=room_id`),
-    (connectionStatus === 'connected' && sock) ? sock.groupFetchAllParticipating().catch(() => ({})) : Promise.resolve({})
+    (connectionStatus === 'connected' && sock) ? sock.groupFetchAllParticipating().catch(() => ({})) : Promise.resolve({}),
+    fetchSupabaseJson(`maintenance_log?select=room_id,issue_type,description,status,reported_date&or=(reported_date.eq.${dateStr},status.neq.Resolved)`).catch(() => [])
   ]);
+  const maintByRoom = new Map();
+  for (const m of (Array.isArray(maintTodayRaw) ? maintTodayRaw : [])) {
+    if (!m?.room_id || m.status === 'Verified') continue;
+    if (!maintByRoom.has(m.room_id)) maintByRoom.set(m.room_id, []);
+    maintByRoom.get(m.room_id).push(m);
+  }
 
   const roomMap = {};
   (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
@@ -7211,6 +7348,10 @@ async function buildInvestorDispatchPlan(targetDate, cfg) {
         const shiftNoteLine = hasShiftOrigin
           ? `\n🔄 *Shift Note:* Online booking ${srcRoomDisplay} par thi — stay aur 13 Dec ka revenue yahan (${bookingPropDisplay}) shift hua hai`
           : '';
+        const roomMaintList = maintByRoom.get(rid) || [];
+        const maintNoteLine = roomMaintList.length
+          ? `\n🔧 *Maintenance Update:* ${roomMaintList.slice(0, 2).map(m => `${m.issue_type || 'Issue'} (${m.reported_date || dateStr}): ${m.description || ''}`).join(' | ')}`
+          : '';
 
         const message =
 `📌 *Booking Update (${dateLabel})*
@@ -7218,7 +7359,7 @@ async function buildInvestorDispatchPlan(targetDate, cfg) {
 👤 *Guest Name:* ${guestName}
 📅 *Check-in Date:* ${fmtShortDate(b.check_in)}
 📅 *Check-out Date:* ${fmtShortDate(b.check_out)} (${nights}N)
-💰 *Total Booking Amount:* ₹${amt}${shiftNoteLine}
+💰 *Total Booking Amount:* ₹${amt}${shiftNoteLine}${maintNoteLine}
 
 _The Unique Haven Homes_`;
 
@@ -7278,10 +7419,15 @@ _The Unique Haven Homes_`;
         khaliNote = 'Khali (Abhi tak koi alag booking nahi — Same flat occupied via Sukoon Stay)';
       }
 
+      const roomMaintList = maintByRoom.get(rid) || [];
+      const maintNoteLine = roomMaintList.length
+        ? `\n🔧 *Maintenance Issue (${dateLabel}):* ${roomMaintList.slice(0, 2).map(m => `${m.issue_type || 'Maintenance'} (${m.reported_date || dateStr}): ${m.description || ''}`).join(' | ')}`
+        : '';
+
       const message =
 `📌 *Booking Update (${dateLabel})*
 🏠 *Property:* ${propDisplay}
-📌 *Status:* ${khaliNote}
+📌 *Status:* ${khaliNote}${maintNoteLine}
 
 _The Unique Haven Homes_`;
 
@@ -8409,6 +8555,113 @@ async function runPendingPostBookingVehicleDispatches() {
   }
 }
 
+let _isRunningPreCheckin4h5h = false;
+async function runPreCheckin4h5hSchedulerTick(cfg) {
+  if (_isRunningPreCheckin4h5h) return;
+  if (connectionStatus !== 'connected' || !sock) return;
+  _isRunningPreCheckin4h5h = true;
+  try {
+    const ist = getISTParts();
+    const todayStr = ist.dateStr;
+    const tomorrowStr = new Date(Date.now() + 24 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const [upcomingRaw, roomsRaw] = await Promise.all([
+      fetchSupabaseJson(`guest_register?select=*&check_in=gte.${todayStr}&check_in=lte.${tomorrowStr}&is_cancelled=neq.true`).catch(() => []),
+      fetchSupabaseJson(`rooms?select=*`).catch(() => [])
+    ]);
+    const roomMap = {};
+    (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+    const bookingGroupId = cfg.booking_group_id || '120363425834560086@g.us';
+
+    for (const b of (Array.isArray(upcomingRaw) ? upcomingRaw : [])) {
+      if (!isValidDispatchBooking(b)) continue;
+      const bid = String(b.booking_id);
+      const ciMs = getCheckInIstEpochMs(b.check_in, b.check_in_time || '14:00');
+      if (!ciMs) continue;
+      const hoursLeft = (ciMs - Date.now()) / 3600000;
+      // Trigger window: 5 hours before check-in up to 4 hours after check-in time
+      if (hoursLeft > 5 || hoursLeft < -4) continue;
+
+      const room = roomMap[b.room_id] || null;
+      const propName = room?.nickname || room?.property_name || b.room_id || 'TUHH Homestay';
+      const ciTimeLabel = b.check_in_time || '2:00 PM';
+
+      // 1) Send deferred Booking Data Group alert (4-5h before check-in)
+      if (cfg.send_booking_group !== false && bookingGroupId && !isBookingEventAlreadyDispatched(bid, 'groupSent')) {
+        try {
+          const payRows = await fetchSupabaseJson(`payment_history?booking_id=eq.${encodeURIComponent(bid)}&verification_status=neq.rejected&select=amount`).catch(() => []);
+          const paidAmt = (Array.isArray(payRows) ? payRows : []).reduce((s, p) => s + Number(p.amount || 0), 0);
+          const grpText = buildVpsBookingGroupAlertText(b, room, paidAmt);
+          const sentGrp = await sock.sendMessage(formatJid(bookingGroupId), { text: grpText });
+          rememberSentMessage(sentGrp);
+          markBookingEventDispatched(bid, 'groupSent');
+          recordAuditLog({
+            id: sentGrp?.key?.id,
+            to: bookingGroupId,
+            isGroup: true,
+            text: grpText,
+            type: 'new_booking_group',
+            bookingId: bid,
+            guestName: b.guest_name || 'Guest',
+            propertyName: propName,
+            status: 'sent',
+            gateway: `4-5h Pre-Checkin Group Scheduler (${getHostLabel()})`
+          });
+          await humanPaceDelay(1200, 2200);
+        } catch (e) {
+          console.warn(`⚠️ 4-5h Pre-Checkin group alert failed for ${bid}:`, e.message);
+        }
+      }
+
+      // 2) Send Same-Day Pre-Checkin Guest Reminder ("Aaj aapki booking hai, check-in 2 PM par hai")
+      const guestPhone = normalizePhoneDigits10(b.phone);
+      if (cfg.send_welcome !== false && guestPhone && !isBookingEventAlreadyDispatched(bid, 'preCheckinReminderSent')) {
+        try {
+          const mapLink = resolveBotMapLink(room, b.room_id);
+          const cluster = resolveClusterContacts(b.room_id, room, cfg);
+          const ctNames = cluster.caretakers.map(c => c.name).join(' & ');
+          const ctPhones = cluster.caretakers.map(c => c.phone).join(' / ');
+          const remMsg = sanitizeGuestReplyText(
+`*THE UNIQUE HAVEN HOMES*
+Namaste ${(b.guest_name || 'Guest').trim()} ji,
+Yaad dilane ke liye message kar rahe hain — aapki *aaj* (${fmtShortDate(b.check_in)}) *${propName}* me booking hai!
+
+Check-in Time: *${ciTimeLabel}*
+Google Maps: ${mapLink}
+Caretaker: ${ctNames} (${ctPhones})
+Support: 9450055554 / 8299600709
+
+Pahunchne se 15-20 min pehle caretaker ko call kar lein taaki keys & flat ready rahe. Happy Stay!`
+          );
+          const logoFile = resolveBrandLogoFile();
+          const sentRem = logoFile
+            ? await sock.sendMessage(formatJid(guestPhone), { image: fs.readFileSync(logoFile), caption: remMsg })
+            : await sock.sendMessage(formatJid(guestPhone), { text: remMsg });
+          rememberSentMessage(sentRem);
+          markBookingEventDispatched(bid, 'preCheckinReminderSent');
+          recordAuditLog({
+            id: sentRem?.key?.id,
+            to: guestPhone,
+            isGroup: false,
+            text: remMsg,
+            type: 'pre_checkin_4h_reminder',
+            bookingId: bid,
+            guestName: b.guest_name || 'Guest',
+            propertyName: propName,
+            status: 'sent',
+            gateway: `4-5h Pre-Checkin Guest Reminder (${getHostLabel()})`
+          });
+          appendOutgoingToChatStore(guestPhone, b.guest_name || 'Guest', sentRem?.key?.id, remMsg);
+          await humanPaceDelay(1500, 2600);
+        } catch (e) {
+          console.warn(`⚠️ 4-5h Pre-Checkin guest reminder failed for ${bid}:`, e.message);
+        }
+      }
+    }
+  } finally {
+    _isRunningPreCheckin4h5h = false;
+  }
+}
+
 let _isRunningDailySchedulerTick = false;
 async function runDailySchedulerTick() {
   if (_isRunningDailySchedulerTick) return;
@@ -8424,6 +8677,9 @@ async function runDailySchedulerTick() {
       if (!l[ist.dateStr]) l[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
       if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false, motorSlots: [] };
     });
+
+    // -1) 4-5 Hours Pre-Checkin Dispatcher (Deferred Booking Data Group + Same-day Guest Check-in Reminder)
+    await runPreCheckin4h5hSchedulerTick(cfg).catch(() => {});
 
     // 0) Every 3 Hours Hindi Motor Duty Reminder in 📒Booking Data Group (00, 03, 06, 09, 12, 15, 18, 21 IST)
     if (cfg.motor_reminder_3h_enabled !== false) {
@@ -8484,11 +8740,13 @@ async function runDailySchedulerTick() {
       await runDaily1PmDispatch({ force: false, triggerSource: 'auto_1pm_ist', guestsOnly: true });
     }
 
-    // 3) 2:00 PM Daily Vehicle Collection (Car Model + Reg No) to Today's Check-in Guests (14:00-14:59 IST)
-    // + Process any 30-Minute Post-Booking Car Registration prompts queued from afternoon/evening bookings
-    await runPendingPostBookingVehicleDispatches().catch(() => {});
-    if (cfg.send_daily_6pm_vehicle !== false && ist.hour === 14) {
-      await runDaily6PmVehicleDispatch({ force: false, triggerSource: 'auto_2pm_ist' });
+    // 3) Post-2:00 PM Daily Vehicle Collection (Car Model + Reg No) ONLY AFTER 2:30 PM IST so guests check in first
+    const isAfterTwoPmCheckin = (ist.hour === 14 && ist.minute >= 30) || (ist.hour >= 15 && ist.hour < 21);
+    if (isAfterTwoPmCheckin) {
+      await runPendingPostBookingVehicleDispatches().catch(() => {});
+      if (cfg.send_daily_6pm_vehicle !== false && ((ist.hour === 14 && ist.minute >= 30) || ist.hour === 15)) {
+        await runDaily6PmVehicleDispatch({ force: false, triggerSource: 'auto_post2pm_ist' });
+      }
     }
 
     // 4) 2:00 PM Daily Caretaker + Owners Contacts to All Active Guests (14:00-14:59 IST)
@@ -9120,6 +9378,149 @@ app.post('/api/run-caretaker-alerts', async (req, res) => {
     const force = req.body?.force !== false;
     const result = await runCaretakerAlertsDispatch({ slot, force, triggerSource: 'manual_trigger' });
     res.json(result);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = d => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+const PROPERTY_CLUSTER_COORDS = {
+  vikalp: { lat: 26.8768, lng: 81.0315, label: 'Vikalp Khand / Blossom' },
+  vishesh: { lat: 26.8548, lng: 81.0132, label: 'Vishesh Khand 3' },
+  madhav: { lat: 26.7834, lng: 80.9855, label: 'Madhav Kunj / Lulu Mall' },
+  whitehouse: { lat: 26.8605, lng: 81.0195, label: 'Royal White House' },
+  gomti_grand: { lat: 26.8355, lng: 81.0169, label: 'Gomti Grand Villa' }
+};
+
+function getClusterCoords(roomId = '') {
+  const u = String(roomId || '').toUpperCase();
+  if (u === 'VIL-102') return PROPERTY_CLUSTER_COORDS.whitehouse;
+  if (u === 'VIL-101') return PROPERTY_CLUSTER_COORDS.gomti_grand;
+  if (['VIL-103', 'VIL-104', 'VIL-105'].includes(u)) return PROPERTY_CLUSTER_COORDS.vishesh;
+  if (['VIL-106', 'VIL-107', 'VIL-108', 'LUL-101', 'LUL-402'].includes(u)) return PROPERTY_CLUSTER_COORDS.madhav;
+  return PROPERTY_CLUSTER_COORDS.vikalp;
+}
+
+async function buildNearestCaretakerBriefings(cfg) {
+  const plan = await buildCaretakerAlertsPlan('kiosk_checkin', null, cfg);
+  const liveLocs = listLiveLocations().filter(x => Number.isFinite(Number(x.lat)) && Number.isFinite(Number(x.lng)));
+  const liveCaretakers = liveLocs.filter(x => x.kind === 'caretaker' && x.phone);
+
+  const briefings = (plan.items || []).map(entry => {
+    const firstRoomId = entry.items?.[0]?.room_id || '';
+    const coords = getClusterCoords(firstRoomId);
+    let nearestGps = null;
+    let minKm = Infinity;
+    for (const ct of liveCaretakers) {
+      const km = haversineKm(coords.lat, coords.lng, Number(ct.lat), Number(ct.lng));
+      if (km < minKm) {
+        minKm = km;
+        nearestGps = ct;
+      }
+    }
+    const targetName = nearestGps?.name || entry.caretakerName || 'Caretaker';
+    const targetPhone = nearestGps?.phone || entry.phone || '';
+    const checkIns = (entry.items || []).filter(i => i.isCheckInToday);
+    const checkOuts = (entry.items || []).filter(i => i.isCheckOutToday);
+    const dues = (entry.items || []).filter(i => Number(i.pendingAmt || 0) > 0);
+
+    const parts = [];
+    if (checkOuts.length) {
+      parts.push(`${checkOuts.length} check-out: ${checkOuts.map(i => `${i.property} se ${i.guest_name}`).join(', ')}`);
+    }
+    if (checkIns.length) {
+      parts.push(`${checkIns.length} check-in: ${checkIns.map(i => `${i.property} me ${i.guest_name}`).join(', ')}`);
+    }
+    if (dues.length) {
+      parts.push(`Payment collection: ${dues.map(i => `${i.property} (${i.guest_name}) se ${i.pendingAmt} rupaye`).join(', ')}`);
+    } else {
+      parts.push('Koi payment pending nahi hai');
+    }
+
+    const voiceScript = `Namaste ${targetName} ji, The Unique Haven Homes se aapka aaj ka duty briefing. ${parts.join('. ')}. Dhanyavaad.`;
+    return {
+      clusterKey: entry.clusterKey,
+      clusterLabel: entry.clusterLabel,
+      caretakerName: targetName,
+      phone: targetPhone,
+      nearestByGps: Boolean(nearestGps),
+      distanceKm: Number.isFinite(minKm) ? Math.round(minKm * 10) / 10 : null,
+      checkInsCount: checkIns.length,
+      checkOutsCount: checkOuts.length,
+      totalDue: dues.reduce((s, d) => s + Number(d.pendingAmt || 0), 0),
+      items: entry.items || [],
+      voiceScript
+    };
+  });
+
+  const telephonyConfigured = Boolean(
+    (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER) ||
+    process.env.CARETAKER_CALL_WEBHOOK_URL ||
+    cfg.caretaker_call_webhook_url
+  );
+  return { ok: true, dateStr: plan.dateStr, telephonyConfigured, briefings };
+}
+
+app.get('/api/caretaker-call-briefing', async (req, res) => {
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const data = await buildNearestCaretakerBriefings(cfg);
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/trigger-caretaker-calls', async (req, res) => {
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const data = await buildNearestCaretakerBriefings(cfg);
+    const webhookUrl = String(process.env.CARETAKER_CALL_WEBHOOK_URL || cfg.caretaker_call_webhook_url || '').trim();
+    const twSid = process.env.TWILIO_ACCOUNT_SID;
+    const twTok = process.env.TWILIO_AUTH_TOKEN;
+    const twFrom = process.env.TWILIO_FROM_NUMBER;
+
+    if (!webhookUrl && !(twSid && twTok && twFrom)) {
+      return res.json({
+        ok: false,
+        telephonyConfigured: false,
+        message: 'Automatic PSTN phone calls require Twilio Voice credentials (TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN/TWILIO_FROM_NUMBER) or a CARETAKER_CALL_WEBHOOK_URL (Exotel/Vapi/ElevenLabs). Use the CRM Voice Preview / Call / WhatsApp briefing buttons meanwhile.',
+        briefings: data.briefings
+      });
+    }
+
+    const results = [];
+    for (const b of data.briefings) {
+      if (!b.phone) continue;
+      const toE164 = '+' + (String(b.phone).replace(/\D/g, '').length === 10 ? '91' + String(b.phone).replace(/\D/g, '') : String(b.phone).replace(/\D/g, ''));
+      if (webhookUrl) {
+        const r = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: toE164, caretakerName: b.caretakerName, script: b.voiceScript, cluster: b.clusterLabel })
+        });
+        results.push({ phone: toE164, status: r.status, ok: r.ok });
+      } else if (twSid && twTok && twFrom) {
+        const twiml = `<Response><Say language="hi-IN">${b.voiceScript.replace(/[<>&"]/g, '')}</Say></Response>`;
+        const bodyParams = new URLSearchParams({ To: toE164, From: twFrom, Twiml: twiml });
+        const auth = Buffer.from(`${twSid}:${twTok}`).toString('base64');
+        const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twSid}/Calls.json`, {
+          method: 'POST',
+          headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: bodyParams.toString()
+        });
+        results.push({ phone: toE164, status: r.status, ok: r.ok });
+      }
+    }
+    res.json({ ok: true, telephonyConfigured: true, results, briefings: data.briefings });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }

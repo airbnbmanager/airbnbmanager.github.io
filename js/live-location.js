@@ -303,7 +303,83 @@
         <span style="font-size:11px;font-weight:800;color:#475569;">Property Hubs:</span>
         ${propsHtml}
       </div>
+
+      <!-- Nearest Caretaker Auto-Call Briefing (Check-in, Check-out & Payment Collection) -->
+      <div style="margin-top:14px;background:#FAFBFD;border:1.5px solid #CBD5E1;border-radius:12px;padding:12px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <div>
+            <div style="font-size:13px;font-weight:900;color:#0F172A;">📞 Nearest Caretaker Call Briefing (Check-in / Out / Payment)</div>
+            <div style="font-size:11px;color:#64748B;">Nearest active caretaker resolution + spoken duty briefing (Twilio/Exotel/Vapi webhook ready)</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btnLoadCallBriefing" style="background:#0F172A;color:#fff;border:none;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:700;cursor:pointer;">📋 Load Briefing</button>
+            <button type="button" id="btnTriggerAutoCalls" style="background:#16A34A;color:#fff;border:none;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:700;cursor:pointer;">🤖 Trigger Auto-Calls</button>
+          </div>
+        </div>
+        <div id="caretakerCallBriefingBox" style="font-size:12px;color:#475569;">Click "📋 Load Briefing" to compute nearest caretakers, check-ins, check-outs &amp; dues.</div>
+      </div>
     `;
+
+    const loadCallBriefing = async () => {
+      const box = modalBody.querySelector('#caretakerCallBriefingBox');
+      if (!box) return;
+      box.innerHTML = '⏳ Calculating nearest caretakers &amp; today\'s duties...';
+      try {
+        const res = await fetch(`${getGatewayBase()}/api/caretaker-call-briefing`, { cache: 'no-store' });
+        const d = await res.json();
+        if (!d.ok) throw new Error(d.error || 'Could not load briefing');
+        if (!d.briefings?.length) {
+          box.innerHTML = '✅ Aaj koi active check-in, check-out ya payment collection pending nahi hai.';
+          return;
+        }
+        box.innerHTML = d.briefings.map((b, i) => `
+          <div style="background:#fff;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong style="color:#0F172A;">${esc(b.caretakerName)}</strong>
+                <span style="font-size:11px;color:#64748B;">· ${esc(b.clusterLabel)}${b.nearestByGps && b.distanceKm !== null ? ` (📍 ${b.distanceKm} km away)` : ''}</span>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span style="font-size:10.5px;background:#EEF2FF;color:#3730A3;padding:2px 7px;border-radius:999px;font-weight:700;">In: ${b.checkInsCount} · Out: ${b.checkOutsCount} · Due: ₹${Number(b.totalDue || 0).toLocaleString('en-IN')}</span>
+                <button type="button" class="btnSpeakBriefing" data-idx="${i}" style="background:#FEF3C7;color:#78350F;border:1px solid #FDE68A;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">🔊 Listen</button>
+                ${b.phone ? `<a href="tel:+91${esc(String(b.phone).replace(/\D/g, '').slice(-10))}" style="background:#16A34A;color:#fff;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;text-decoration:none;">📞 Call</a>` : ''}
+              </div>
+            </div>
+            <div style="font-size:11.5px;color:#334155;margin-top:6px;line-height:1.45;">"${esc(b.voiceScript)}"</div>
+          </div>
+        `).join('');
+        box.querySelectorAll('.btnSpeakBriefing').forEach(btn => {
+          btn.onclick = () => {
+            const b = d.briefings[Number(btn.getAttribute('data-idx'))];
+            if (b && window.speechSynthesis) {
+              window.speechSynthesis.cancel();
+              const u = new SpeechSynthesisUtterance(b.voiceScript);
+              u.lang = 'hi-IN';
+              window.speechSynthesis.speak(u);
+            }
+          };
+        });
+      } catch (err) {
+        box.innerHTML = `<span style="color:#DC2626;">⚠️ ${esc(err.message)}</span>`;
+      }
+    };
+
+    modalBody.querySelector('#btnLoadCallBriefing')?.addEventListener('click', loadCallBriefing);
+    modalBody.querySelector('#btnTriggerAutoCalls')?.addEventListener('click', async () => {
+      const box = modalBody.querySelector('#caretakerCallBriefingBox');
+      try {
+        const res = await fetch(`${getGatewayBase()}/api/trigger-caretaker-calls`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+        const d = await res.json();
+        if (!d.telephonyConfigured) {
+          alert(d.message || 'Telephony credentials (Twilio/Exotel/Vapi) not configured yet on server.');
+          await loadCallBriefing();
+        } else {
+          if (box) box.innerHTML = `<div style="color:#15803D;font-weight:700;">✅ Triggered ${(d.results || []).length} outbound caretaker call(s)!</div>`;
+        }
+      } catch (err) {
+        alert('Call trigger error: ' + err.message);
+      }
+    });
 
     modalBody.querySelectorAll('.live-loc-item').forEach(el => {
       el.onclick = () => renderLocationModalBody(modalBody, data, el.getAttribute('data-loc-id'));

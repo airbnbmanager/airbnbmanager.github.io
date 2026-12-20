@@ -223,19 +223,46 @@ function init() {
     populatePropertySelect(sel);
   }
 
-  // Real-time tariff sync from Supabase rooms table
+  // Real-time tariff + newly added dynamic properties sync from Supabase rooms table
   if (sb) {
-    sb.from('rooms').select('room_id, rent_per_night').then(({ data, error }) => {
+    Promise.all([
+      sb.from('rooms').select('room_id, nickname, property_name, unit_type, rent_per_night, max_guests, address, notes, bookable, mode'),
+      sb.from('app_settings').select('value').eq('key', 'tuhh_showcase_data').maybeSingle()
+    ]).then(([roomsRes, scRes]) => {
+      const data = roomsRes?.data;
+      const error = roomsRes?.error;
+      let scMap = {};
+      try { if (scRes?.data?.value) scMap = JSON.parse(scRes.data.value) || {}; } catch (e) {}
       if (!error && Array.isArray(data)) {
         let changed = false;
         data.forEach(r => {
-          if (r.rent_per_night) {
-            const p = PROPERTIES.find(x => x.id === r.room_id);
-            if (p && p.price !== Number(r.rent_per_night)) {
+          if (!r?.room_id) return;
+          const p = PROPERTIES.find(x => x.id === r.room_id);
+          if (p) {
+            if (r.rent_per_night && p.price !== Number(r.rent_per_night)) {
               p.price = Number(r.rent_per_night);
               p.airbnb = Math.round(p.price * 1.18);
               changed = true;
             }
+          } else if (r.bookable !== false && r.mode !== 'Off' && !/^flat\s*(402|502)$/i.test(r.room_id)) {
+            const sc = scMap[r.room_id] || {};
+            const noteCover = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
+            const rate = Number(r.rent_per_night || sc.base_price || 5500);
+            const addr = r.address || sc.area_name || 'Gomti Nagar, Lucknow';
+            const areaKey = /lulu|medanta|golf|madhav/i.test(addr) ? 'lulu' : (/vishesh/i.test(addr) ? 'vishesh' : 'vikalp');
+            PROPERTIES.push({
+              id: r.room_id,
+              name: r.nickname || sc.name || r.property_name || r.room_id,
+              type: r.unit_type || sc.type || 'Luxury Homestay',
+              area: areaKey,
+              areaLabel: addr,
+              img: sc.cover_image || noteCover || 'assets/logo-emblem.png',
+              price: rate,
+              airbnb: Math.round(rate * 1.18),
+              guests: Number(r.max_guests || sc.max_guests || 8),
+              wa: '919450055554'
+            });
+            changed = true;
           }
         });
         if (changed) {

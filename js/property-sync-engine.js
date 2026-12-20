@@ -81,7 +81,7 @@
     },
 
     // ─── 3. Main Modal Opener ───
-    async openModal() {
+    async openModal(initialTab = 'catalog', prefill = {}) {
       // Remove any existing overlay
       document.getElementById('propAutoSyncModalOverlay')?.remove();
 
@@ -133,11 +133,11 @@
       `;
 
       document.body.appendChild(overlay);
-      this.switchTab('catalog');
+      this.switchTab(initialTab || 'catalog', prefill);
     },
 
     // ─── 4. Switch Tabs ───
-    async switchTab(tabKey) {
+    async switchTab(tabKey, prefill = {}) {
       document.querySelectorAll('.sync-tab-btn').forEach((btn, idx) => {
         const keys = ['catalog', 'url', 'bulk'];
         btn.classList.toggle('active', keys[idx] === tabKey);
@@ -149,7 +149,7 @@
       if (tabKey === 'catalog') {
         await this.renderCatalogTab(body);
       } else if (tabKey === 'url') {
-        this.renderUrlTab(body);
+        this.renderUrlTab(body, prefill);
       } else if (tabKey === 'bulk') {
         this.renderBulkTab(body);
       }
@@ -382,31 +382,135 @@
       }
     },
 
-    // ─── 8. Tab 2: Fetch by Airbnb URL ───
-    renderUrlTab(container) {
+    // ─── 8. Tab 2: 1-Click Full Property Setup from Airbnb URL + iCal ───
+    renderUrlTab(container, prefill = {}) {
+      const preIcal = prefill.icalUrl || '';
+      const preListing = prefill.listingUrl || '';
       container.innerHTML = `
-        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;margin-bottom:16px;">
-          <label style="font-weight:700;font-size:13px;display:block;margin-bottom:6px;color:#0F172A;">
-            🔗 Enter Airbnb Listing URL or ID:
+        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;margin-bottom:14px;">
+          <div style="font-weight:800;font-size:13.5px;color:#0F172A;margin-bottom:10px;">
+            ⚡ 1-Click Property Auto-Setup (CRM + Website + Booking Engine + iCal Sync)
+          </div>
+          <label style="font-weight:700;font-size:12px;display:block;margin-bottom:4px;color:#334155;">
+            1. Airbnb Listing URL (for Photos, Title, Beds, Amenities) *
           </label>
-          <div style="display:flex;gap:8px;">
-            <input type="text" id="syncAirbnbUrlInput" placeholder="https://www.airbnb.co.in/rooms/123456789... or 123456789" style="flex:1;padding:10px 12px;border:1.5px solid #CBD5E1;border-radius:8px;font-size:13px;outline:none;" />
+          <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <input type="text" id="syncAirbnbUrlInput" value="${escapeHtml(preListing)}" placeholder="https://www.airbnb.co.in/rooms/123456789..." style="flex:1;min-width:220px;padding:10px 12px;border:1.5px solid #CBD5E1;border-radius:8px;font-size:13px;outline:none;" />
             <button onclick="window.PROPERTY_SYNC_ENGINE.fetchAirbnbUrl()" id="syncFetchBtn" style="background:#FF385C;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">
               <span>🔍</span> Fetch &amp; Pre-Fill
             </button>
           </div>
-          <div style="font-size:11.5px;color:#64748B;margin-top:6px;">
-            Proxy automatically extracts Title, High-Res Cover Image, Bedroom count, Max Guests, and Locality.
+          <label style="font-weight:700;font-size:12px;display:block;margin-bottom:4px;color:#334155;">
+            2. Airbnb iCal Calendar URL (.ics) — Auto-binds 2-Way Calendar Sync
+          </label>
+          <input type="text" id="syncAirbnbIcalInput" value="${escapeHtml(preIcal)}" placeholder="https://www.airbnb.co.in/calendar/ical/..." style="width:100%;padding:9px 12px;border:1.5px solid #CBD5E1;border-radius:8px;font-size:12.5px;outline:none;box-sizing:border-box;" />
+          <div style="font-size:11.5px;color:#64748B;margin-top:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span>Note: .ics links contain only calendar dates; paste your <code>/rooms/...</code> link above to auto-pull photos &amp; details, or fill manually below.</span>
+            <button type="button" onclick="window.PROPERTY_SYNC_ENGINE.showManualSetupForm()" style="background:#0F172A;color:#fff;border:none;border-radius:7px;padding:6px 12px;font-size:11.5px;font-weight:700;cursor:pointer;">✍️ Manual Setup Form</button>
           </div>
         </div>
         <div id="syncUrlPreviewArea"></div>
       `;
     },
 
+    showManualSetupForm(prefillData = null) {
+      const preview = document.getElementById('syncUrlPreviewArea');
+      if (!preview) return;
+      const d = prefillData || window._fetchedListingData || {
+        listingId: '',
+        title: '',
+        locality: 'Gomti Nagar, Lucknow',
+        bedrooms: 3,
+        maxGuests: 8,
+        mainCover: 'assets/logo-emblem.png',
+        photos: [],
+        description: ''
+      };
+      window._fetchedListingData = d;
+      const icalVal = document.getElementById('syncAirbnbIcalInput')?.value?.trim() || '';
+      window.sb.from('rooms').select('room_id').order('room_id').then(({ data: dbRooms }) => {
+        const nextId = this.getNextRoomId(dbRooms || [], d.title || 'Villa');
+        preview.innerHTML = this._buildSetupFormHtml(d, nextId, icalVal);
+      });
+    },
+
+    _buildSetupFormHtml(data, nextId, icalVal = '') {
+      const shortNick = (data.title || '').split(/[|•/]/)[0].trim() || '';
+      return `
+        <div style="border:1.5px solid #86EFAC;background:#F0FDF4;border-radius:14px;padding:16px;">
+          <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px;">
+            <img src="${data.mainCover || 'assets/logo-emblem.png'}" style="width:110px;height:82px;object-fit:cover;border-radius:10px;border:1px solid #CBD5E1;" onerror="this.onerror=null;this.src='assets/logo-emblem.png';" />
+            <div style="flex:1;min-width:220px;">
+              <div style="display:inline-block;background:#059669;color:#fff;font-size:10px;font-weight:800;padding:2px 7px;border-radius:4px;margin-bottom:4px;">
+                ${data.listingId ? 'AIRBNB DATA READY' : 'MANUAL / ICAL SETUP'}
+              </div>
+              <div style="font-size:12px;color:#334155;">📸 ${data.photos?.length || 0} Photos &bull; 🛏️ ${data.bedrooms || 3} BHK &bull; 👥 Max ${data.maxGuests || 6} Guests</div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px;">
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#0F172A;display:block;margin-bottom:3px;">Unit Code (Room ID) *</label>
+              <input type="text" id="syncAssignCode" value="${escapeHtml(nextId)}" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12.5px;font-weight:800;font-family:monospace;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#0F172A;display:block;margin-bottom:3px;">Property Name / Nickname *</label>
+              <input type="text" id="syncPropNickname" value="${escapeHtml(shortNick)}" placeholder="e.g. Royal Palm Villa" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12.5px;font-weight:700;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#0F172A;display:block;margin-bottom:3px;">Nightly Direct Rate (₹) *</label>
+              <input type="number" id="syncPropRate" value="6500" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12.5px;font-weight:700;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#0F172A;display:block;margin-bottom:3px;">Area / Address</label>
+              <input type="text" id="syncPropAddress" value="${escapeHtml(data.locality || 'Gomti Nagar, Lucknow')}" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12.5px;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#0F172A;display:block;margin-bottom:3px;">Caretaker Name</label>
+              <input type="text" id="syncPropCareName" placeholder="e.g. Arman & Shuaib" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12.5px;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#0F172A;display:block;margin-bottom:3px;">Caretaker Phone</label>
+              <input type="text" id="syncPropCarePhone" placeholder="10-digit phone" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12.5px;box-sizing:border-box;" />
+            </div>
+          </div>
+          <div style="margin-bottom:12px;">
+            <label style="font-size:11px;font-weight:700;color:#0F172A;display:block;margin-bottom:3px;">Google Maps Pin Link (Optional)</label>
+            <input type="text" id="syncPropMapLink" placeholder="https://maps.app.goo.gl/..." style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;box-sizing:border-box;" />
+          </div>
+          <input type="hidden" id="syncPropIcalHidden" value="${escapeHtml(icalVal)}" />
+          <button onclick="window.PROPERTY_SYNC_ENGINE.saveFetchedToCrm()" id="btnSaveFullSetup" style="width:100%;background:#16A34A;color:#fff;border:none;padding:11px 16px;border-radius:9px;font-weight:800;font-size:13.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
+            ⚡ Auto-Setup Everywhere (CRM + Website + Booking + iCal Sync)
+          </button>
+        </div>
+      `;
+    },
+
     async fetchAirbnbUrl() {
       const input = document.getElementById('syncAirbnbUrlInput');
+      const icalInput = document.getElementById('syncAirbnbIcalInput');
       const val = input ? input.value.trim() : '';
+      let icalVal = icalInput ? icalInput.value.trim() : '';
       if (!val) { alert('Please enter an Airbnb URL or Listing ID!'); return; }
+
+      // If user pasted an .ics URL into the first box by mistake, move it to the iCal box and guide them
+      if (window.AIRBNB_IMPORTER?.isTokenizedIcalUrl?.(val) || /\.ics(\?|$)/i.test(val)) {
+        icalVal = val;
+        if (icalInput) icalInput.value = val;
+        this.showManualSetupForm({
+          listingId: '',
+          title: '',
+          locality: 'Lucknow, Uttar Pradesh',
+          bedrooms: 3,
+          maxGuests: 8,
+          mainCover: 'assets/logo-emblem.png',
+          photos: [],
+          description: ''
+        });
+        if (window.fsn?.info) {
+          fsn.info('iCal Link Detected', 'iCal URL attached! Enter Property Name & Rate below (or paste /rooms/... link to auto-fetch photos).');
+        }
+        return;
+      }
 
       const btn = document.getElementById('syncFetchBtn');
       const preview = document.getElementById('syncUrlPreviewArea');
@@ -417,7 +521,7 @@
         if (!window.AIRBNB_IMPORTER) throw new Error('AIRBNB_IMPORTER module is not loaded.');
 
         const listingId = window.AIRBNB_IMPORTER.extractListingId(val);
-        if (!listingId) throw new Error('Could not detect valid Airbnb listing ID.');
+        if (!listingId) throw new Error('Could not detect valid Airbnb listing ID (use airbnb.co.in/rooms/ID).');
 
         const html = await window.AIRBNB_IMPORTER.fetchListingHtml(listingId);
         const data = window.AIRBNB_IMPORTER.parseListing(html, listingId);
@@ -425,37 +529,17 @@
 
         const { data: dbRooms } = await window.sb.from('rooms').select('room_id').order('room_id');
         const nextId = this.getNextRoomId(dbRooms || [], data.title);
-        const unitNo = nextId.replace(/^[A-Z]+-/, '');
-
-        preview.innerHTML = `
-          <div style="border:1.5px solid #86EFAC;background:#F0FDF4;border-radius:14px;padding:16px;">
-            <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
-              <img src="${data.mainCover}" style="width:130px;height:95px;object-fit:cover;border-radius:10px;border:1px solid #CBD5E1;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=600&q=80';" />
-              <div style="flex:1;min-width:200px;">
-                <div style="display:inline-block;background:#059669;color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;margin-bottom:4px;">
-                  AIRBNB DETECTED
-                </div>
-                <h4 style="margin:0 0 4px;font-size:14px;color:#0F172A;">${escapeHtml(data.title)}</h4>
-                <div style="font-size:12px;color:#475569;margin-bottom:8px;">
-                  📍 ${escapeHtml(data.locality || 'Lucknow')} &bull; 🛏️ ${data.bedrooms || 2} BHK &bull; 👥 Max ${data.maxGuests || 6} Guests &bull; 📸 ${data.photos?.length || 0} Photos
-                </div>
-                <div style="display:flex;gap:10px;align-items:center;">
-                  <span style="font-size:12px;font-weight:700;color:#0F172A;">Assign Unit Code:</span>
-                  <input type="text" id="syncAssignCode" value="${nextId}" style="width:100px;padding:4px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px;font-weight:700;font-family:monospace;" />
-                  <button onclick="window.PROPERTY_SYNC_ENGINE.saveFetchedToCrm()" style="background:#16A34A;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
-                    Auto-Fill into CRM
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        `;
+        if (!icalVal && /^\d+$/.test(listingId)) {
+          icalVal = `https://www.airbnb.co.in/calendar/ical/${listingId}.ics`;
+          if (icalInput) icalInput.value = icalVal;
+        }
+        preview.innerHTML = this._buildSetupFormHtml(data, nextId, icalVal);
       } catch (err) {
         if (preview) {
           preview.innerHTML = `
             <div style="background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;padding:16px;border-radius:10px;font-size:13px;">
               ⚠️ <b>Fetch Failed:</b> ${escapeHtml(err.message)}<br/>
-              <span style="font-size:11.5px;color:#B91C1C;">Tip: You can use "Tab 3: Paste Airbnb Listings Text" below to paste details directly!</span>
+              <span style="font-size:11.5px;color:#B91C1C;">Tip: Click "✍️ Manual Setup Form" above to enter the property name, rate, and iCal directly!</span>
             </div>
           `;
         }
@@ -465,33 +549,54 @@
     },
 
     async saveFetchedToCrm() {
-      const data = window._fetchedListingData;
-      if (!data) return;
-
-      const codeInput = document.getElementById('syncAssignCode');
-      const roomId = codeInput?.value?.trim() || data.listingId;
+      const data = window._fetchedListingData || {};
+      const roomId = (document.getElementById('syncAssignCode')?.value || data.listingId || '').trim();
+      const nick = (document.getElementById('syncPropNickname')?.value || data.title || roomId).trim();
+      if (!roomId || !nick) {
+        alert('Unit Code and Property Name are required!');
+        return;
+      }
+      const rate = Number(document.getElementById('syncPropRate')?.value || 5500) || 5500;
+      const addr = (document.getElementById('syncPropAddress')?.value || data.locality || 'Lucknow, Uttar Pradesh').trim();
+      const careName = (document.getElementById('syncPropCareName')?.value || '').trim();
+      const carePhone = (document.getElementById('syncPropCarePhone')?.value || '').trim();
+      const mapLink = (document.getElementById('syncPropMapLink')?.value || '').trim();
+      const icalUrl = (document.getElementById('syncAirbnbIcalInput')?.value || document.getElementById('syncPropIcalHidden')?.value || '').trim();
       const unitNo = roomId.replace(/^[A-Z]+-/, '');
+      const btn = document.getElementById('btnSaveFullSetup');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Setting up CRM, Website & iCal...'; }
 
       try {
+        const coverUrl = (data.mainCover && !String(data.mainCover).includes('logo-emblem')) ? data.mainCover : '';
+        const notesParts = [
+          data.listingId ? `[AIRBNB_ID: ${data.listingId}]` : '[AUTO_SETUP_MODULE]',
+          coverUrl ? `[COVER_IMG: ${coverUrl}]` : ''
+        ].filter(Boolean);
+
         const record = {
           room_id: roomId,
           unit_no: unitNo,
-          property_name: data.title,
-          nickname: data.title.split(/[:|]/)[0].trim(),
-          unit_type: data.bedrooms ? `${data.bedrooms}BHK Stay` : 'Luxury Homestay',
-          rent_per_night: 4000,
-          max_guests: data.maxGuests || 6,
-          address: data.locality || 'Lucknow, Uttar Pradesh',
-          cover_image: data.mainCover,
+          property_name: data.title || nick,
+          nickname: nick,
+          unit_type: data.bedrooms ? `${data.bedrooms}BHK Stay` : (/villa/i.test(nick) ? 'Luxury Villa' : 'Luxury Homestay'),
+          rent_per_night: rate,
+          max_guests: data.maxGuests || 8,
+          address: addr,
+          map_link: mapLink || null,
+          caretaker_name: careName || null,
+          caretaker_phone: carePhone || null,
+          airbnb_ical_url: icalUrl || null,
           wifi_ssid: 'TUHH_Guest',
-          wifi_password: 'Welcome@TUHH2026',
+          wifi_password: 'Airbnb.in1',
           lock_type: 'Smart Lock',
-          mode: 'Active',
+          mode: 'On',
           bookable: true,
-          notes: `[AIRBNB_ID: ${data.listingId}]`
+          notes: notesParts.join(' ')
         };
 
-        await window.sb.from('rooms').upsert(record, { onConflict: 'room_id' });
+        const { error: rmErr } = await window.sb.from('rooms').upsert(record, { onConflict: 'room_id' });
+        if (rmErr) throw rmErr;
+
         try {
           await window.sb.from('flats_status').upsert({
             room_id: roomId,
@@ -500,11 +605,64 @@
           }, { onConflict: 'room_id' });
         } catch(e) {}
 
-        if (window.fsn) fsn.success('Unit Created', `🎉 ${record.nickname} (${roomId}) auto-filled into CRM!`);
+        // Save to Website Showcase Data (`app_settings.tuhh_showcase_data`) so website & booking engine show it immediately
+        try {
+          const slug = nick.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || roomId.toLowerCase();
+          const showcaseEntry = {
+            id: roomId,
+            slug,
+            name: nick,
+            property_name: record.property_name,
+            type: record.unit_type,
+            category: /villa|house/i.test(nick + ' ' + record.unit_type) ? 'villa' : 'flat',
+            area: /lulu|medanta|golf|madhav/i.test(addr) ? 'lulu' : 'gomti',
+            area_name: addr,
+            address: addr,
+            rating: data.rating || 4.95,
+            reviews: 1,
+            max_guests: record.max_guests,
+            bedrooms: data.bedrooms || 3,
+            bathrooms: data.bathrooms || 3,
+            beds: `${data.beds || data.bedrooms || 3} Beds`,
+            base_price: rate,
+            airbnb_price: Math.round(rate * 1.18),
+            cover_image: data.mainCover || 'assets/logo-emblem.png',
+            map_link: mapLink || '',
+            photos: data.categorizedPhotos || { all: data.photos || [] },
+            description: data.description || `${nick} in ${addr} — Luxury direct-book stay by The Unique Haven Homes.`
+          };
+          const { data: scRow } = await window.sb.from('app_settings').select('value').eq('key', 'tuhh_showcase_data').maybeSingle();
+          let scObj = {};
+          try { scObj = scRow?.value ? JSON.parse(scRow.value) : {}; } catch(e) {}
+          scObj[roomId] = showcaseEntry;
+          await window.sb.from('app_settings').upsert({
+            key: 'tuhh_showcase_data',
+            value: JSON.stringify(scObj),
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'key' });
+          if (data.photos?.length) {
+            localStorage.setItem('tuhh_room_photos_' + roomId, JSON.stringify(data.photos));
+          }
+        } catch (scErr) {
+          console.warn('Showcase website sync warning:', scErr.message);
+        }
+
+        // Trigger immediate iCal sync if iCal URL was provided
+        if (icalUrl && window.ICAL_SYNC && typeof window.ICAL_SYNC.syncProperty === 'function') {
+          try {
+            await window.ICAL_SYNC.syncProperty(record);
+          } catch (icErr) {
+            console.warn('Initial iCal sync notice:', icErr.message);
+          }
+        }
+
+        if (window.fsn) fsn.success('Full Setup Complete', `🎉 ${nick} (${roomId}) added to CRM, Website & iCal Sync!`);
         document.getElementById('propAutoSyncModalOverlay')?.remove();
+        window._calDataCache = null;
         if (typeof window.renderManageRooms === 'function') window.renderManageRooms();
       } catch(err) {
         alert('Error saving property: ' + err.message);
+        if (btn) { btn.disabled = false; btn.textContent = '⚡ Auto-Setup Everywhere (CRM + Website + Booking + iCal Sync)'; }
       }
     },
 
@@ -677,8 +835,8 @@
   };
 
   // Expose global shortcut
-  window.openPropertyAutoSyncModal = function() {
-    window.PROPERTY_SYNC_ENGINE.openModal();
+  window.openPropertyAutoSyncModal = function(tab = 'catalog', prefill = {}) {
+    window.PROPERTY_SYNC_ENGINE.openModal(tab, prefill);
   };
 
 })(window);

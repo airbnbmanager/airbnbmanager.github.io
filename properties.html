@@ -1328,11 +1328,81 @@
         }
         if (!sbClient) return;
 
-        const { data: rooms, error } = await sbClient
-          .from('rooms')
-          .select('room_id, map_link, rent_per_night');
+        const [{ data: rooms, error }, { data: scRow }] = await Promise.all([
+          sbClient.from('rooms').select('room_id, unit_no, nickname, property_name, unit_type, max_guests, address, map_link, rent_per_night, notes, bookable, mode'),
+          sbClient.from('app_settings').select('value').eq('key', 'tuhh_showcase_data').maybeSingle()
+        ]);
 
         if (error || !rooms) return;
+        let scMap = {};
+        try { if (scRow?.value) scMap = JSON.parse(scRow.value) || {}; } catch (e) {}
+
+        // Dynamically append any newly added CRM/Website properties to #propertiesList
+        const gridEl = document.getElementById('propertiesList');
+        if (gridEl) {
+          let addedNew = 0;
+          rooms.forEach(room => {
+            if (!room?.room_id || room.bookable === false || room.mode === 'Off') return;
+            const ridUp = String(room.room_id).toUpperCase();
+            if (ridUp === 'FLAT 402' || ridUp === 'FLAT 502') return;
+            if (document.querySelector(`.dir-card[data-room-id="${room.room_id}"]`)) return;
+            const sc = scMap[room.room_id] || {};
+            const title = room.nickname || sc.name || room.property_name || room.room_id;
+            const rate = Number(room.rent_per_night || sc.base_price || 5500);
+            const strike = Math.round(rate * 1.18);
+            const noteCover = (room.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
+            const cover = sc.cover_image || noteCover || 'assets/logo-emblem.png';
+            const addr = sc.area_name || room.address || 'Gomti Nagar, Lucknow';
+            const isVilla = /villa|house/i.test((room.unit_type || '') + ' ' + title);
+            const areaTag = /lulu|medanta|golf|madhav/i.test(addr) ? 'lulu' : 'vikalp';
+            const maxG = Number(room.max_guests || sc.max_guests || 8);
+
+            const art = document.createElement('article');
+            art.className = 'dir-card';
+            art.dataset.area = areaTag;
+            art.dataset.name = title.toLowerCase();
+            art.dataset.price = String(rate);
+            art.dataset.rating = String(sc.rating || '4.95');
+            art.dataset.roomId = room.room_id;
+            art.dataset.slug = sc.slug || room.room_id;
+            art.dataset.type = isVilla ? 'villa' : 'flat';
+            art.innerHTML = `
+              <a aria-label="Explore ${title}" class="dir-card-media" href="book.html?property=${encodeURIComponent(room.room_id)}">
+                <img alt="${title}" decoding="async" loading="lazy" src="${cover}"/>
+                <span class="dir-card-rating-badge">⭐ ${sc.rating || '4.95'} (New)</span>
+                <span class="dir-card-save-badge">DIRECT RATE</span>
+              </a>
+              <div class="dir-card-body">
+                <div class="dir-card-eyebrow">${room.unit_type || sc.type || (isVilla ? 'Luxury Villa' : 'Luxury Flat')}</div>
+                <h2 class="dir-card-title"><a href="book.html?property=${encodeURIComponent(room.room_id)}">${title}</a></h2>
+                <div class="dir-card-location">📍 ${addr}</div>
+                <div class="dir-card-specs">
+                  <span class="dir-card-spec-item">👥 Up to ${maxG}</span>
+                  <span class="dir-card-spec-item">❄️ 100% AC</span>
+                  <span class="dir-card-spec-item">📶 Fiber WiFi</span>
+                  <span class="dir-card-spec-item">🍳 Kitchen</span>
+                  <span class="dir-card-spec-item">🅿️ Parking</span>
+                </div>
+                <div class="dir-card-footer">
+                  <div class="dir-card-price-block">
+                    <span class="dir-card-price-strike">₹${strike.toLocaleString('en-IN')}</span>
+                    <span class="dir-card-price-main">₹${rate.toLocaleString('en-IN')} <small>/ night</small></span>
+                  </div>
+                  <div class="dir-card-actions">
+                    <a class="dir-btn-reserve" href="book.html?property=${encodeURIComponent(room.room_id)}">Reserve →</a>
+                  </div>
+                </div>
+              </div>
+            `;
+            gridEl.appendChild(art);
+            addedNew++;
+          });
+          if (addedNew > 0) {
+            const totalCards = document.querySelectorAll('.dir-card').length;
+            const vc = document.getElementById('visibleCount');
+            if (vc) vc.textContent = `Showing ${totalCards} of ${totalCards} luxury homestays`;
+          }
+        }
 
         const PDF_GUIDES = {
           // The Luxe Haven - 1 BHK 2 Beds (Near Lulu Mall, Golf City).pdf

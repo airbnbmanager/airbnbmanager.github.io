@@ -3,9 +3,15 @@
  * THE UNIQUE HAVEN HOMES PRIVATE LIMITED
  */
 
-async function renderReports() {
+async function renderReports(forceRefresh = false) {
   const currentKey = (window.SESSION && SESSION.currentPage === 'calendar') ? 'calendar' : 'reports';
-  renderShell(`<div class="loading">📅 Loading calendar...</div>`, currentKey);
+  const nowTs = Date.now();
+  const calCache = window._calDataCache;
+  const cacheValid = !forceRefresh && calCache && (nowTs - calCache.ts < 45000) && Array.isArray(calCache.roomsData) && Array.isArray(calCache.allBks);
+
+  if (!cacheValid) {
+    renderShell(`<div class="loading">📅 Loading calendar...</div>`, currentKey);
+  }
 
   // Background Auto-Sync iCal from Airbnb & OTAs (debounced 3 mins)
   if (window.ICAL_SYNC && typeof window.ICAL_SYNC.syncAll === 'function') {
@@ -15,62 +21,94 @@ async function renderReports() {
       window.ICAL_SYNC.syncAll().then(res => {
         if (res && res.created > 0) {
           console.log('[Calendar AutoSync] Created new items, re-rendering:', res.created);
-          if (typeof window.renderReports === 'function') window.renderReports();
+          window._calDataCache = null;
+          if (typeof window.renderReports === 'function') window.renderReports(true);
         }
       }).catch(console.warn);
     }
   }
 
   let roomsData = [];
-  try {
-    const res = await sb.from('rooms').select('*').order('unit_no');
-    if (!res.error && res.data && res.data.length > 0) {
-      roomsData = res.data;
-    } else {
-      const fallback = await sb.from('rooms').select('room_id, unit_no, nickname, property_name');
-      roomsData = fallback.data || [];
-    }
-  } catch (e) {
-    console.warn('Rooms query fallback:', e);
-  }
-
-  // Fallback to cached or UHHS_PROPERTIES if query ever fails
-  if (!roomsData || roomsData.length === 0) {
-    if (window._allRoomsCache && window._allRoomsCache.length > 0) {
-      roomsData = window._allRoomsCache;
-    } else if (window.UHHS_PROPERTIES && window.UHHS_PROPERTIES.length > 0) {
-      const UNIT_TO_ROOM = {
-        '101': 'VIL-108', '102': 'VIL-105', '103': 'VIL-106', '104': 'LUL-402',
-        '105': 'GOM-302', '106': 'GOM-301', '107': 'GOM-501', '108': 'GOM-102',
-        '109': 'GOM-401', '110': 'VIL-101', '111': 'GOM-202', '112': 'VIL-103',
-        '114': 'VIL-102', '115': 'GOM-201', '116': 'VIL-107', '117': 'GOM-101'
-      };
-      roomsData = window.UHHS_PROPERTIES.map(p => ({
-        room_id: p.room_id || UNIT_TO_ROOM[p.unit_no] || ('UHHS-' + p.unit_no),
-        unit_no: p.unit_no,
-        nickname: p.nickname || p.property_name,
-        property_name: p.property_name
-      }));
-    }
-  }
-
-  // 🚀 HIGH-CAPACITY RESILIENT PAGINATION: Supabase hard-caps single requests at 1,000 rows.
-  // When active bookings exceed 1,000, newer bookings were getting truncated and disappeared from the calendar.
   let allActiveBookings = [];
-  let pageFrom = 0;
-  const pageChunkSize = 1000;
-  while (true) {
-    const { data: chunk, error: bErr } = await sb.from('guest_register')
-      .select('booking_id, room_id, check_in, check_out, check_in_time, check_out_time, guest_name, phone, booking_mode, total_amount, is_cancelled, verification_status, notes, has_vehicle, vehicle_name, vehicle_number, client_rating')
-      .neq('is_cancelled', true)
-      .neq('verification_status', 'rejected')
-      .order('check_in', { ascending: true })
-      .range(pageFrom, pageFrom + pageChunkSize - 1);
 
-    if (bErr || !chunk || !chunk.length) break;
-    allActiveBookings.push(...chunk.filter(b => b.verification_status !== 'pending' && b.verification_status !== 'phone_verified'));
-    if (chunk.length < pageChunkSize) break;
-    pageFrom += pageChunkSize;
+  if (cacheValid) {
+    roomsData = calCache.roomsData;
+    allActiveBookings = calCache.allBks;
+  } else {
+    // Fetch rooms & first 1000 active bookings in parallel
+    const [roomsRes, bksFirstRes] = await Promise.all([
+      sb.from('rooms').select('*').order('unit_no').catch(e => ({ error: e })),
+      sb.from('guest_register')
+        .select('booking_id, room_id, check_in, check_out, check_in_time, check_out_time, guest_name, phone, booking_mode, total_amount, is_cancelled, verification_status, notes, has_vehicle, vehicle_name, vehicle_number, client_rating')
+        .neq('is_cancelled', true)
+        .neq('verification_status', 'rejected')
+        .order('check_in', { ascending: true })
+        .range(0, 999)
+        .catch(e => ({ error: e }))
+    ]);
+
+    if (!roomsRes.error && roomsRes.data && roomsRes.data.length > 0) {
+      roomsData = roomsRes.data;
+    } else {
+      try {
+        const fallback = await sb.from('rooms').select('room_id, unit_no, nickname, property_name');
+        roomsData = fallback.data || [];
+      } catch (e) {}
+    }
+
+    // Fallback to cached or UHHS_PROPERTIES if query ever fails
+    if (!roomsData || roomsData.length === 0) {
+      if (window._allRoomsCache && window._allRoomsCache.length > 0) {
+        roomsData = window._allRoomsCache;
+      } else if (window.UHHS_PROPERTIES && window.UHHS_PROPERTIES.length > 0) {
+        const UNIT_TO_ROOM = {
+          '101': 'VIL-108', '102': 'VIL-105', '103': 'VIL-106', '104': 'LUL-402',
+          '105': 'GOM-302', '106': 'GOM-301', '107': 'GOM-501', '108': 'GOM-102',
+          '109': 'GOM-401', '110': 'VIL-101', '111': 'GOM-202', '112': 'VIL-103',
+          '114': 'VIL-102', '115': 'GOM-201', '116': 'VIL-107', '117': 'GOM-101'
+        };
+        roomsData = window.UHHS_PROPERTIES.map(p => ({
+          room_id: p.room_id || UNIT_TO_ROOM[p.unit_no] || ('UHHS-' + p.unit_no),
+          unit_no: p.unit_no,
+          nickname: p.nickname || p.property_name,
+          property_name: p.property_name
+        }));
+      }
+    }
+
+    const firstChunk = (!bksFirstRes.error && Array.isArray(bksFirstRes.data)) ? bksFirstRes.data : [];
+    allActiveBookings.push(...firstChunk.filter(b => b.verification_status !== 'pending' && b.verification_status !== 'phone_verified'));
+
+    // Fetch remaining chunks in parallel batches if first chunk hit the 1000-row cap
+    if (firstChunk.length === 1000) {
+      let offset = 1000;
+      while (offset < 8000) {
+        const batchOffsets = [offset, offset + 1000, offset + 2000];
+        const batchRes = await Promise.all(batchOffsets.map(off =>
+          sb.from('guest_register')
+            .select('booking_id, room_id, check_in, check_out, check_in_time, check_out_time, guest_name, phone, booking_mode, total_amount, is_cancelled, verification_status, notes, has_vehicle, vehicle_name, vehicle_number, client_rating')
+            .neq('is_cancelled', true)
+            .neq('verification_status', 'rejected')
+            .order('check_in', { ascending: true })
+            .range(off, off + 999)
+        ));
+        let done = false;
+        for (const r of batchRes) {
+          const ch = (!r.error && Array.isArray(r.data)) ? r.data : [];
+          allActiveBookings.push(...ch.filter(b => b.verification_status !== 'pending' && b.verification_status !== 'phone_verified'));
+          if (ch.length < 1000) { done = true; break; }
+        }
+        if (done) break;
+        offset += 3000;
+      }
+    }
+
+    window._calDataCache = {
+      ts: Date.now(),
+      roomsData,
+      allBks: allActiveBookings,
+      paidByMonth: {}
+    };
   }
   const bookings = { data: allActiveBookings };
 
@@ -134,7 +172,20 @@ async function renderReports() {
   const displayRooms = (selRoom && selRoom !== 'all') ? allRooms.filter(r => r.room_id === selRoom) : allRooms;
   const targetRoomIds = new Set(displayRooms.map(r => r.room_id));
   const mb = allBks.filter(b => b.check_in?.startsWith(mp) && (selRoom === 'all' || targetRoomIds.has(b.room_id)));
-  const pm = await getPaidMap(allBks.map(b => b.booking_id));
+  const paidCache = window._calDataCache?.paidByMonth || {};
+  let pm = (!forceRefresh && paidCache[mp]) ? paidCache[mp] : null;
+  if (!pm) {
+    // Only fetch payments for the current month's bookings + active timeline bookings (instead of 2000+ historical rows)
+    const activeIds = new Set(mb.map(b => b.booking_id));
+    allBks.forEach(b => {
+      if (b.check_out >= `${mp}-01` && b.check_in <= `${mp}-31`) activeIds.add(b.booking_id);
+    });
+    pm = await getPaidMap(Array.from(activeIds));
+    if (window._calDataCache) {
+      window._calDataCache.paidByMonth = window._calDataCache.paidByMonth || {};
+      window._calDataCache.paidByMonth[mp] = pm;
+    }
+  }
   const rev = mb.reduce((s, b) => s + (pm[b.booking_id] || 0), 0);
   const realMb = mb.filter(b => !isBkBlocked(b));
   const blockedMbCount = mb.length - realMb.length;
@@ -331,12 +382,21 @@ async function renderReports() {
   };
 
   const getPropThumb = (r) => {
+    const noteCover = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
+    const scProp = (window.ShowcaseData && typeof window.ShowcaseData.getProperty === 'function')
+      ? (window.ShowcaseData.getProperty(r.room_id) || window.ShowcaseData.getProperty(r.nickname))
+      : null;
+    let localCover = '';
+    try {
+      const arr = JSON.parse(localStorage.getItem('tuhh_room_photos_' + r.room_id) || '[]');
+      if (Array.isArray(arr) && arr[0]) localCover = arr[0];
+    } catch (e) {}
     const slug = r.slug || ROOM_SLUG_MAP[r.room_id] || '';
-    const src = slug ? `assets/properties/${slug}/cover.jpg` : '';
+    const src = noteCover || scProp?.cover_image || localCover || (slug ? `assets/properties/${slug}/cover.jpg` : '');
     if (src) {
       return `<img src="${src}" alt="${r.nickname || r.room_id}" class="hh-prop-thumb" onerror="this.style.display='none'">`;
     }
-    return `<div class="hh-prop-thumb" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#140B04,#3A071E);color:#FDE68A;font-weight:800;font-size:12px;">${r.unit_no || 'UH'}</div>`;
+    return `<div class="hh-prop-thumb" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#140B04,#3A071E);color:#FDE68A;font-weight:800;font-size:12px;">${(r.unit_no || 'UH').slice(0, 4)}</div>`;
   };
 
   if (window._calViewMode === 'timeline') {
@@ -1434,9 +1494,10 @@ window.calDeleteBooking = async function(bkId, guestName, roomId) {
     if (window.fsn) fsn.success('Success', `✅ Booking "${guestName || bkId}" deleted`);
     else alert(`✅ Booking "${guestName || bkId}" deleted`);
 
-    // 5. Re-render calendar smoothly in place
+    // 5. Re-render calendar smoothly in place (invalidate cache)
+    window._calDataCache = null;
     if (typeof renderReports === 'function') {
-      await renderReports();
+      await renderReports(true);
     }
   } catch (err) {
     if (window.fsn) fsn.error('Error', '❌ Error: ' + (err.message || err));

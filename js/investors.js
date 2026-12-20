@@ -829,13 +829,14 @@ async function renderInvestorReport(investorId, roomId, month) {
   const monthEnd = `${selMonth}-${String(lastDay).padStart(2, '0')}`;
   const monthShort = monthDate.toLocaleString('en-IN', { month: 'short', year: 'numeric' }).replace(' ', '-');
 
-  const [{data:inv}, {data:room}, {data:bookings}, {data:defaults}, {data:expenses}, {data:link}] = await Promise.all([
+  const [{data:inv}, {data:room}, {data:bookings}, {data:defaults}, {data:expenses}, {data:link}, {data:maintLogs}] = await Promise.all([
     sb.from('investors').select('*').eq('investor_id', investorId).single(),
     sb.from('rooms').select('*').eq('room_id', roomId).single(),
     sb.from('guest_register').select('*').eq('room_id', roomId).lte('check_in', monthEnd + 'T23:59:59').gte('check_out', monthStart).order('check_in'),
     sb.from('property_default_expenses').select('*').eq('room_id', roomId).order('expense_name'),
     sb.from('expenses').select('*, expense_categories(category_name)').eq('room_id', roomId).eq('month', monthShort),
     sb.from('investor_properties').select('share_percent').eq('investor_id', investorId).eq('room_id', roomId).maybeSingle(),
+    sb.from('maintenance_log').select('*').eq('room_id', roomId).gte('reported_date', monthStart).lte('reported_date', monthEnd).order('reported_date')
   ]);
 
   // Filter out blocked fill slots, complimentary/friends bookings, and cancelled bookings
@@ -1374,6 +1375,53 @@ async function renderInvestorReport(investorId, roomId, month) {
         </div>
       </div>
 
+      <!-- SECTION 3B: PROPERTY MAINTENANCE & ISSUE LOG (TRANSPARENCY FOR DATES UNDER REPAIR) -->
+      ${(maintLogs && maintLogs.length > 0) ? `
+      <div style="margin-bottom:18px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <div style="font-size:11px;font-weight:800;color:#92400E;text-transform:uppercase;letter-spacing:0.5px;display:flex;align-items:center;gap:6px;">
+            <span>🔧</span> Property Maintenance &amp; Issue Log (${monthYear})
+          </div>
+          <span style="font-size:9.5px;background:#FFFBEB;color:#92400E;padding:2px 8px;border-radius:10px;border:1px solid #FDE68A;font-weight:700;">
+            ${maintLogs.length} Issue${maintLogs.length > 1 ? 's' : ''} Recorded
+          </span>
+        </div>
+        <div class="inv-report-table-scroll">
+        <table style="width:100%;border-collapse:collapse;font-size:10px;">
+          <thead>
+            <tr style="background:#FFFBEB;border-bottom:2px solid #F59E0B;">
+              <th style="padding:6px 8px;border:1px solid #FDE68A;text-align:center;color:#78350F;width:90px;">Date</th>
+              <th style="padding:6px 10px;border:1px solid #FDE68A;text-align:left;color:#78350F;width:130px;">Issue Category</th>
+              <th style="padding:6px 10px;border:1px solid #FDE68A;text-align:left;color:#78350F;">Issue Details / Reason</th>
+              <th style="padding:6px 8px;border:1px solid #FDE68A;text-align:center;color:#78350F;width:85px;">Status</th>
+              <th style="padding:6px 10px;border:1px solid #FDE68A;text-align:right;color:#78350F;width:95px;">Repair Cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${maintLogs.map((m, idx) => `
+              <tr style="${idx % 2 === 1 ? 'background:#FFFDF7;' : 'background:#FFFFFF;'}">
+                <td style="padding:6px 8px;border:1px solid #FDE68A;text-align:center;font-weight:700;color:#0F172A;white-space:nowrap;">${m.reported_date || '-'}</td>
+                <td style="padding:6px 10px;border:1px solid #FDE68A;font-weight:700;color:#92400E;">${escapeHtml(m.issue_type || 'Maintenance')}</td>
+                <td style="padding:6px 10px;border:1px solid #FDE68A;color:#1E293B;">
+                  <strong>${escapeHtml(m.description || '-')}</strong>
+                  ${m.notes ? `<div style="font-size:9px;color:#64748B;margin-top:2px;">Note: ${escapeHtml(m.notes)}</div>` : ''}
+                </td>
+                <td style="padding:6px 8px;border:1px solid #FDE68A;text-align:center;">
+                  <span style="background:${(m.status === 'Resolved' || m.status === 'Verified') ? '#ECFDF5' : '#FEF2F2'};color:${(m.status === 'Resolved' || m.status === 'Verified') ? '#047857' : '#B91C1C'};padding:2px 6px;border-radius:4px;font-weight:800;font-size:9px;border:1px solid ${(m.status === 'Resolved' || m.status === 'Verified') ? '#A7F3D0' : '#FECACA'};">
+                    ${escapeHtml(m.status || 'Pending')}
+                  </span>
+                </td>
+                <td style="padding:6px 10px;border:1px solid #FDE68A;text-align:right;font-weight:700;">
+                  ${Number(m.cost || 0) > 0 ? '₹' + Number(m.cost).toLocaleString('en-IN') : '—'}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        </div>
+      </div>
+      ` : ''}
+
       <!-- SECTION 4: PROFIT APPORTIONMENT & DISBURSEMENT SCHEDULE -->
       <div style="margin-bottom:18px;">
         <div style="font-size:11px;font-weight:800;color:#0F172A;text-transform:uppercase;margin-bottom:6px;letter-spacing:0.5px;display:flex;align-items:center;gap:6px;">
@@ -1429,7 +1477,7 @@ async function renderInvestorReport(investorId, roomId, month) {
           📝 Executive Asset Commentary
         </div>
         <p style="font-size:10px;line-height:1.45;text-align:justify;margin:0;color:#334155;">
-          <strong>${room?.nickname || room?.property_name}</strong> demonstrated ${totalRev > 50000 ? 'robust' : totalRev > 25000 ? 'resilient' : 'steady'} hospitality operations during ${monthYear}. Revenue streams were anchored through ${onRev >= offRev ? 'Airbnb dynamic algorithm listings' : 'high-yield offline executive stays'}. Operating overheads were actively audited to preserve net margin. Continued high guest satisfaction ratings position this unit strongly for upcoming booking cycles.
+          <strong>${room?.nickname || room?.property_name}</strong> demonstrated ${totalRev > 50000 ? 'robust' : totalRev > 25000 ? 'resilient' : 'steady'} hospitality operations during ${monthYear}. Revenue streams were anchored through ${onRev >= offRev ? 'Airbnb dynamic algorithm listings' : 'high-yield offline executive stays'}. Operating overheads were actively audited to preserve net margin.${(maintLogs && maintLogs.length > 0) ? ` Maintenance &amp; downtime log recorded ${maintLogs.length} issue(s) during this period (${maintLogs.map(m => `${m.reported_date}: ${m.description || m.issue_type}`).join('; ').slice(0, 220)}).` : ''} Continued high guest satisfaction ratings position this unit strongly for upcoming booking cycles.
         </p>
       </div>
 

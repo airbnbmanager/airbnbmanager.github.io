@@ -667,7 +667,7 @@
   }
 
   // ─── GATEWAY DISPATCH ENGINE (100% Free / Baileys microservice) ───
-  async function dispatchWhatsAppMessage({ to, isGroup, text, type, bookingId, guestName }) {
+  async function dispatchWhatsAppMessage({ to, isGroup, text, type, bookingId, guestName, checkIn, checkInTime, force }) {
     await loadConfig();
 
     // 1. MASTER ON/OFF CHECK
@@ -801,7 +801,11 @@
             isGroup: !!isGroup,
             type: type || 'direct_message',
             bookingId: bookingId || null,
-            guestName: guestName || null
+            guestName: guestName || null,
+            checkIn: checkIn || null,
+            checkInTime: checkInTime || null,
+            force: !!force,
+            includeLogo: !isGroup && (type === 'guest_welcome' || type === 'guest_confirmation' || type === 'guest_pass_manual')
           })
         });
         if (timer) clearTimeout(timer);
@@ -861,6 +865,25 @@
       console.log('ℹ️ Booking group alert already dispatched for:', b.booking_id);
       return;
     }
+
+    // Defer Booking Data Group alert until 4-5 hours before check-in (e.g. ~9:30 AM for 2:00 PM check-in)
+    try {
+      const ciDate = String(b.check_in || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(ciDate)) {
+        const tm = String(b.check_in_time || '14:00').trim().match(/^(\d{1,2}):(\d{2})/);
+        const hh = tm ? Math.min(23, Math.max(0, parseInt(tm[1], 10))) : 14;
+        const mm = tm ? Math.min(59, Math.max(0, parseInt(tm[2], 10))) : 0;
+        const ciMs = Date.parse(`${ciDate}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00+05:30`);
+        if (Number.isFinite(ciMs)) {
+          const hoursUntilCheckin = (ciMs - Date.now()) / 3600000;
+          if (hoursUntilCheckin > 5) {
+            console.log(`⏳ [WhatsApp Hub] Booking ${b.booking_id} check-in is ${hoursUntilCheckin.toFixed(1)}h away — deferred Booking Data Group alert until 4-5 hrs before check-in.`);
+            return { ok: true, deferred: true, reason: 'deferred_until_pre_checkin_4_5h' };
+          }
+        }
+      }
+    } catch (e) {}
+
     await loadConfig();
 
     if (HUB.config.auto_send_enabled !== true) {
@@ -948,7 +971,9 @@
       text: text,
       type: 'new_booking_group',
       bookingId: b.booking_id,
-      guestName: guest
+      guestName: guest,
+      checkIn: b.check_in,
+      checkInTime: b.check_in_time || '14:00'
     });
   };
 
@@ -3365,13 +3390,26 @@ _The Unique Haven Homes_`;
 
   window.openWhatsAppControlPanel = async function() {
     document.getElementById('waControlPanelModal')?.remove();
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const closePanel = () => {
+      document.getElementById('waControlPanelModal')?.remove();
+      document.body.classList.remove('tuhh-modal-open');
+      document.body.style.overflow = prevBodyOverflow || '';
+      document.documentElement.style.overflow = prevHtmlOverflow || '';
+    };
+    window._closeWaControlPanel = closePanel;
+    document.body.classList.add('tuhh-modal-open');
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
     const overlay = document.createElement('div');
     overlay.id = 'waControlPanelModal';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99990;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;';
-    overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:100100;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;overscroll-behavior:contain;touch-action:none;';
+    overlay.onclick = e => { if (e.target === overlay) closePanel(); };
 
     overlay.innerHTML = `
-      <div style="background:#fff;width:100%;max-width:740px;max-height:92vh;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.32);" onclick="event.stopPropagation()">
+      <div style="background:#fff;width:100%;max-width:740px;max-height:92vh;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.32);touch-action:pan-y;" onclick="event.stopPropagation()">
         <div style="padding:14px 18px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;">
           <div style="min-width:0;">
             <div style="font-size:16px;font-weight:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -3379,10 +3417,10 @@ _The Unique Haven Homes_`;
               <span id="waPanelGwBadge" style="font-size:10.5px;background:rgba(255,255,255,0.14);color:#E2E8F0;padding:2px 9px;border-radius:999px;font-weight:700;">Checking Gateway...</span>
             </div>
           </div>
-          <button type="button" onclick="document.getElementById('waControlPanelModal')?.remove()" style="background:rgba(255,255,255,0.14);color:#fff;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
+          <button type="button" onclick="window._closeWaControlPanel?.()" style="background:rgba(255,255,255,0.14);color:#fff;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
         </div>
 
-        <div style="padding:14px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;background:#F8FAFC;">
+        <div style="padding:14px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;flex:1;background:#F8FAFC;">
           <!-- Active Rule Strip -->
           <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:11.5px;color:#3A071E;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <span>🛎️ <b>New Booking:</b> ${HUB.config?.send_booking_group === false ? 'Booking Group OFF' : '📒Booking Data Group ON'} · ${HUB.config?.send_welcome === false ? 'Guest Welcome OFF' : 'Guest Welcome ON'}</span>
@@ -3463,6 +3501,28 @@ _The Unique Haven Homes_`;
               </button>
             </div>
           </div>
+
+          <!-- Card 5: Payment QR Mode Toggle (Company ICICI QR vs Firoz QR) -->
+          <div style="background:#fff;border:1.5px solid #FDE68A;border-radius:14px;padding:14px;margin-top:12px;box-shadow:0 2px 8px rgba(180,83,9,0.06);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <div>
+                <span style="font-size:14px;font-weight:900;color:#78350F;">💳 Payment QR Send Option (Kisko Send Karna Hai)</span>
+                <div style="font-size:11.5px;color:#64748B;margin-top:2px;">Company ON karne par Company ICICI QR jayega; Firoz ON karne par Firoz QR jayega.</div>
+              </div>
+              <span id="waQrModeBadge" style="font-size:11px;background:#FEF3C7;color:#92400E;padding:3px 10px;border-radius:999px;font-weight:800;">Loading...</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="button" id="btnQrModeCompany" onclick="window.setPaymentQrActiveMode?.('company', this)" style="flex:1 1 160px;padding:9px 12px;border-radius:10px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#0F172A;font-size:12px;font-weight:800;cursor:pointer;">
+                🏢 Company QR (ICICI Pvt Ltd)
+              </button>
+              <button type="button" id="btnQrModeFiroz" onclick="window.setPaymentQrActiveMode?.('firoz', this)" style="flex:1 1 160px;padding:9px 12px;border-radius:10px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#0F172A;font-size:12px;font-weight:800;cursor:pointer;">
+                👤 Firoz QR (8299600709@ybl)
+              </button>
+              <button type="button" onclick="window.quickSendSelectedQrPrompt?.()" style="flex:1 1 160px;padding:9px 12px;border-radius:10px;border:none;background:#16A34A;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">
+                📲 Send Active QR to Guest
+              </button>
+            </div>
+          </div>
         </div>
 
         <div style="padding:10px 16px;background:#fff;border-top:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -3472,13 +3532,80 @@ _The Unique Haven Homes_`;
             </button>
             ${renderServerShiftPills(HUB.config, { compact: true })}
           </div>
-          <button type="button" onclick="document.getElementById('waControlPanelModal')?.remove(); window.navigate?.('whatsapp-hub');" style="background:#0F172A;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:11.5px;font-weight:800;cursor:pointer;">
+          <button type="button" onclick="window._closeWaControlPanel?.(); window.navigate?.('whatsapp-hub');" style="background:#0F172A;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:11.5px;font-weight:800;cursor:pointer;">
             ⚙️ Full WhatsApp Hub &amp; Logs →
           </button>
         </div>
       </div>
     `;
     document.body.appendChild(overlay);
+
+    const applyQrModeUi = (mode) => {
+      const isCo = mode === 'company';
+      const badge = document.getElementById('waQrModeBadge');
+      const btnCo = document.getElementById('btnQrModeCompany');
+      const btnFi = document.getElementById('btnQrModeFiroz');
+      if (badge) {
+        badge.textContent = isCo ? '🏢 Company QR Active' : '👤 Firoz QR Active';
+        badge.style.background = isCo ? '#DCFCE7' : '#EEF2FF';
+        badge.style.color = isCo ? '#166534' : '#3730A3';
+      }
+      if (btnCo) {
+        btnCo.style.background = isCo ? '#166534' : '#F8FAFC';
+        btnCo.style.color = isCo ? '#fff' : '#0F172A';
+        btnCo.style.borderColor = isCo ? '#166534' : '#CBD5E1';
+      }
+      if (btnFi) {
+        btnFi.style.background = !isCo ? '#3730A3' : '#F8FAFC';
+        btnFi.style.color = !isCo ? '#fff' : '#0F172A';
+        btnFi.style.borderColor = !isCo ? '#3730A3' : '#CBD5E1';
+      }
+    };
+
+    window.setPaymentQrActiveMode = async function(mode) {
+      applyQrModeUi(mode);
+      localStorage.setItem('tuhh_active_qr_mode', mode);
+      try {
+        await gatewayFetch('/api/config/payment-qr', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ activeQrMode: mode, companyQrEnabled: true })
+        }, { timeoutMs: 8000 });
+        if (window.fsn?.success) fsn.success('QR Mode Updated', mode === 'company' ? 'Company ICICI QR is now ON!' : 'Firoz QR is now ON!');
+      } catch (err) {
+        if (window.fsn?.warn) fsn.warn('Saved Locally', 'Gateway offline — QR mode saved locally.');
+      }
+    };
+
+    window.quickSendSelectedQrPrompt = async function() {
+      const phone = prompt('Guest WhatsApp number enter karein (10 digits):');
+      if (!phone || phone.replace(/\D/g, '').length < 10) return;
+      const mode = localStorage.getItem('tuhh_active_qr_mode') || 'firoz';
+      try {
+        const { data } = await gatewayFetch('/api/send-payment-qr', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: phone.trim(), qrMode: mode })
+        }, { timeoutMs: 12000 });
+        if (data?.ok && window.fsn?.success) {
+          fsn.success('QR Sent!', `${mode === 'company' ? 'Company ICICI QR' : 'Firoz QR'} sent to ${phone}`);
+        } else {
+          alert(data?.error || 'Could not send QR');
+        }
+      } catch (err) {
+        alert('Error sending QR: ' + err.message);
+      }
+    };
+
+    gatewayFetch('/api/config/payment-qr', {}, { timeoutMs: 4500 })
+      .then(({ data }) => {
+        const mode = data?.paymentQr?.activeQrMode || localStorage.getItem('tuhh_active_qr_mode') || 'firoz';
+        localStorage.setItem('tuhh_active_qr_mode', mode);
+        applyQrModeUi(mode);
+      })
+      .catch(() => {
+        applyQrModeUi(localStorage.getItem('tuhh_active_qr_mode') || 'firoz');
+      });
 
     try {
       const { data: st, url: activeGw } = await gatewayFetch('/status', {}, { timeoutMs: 4500, requireConnected: true });

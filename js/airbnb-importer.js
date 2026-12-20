@@ -15,9 +15,14 @@ window.AIRBNB_IMPORTER = {
   extractListingId(input) {
     if (!input) return null;
     const clean = input.trim();
-    // Match /rooms/123456789
+    // Match /rooms/123456789 or /ical/123456789.ics
     const match = clean.match(/\/rooms\/(\d+)/i) || clean.match(/\/ical\/(\d+)\.ics/i) || clean.match(/^(\d{8,25})$/);
     return match ? match[1] : null;
+  },
+
+  // Detect if URL is an Airbnb tokenized iCal feed (/calendar/ical/t/<token>.ics)
+  isTokenizedIcalUrl(input) {
+    return /\/calendar\/ical\/t\/[a-z0-9]+\.ics/i.test(String(input || '').trim());
   },
 
   // Fetch listing HTML via Supabase Edge Function Proxy

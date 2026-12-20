@@ -339,12 +339,41 @@ window.ICAL_SYNC = {
         }
       }
 
+      // B2. Auto-cancel future OTA/Airbnb bookings that were cancelled on the OTA (disappeared from fresh iCal feed)
+      // Strictly scoped to current date -> future upcoming bookings (check_in >= todayIso)
+      const todayIso = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+      const validEventUids = new Set(realEvents.map(e => e.uid).filter(Boolean));
+      const validEventCodes = new Set(realEvents.map(e => e.confirmationCode).filter(Boolean));
+      const toCancelDisappeared = realBookings.filter(b => {
+        if (!b.check_in || b.check_in < todayIso) return false;
+        const isFromThisChannel = (b.booking_mode === bookingMode) ||
+          (channelName === 'Airbnb' && (String(b.booking_id || '').startsWith('BK_ABNB_') || String(b.booking_id || '').startsWith('BK_SYNC_')));
+        if (!isFromThisChannel || b.synced_from_ical !== true) return false;
+        if (b.ical_uid && validEventUids.has(b.ical_uid)) return false;
+        if (b.airbnb_confirmation_code && validEventCodes.has(b.airbnb_confirmation_code)) return false;
+        // Fallback: check if any real event covers the exact same dates
+        const sameDatesInFeed = realEvents.some(ev => ev.checkIn === b.check_in && ev.checkOut === b.check_out);
+        return !sameDatesInFeed;
+      });
+      for (const gone of toCancelDisappeared) {
+        const nextNote = ((gone.notes || '').trim() + ` [Auto-cancelled: removed from ${channelName} iCal on ${todayIso}]`).trim();
+        await sb.from('guest_register').update({
+          is_cancelled: true,
+          notes: nextNote
+        }).eq('booking_id', gone.booking_id);
+        gone.is_cancelled = true;
+        result.cancelled = (result.cancelled || 0) + 1;
+        console.log(`🧹 Auto-cancelled future ${channelName} booking ${gone.booking_id} (${gone.check_in} -> ${gone.check_out}) missing from iCal.`);
+      }
+      // Keep only still-active real bookings for block-range carving below
+      const activeRealBookings = realBookings.filter(b => !b.is_cancelled);
+
       // C. Process BLOCKED / Unavailable Calendar Dates with FULL NORMALIZATION & DEDUPLICATION
       const blockedEvents = events.filter(e => e.isBlocked && e.checkIn && e.checkOut);
       const freeBlockedNights = new Set();
       for (const ev of blockedEvents) {
         // Collect nights that are NOT covered by ANY active real booking
-        const subRanges = this.getFreeSubRanges(ev.checkIn, ev.checkOut, realBookings);
+        const subRanges = this.getFreeSubRanges(ev.checkIn, ev.checkOut, activeRealBookings);
         for (const sub of subRanges) {
           const d = new Date(sub.checkIn + 'T00:00:00Z');
           const end = new Date(sub.checkOut + 'T00:00:00Z');
@@ -378,6 +407,30 @@ window.ICAL_SYNC = {
         const coDate = new Date(curEnd + 'T00:00:00Z');
         coDate.setUTCDate(coDate.getUTCDate() + 1);
         mergedSubRanges.push({ checkIn: curStart, checkOut: coDate.toISOString().slice(0, 10) });
+      }
+
+      // Pre-cleanup for current-to-future blocks: remove/trim any synced block whose exact range no longer matches the fresh iCal feed
+      // (fixes both full unblocks AND partial unblocks like unblocking 16 Dec out of 15-18 Dec!)
+      const expectedFutureKeySet = new Set(mergedSubRanges.map(s => `${s.checkIn}_${s.checkOut}`));
+      const staleOrShrunkBlocks = (existing || []).filter(b => {
+        if (!b.check_out || b.check_out <= todayIso) return false;
+        const isChannelBlock = isBlockBooking(b) &&
+          (b.synced_from_ical === true || String(b.booking_id || '').startsWith('BLK_')) &&
+          (!b.booked_by || b.booked_by.includes(channelName) || b.booked_by.includes('Calendar Block'));
+        if (!isChannelBlock) return false;
+        return !expectedFutureKeySet.has(`${b.check_in}_${b.check_out}`);
+      });
+      for (const sbBlk of staleOrShrunkBlocks) {
+        if (sbBlk.check_in < todayIso && sbBlk.check_out > todayIso) {
+          // Preserve past blocked nights (< todayIso) while freeing today+ unblocked nights
+          await sb.from('guest_register').update({ check_out: todayIso }).eq('booking_id', sbBlk.booking_id);
+          sbBlk.check_out = todayIso;
+        } else {
+          await sb.from('guest_register').delete().eq('booking_id', sbBlk.booking_id);
+          const idx = existing.indexOf(sbBlk);
+          if (idx >= 0) existing.splice(idx, 1);
+          console.log(`🧹 Auto-unblocked future slot ${sbBlk.booking_id} (${sbBlk.check_in} -> ${sbBlk.check_out})`);
+        }
       }
 
       // Apply merged sub-ranges into guest_register with zero duplicate creation
@@ -459,7 +512,6 @@ window.ICAL_SYNC = {
       }
 
       // D. Auto-cleanup: If a block was previously synced from this channel's iCal, but has been unblocked on the OTA, remove the stale block
-      const todayIso = new Date().toISOString().slice(0, 10);
       const staleBlocks = (existing || []).filter(b => {
         if (!b.check_out || b.check_out < todayIso) return false;
         const isChannelBlock = (b.booking_id && String(b.booking_id).startsWith('BLK_')) &&

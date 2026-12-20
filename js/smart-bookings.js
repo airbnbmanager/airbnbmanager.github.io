@@ -278,66 +278,93 @@ async function renderSmartManageBookings(forceRefresh = false) {
     window._sbkState.cachedRooms.length > 0;
 
   if (!hasCachedData) {
+    window._calDataCache = null;
     renderShell(`<div class="loading" style="padding:40px;text-align:center;"><div class="spinner"></div><div style="margin-top:10px;font-weight:600;color:var(--muted);">Loading TUHH Bookings Command Center...</div></div>`, 'bookings');
 
-    // Preload helpers
-    if (typeof preloadUserNames === 'function') await preloadUserNames();
-    if (typeof preloadGuestStays === 'function') await preloadGuestStays();
-
-    // Role assigned rooms for caretaker
-    if (['caretaker', 'checkin_manager'].includes(SESSION.role)) {
-      if (!window._myAssignedRooms || !window._myAssignedRooms.length) {
-        if (typeof window.resolveCaretakerRooms === 'function') await window.resolveCaretakerRooms();
-      }
-      if ((!window._myAssignedRooms || !window._myAssignedRooms.length) && SESSION.empId) {
-        try {
-          const { data: emp } = await sb.from('employees').select('assigned_rooms').eq('emp_id', SESSION.empId).single();
-          if (emp?.assigned_rooms) {
-            window._myAssignedRooms = emp.assigned_rooms.split(',').map(r => r.trim()).filter(Boolean);
+    // Run independent preloads + rooms + payments + first bookings chunk in parallel!
+    const caretakerRoomsPromise = (['caretaker', 'checkin_manager'].includes(SESSION.role))
+      ? (async () => {
+          if ((!window._myAssignedRooms || !window._myAssignedRooms.length) && typeof window.resolveCaretakerRooms === 'function') {
+            await window.resolveCaretakerRooms();
           }
-        } catch(e) {}
-      }
+          if ((!window._myAssignedRooms || !window._myAssignedRooms.length) && SESSION.empId) {
+            try {
+              const { data: emp } = await sb.from('employees').select('assigned_rooms').eq('emp_id', SESSION.empId).single();
+              if (emp?.assigned_rooms) {
+                window._myAssignedRooms = emp.assigned_rooms.split(',').map(r => r.trim()).filter(Boolean);
+              }
+            } catch(e) {}
+          }
+        })()
+      : Promise.resolve();
+
+    const [
+      ,
+      ,
+      paysRes,
+      roomsRes,
+      bksFirstRes
+    ] = await Promise.all([
+      typeof preloadUserNames === 'function' ? preloadUserNames().catch(() => {}) : Promise.resolve(),
+      caretakerRoomsPromise,
+      sb.from('payment_history')
+        .select('booking_id, amount, payment_date, verification_status')
+        .neq('verification_status', 'rejected')
+        .limit(5000),
+      sb.from('rooms').select('room_id, unit_no, nickname, property_name, rent_per_night').order('unit_no'),
+      sb.from('guest_register')
+        .select('*, rooms(unit_no, nickname, property_name, notes)')
+        .order('check_in', { ascending: false })
+        .range(0, 999)
+    ]);
+
+    if (bksFirstRes.error) {
+      renderShell(`<div class="card"><div class="error">❌ Error loading bookings: ${escapeHtml(bksFirstRes.error.message)}</div></div>`, 'bookings');
+      return;
     }
 
-    // Fetch payments map
-    const { data: allPays } = await sb.from('payment_history')
-      .select('booking_id, amount, payment_date, verification_status')
-      .neq('verification_status', 'rejected');
-    
     const paidMap = {};
-    (allPays || []).forEach(p => {
+    (paysRes.data || []).forEach(p => {
       paidMap[p.booking_id] = (paidMap[p.booking_id] || 0) + (p.amount || 0);
     });
     window._bkPaidMap = paidMap;
     window._sbkState.cachedPaidMap = paidMap;
 
-    // Fetch all bookings with resilient chunked pagination
-    let allActiveBookings = [];
-    let pageFrom = 0;
-    const pageChunkSize = 1000;
-    while (true) {
-      const { data: chunk, error } = await sb.from('guest_register')
-        .select('*, rooms(unit_no, nickname, property_name)')
-        .order('check_in', { ascending: false })
-        .range(pageFrom, pageFrom + pageChunkSize - 1);
-
-      if (error) {
-        renderShell(`<div class="card"><div class="error">❌ Error loading bookings: ${escapeHtml(error.message)}</div></div>`, 'bookings');
-        return;
+    const allActiveBookings = [...(bksFirstRes.data || [])];
+    if ((bksFirstRes.data || []).length === 1000) {
+      let pageFrom = 1000;
+      while (pageFrom < 8000) {
+        const batchRes = await Promise.all([pageFrom, pageFrom + 1000].map(off =>
+          sb.from('guest_register')
+            .select('*, rooms(unit_no, nickname, property_name, notes)')
+            .order('check_in', { ascending: false })
+            .range(off, off + 999)
+        ));
+        let done = false;
+        for (const r of batchRes) {
+          const ch = (!r.error && Array.isArray(r.data)) ? r.data : [];
+          allActiveBookings.push(...ch);
+          if (ch.length < 1000) { done = true; break; }
+        }
+        if (done) break;
+        pageFrom += 2000;
       }
-      if (!chunk || !chunk.length) break;
-      allActiveBookings.push(...chunk);
-      if (chunk.length < pageChunkSize) break;
-      pageFrom += pageChunkSize;
     }
-    const all = allActiveBookings;
 
-    // Fetch rooms
-    const { data: rooms } = await sb.from('rooms').select('room_id, unit_no, nickname, property_name, rent_per_night').order('unit_no');
-    window._roomsCache = rooms || [];
-    window._sbkState.cachedRooms = rooms || [];
-    window._allBookings = all || [];
-    window._sbkState.cachedBookings = all || [];
+    // Build loyalty guest stays cache directly from fetched bookings (avoids duplicate full-table query!)
+    window._guestStaysCache = {};
+    allActiveBookings.forEach(b => {
+      if (b.is_cancelled) return;
+      const key = (b.phone || b.guest_name || '').trim();
+      if (key) window._guestStaysCache[key] = (window._guestStaysCache[key] || 0) + 1;
+    });
+
+    const all = allActiveBookings;
+    const rooms = roomsRes.data || [];
+    window._roomsCache = rooms;
+    window._sbkState.cachedRooms = rooms;
+    window._allBookings = all;
+    window._sbkState.cachedBookings = all;
   }
 
   const all = window._sbkState.cachedBookings || [];
@@ -843,6 +870,8 @@ function getPropertyCoverThumb(b) {
   const roomId = (b?.room_id || b?.source_room_id || '').trim();
   const cleanRid = roomId.replace(/[\s\-_]/g, '').toUpperCase();
   const nick = (b?.rooms?.nickname || b?.rooms?.property_name || '').toLowerCase();
+  const noteCover = (b?.rooms?.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
+  if (noteCover) return noteCover;
 
   if (!cleanRid.startsWith('LUL') && (cleanRid === 'FLAT402' || cleanRid === 'GOM402' || cleanRid === '402' || nick.includes('tehzeeb'))) {
     return 'https://a0.muscache.com/im/pictures/hosting/Hosting-1814548211970648885/original/58465c71-9bc8-49a9-8ab9-51c98f663392.png?im_w=720&width=720&quality=70&auto=webp';
@@ -1182,10 +1211,20 @@ function renderAirbnbReservationsHtml(bookings, paidMap, canM, today) {
     return html;
   }
 
-  // Otherwise flat list (when searching or other tabs)
+  // Otherwise flat list (when searching or other tabs) — cap initial DOM nodes for instant rendering
+  const limit = window._sbkRenderLimit || 60;
+  const visible = bookings.slice(0, limit);
+  const remaining = Math.max(0, bookings.length - visible.length);
   return `
     <div class="airbnb-reservations-list">
-      ${bookings.map(b => renderSingleAirbnbResCard(b, paidMap, canM, today)).join('')}
+      ${visible.map(b => renderSingleAirbnbResCard(b, paidMap, canM, today)).join('')}
+      ${remaining > 0 ? `
+        <div style="text-align:center;margin:14px 0 24px;">
+          <button type="button" onclick="window._sbkRenderLimit=(window._sbkRenderLimit||60)+60; window.renderSmartManageBookings(false);" style="background:#FFFFFF;border:1.5px solid #CBD5E1;color:#0F172A;font-weight:700;font-size:13px;padding:9px 22px;border-radius:999px;cursor:pointer;box-shadow:0 2px 6px rgba(15,23,42,0.06);">
+            Load More (${remaining} remaining) ↓
+          </button>
+        </div>
+      ` : ''}
     </div>
   `;
 }
@@ -1290,9 +1329,12 @@ function renderAirbnbFollowupsHtml(allBookings, paidMap, canM, today) {
 // 2. CARDS VIEW COMPONENT (Mobile & Touch Friendly)
 // =====================================================================
 function renderBookingCardsHtml(bookings, paidMap, canM, today) {
+  const limit = window._sbkRenderLimit || 60;
+  const visible = bookings.slice(0, limit);
+  const remaining = Math.max(0, bookings.length - visible.length);
   return `
     <div class="sbk-cards-grid">
-      ${bookings.map(b => {
+      ${visible.map(b => {
         const pd = paidMap[b.booking_id] || 0;
         const isOpenEnded = !b.check_out && b.checkout_confirmed === false;
         const cin = b.check_in || today;
@@ -1446,6 +1488,13 @@ function renderBookingCardsHtml(bookings, paidMap, canM, today) {
         `;
       }).join('')}
     </div>
+    ${remaining > 0 ? `
+      <div style="text-align:center;margin:14px 0 24px;">
+        <button type="button" onclick="window._sbkRenderLimit=(window._sbkRenderLimit||60)+60; window.renderSmartManageBookings(false);" style="background:#FFFFFF;border:1.5px solid #CBD5E1;color:#0F172A;font-weight:700;font-size:13px;padding:9px 22px;border-radius:999px;cursor:pointer;">
+          Load More (${remaining} remaining) ↓
+        </button>
+      </div>
+    ` : ''}
   `;
 }
 
@@ -1453,6 +1502,9 @@ function renderBookingCardsHtml(bookings, paidMap, canM, today) {
 // 3. TABLE VIEW COMPONENT (Clean & Spacious Desktop Experience)
 // =====================================================================
 function renderBookingTableHtml(bookings, paidMap, canM, today) {
+  const limit = window._sbkRenderLimit || 80;
+  const visible = bookings.slice(0, limit);
+  const remaining = Math.max(0, bookings.length - visible.length);
   return `
     <div style="background:#ffffff;border:1px solid #E2E8F0;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);overflow:hidden;margin-bottom:24px;">
       <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;width:100%;">
@@ -1471,7 +1523,7 @@ function renderBookingTableHtml(bookings, paidMap, canM, today) {
             </tr>
           </thead>
           <tbody>
-            ${bookings.map(b => {
+            ${visible.map(b => {
               const pd = paidMap[b.booking_id] || 0;
               const isOpenEnded = !b.check_out && b.checkout_confirmed === false;
               const nights = (b.check_in && b.check_out) ? Math.max((typeof calcNights === 'function' ? calcNights(b.check_in, b.check_out) : Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000)), 1) : 1;
@@ -1573,6 +1625,13 @@ function renderBookingTableHtml(bookings, paidMap, canM, today) {
           </tbody>
         </table>
       </div>
+      ${remaining > 0 ? `
+        <div style="text-align:center;padding:14px;border-top:1px solid #F1F5F9;background:#FAFBFD;">
+          <button type="button" onclick="window._sbkRenderLimit=(window._sbkRenderLimit||80)+80; window.renderSmartManageBookings(false);" style="background:#FFFFFF;border:1.5px solid #CBD5E1;color:#0F172A;font-weight:700;font-size:13px;padding:8px 20px;border-radius:999px;cursor:pointer;">
+            Load More (${remaining} remaining) ↓
+          </button>
+        </div>
+      ` : ''}
     </div>
   `;
 }

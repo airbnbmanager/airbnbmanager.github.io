@@ -1548,12 +1548,37 @@ html, body {
     display: flex !important;
     justify-content: space-around !important;
     align-items: center !important;
-    z-index: 99999 !important;
+    z-index: 99990 !important;
     padding-bottom: env(safe-area-inset-bottom, 6px) !important;
     box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06) !important;
     visibility: visible !important;
     pointer-events: auto !important;
   }
+}
+
+/* Global Mobile/Desktop Background Scroll Lock when any modal is open */
+html:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay),
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay),
+body.tuhh-modal-open {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+.modal-overlay,
+#waControlPanelModal,
+#propAutoSyncModalOverlay,
+#pdfCreatorModalOverlay,
+#caretakerDeskSheetModalOverlay {
+  z-index: 100100 !important;
+  overscroll-behavior: contain !important;
+  touch-action: none !important;
+}
+.modal-overlay > *,
+#waControlPanelModal > *,
+#propAutoSyncModalOverlay > *,
+#pdfCreatorModalOverlay > *,
+#caretakerDeskSheetModalOverlay > * {
+  touch-action: pan-y !important;
+  overscroll-behavior: contain !important;
 }
 
 /* Extra safety for compact 360px phones so + New Booking & Desk Sheet never clip */

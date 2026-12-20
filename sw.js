@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v635';
-const RUNTIME_CACHE = 'tuhh-runtime-v635';
+const CACHE_NAME = 'tuhh-live-v637';
+const RUNTIME_CACHE = 'tuhh-runtime-v637';
 
 const CORE_ASSETS = [
   '/admin.html',
@@ -182,7 +182,7 @@ self.addEventListener('fetch', event => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then(cached => cached || new Response('Offline', { status: 503 })))
+        .catch(() => caches.match(req).then(c => c || caches.match(req, { ignoreSearch: true })).then(cached => cached || new Response('Offline', { status: 503 })))
     );
     return;
   }

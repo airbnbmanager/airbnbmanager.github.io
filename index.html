@@ -697,6 +697,73 @@
         }
       };
 
+      // Dynamically merge newly added CRM / Showcase properties from Supabase so new properties appear automatically
+      (async function syncDynamicNewProperties() {
+        try {
+          if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY || !grid) return;
+          const headers = { apikey: window.SUPABASE_ANON_KEY };
+          const [roomsRes, scRes] = await Promise.all([
+            fetch(`${window.SUPABASE_URL}/rest/v1/rooms?select=room_id,unit_no,nickname,property_name,unit_type,rent_per_night,max_guests,address,notes,bookable,mode`, { headers }).catch(() => null),
+            fetch(`${window.SUPABASE_URL}/rest/v1/app_settings?select=value&key=eq.tuhh_showcase_data&limit=1`, { headers }).catch(() => null)
+          ]);
+          const dbRooms = (roomsRes && roomsRes.ok) ? await roomsRes.json() : [];
+          let scMap = {};
+          if (scRes && scRes.ok) {
+            const scRows = await scRes.json();
+            if (scRows?.[0]?.value) {
+              try { scMap = JSON.parse(scRows[0].value) || {}; } catch (e) {}
+            }
+          }
+          const knownIds = new Set(PROPERTIES.map(p => String(p.roomId).toUpperCase()));
+          const extraCards = [];
+          (Array.isArray(dbRooms) ? dbRooms : []).forEach(r => {
+            if (!r?.room_id || r.bookable === false || r.mode === 'Off') return;
+            const ridUp = String(r.room_id).toUpperCase();
+            if (knownIds.has(ridUp) || ridUp === 'FLAT 402' || ridUp === 'FLAT 502') return;
+            const sc = scMap[r.room_id] || {};
+            const title = r.nickname || sc.name || r.property_name || r.room_id;
+            const rate = Number(r.rent_per_night || sc.base_price || 5500);
+            const isVilla = /villa|house/i.test((r.unit_type || '') + ' ' + title);
+            const areaShort = (sc.area_name || r.address || 'Gomti Nagar').split(',')[0].trim();
+            const cat = `all ${isVilla ? 'villa' : 'flat'} ${/lulu|medanta|golf/i.test(areaShort) ? 'lulu' : 'gomti'}`;
+            const noteCover = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
+            const img = sc.cover_image || noteCover || 'assets/logo-emblem.png';
+            const maxG = Number(r.max_guests || sc.max_guests || 8);
+            const type = r.unit_type || sc.type || (isVilla ? 'Luxury Villa' : 'Luxury Stay');
+            knownIds.add(ridUp);
+            extraCards.push(`
+              <article class="vesper-stay-card" data-room-id="${r.room_id}" data-slug="${sc.slug || r.room_id}" data-category="${cat}" data-max-guests="${maxG}">
+                <a class="vesper-stay-media" href="book.html?property=${encodeURIComponent(r.room_id)}">
+                  <img src="${img}" alt="${title}" loading="lazy" decoding="async" />
+                  <span class="mg-card-area-badge">${areaShort}</span>
+                  <span class="mg-card-save-badge">New · Direct Rate</span>
+                </a>
+                <div class="vesper-stay-body">
+                  <div>
+                    <div class="mg-card-top-meta">
+                      <span class="vesper-stay-type">${type}</span>
+                      <span class="vesper-stay-rating">★ ${sc.rating || '4.95'}</span>
+                    </div>
+                    <h3 class="vesper-stay-title"><a href="book.html?property=${encodeURIComponent(r.room_id)}">${title}</a></h3>
+                    <p class="mg-card-summary">${sc.beds || 'Luxury Stay'} · <span class="vesper-stay-spec-pill">Up to ${maxG} guests</span></p>
+                    <div class="mg-avail-slot"></div>
+                  </div>
+                  <div class="mg-card-footer">
+                    <div><span class="vesper-stay-price">₹${rate.toLocaleString('en-IN')} <small>/ night</small></span></div>
+                    <div class="mg-card-btns">
+                      <a class="mg-btn-book" href="book.html?property=${encodeURIComponent(r.room_id)}">Reserve</a>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            `);
+          });
+          if (extraCards.length) {
+            grid.insertAdjacentHTML('beforeend', extraCards.join(''));
+          }
+        } catch (e) {}
+      })();
+
       // Flush any stale legacy Service Worker cache on public site without re-hijacking scope
       if ('serviceWorker' in navigator) {
         try {
