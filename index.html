@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8"/>
 <script>
-  /* Build 628 Multi-Device Force-Sync */
+  /* Build 640 Multi-Device Force-Sync */
   (function () {
     try {
-      var TARGET = '628';
+      var TARGET = '640';
       if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
         localStorage.setItem('tuhh_synced_build', TARGET);
         var tasks = [];
@@ -75,9 +75,9 @@
 <!-- Warm Boutique Hospitality Design System -->
 <link href="css/mehmanghar-theme.css?v=625" rel="stylesheet"/>
 
-<!-- Supabase Client & Config (Deferred) -->
+<!-- Supabase Client & Config -->
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script defer src="config.js"></script>
+<script src="config.js?v=640"></script>
 
 <!-- Schema.org Knowledge Graph Structured Data -->
 <script type="application/ld+json">
@@ -598,7 +598,7 @@
         const sumEl = document.getElementById('staysResultSummary');
         if (sumEl) {
           sumEl.textContent = shown === PROPERTIES.length
-            ? 'Showing all 20 handpicked properties across Gomti Nagar, Shaheed Path, and Golf City.'
+            ? `Showing all ${PROPERTIES.length} handpicked properties across Gomti Nagar, Indira Nagar, Shaheed Path, and Golf City.`
             : `Showing ${shown} matching propert${shown === 1 ? 'y' : 'ies'} for your selection.`;
         }
       }
@@ -700,11 +700,13 @@
       // Dynamically merge newly added CRM / Showcase properties from Supabase so new properties appear automatically
       (async function syncDynamicNewProperties() {
         try {
-          if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY || !grid) return;
-          const headers = { apikey: window.SUPABASE_ANON_KEY };
+          const sbUrl = window.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
+          const sbKey = window.SUPABASE_ANON_KEY || 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
+          if (!sbUrl || !sbKey || !grid) return;
+          const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
           const [roomsRes, scRes] = await Promise.all([
-            fetch(`${window.SUPABASE_URL}/rest/v1/rooms?select=room_id,unit_no,nickname,property_name,unit_type,rent_per_night,max_guests,address,notes,bookable,mode`, { headers }).catch(() => null),
-            fetch(`${window.SUPABASE_URL}/rest/v1/app_settings?select=value&key=eq.tuhh_showcase_data&limit=1`, { headers }).catch(() => null)
+            fetch(`${sbUrl}/rest/v1/rooms?select=room_id,unit_no,nickname,property_name,unit_type,rent_per_night,max_guests,address,notes,bookable,mode`, { headers }).catch(() => null),
+            fetch(`${sbUrl}/rest/v1/app_settings?select=value&key=eq.tuhh_showcase_data&limit=1`, { headers }).catch(() => null)
           ]);
           const dbRooms = (roomsRes && roomsRes.ok) ? await roomsRes.json() : [];
           let scMap = {};
@@ -726,11 +728,15 @@
             const isVilla = /villa|house/i.test((r.unit_type || '') + ' ' + title);
             const areaShort = (sc.area_name || r.address || 'Gomti Nagar').split(',')[0].trim();
             const cat = `all ${isVilla ? 'villa' : 'flat'} ${/lulu|medanta|golf/i.test(areaShort) ? 'lulu' : 'gomti'}`;
-            const noteCover = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
-            const img = sc.cover_image || noteCover || 'assets/logo-emblem.png';
+            const rawNoteCover = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
+            const img = String(sc.cover_image || rawNoteCover || 'assets/logo-emblem.png').replace(/&amp;/g, '&');
             const maxG = Number(r.max_guests || sc.max_guests || 8);
             const type = r.unit_type || sc.type || (isVilla ? 'Luxury Villa' : 'Luxury Stay');
             knownIds.add(ridUp);
+            PROPERTIES.push({
+              roomId: r.room_id, slug: sc.slug || r.room_id, cat, href: `book.html?property=${encodeURIComponent(r.room_id)}`,
+              img, areaShort, type, title, beds: sc.beds || 'Luxury Stay', maxGuests: maxG, strike: Math.round(rate * 1.18), price: rate, rating: sc.rating || '4.95'
+            });
             extraCards.push(`
               <article class="vesper-stay-card" data-room-id="${r.room_id}" data-slug="${sc.slug || r.room_id}" data-category="${cat}" data-max-guests="${maxG}">
                 <a class="vesper-stay-media" href="book.html?property=${encodeURIComponent(r.room_id)}">
@@ -760,6 +766,7 @@
           });
           if (extraCards.length) {
             grid.insertAdjacentHTML('beforeend', extraCards.join(''));
+            refreshCardsVisibility(Number(document.getElementById('searchGuests')?.value || 1));
           }
         } catch (e) {}
       })();

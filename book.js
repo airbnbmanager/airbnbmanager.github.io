@@ -246,7 +246,7 @@ function init() {
             }
           } else if (r.bookable !== false && r.mode !== 'Off' && !/^flat\s*(402|502)$/i.test(r.room_id)) {
             const sc = scMap[r.room_id] || {};
-            const noteCover = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
+            const noteCover = ((r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '').replace(/&amp;/g, '&');
             const rate = Number(r.rent_per_night || sc.base_price || 5500);
             const addr = r.address || sc.area_name || 'Gomti Nagar, Lucknow';
             const areaKey = /lulu|medanta|golf|madhav/i.test(addr) ? 'lulu' : (/vishesh/i.test(addr) ? 'vishesh' : 'vikalp');
@@ -256,7 +256,7 @@ function init() {
               type: r.unit_type || sc.type || 'Luxury Homestay',
               area: areaKey,
               areaLabel: addr,
-              img: sc.cover_image || noteCover || 'assets/logo-emblem.png',
+              img: String(sc.cover_image || noteCover || 'assets/logo-emblem.png').replace(/&amp;/g, '&'),
               price: rate,
               airbnb: Math.round(rate * 1.18),
               guests: Number(r.max_guests || sc.max_guests || 8),
@@ -267,9 +267,16 @@ function init() {
         });
         if (changed) {
           if (sel) {
-            const cur = sel.value;
+            const pUrl = new URLSearchParams(window.location.search).get('property') || new URLSearchParams(window.location.search).get('p');
+            const cur = pUrl || sel.value;
             populatePropertySelect(sel);
-            if (cur) sel.value = cur;
+            if (cur) {
+              const hit = PROPERTIES.find(x => x.id.toLowerCase() === cur.toLowerCase() || (x.slug && x.slug.toLowerCase() === cur.toLowerCase()));
+              if (hit) {
+                sel.value = hit.id;
+                if (typeof onPropChange === 'function') onPropChange();
+              } else if (cur) sel.value = cur;
+            }
           }
           if (selectedProp) {
             const up = PROPERTIES.find(x => x.id === selectedProp.id);

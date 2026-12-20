@@ -1350,8 +1350,8 @@
             const title = room.nickname || sc.name || room.property_name || room.room_id;
             const rate = Number(room.rent_per_night || sc.base_price || 5500);
             const strike = Math.round(rate * 1.18);
-            const noteCover = (room.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
-            const cover = sc.cover_image || noteCover || 'assets/logo-emblem.png';
+            const noteCover = ((room.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '').replace(/&amp;/g, '&');
+            const cover = String(sc.cover_image || noteCover || 'assets/logo-emblem.png').replace(/&amp;/g, '&');
             const addr = sc.area_name || room.address || 'Gomti Nagar, Lucknow';
             const isVilla = /villa|house/i.test((room.unit_type || '') + ' ' + title);
             const areaTag = /lulu|medanta|golf|madhav/i.test(addr) ? 'lulu' : 'vikalp';
@@ -1401,6 +1401,7 @@
             const totalCards = document.querySelectorAll('.dir-card').length;
             const vc = document.getElementById('visibleCount');
             if (vc) vc.textContent = `Showing ${totalCards} of ${totalCards} luxury homestays`;
+            if (typeof window.applyFilters === 'function') window.applyFilters();
           }
         }
 

@@ -121,11 +121,12 @@ window.AIRBNB_IMPORTER = {
       photoList = photoList.concat([...html.matchAll(genericRegex)].map(m => m[0]));
     }
 
-    // Deduplicate
-    const uniquePhotos = [...new Set(photoList)].filter(p => !p.includes('Favicon') && !p.includes('PlatformAssets'));
+    // Deduplicate & decode HTML entities
+    const uniquePhotos = [...new Set(photoList.map(u => String(u).replace(/&amp;/g, '&')))].filter(p => !p.includes('Favicon') && !p.includes('PlatformAssets'));
 
-    // Main Cover Photo
-    const mainCover = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] || uniquePhotos[0] || '';
+    // Main Cover Photo (decode &amp; from og:image HTML attribute)
+    const rawCover = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] || uniquePhotos[0] || '';
+    const mainCover = String(rawCover).replace(/&amp;/g, '&');
 
     // 4. Extract categorized room photos from Airbnb photo tour
     const categorized = {

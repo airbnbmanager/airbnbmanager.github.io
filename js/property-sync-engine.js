@@ -527,8 +527,16 @@
         const data = window.AIRBNB_IMPORTER.parseListing(html, listingId);
         window._fetchedListingData = data;
 
-        const { data: dbRooms } = await window.sb.from('rooms').select('room_id').order('room_id');
-        const nextId = this.getNextRoomId(dbRooms || [], data.title);
+        const { data: dbRooms } = await window.sb.from('rooms').select('room_id, nickname, property_name, airbnb_ical_url, notes').order('room_id');
+        const existingMatch = (dbRooms || []).find(r => {
+          const idTag = `[AIRBNB_ID: ${listingId}]`;
+          if (listingId && r.notes && r.notes.includes(idTag)) return true;
+          if (icalVal && r.airbnb_ical_url && r.airbnb_ical_url.trim() === icalVal.trim()) return true;
+          const nTitle = String(data.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const nNick = String(r.nickname || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          return nNick && nTitle && (nTitle.includes(nNick) || nNick.includes(nTitle));
+        });
+        const nextId = existingMatch ? existingMatch.room_id : this.getNextRoomId(dbRooms || [], data.title);
         if (!icalVal && /^\d+$/.test(listingId)) {
           icalVal = `https://www.airbnb.co.in/calendar/ical/${listingId}.ics`;
           if (icalInput) icalInput.value = icalVal;
@@ -567,7 +575,7 @@
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Setting up CRM, Website & iCal...'; }
 
       try {
-        const coverUrl = (data.mainCover && !String(data.mainCover).includes('logo-emblem')) ? data.mainCover : '';
+        const coverUrl = (data.mainCover && !String(data.mainCover).includes('logo-emblem')) ? String(data.mainCover).replace(/&amp;/g, '&') : '';
         const notesParts = [
           data.listingId ? `[AIRBNB_ID: ${data.listingId}]` : '[AUTO_SETUP_MODULE]',
           coverUrl ? `[COVER_IMG: ${coverUrl}]` : ''
