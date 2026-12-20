@@ -5507,7 +5507,7 @@ app.post('/api/otp/send', async (req, res) => {
     }
 
     // Controlled Baileys fallback ONLY when user explicitly initiates booking/portal OTP and gateway is connected (strictly rate-limited 3 per 15m)
-    if (isConnected && sock) {
+    if (sock && connectionStatus === 'connected') {
       const sent = await sock.sendMessage(formatJid(phone), { text: otpText });
       _waOtpStore.set(phone, {
         code,
