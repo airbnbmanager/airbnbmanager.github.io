@@ -5523,7 +5523,38 @@ app.post('/api/otp/send', async (req, res) => {
     };
     const phoneMasked = '+91 ******' + phone.slice(-4);
 
-    if (META_ACCESS_TOKEN) {
+    // 1. Primary: Controlled Baileys WhatsApp OTP when gateway is connected (fast, reliable, rate-limited 3 per 15m)
+    if (sock && connectionStatus === 'connected') {
+      const sent = await sock.sendMessage(formatJid(phone), { text: otpText });
+      _waOtpStore.set(phone, {
+        code,
+        expiresAt: now + 5 * 60 * 1000,
+        attempts: 0,
+        sentTimestamps: [...recentSends, now]
+      });
+      const otpSessionId = createOtpSession();
+      recordAuditLog({
+        id: sent?.key?.id,
+        to: phone,
+        isGroup: false,
+        text: `[OTP] Booking verification OTP sent (${purpose})`,
+        type: 'whatsapp_otp',
+        guestName,
+        status: 'sent',
+        gateway: 'Baileys Web'
+      });
+      return res.json({
+        ok: true,
+        channel: 'whatsapp_baileys',
+        ...(matchedBookingId ? {} : { phone }),
+        phoneMasked,
+        otpSessionId,
+        expiresIn: 300
+      });
+    }
+
+    // 2. Fallback: Official Meta Cloud API if Baileys is disconnected and valid token exists
+    if (META_ACCESS_TOKEN && META_PHONE_NUMBER_ID) {
       try {
         const metaRes = await sendMetaMessage(phone, otpText);
         _waOtpStore.set(phone, {
@@ -5552,38 +5583,8 @@ app.post('/api/otp/send', async (req, res) => {
           expiresIn: 300
         });
       } catch (metaErr) {
-        console.warn('⚠️ Meta OTP send failed, falling back to Baileys if connected:', metaErr?.message || metaErr);
+        console.warn('⚠️ Meta OTP send failed:', metaErr?.message || metaErr);
       }
-    }
-
-    // Controlled Baileys fallback ONLY when user explicitly initiates booking/portal OTP and gateway is connected (strictly rate-limited 3 per 15m)
-    if (sock && connectionStatus === 'connected') {
-      const sent = await sock.sendMessage(formatJid(phone), { text: otpText });
-      _waOtpStore.set(phone, {
-        code,
-        expiresAt: now + 5 * 60 * 1000,
-        attempts: 0,
-        sentTimestamps: [...recentSends, now]
-      });
-      const otpSessionId = createOtpSession();
-      recordAuditLog({
-        id: sent?.key?.id,
-        to: phone,
-        isGroup: false,
-        text: `[OTP] Booking verification OTP sent (${purpose})`,
-        type: 'whatsapp_otp',
-        guestName,
-        status: 'sent',
-        gateway: 'Baileys Web'
-      });
-      return res.json({
-        ok: true,
-        channel: 'whatsapp_baileys',
-        ...(matchedBookingId ? {} : { phone }),
-        phoneMasked,
-        otpSessionId,
-        expiresIn: 300
-      });
     }
 
     return res.status(503).json({

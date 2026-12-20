@@ -3392,11 +3392,12 @@
       const cust = custom[id] || {};
       const prop = Object.assign({}, base, cust);
 
-      // Strictly ensure real Airbnb photos and cover from baseline are preserved
-      if (!cust.photos || JSON.stringify(cust.photos).includes('unsplash') || (Array.isArray(cust.photos) && cust.photos.length === 0)) {
+      // Strictly ensure real Airbnb photos & clean local sets from baseline are preserved (override stale muscache links on VIL-110)
+      const custPhotoStr = JSON.stringify(cust.photos || '');
+      if (!cust.photos || custPhotoStr.includes('unsplash') || (id === 'VIL-110' && custPhotoStr.includes('muscache.com')) || (Array.isArray(cust.photos) && cust.photos.length === 0)) {
         prop.photos = base.photos;
       }
-      if (!prop.cover_image || prop.cover_image.includes('unsplash')) {
+      if (!prop.cover_image || prop.cover_image.includes('unsplash') || (id === 'VIL-110' && String(prop.cover_image).includes('muscache.com'))) {
         prop.cover_image = base.cover_image;
       }
       merged[id] = prop;

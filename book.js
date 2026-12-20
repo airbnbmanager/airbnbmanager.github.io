@@ -25,7 +25,9 @@ const PROPERTIES = [
 
   {id:'VIL-103',name:'The Pink House',type:'5BR Duplex Villa',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-pink-house/cover.jpg',price:10350,airbnb:12213,guests:10,wa:'919450055554'},
   {id:'VIL-104',name:'The Green House',type:'3BHK 1st Floor',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-green-house/cover.jpg',price:6300,airbnb:7434,guests:8,wa:'919450055554'},
-  {id:'VIL-105',name:'The Yellow House',type:'3BHK Ground Floor',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-yellow-house/cover.jpg',price:6300,airbnb:7434,guests:8,wa:'919450055554'}
+  {id:'VIL-105',name:'The Yellow House',type:'3BHK Ground Floor',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-yellow-house/cover.jpg',price:6300,airbnb:7434,guests:8,wa:'919450055554'},
+
+  {id:'VIL-110',slug:'spacious-royal-villa',name:'The Spacious Royal Villa',type:'3BHK Luxury Villa',area:'indira',areaLabel:'B-1023 Indira Nagar (Opp. Gurukul Academy)',img:'assets/properties/spacious-royal-villa/01_cover.jpg',price:6500,airbnb:7670,guests:10,wa:'919450055554'}
 ];
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -160,7 +162,8 @@ function populatePropertySelect(sel, filterArea = 'all') {
   const groups = {
     'lulu': { label: '📍 Shaheed Path & Near Lulu Mall (7 Stays)', items: [] },
     'vikalp': { label: '📍 Vikalp Khand, Gomti Nagar (9 Stays)', items: [] },
-    'vishesh': { label: '📍 Vishesh Khand, Gomti Nagar (3 Stays)', items: [] }
+    'vishesh': { label: '📍 Vishesh Khand, Gomti Nagar (3 Stays)', items: [] },
+    'indira': { label: '🏡 Indira Nagar · Bhoothnath (1 Stay)', items: [] }
   };
   PROPERTIES.forEach(p => {
     const key = p.area || 'vikalp';
@@ -169,6 +172,7 @@ function populatePropertySelect(sel, filterArea = 'all') {
     else if (filterArea === 'vikalp') match = key === 'vikalp';
     else if (filterArea === 'vishesh') match = key === 'vishesh';
     else if (filterArea === 'lulu') match = key === 'lulu';
+    else if (filterArea === 'indira') match = key === 'indira';
     else if (filterArea === 'villa') match = (p.type || '').toLowerCase().includes('villa');
     
     if (match) {
@@ -222,6 +226,8 @@ function init() {
   if (sel) {
     populatePropertySelect(sel);
   }
+  const initChip = document.getElementById('allStaysChipCount');
+  if (initChip) initChip.textContent = `All ${PROPERTIES.length} Stays`;
 
   // Real-time tariff + newly added dynamic properties sync from Supabase rooms table
   if (sb) {
@@ -249,7 +255,7 @@ function init() {
             const noteCover = ((r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '').replace(/&amp;/g, '&');
             const rate = Number(r.rent_per_night || sc.base_price || 5500);
             const addr = r.address || sc.area_name || 'Gomti Nagar, Lucknow';
-            const areaKey = /lulu|medanta|golf|madhav/i.test(addr) ? 'lulu' : (/vishesh/i.test(addr) ? 'vishesh' : 'vikalp');
+            const areaKey = /indira|bhoothnath|bhootnath/i.test(addr) ? 'indira' : (/lulu|medanta|golf|madhav/i.test(addr) ? 'lulu' : (/vishesh/i.test(addr) ? 'vishesh' : 'vikalp'));
             PROPERTIES.push({
               id: r.room_id,
               name: r.nickname || sc.name || r.property_name || r.room_id,

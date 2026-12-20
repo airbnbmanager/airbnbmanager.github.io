@@ -589,7 +589,8 @@
       const isLuluProperty = LULU_SLUGS.has(slug) || area === 'lulu' || card.dataset.location === 'lulu';
       const isVikalpProperty = VIKALP_SLUGS.has(slug) || area === 'vikalp';
       const isVisheshProperty = VISHESH_SLUGS.has(slug) || area === 'vishesh';
-      const isGomtiProperty = isVikalpProperty || isVisheshProperty || (!isLuluProperty && (area === 'gomti' || card.dataset.location === 'gomti'));
+      const isIndiraProperty = area === 'indira' || card.dataset.location === 'indira' || /indira|bhoothnath|bhootnath/i.test(cardText);
+      const isGomtiProperty = !isIndiraProperty && (isVikalpProperty || isVisheshProperty || (!isLuluProperty && (area === 'gomti' || card.dataset.location === 'gomti')));
 
       // Category match
       let catMatch = false;
@@ -607,6 +608,8 @@
         catMatch = isVikalpProperty;
       } else if (activeFilterCategory === 'vishesh') {
         catMatch = isVisheshProperty;
+      } else if (activeFilterCategory === 'indira') {
+        catMatch = isIndiraProperty;
       } else if (activeFilterCategory === 'gomti') {
         catMatch = isGomtiProperty;
       } else if (activeFilterCategory === 'lulu') {
@@ -621,6 +624,8 @@
         locMatch = isVikalpProperty;
       } else if (locationVal === 'vishesh') {
         locMatch = isVisheshProperty;
+      } else if (locationVal === 'indira') {
+        locMatch = isIndiraProperty;
       } else if (locationVal === 'lulu') {
         locMatch = isLuluProperty;
       } else if (locationVal === 'gomti') {

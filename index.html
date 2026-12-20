@@ -6,7 +6,7 @@
   /* Build 641 Multi-Device Force-Sync */
   (function () {
     try {
-      var TARGET = '641';
+      var TARGET = '646';
       if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
         localStorage.setItem('tuhh_synced_build', TARGET);
         var tasks = [];
@@ -230,6 +230,7 @@
         <button type="button" class="vesper-filter-btn" data-filter="flat">3BHK Residences</button>
         <button type="button" class="vesper-filter-btn" data-filter="penthouse">Skyline Penthouse</button>
         <button type="button" class="vesper-filter-btn" data-filter="1bhk">1BHK Suite</button>
+        <button type="button" class="vesper-filter-btn" data-filter="indira">Indira Nagar</button>
         <button type="button" class="vesper-filter-btn" data-filter="lulu">Near Lulu Mall</button>
         <button type="button" class="vesper-filter-btn" data-filter="gomti">Gomti Nagar</button>
       </div>
@@ -726,8 +727,10 @@
             const title = r.nickname || sc.name || r.property_name || r.room_id;
             const rate = Number(r.rent_per_night || sc.base_price || 5500);
             const isVilla = /villa|house/i.test((r.unit_type || '') + ' ' + title);
-            const areaShort = (sc.area_name || r.address || 'Gomti Nagar').split(',')[0].trim();
-            const cat = `all ${isVilla ? 'villa' : 'flat'} ${/lulu|medanta|golf/i.test(areaShort) ? 'lulu' : 'gomti'}`;
+            const areaFull = (sc.area_name || r.address || 'Gomti Nagar').trim();
+            const areaShort = areaFull.split(',')[0].trim();
+            const areaTag = /indira|bhoothnath|bhootnath/i.test(areaFull) ? 'indira' : (/lulu|medanta|golf|madhav/i.test(areaFull) ? 'lulu' : 'gomti');
+            const cat = `all ${isVilla ? 'villa' : 'flat'} ${areaTag}`;
             const rawNoteCover = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
             const img = String(sc.cover_image || rawNoteCover || 'assets/logo-emblem.png').replace(/&amp;/g, '&');
             const maxG = Number(r.max_guests || sc.max_guests || 8);
