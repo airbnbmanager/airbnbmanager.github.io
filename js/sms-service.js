@@ -76,19 +76,23 @@
     },
 
     /**
-     * Interactive Direct-Booking WhatsApp OTP (triggered only when guest clicks Send OTP)
+     * Interactive Direct-Booking & Stay-Pass WhatsApp OTP (triggered explicitly by user)
+     * Accepts rawPhone OR { phone, bookingId }
      */
-    sendBookingWhatsAppOtp: async function (rawPhone, purpose) {
-      const phone = this.cleanPhone(rawPhone);
-      if (!phone || phone.length < 10) {
-        return { success: false, error: 'Please enter a valid 10-digit WhatsApp mobile number.' };
+    sendBookingWhatsAppOtp: async function (rawPhoneOrOpts, purpose) {
+      const opts = (rawPhoneOrOpts && typeof rawPhoneOrOpts === 'object') ? rawPhoneOrOpts : { phone: rawPhoneOrOpts };
+      const phone = opts.phone ? this.cleanPhone(opts.phone) : '';
+      const bookingId = opts.bookingId ? String(opts.bookingId).trim() : '';
+      if ((!phone || phone.length < 10) && !bookingId) {
+        return { success: false, error: 'Please enter a valid 10-digit WhatsApp mobile number or Booking ID.' };
       }
       try {
         const resp = await fetch(`${SMS_CONFIG.waGatewayUrl}/api/otp/send`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            phone,
+            ...(phone ? { phone } : {}),
+            ...(bookingId ? { bookingId } : {}),
             guestName: 'Guest',
             purpose: purpose || 'Direct Stay Booking'
           })
@@ -101,37 +105,54 @@
             error: data?.error || `WhatsApp gateway error (${resp.status})`
           };
         }
-        return { success: true, phone, channel: data.channel || 'whatsapp', expiresIn: data.expiresIn || 300 };
+        return {
+          success: true,
+          phone: data.phone || phone,
+          phoneMasked: data.phoneMasked || (phone ? '+91 ******' + phone.slice(-4) : ''),
+          otpSessionId: data.otpSessionId || '',
+          channel: data.channel || 'whatsapp',
+          expiresIn: data.expiresIn || 300
+        };
       } catch (e) {
         return { success: false, offline: true, error: e?.message || 'WhatsApp gateway unreachable.' };
       }
     },
 
-    verifyBookingWhatsAppOtp: async function (rawPhone, enteredCode) {
-      const phone = this.cleanPhone(rawPhone);
+    verifyBookingWhatsAppOtp: async function (rawPhoneOrOpts, enteredCode) {
+      const opts = (rawPhoneOrOpts && typeof rawPhoneOrOpts === 'object') ? rawPhoneOrOpts : { phone: rawPhoneOrOpts };
+      const phone = opts.phone ? this.cleanPhone(opts.phone) : '';
+      const otpSessionId = opts.otpSessionId ? String(opts.otpSessionId).trim() : '';
       const cleanOtp = String(enteredCode || '').replace(/\D/g, '').trim();
-      if (!phone || cleanOtp.length !== 6) {
+      if ((!phone && !otpSessionId) || cleanOtp.length !== 6) {
         return { success: false, verified: false, error: 'Please enter the 6-digit OTP received on WhatsApp.' };
       }
       try {
         const resp = await fetch(`${SMS_CONFIG.waGatewayUrl}/api/otp/verify`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone, otp: cleanOtp })
+          body: JSON.stringify({
+            ...(phone ? { phone } : {}),
+            ...(otpSessionId ? { otpSessionId } : {}),
+            otp: cleanOtp
+          })
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || !data?.verified) {
           return { success: false, verified: false, error: data?.error || 'Invalid OTP code. Check WhatsApp and try again.' };
         }
-        sessionStorage.setItem('tuhh_otp_state_' + phone, JSON.stringify({
-          phone,
-          verified: true,
-          expiresAt: Date.now() + (60 * 60 * 1000)
-        }));
+        const verifiedPhone = data.phone || phone;
+        if (verifiedPhone) {
+          sessionStorage.setItem('tuhh_otp_state_' + verifiedPhone, JSON.stringify({
+            phone: verifiedPhone,
+            verified: true,
+            expiresAt: Date.now() + (60 * 60 * 1000)
+          }));
+        }
         return {
           success: true,
           verified: true,
-          phone,
+          phone: verifiedPhone,
+          bookingId: data.bookingId || '',
           found: Boolean(data.found),
           guest: data.guest || null
         };

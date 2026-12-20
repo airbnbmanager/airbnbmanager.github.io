@@ -5445,6 +5445,7 @@ app.post('/send-message', async (req, res) => {
 
 // ─── 9B. WHATSAPP OTP VERIFICATION ENGINE (Guest Portal & Direct Booking) ───
 const _waOtpStore = new Map();
+const _waOtpSessions = new Map();
 
 function normalizeOtpPhone(raw) {
   let d = String(raw || '').replace(/\D/g, '');
@@ -5455,9 +5456,33 @@ function normalizeOtpPhone(raw) {
 
 app.post('/api/otp/send', async (req, res) => {
   try {
-    const phone = normalizeOtpPhone(req.body?.phone);
+    let phone = normalizeOtpPhone(req.body?.phone);
+    const rawBookingId = String(req.body?.bookingId || '').trim();
+    let matchedBookingId = '';
+
+    // Support secure lookup by Booking ID without leaking phone/guest details before OTP check
+    if ((!phone || phone.length < 10) && rawBookingId) {
+      const cleanBid = rawBookingId.replace(/[,()]/g, '').trim();
+      const rows = await fetchSupabaseJson(
+        `guest_register?select=booking_id,airbnb_confirmation_code,phone,guest_name,is_cancelled,booking_mode&or=(booking_id.ilike.${encodeURIComponent('%' + cleanBid + '%')},airbnb_confirmation_code.ilike.${encodeURIComponent('%' + cleanBid + '%')})&limit=8`
+      );
+      const bk = (Array.isArray(rows) ? rows : []).find(r =>
+        r?.is_cancelled !== true &&
+        !/^offline-blocked$/i.test(r.booking_mode || '') &&
+        !/blocked slot|🔒/i.test(r.guest_name || '')
+      ) || (Array.isArray(rows) ? rows[0] : null);
+      if (!bk) {
+        return res.status(404).json({ ok: false, error: 'Booking ID not found. Please check your ID or use your registered mobile number.' });
+      }
+      phone = normalizeOtpPhone(bk.phone);
+      matchedBookingId = bk.booking_id || cleanBid;
+      if (!phone || phone.length < 10) {
+        return res.status(400).json({ ok: false, noPhone: true, error: 'No WhatsApp mobile number is registered on this Booking ID. Please contact Host Desk (+91 9194109911).' });
+      }
+    }
+
     if (!phone || phone.length < 10 || phone.length > 15) {
-      return res.status(400).json({ ok: false, error: 'Valid 10-digit mobile number required.' });
+      return res.status(400).json({ ok: false, error: 'Valid 10-digit mobile number or Booking ID required.' });
     }
 
     const now = Date.now();
@@ -5481,6 +5506,23 @@ app.post('/api/otp/send', async (req, res) => {
       `*${code}*\n\n` +
       `⏱️ Valid for 5 minutes. Never share this code with anyone.`;
 
+    const createOtpSession = () => {
+      const otpSessionId = crypto.randomBytes(16).toString('hex');
+      _waOtpSessions.set(otpSessionId, {
+        phone,
+        bookingId: matchedBookingId || '',
+        expiresAt: now + 10 * 60 * 1000
+      });
+      // Purge stale sessions occasionally
+      if (_waOtpSessions.size > 500) {
+        for (const [k, v] of _waOtpSessions.entries()) {
+          if (Date.now() > v.expiresAt) _waOtpSessions.delete(k);
+        }
+      }
+      return otpSessionId;
+    };
+    const phoneMasked = '+91 ******' + phone.slice(-4);
+
     if (META_ACCESS_TOKEN) {
       try {
         const metaRes = await sendMetaMessage(phone, otpText);
@@ -5490,6 +5532,7 @@ app.post('/api/otp/send', async (req, res) => {
           attempts: 0,
           sentTimestamps: [...recentSends, now]
         });
+        const otpSessionId = createOtpSession();
         recordAuditLog({
           id: metaRes?.messages?.[0]?.id,
           to: phone,
@@ -5500,7 +5543,14 @@ app.post('/api/otp/send', async (req, res) => {
           status: 'sent',
           gateway: 'Meta Cloud API'
         });
-        return res.json({ ok: true, channel: 'whatsapp_meta', phone, expiresIn: 300 });
+        return res.json({
+          ok: true,
+          channel: 'whatsapp_meta',
+          ...(matchedBookingId ? {} : { phone }),
+          phoneMasked,
+          otpSessionId,
+          expiresIn: 300
+        });
       } catch (metaErr) {
         console.warn('⚠️ Meta OTP send failed, falling back to Baileys if connected:', metaErr?.message || metaErr);
       }
@@ -5515,6 +5565,7 @@ app.post('/api/otp/send', async (req, res) => {
         attempts: 0,
         sentTimestamps: [...recentSends, now]
       });
+      const otpSessionId = createOtpSession();
       recordAuditLog({
         id: sent?.key?.id,
         to: phone,
@@ -5525,7 +5576,14 @@ app.post('/api/otp/send', async (req, res) => {
         status: 'sent',
         gateway: 'Baileys Web'
       });
-      return res.json({ ok: true, channel: 'whatsapp_baileys', phone, expiresIn: 300 });
+      return res.json({
+        ok: true,
+        channel: 'whatsapp_baileys',
+        ...(matchedBookingId ? {} : { phone }),
+        phoneMasked,
+        otpSessionId,
+        expiresIn: 300
+      });
     }
 
     return res.status(503).json({
@@ -5540,7 +5598,18 @@ app.post('/api/otp/send', async (req, res) => {
 
 app.post('/api/otp/verify', async (req, res) => {
   try {
-    const phone = normalizeOtpPhone(req.body?.phone);
+    let phone = normalizeOtpPhone(req.body?.phone);
+    let sessionBookingId = '';
+    const sid = String(req.body?.otpSessionId || '').trim();
+    if ((!phone || phone.length < 10) && sid) {
+      const sess = _waOtpSessions.get(sid);
+      if (!sess || Date.now() > sess.expiresAt) {
+        _waOtpSessions.delete(sid);
+        return res.status(400).json({ ok: false, verified: false, error: 'OTP session expired. Please request a fresh OTP.' });
+      }
+      phone = sess.phone;
+      sessionBookingId = sess.bookingId || '';
+    }
     const entered = String(req.body?.otp || '').replace(/\D/g, '').trim();
     if (!phone || entered.length !== 6) {
       return res.status(400).json({ ok: false, verified: false, error: 'Enter the 6-digit OTP.' });
@@ -5552,12 +5621,14 @@ app.post('/api/otp/verify', async (req, res) => {
     }
     if (Date.now() > record.expiresAt) {
       _waOtpStore.delete(phone);
+    if (sid) _waOtpSessions.delete(sid);
       return res.status(400).json({ ok: false, verified: false, error: 'OTP expired. Please request a new code.' });
     }
 
     record.attempts += 1;
     if (record.attempts > 5) {
       _waOtpStore.delete(phone);
+    if (sid) _waOtpSessions.delete(sid);
       return res.status(429).json({ ok: false, verified: false, error: 'Too many wrong attempts. Request a fresh OTP.' });
     }
 
@@ -5566,6 +5637,7 @@ app.post('/api/otp/verify', async (req, res) => {
     }
 
     _waOtpStore.delete(phone);
+    if (sid) _waOtpSessions.delete(sid);
 
     // Securely look up returning guest in guest_register AFTER OTP verification passes
     let found = false;
@@ -5616,7 +5688,7 @@ app.post('/api/otp/verify', async (req, res) => {
       console.warn('⚠️ Guest lookup after OTP verify failed:', lookupErr.message);
     }
 
-    return res.json({ ok: true, verified: true, phone, found, guest });
+    return res.json({ ok: true, verified: true, phone, bookingId: sessionBookingId || undefined, found, guest });
   } catch (err) {
     return res.status(500).json({ ok: false, verified: false, error: err.message || 'Verification failed' });
   }

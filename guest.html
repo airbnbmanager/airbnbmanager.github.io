@@ -7,7 +7,7 @@
     /* Build 635 Multi-Device Force-Sync */
     (function () {
       try {
-        var TARGET = '635';
+        var TARGET = '644';
         if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
           localStorage.setItem('tuhh_synced_build', TARGET);
           var tasks = [];
@@ -649,9 +649,9 @@
   </style>
   <link rel="stylesheet" href="css/internal-pages.css?v=2" />
   <link rel="stylesheet" href="css/guest-app.css?v=628" />
-  <script src="js/showcase-data.js?v=492"></script>
+  <script src="js/showcase-data.js?v=641"></script>
   <script src="js/glassy-otp.js?v=635"></script>
-  <script src="js/sms-service.js?v=635"></script>
+  <script src="js/sms-service.js?v=644"></script>
   <script src="js/guest-app-ui.js?v=635"></script>
 </head>
 <body>
@@ -802,10 +802,20 @@
         window.GuestAppUI.checkHostingAccess(sb);
       }
 
+      const verifiedPhoneSession = getVerifiedPortalPhone();
       if (bId) {
-        await loadBookingById(bId);
+        if (isStaySessionVerified(bId, verifiedPhoneSession)) {
+          await loadBookingById(bId);
+        } else {
+          renderPortalSearchScreen('🔐 For your privacy, please verify via WhatsApp OTP to unlock Stay Pass #' + escapeHtml(bId) + '.', false, bId);
+        }
       } else if (phoneParam) {
-        await loadBookingsByPhone(phoneParam);
+        const cleanParam = phoneParam.replace(/\D/g, '').slice(-10);
+        if (cleanParam.length === 10 && isStaySessionVerified('', cleanParam)) {
+          await loadBookingsByPhone(cleanParam);
+        } else {
+          renderPortalSearchScreen('🔐 For your privacy, please verify via WhatsApp OTP to unlock your bookings.', false, cleanParam || phoneParam);
+        }
       } else {
         renderPortalSearchScreen();
       }
@@ -815,8 +825,33 @@
       }
     }
 
-    // ─── SEARCH SCREEN ───
-    function renderPortalSearchScreen(statusMsg = '', isError = false) {
+    function getVerifiedPortalPhone() {
+      try { return sessionStorage.getItem('tuhh_guest_verified_phone') || ''; } catch (e) { return ''; }
+    }
+    function isStaySessionVerified(bookingId, phone10) {
+      try {
+        const vp = getVerifiedPortalPhone();
+        if (phone10 && vp && vp.slice(-10) === String(phone10).replace(/\D/g, '').slice(-10)) return true;
+        if (bookingId) {
+          const list = JSON.parse(sessionStorage.getItem('tuhh_guest_verified_bids') || '[]');
+          if (list.includes(String(bookingId).trim())) return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+    function markStaySessionVerified(phone, bookingId) {
+      try {
+        if (phone) sessionStorage.setItem('tuhh_guest_verified_phone', String(phone).replace(/\D/g, '').slice(-10));
+        if (bookingId) {
+          const list = JSON.parse(sessionStorage.getItem('tuhh_guest_verified_bids') || '[]');
+          if (!list.includes(String(bookingId).trim())) list.push(String(bookingId).trim());
+          sessionStorage.setItem('tuhh_guest_verified_bids', JSON.stringify(list));
+        }
+      } catch (e) {}
+    }
+
+    // ─── SEARCH SCREEN (Authenticated via WhatsApp OTP) ───
+    function renderPortalSearchScreen(statusMsg = '', isError = false, prefillValue = '') {
     window.renderPortalSearchScreen = renderPortalSearchScreen;
       const root = document.getElementById('passRoot');
       if (!root) return;
@@ -875,9 +910,32 @@
               id="portalSearchBtn"
               onclick="doPortalSearch()"
             >
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <span>Unlock Stay Pass &amp; Receipt</span>
+              <span>📲</span>
+              <span>Send WhatsApp OTP &amp; Unlock</span>
             </button>
+
+            <!-- Inline WhatsApp OTP Verification Step -->
+            <div id="portalOtpVerifyBox" style="display:none;background:#FAF5EF;border:1.5px solid #D4AF37;border-radius:12px;padding:12px;margin-top:4px;">
+              <div id="portalOtpTargetLabel" style="font-size:12px;font-weight:700;color:#140B04;margin-bottom:8px;"></div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <input
+                  type="text"
+                  id="portalOtpInput"
+                  inputmode="numeric"
+                  maxlength="6"
+                  placeholder="6-digit OTP"
+                  class="ga-search-box"
+                  style="flex:1;min-width:140px;text-align:center;font-size:17px;font-weight:800;letter-spacing:4px;"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();confirmPortalOtpUnlock();}"
+                />
+                <button type="button" id="portalOtpConfirmBtn" class="ga-btn-cta" style="width:auto;padding:0 16px;" onclick="confirmPortalOtpUnlock()">
+                  ✓ Verify
+                </button>
+              </div>
+              <div style="margin-top:8px;text-align:right;">
+                <button type="button" onclick="doPortalSearch()" style="background:none;border:none;color:#2563EB;font-size:11.5px;font-weight:700;cursor:pointer;text-decoration:underline;">Resend OTP</button>
+              </div>
+            </div>
           </div>
 
           <div id="portalSearchFeedback" style="display:${statusMsg ? 'block' : 'none'};margin-top:14px;padding:10px 12px;border-radius:10px;font-size:12.5px;font-weight:600;text-align:center;${isError ? 'background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;' : 'background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;'}">
@@ -915,15 +973,20 @@
 
       setTimeout(() => {
         const inp = document.getElementById('portalSearchInput');
-        if (inp) inp.focus();
+        if (inp) {
+          if (prefillValue) inp.value = prefillValue;
+          inp.focus();
+        }
       }, 100);
     };
 
-    // ─── EXECUTE PORTAL SEARCH ───
+    window._portalPendingOtp = null;
+
+    // ─── EXECUTE PORTAL SEARCH (STRICT OTP AUTH BEFORE DATA REVEAL) ───
     async function doPortalSearch() {
     window.doPortalSearch = doPortalSearch;
       const inp = document.getElementById('portalSearchInput');
-      const feedback = document.getElementById('portalSearchFeedback');
+      const btn = document.getElementById('portalSearchBtn');
       if (!inp) return;
 
       const val = inp.value.trim();
@@ -939,18 +1002,91 @@
       if (clean10.startsWith('0') && clean10.length === 11) clean10 = clean10.slice(1);
       const isPhone = clean10.length === 10;
 
-      if (isPhone) {
-        if (window.TuhhSmsService && window.TuhhSmsService.isOtpEnabled && window.TuhhSmsService.isOtpEnabled() && !window.TuhhSmsService.isPhoneVerified(clean10)) {
-          window.TuhhSmsService.showOtpModal(clean10, 'Guest', async (verified) => {
-            if (verified) {
-              await loadBookingsByPhone(clean10);
-            }
-          });
-        } else {
-          await loadBookingsByPhone(clean10);
-        }
-      } else {
+      // Skip re-OTP only if already verified in this browser session
+      if (isPhone && isStaySessionVerified('', clean10)) {
+        await loadBookingsByPhone(clean10);
+        return;
+      }
+      if (!isPhone && isStaySessionVerified(val, '')) {
         await loadBookingById(val);
+        return;
+      }
+
+      if (!window.TuhhSmsService || typeof window.TuhhSmsService.sendBookingWhatsAppOtp !== 'function') {
+        showPortalError('Verification service initializing. Please refresh and retry.');
+        return;
+      }
+
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳ Sending WhatsApp OTP...</span>'; }
+      const res = await window.TuhhSmsService.sendBookingWhatsAppOtp(
+        isPhone ? { phone: clean10 } : { bookingId: val },
+        'Stay Pass & Receipt Access'
+      );
+      if (btn) { btn.disabled = false; btn.innerHTML = '<span>📲</span><span>Send WhatsApp OTP &amp; Unlock</span>'; }
+
+      if (!res.success) {
+        showPortalError(res.error || 'Could not send WhatsApp OTP. Contact Host Desk (+91 9194109911).');
+        return;
+      }
+
+      window._portalPendingOtp = {
+        isPhone,
+        rawVal: val,
+        phone: res.phone || (isPhone ? clean10 : ''),
+        otpSessionId: res.otpSessionId || '',
+        phoneMasked: res.phoneMasked || (isPhone ? '+91 ******' + clean10.slice(-4) : 'your registered WhatsApp')
+      };
+
+      const otpBox = document.getElementById('portalOtpVerifyBox');
+      const lbl = document.getElementById('portalOtpTargetLabel');
+      const otpInp = document.getElementById('portalOtpInput');
+      const fb = document.getElementById('portalSearchFeedback');
+      if (lbl) lbl.textContent = `Enter 6-digit OTP sent on WhatsApp to ${window._portalPendingOtp.phoneMasked}:`;
+      if (otpBox) otpBox.style.display = 'block';
+      if (fb) {
+        fb.style.display = 'block';
+        fb.style.background = '#ECFDF5';
+        fb.style.color = '#065F46';
+        fb.style.border = '1px solid #A7F3D0';
+        fb.textContent = `✅ OTP sent to ${window._portalPendingOtp.phoneMasked} on WhatsApp.`;
+      }
+      if (otpInp) { otpInp.value = ''; otpInp.focus(); }
+    };
+
+    window.confirmPortalOtpUnlock = async function () {
+      const pending = window._portalPendingOtp;
+      const otpInp = document.getElementById('portalOtpInput');
+      const cBtn = document.getElementById('portalOtpConfirmBtn');
+      if (!pending) {
+        showPortalError('Please click Send WhatsApp OTP first.');
+        return;
+      }
+      const code = (otpInp?.value || '').trim().replace(/\D/g, '');
+      if (code.length !== 6) {
+        showPortalError('Please enter all 6 digits of your OTP.');
+        otpInp?.focus();
+        return;
+      }
+      if (cBtn) { cBtn.disabled = true; cBtn.textContent = '⏳...'; }
+      const res = await window.TuhhSmsService.verifyBookingWhatsAppOtp({
+        ...(pending.phone ? { phone: pending.phone } : {}),
+        ...(pending.otpSessionId ? { otpSessionId: pending.otpSessionId } : {})
+      }, code);
+      if (cBtn) { cBtn.disabled = false; cBtn.textContent = '✓ Verify'; }
+
+      if (!res.verified) {
+        showPortalError(res.error || 'Invalid OTP. Please check WhatsApp & retry.');
+        return;
+      }
+
+      const verifiedPhone10 = String(res.phone || pending.phone || '').replace(/\D/g, '').slice(-10);
+      const targetBookingId = res.bookingId || (!pending.isPhone ? pending.rawVal : '');
+      markStaySessionVerified(verifiedPhone10, targetBookingId);
+
+      if (pending.isPhone && verifiedPhone10.length === 10) {
+        await loadBookingsByPhone(verifiedPhone10);
+      } else {
+        await loadBookingById(targetBookingId || pending.rawVal);
       }
     };
 
@@ -965,9 +1101,13 @@
       }
     }
 
-    // ─── LOAD BOOKING BY ID ───
+    // ─── LOAD BOOKING BY ID (Requires verified OTP session) ───
     async function loadBookingById(bookingId) {
     window.loadBookingById = loadBookingById;
+      if (!isStaySessionVerified(bookingId, getVerifiedPortalPhone())) {
+        renderPortalSearchScreen('🔐 Please verify your WhatsApp OTP to unlock Stay Pass #' + escapeHtml(bookingId) + '.', false, bookingId);
+        return;
+      }
       const root = document.getElementById('passRoot');
       if (root) {
         root.innerHTML = `
@@ -1003,12 +1143,25 @@
         return;
       }
 
+      // Ensure retrieved booking actually belongs to the verified OTP session phone/bookingId
+      const verifiedPh = getVerifiedPortalPhone();
+      const bkPh10 = String(bk.phone || '').replace(/\D/g, '').slice(-10);
+      if (!isStaySessionVerified(bk.booking_id, verifiedPh) && (!verifiedPh || bkPh10 !== verifiedPh)) {
+        renderPortalSearchScreen('🔐 Verification mismatch — please verify OTP for this booking.', true);
+        return;
+      }
+
       renderStayPassTicket(bk, bk.rooms);
     };
 
-    // ─── LOAD BOOKINGS BY PHONE ───
+    // ─── LOAD BOOKINGS BY PHONE (Requires verified OTP session) ───
     async function loadBookingsByPhone(cleanPhone) {
     window.loadBookingsByPhone = loadBookingsByPhone;
+      const p10 = String(cleanPhone || '').replace(/\D/g, '').slice(-10);
+      if (!isStaySessionVerified('', p10)) {
+        renderPortalSearchScreen('🔐 Please verify your WhatsApp OTP to view bookings for +91 ' + escapeHtml(p10) + '.', false, p10);
+        return;
+      }
       const root = document.getElementById('passRoot');
       if (root) {
         root.innerHTML = `
