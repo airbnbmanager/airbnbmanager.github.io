@@ -75,7 +75,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v651';
+const BOT_VERSION = 'v652';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -499,7 +499,13 @@ function upsertWhatsAppLead(phone, patch = {}) {
     updatedAt: nowIso
   };
   const next = { ...prev };
+  if (Array.isArray(patch._clearFields)) {
+    for (const field of patch._clearFields) {
+      next[field] = null;
+    }
+  }
   for (const [k, v] of Object.entries(patch)) {
+    if (k === '_clearFields') continue;
     if (v !== undefined && v !== null && v !== '') {
       next[k] = v;
     }
@@ -610,6 +616,53 @@ async function shareLeadToFollowupGroup(lead, opts = {}) {
   return { ok: true, groupId: targetGroup, messageId: sent?.key?.id || null, text };
 }
 
+function hasNewBookingLeadIntent(userText = '', decision = {}, crmCtx = null, chat = {}) {
+  const raw = String(userText || '').trim();
+  if (!raw) return false;
+  const lower = raw.toLowerCase();
+  const action = String(decision?.action || 'none');
+
+  // Exclude pure current-stay support questions unless paired with new booking intent
+  const isCurrentStaySupportOnly = /\b(wifi|wi-fi|password|caretaker|guard|key|chabi|chaabi|car\s*(?:no|number)|vehicle|aadhaa?r|id\s*proof|blanket|towel|motor|water|geyser|ac\s*(?:nahi|not)|tv|complaint|refund|balance)\b/i.test(lower)
+    && !/\b(new\s*booking|another\s*(?:room|flat|villa|stay)|available|khali|milega|rate|price|rent|tariff|bhk|villa|flat)\b/i.test(lower);
+  if (isCurrentStaySupportOnly) return false;
+
+  const booking = crmCtx?.primaryBooking || null;
+  const livePool = crmCtx?.allRooms || STATIC_PROPERTIES;
+  const explicitProp = findPropertyMatch(raw, livePool);
+  const cat = detectCategoryPreference(raw);
+  const loc = detectLocationPreference(raw);
+  const parsedRange = parseStayDateRange(raw, crmCtx, chat);
+  const hasExplicitNewDates = Boolean(
+    parsedRange?.explicitDateProvided &&
+    !parsedRange.fromMemory &&
+    (!booking?.checkin || parsedRange.checkIn !== String(booking.checkin).slice(0, 10))
+  );
+  const hasDifferentProp = Boolean(
+    booking && explicitProp && String(explicitProp.roomId).toLowerCase() !== String(booking.room_id).toLowerCase()
+  );
+  const hasBookingWords = /\b(book|booking|reserve|availab|khali|milega|milegi|rate|rates|price|pricing|rent|charge|charges|tariff|budget|discount|quote|visit|site\s*visit|night|nights|chahiye|chahie|dekh\s*rahe|chahiye\s*tha|pdf|brochure|photo|photos)\b/i.test(lower);
+
+  // If guest already has an active/upcoming booking, ONLY treat as new lead if they ask about new dates, another property, or room/rate/availability inquiry
+  if (booking) {
+    return Boolean(
+      hasExplicitNewDates ||
+      hasDifferentProp ||
+      cat ||
+      loc ||
+      /\b(new\s*booking|ek\s*aur|another|next\s*(?:stay|month|week)|availab|khali|rate|price|rent|tariff|chahiye)\b/i.test(lower)
+    );
+  }
+
+  // Unbooked contact: still require genuine new-booking / property / rate / visit inquiry (skip plain "Hi", "Ok", "Thanks", random chat)
+  if (explicitProp || cat || loc || hasExplicitNewDates || hasBookingWords) return true;
+  if (['send_pdf', 'ask_pdf_property', 'human_handover'].includes(action)) return true;
+  const st = String(decision?.funnelMeta?.leadStage || '');
+  if (['pdf_sent', 'visit_or_booking_requested', 'follow_up_needed'].includes(st)) return true;
+  if (['send_payment_qr', 'send_company_payment_qr'].includes(action)) return true;
+  return false;
+}
+
 async function maybeShareLeadToFollowupGroup(lead, opts = {}) {
   try {
     if (!lead) return { ok: false, skipped: true, reason: 'no_lead' };
@@ -619,12 +672,12 @@ async function maybeShareLeadToFollowupGroup(lead, opts = {}) {
 
     const p10 = String(lead.phone10 || lead.phone || '').replace(/\D/g, '').slice(-10);
     if (!p10 || INTERNAL_LEAD_SKIP_PHONES.has(p10)) return { ok: false, skipped: true, reason: 'internal_team' };
-    const isFreshInquiryFromReturning = Boolean(
-      opts.chat?.pendingCheckIn && opts.crmCtx?.primaryBooking?.checkin &&
-      opts.chat.pendingCheckIn !== String(opts.crmCtx.primaryBooking.checkin).slice(0, 10)
-    ) || ['pdf_sent', 'visit_or_booking_requested', 'follow_up_needed'].includes(lead.stage) && Boolean(opts.chat?.pendingCheckIn || opts.decision?.action === 'send_payment_qr' || opts.decision?.action === 'send_pdf');
-    if ((lead.isBookedGuest || opts.crmCtx?.primaryBooking) && !isFreshInquiryFromReturning && !opts.force) {
-      return { ok: false, skipped: true, reason: 'already_booked_guest' };
+
+    if (!opts.force) {
+      const bookingIntentOk = hasNewBookingLeadIntent(opts.userText || lead.lastMessage || '', opts.decision || {}, opts.crmCtx || null, opts.chat || {});
+      if (!bookingIntentOk) {
+        return { ok: false, skipped: true, reason: 'not_a_new_booking_inquiry' };
+      }
     }
 
     const digest = getLeadShareDigest(lead);
@@ -632,20 +685,9 @@ async function maybeShareLeadToFollowupGroup(lead, opts = {}) {
     const lastAt = lead.lastGroupSharedAt ? new Date(lead.lastGroupSharedAt).getTime() : 0;
     const isFirstShare = !lastAt;
 
-    if (!opts.force) {
-      const msgLen = String(opts.userText || lead.lastMessage || '').trim().length;
-      const hasRichSignal = Boolean(
-        lead.propertyName || lead.roomId || lead.category || lead.location ||
-        lead.requestedDate || (lead.name && !/^Guest\s+\d+$/i.test(lead.name)) ||
-        ['pdf_sent', 'visit_or_booking_requested', 'follow_up_needed', 'browsing'].includes(lead.stage)
-      );
-      if (isFirstShare && !hasRichSignal && msgLen < 3) {
-        return { ok: false, skipped: true, reason: 'waiting_for_meaningful_lead' };
-      }
-      if (!isFirstShare) {
-        if (digest === prevDigest) return { ok: false, skipped: true, reason: 'duplicate_digest' };
-        if (Date.now() - lastAt < 15000) return { ok: false, skipped: true, reason: 'cooldown_15s' };
-      }
+    if (!opts.force && !isFirstShare) {
+      if (digest === prevDigest) return { ok: false, skipped: true, reason: 'duplicate_digest' };
+      if (Date.now() - lastAt < 12000) return { ok: false, skipped: true, reason: 'cooldown_12s' };
     }
 
     return await shareLeadToFollowupGroup(lead, {
@@ -1161,6 +1203,25 @@ function parseStayDateRange(userText = '', crmCtx = null, chat = {}) {
   for (const m of s.matchAll(/\b(tomorrow|kal)\b/gi)) pushValid(tomorrowStr, m.index);
   for (const m of s.matchAll(/\b(parso)\b/gi)) pushValid(addDaysIsoSafe(todayStr, 2), m.index);
 
+  // Bare day numbers in booking context without month word (e.g. "26, 27, 28 aur 29 ko check out karenge" / "26 se 29 tak")
+  if (found.length === 0 && /\b(check[\s\-]?in|check[\s\-]?out|night|nights|din|tarikh|tareekh|date|ko|tak|se)\b/i.test(s)) {
+    const [, curM, curD] = todayStr.split('-').map(Number);
+    for (const m of s.matchAll(/\b([1-9]|[12]\d|3[01])\b/g)) {
+      const before = s.slice(Math.max(0, m.index - 18), m.index);
+      const after = s.slice(m.index + m[0].length, m.index + m[0].length + 18);
+      if (/^\s*(?:bhk|bed|beds|room|rooms|guest|guests|log|logo|people|person|adult|adults|am|pm|baje|floor|sector|flat|rs|rupee|rupees|inr|k)\b/i.test(after)) continue;
+      if (/\b(?:rs\.?|₹|inr|sector|flat|plot|b-|room)\s*$/i.test(before)) continue;
+      const dayNum = parseInt(m[1], 10);
+      let mo = curM;
+      let yr = curY;
+      if (dayNum < curD) {
+        mo += 1;
+        if (mo > 12) { mo = 1; yr += 1; }
+      }
+      pushValid(`${yr}-${String(mo).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`, m.index);
+    }
+  }
+
   if (found.length === 0 && /\bweekend\b/i.test(s)) {
     const [ty, tm, td] = todayStr.split('-').map(Number);
     const dow = new Date(Date.UTC(ty, tm - 1, td)).getUTCDay();
@@ -1181,14 +1242,16 @@ function parseStayDateRange(userText = '', crmCtx = null, chat = {}) {
     if (!uniq.includes(f.iso)) uniq.push(f.iso);
   }
 
-  if (uniq.length >= 2 && uniq[1] > uniq[0]) {
-    const nights = Math.max(1, Math.round((new Date(uniq[1]) - new Date(uniq[0])) / 86400000));
+  if (uniq.length >= 2 && uniq[uniq.length - 1] > uniq[0]) {
+    const firstIso = uniq[0];
+    const lastIso = uniq[uniq.length - 1];
+    const nights = Math.max(1, Math.round((new Date(lastIso) - new Date(firstIso)) / 86400000));
     return {
-      checkIn: uniq[0],
-      checkOut: uniq[1],
+      checkIn: firstIso,
+      checkOut: lastIso,
       nights,
       explicitDateProvided: true,
-      label: `${fmtShortDate(uniq[0])} - ${fmtShortDate(uniq[1])}`
+      label: `${fmtShortDate(firstIso)} - ${fmtShortDate(lastIso)}`
     };
   }
   if (uniq.length >= 1) {
@@ -3289,6 +3352,8 @@ function detectLocationPreference(text = '') {
 
 function extractDateFromText(text = '') {
   const s = String(text || '').trim();
+  const parsed = parseStayDateRange(s);
+  if (parsed?.explicitDateProvided && parsed.label) return parsed.label;
   const monthMatch = s.match(/\b(\d{1,2})\s*(?:st|nd|rd|th)?\s*(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s*,?\s*(\d{2,4}))?\b/i);
   if (monthMatch) return monthMatch[0].trim();
   const numMatch = s.match(/\b(\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?|\d{4}-\d{2}-\d{2})\b/);
@@ -3393,10 +3458,34 @@ function formatFilteredPropertyList(category, location, crmCtx, jiName, userText
 function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
   const meta = decision?.funnelMeta || {};
   const action = decision?.action || 'none';
+  const livePool = crmCtx?.allRooms || STATIC_PROPERTIES;
+
+  // Expire stale funnel context (> 4 hours idle) so old dates/properties from days ago never leak into new inquiries
+  const nowMs = Date.now();
+  const lastTrackedMs = Number(chat.lastLeadTrackedAt || 0);
+  if (lastTrackedMs && (nowMs - lastTrackedMs) > 4 * 3600 * 1000) {
+    chat.pendingCheckIn = null;
+    chat.pendingCheckOut = null;
+    chat.pendingDate = null;
+    chat.pendingTime = null;
+    chat.lastPropertyId = null;
+    chat.preferredCategory = null;
+    chat.preferredLocation = null;
+  }
+  chat.lastLeadTrackedAt = nowMs;
+
+  const detectedCat = detectCategoryPreference(userText);
+  const detectedLoc = detectLocationPreference(userText);
+  const explicitUserProp = findPropertyMatch(userText, livePool);
+
+  // If guest switched category/location without picking a unit yet, clear stale lastPropertyId
+  if ((detectedCat || detectedLoc) && !explicitUserProp && !decision?.roomId) {
+    chat.lastPropertyId = null;
+  }
 
   // Persist structured funnel memory on chat
-  if (meta.preferredCategory) chat.preferredCategory = meta.preferredCategory;
-  if (meta.preferredLocation) chat.preferredLocation = meta.preferredLocation;
+  if (meta.preferredCategory || detectedCat) chat.preferredCategory = meta.preferredCategory || detectedCat;
+  if (meta.preferredLocation || detectedLoc) chat.preferredLocation = meta.preferredLocation || detectedLoc;
   if (meta.pendingDate) chat.pendingDate = meta.pendingDate;
   if (meta.pendingTime) chat.pendingTime = meta.pendingTime;
 
@@ -3404,11 +3493,17 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
   if (parsedRange?.explicitDateProvided && !parsedRange.fromMemory) {
     chat.pendingCheckIn = parsedRange.checkIn;
     chat.pendingCheckOut = parsedRange.checkOut;
-    if (!chat.pendingDate) chat.pendingDate = parsedRange.label;
+    chat.pendingDate = parsedRange.label;
   }
 
-  if (decision?.roomId) {
-    chat.lastPropertyId = decision.roomId;
+  const matchedProp = explicitUserProp ||
+    (decision?.roomId ? (livePool.find(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase()) || null) : null) ||
+    ((!detectedCat && !detectedLoc && chat.lastPropertyId)
+      ? (livePool.find(p => p.roomId.toLowerCase() === String(chat.lastPropertyId).toLowerCase()) || null)
+      : null);
+
+  if (matchedProp?.roomId) {
+    chat.lastPropertyId = matchedProp.roomId;
   }
 
   if (meta.pendingIntent !== undefined) {
@@ -3420,58 +3515,85 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
   }
 
   if (action === 'human_handover') {
-    // Track handover event without permanently locking chat into dead human mute mode
     chat.lastHandoverAt = Date.now();
   }
 
   // Track/enrich lead in CRM Leads Store
   const booking = crmCtx?.primaryBooking || null;
-  const matchedProp = decision?.roomId
-    ? (STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase()) || null)
-    : (chat.lastPropertyId ? STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId) : null);
-
-  const isNewStayInquiryLead = Boolean(
-    (chat?.pendingCheckIn && booking?.checkin && chat.pendingCheckIn !== String(booking.checkin).slice(0, 10)) ||
-    (matchedProp && booking?.room_id && matchedProp.roomId.toLowerCase() !== String(booking.room_id).toLowerCase()) ||
-    action === 'send_pdf' || action === 'send_payment_qr' || action === 'send_company_payment_qr'
-  );
+  const newBookingIntent = hasNewBookingLeadIntent(userText, decision, crmCtx, chat);
 
   let nextStage = meta.leadStage || null;
   if (!nextStage) {
-    if (booking && !isNewStayInquiryLead) nextStage = 'booked_guest';
+    if (booking && !newBookingIntent) nextStage = 'booked_guest';
     else if (action === 'send_pdf') nextStage = 'pdf_sent';
+    else if (hasExplicitNewDatesForLead(parsedRange, booking) || action === 'send_payment_qr' || action === 'send_company_payment_qr') nextStage = 'visit_or_booking_requested';
     else if (meta.pendingIntent === 'reel_ask_visit_date' || meta.pendingIntent === 'reel_ask_visit_time') nextStage = 'visit_or_booking_requested';
-    else if (meta.pendingIntent === 'reel_choose_property' || meta.pendingIntent === 'reel_ask_location') nextStage = 'browsing';
+    else if (meta.pendingIntent === 'reel_choose_property' || meta.pendingIntent === 'reel_ask_location' || matchedProp || detectedCat || detectedLoc) nextStage = 'browsing';
     else if (action === 'human_handover') nextStage = 'follow_up_needed';
   }
 
-  const detectedCat = detectCategoryPreference(userText);
-  const detectedLoc = detectLocationPreference(userText);
-  const detectedDate = meta.pendingDate || extractDateFromText(userText) || chat?.pendingDate || null;
+  const detectedDate = meta.pendingDate || ((parsedRange?.explicitDateProvided && !parsedRange.fromMemory) ? parsedRange.label : (extractDateFromText(userText) || chat?.pendingDate || null));
   const detectedTime = meta.pendingTime || extractTimeFromText(userText) || chat?.pendingTime || null;
 
-  const catLabel = meta.category || (chat.preferredCategory === 'villa' ? 'Independent Villas' : chat.preferredCategory === '1bhk' ? '1BHK Studio' : chat.preferredCategory === 'flat' ? 'Luxury Flats' : (detectedCat === 'villa' ? 'Independent Villas' : detectedCat === '1bhk' ? '1BHK Studio' : detectedCat === 'flat' ? 'Luxury Flats' : null));
-  const locLabel = meta.location || (chat.preferredLocation === 'lulu' ? 'Lulu Mall / Medanta' : chat.preferredLocation === 'gomti' ? 'Gomti Nagar' : (detectedLoc === 'lulu' ? 'Lulu Mall / Medanta' : detectedLoc === 'gomti' ? 'Gomti Nagar' : null));
+  const is3BhkText = /\b3\s*bhk\b|\b3bhk\b/i.test(userText);
+  const is4BhkText = /\b4\s*bhk\b|\b4bhk\b/i.test(userText);
+  const activeCat = detectedCat || chat.preferredCategory;
+  const catLabel = meta.category || (
+    activeCat === 'villa' ? 'Independent Villas' :
+    activeCat === '1bhk' ? '1BHK Studio' :
+    activeCat === '2bhk' ? '2BHK Stay' :
+    activeCat === 'flat' ? (is4BhkText ? '4BHK Luxury Flat' : (is3BhkText ? '3BHK Luxury Flats' : 'Luxury Flats')) : null
+  );
+  const activeLoc = detectedLoc || chat.preferredLocation;
+  const locMap = {
+    indira: 'Indira Nagar / Bhoothnath',
+    madhavkunj: 'Madhav Kunj (Near Lulu Mall)',
+    vishesh: 'Vishesh Khand, Gomti Nagar',
+    vikalp: 'Vikalp Khand, Gomti Nagar',
+    lulu: 'Lulu Mall / Medanta',
+    gomti: 'Gomti Nagar'
+  };
+  const locLabel = meta.location || locMap[activeLoc] || null;
+
+  const guestsMatch = String(userText || '').match(/\b(\d{1,2})\s*(?:guests?|log|logo|people|persons?|adults?)\b/i);
+  const guestsCount = guestsMatch ? (parseInt(guestsMatch[1], 10) || undefined) : undefined;
 
   const p10Lead = String(phone || '').replace(/\D/g, '').slice(-10);
   const internalTeamSet = new Set(['8299600709', '9450055554', '8957725081', '8467080284', '9214246820', '8858034382', '7398004157', '7307298408', '9194109911']);
   if (internalTeamSet.has(p10Lead)) return null;
 
+  const clearFields = [];
+  if (!matchedProp && newBookingIntent) {
+    clearFields.push('roomId', 'propertyName');
+    if (!locLabel) clearFields.push('location');
+  }
+  if (!detectedDate && lastTrackedMs && (nowMs - lastTrackedMs) > 4 * 3600 * 1000) {
+    clearFields.push('requestedDate', 'requestedTime');
+  }
+
   return upsertWhatsAppLead(phone, {
+    _clearFields: clearFields,
     name: booking?.guest_name || chat?.inquiryProfile?.guestName || (name && !String(name).startsWith('Guest ') ? name : undefined),
     category: catLabel,
-    location: locLabel,
-    roomId: matchedProp?.roomId || booking?.room_id,
-    propertyName: matchedProp?.name || booking?.property?.name,
+    location: matchedProp?.area ? (locLabel || matchedProp.area) : locLabel,
+    roomId: matchedProp?.roomId || ((!newBookingIntent && booking) ? booking.room_id : null),
+    propertyName: matchedProp?.name || ((!newBookingIntent && booking) ? booking.property?.name : null),
     requestedDate: detectedDate || undefined,
     requestedTime: detectedTime || undefined,
+    guestsCount,
     stage: nextStage || undefined,
-    isBookedGuest: (booking && !isNewStayInquiryLead) ? true : false,
+    isBookedGuest: (booking && !newBookingIntent) ? true : false,
     returningGuestPhone: chat?.inquiryProfile?.pastPhone10 || undefined,
     stayedBefore: chat?.inquiryProfile?.stayedBefore !== undefined ? chat.inquiryProfile.stayedBefore : undefined,
     lastMessage: userText,
     lastBotReply: decision?.reply || ''
   });
+}
+
+function hasExplicitNewDatesForLead(parsedRange, booking) {
+  if (!parsedRange?.explicitDateProvided || parsedRange.fromMemory) return false;
+  if (!booking?.checkin) return true;
+  return parsedRange.checkIn !== String(booking.checkin).slice(0, 10);
 }
 
 function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
