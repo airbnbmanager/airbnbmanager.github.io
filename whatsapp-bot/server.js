@@ -75,7 +75,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v655';
+const BOT_VERSION = 'v656';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -373,6 +373,18 @@ async function sendMetaImageMessage(to, imageUrl, caption = '') {
 const chatsStore = new Map(); // phone -> { phone, name, mode: 'ai'|'human', channel: 'meta'|'baileys', lastMessage, lastTime, history: [] }
 const userLastReply = new Map(); // phone -> timestamp of last auto-reply (anti-spam cooldown)
 
+const NON_HUMAN_NAME_WORDS = new Set([
+  'user', 'admin', 'owner', 'manager', 'caretaker', 'whatsapp', 'business', 'unknown', 'test', 'none', 'null',
+  'hi', 'hii', 'hiii', 'hello', 'hlo', 'hey', 'heyy', 'namaste', 'namaskar', 'salam', 'ji', 'ok', 'okay', 'okk',
+  'dot', 'me', 'chalo', 'chlo', 'chaliye', 'wait', 'pending', 'urgent', 'busy', 'available', 'khali', 'book',
+  'booked', 'booking', 'cancel', 'confirm', 'confirmed', 'done', 'acha', 'accha', 'achha', 'theek', 'thik', 'thk',
+  'bolo', 'btao', 'batao', 'suno', 'dekho', 'haan', 'han', 'haa', 'yes', 'nahi', 'nhi', 'no', 'kya', 'kyu', 'kyon',
+  'kab', 'kaha', 'kahan', 'abhi', 'kal', 'aaj', 'parso', 'bhai', 'bhaiya', 'bro', 'sir', 'madam', 'mam', 'boss',
+  'dear', 'friend', 'guest', 'customer', 'stay', 'room', 'flat', 'villa', 'home', 'homes', 'lucknow', 'property',
+  'inquiry', 'enquiry', 'call', 'message', 'msg', 'photo', 'photos', 'pic', 'pics', 'video', 'location', 'map', 'pdf',
+  'bhootnath', 'bhoothnath', 'indira', 'gomti', 'lulu', 'na', 'ne', 'ye', 'yeh', 'wo', 'woh', 'bhi', 'toh', 'to', 'hai', 'hain', 'ho'
+]);
+
 function isPlausibleHumanName(rawName) {
   const s = String(rawName || '').trim();
   if (!s || /^guest\b/i.test(s) || /^[\d+\s\-().]+$/.test(s)) return false;
@@ -380,8 +392,10 @@ function isPlausibleHumanName(rawName) {
   if (!cleaned) return false;
   const lettersOnly = cleaned.replace(/[\s.]/g, '');
   if (lettersOnly.length < 2 || lettersOnly.length > 40) return false;
-  // Reject generic WhatsApp placeholders
-  if (/^(user|admin|owner|whatsapp|business|unknown|test|none|null|hi+|hello+|namaste|ji+|ok+|dot|me)$/i.test(lettersOnly)) return false;
+  // Reject generic placeholders & common Hindi/English conversational words (e.g. "Chalo", "Ok", "Wait")
+  const tokens = cleaned.toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || tokens.every(t => NON_HUMAN_NAME_WORDS.has(t))) return false;
+  if (/^(hi+|hello+|ji+|ok+|ha+n+|hmm+)$/i.test(lettersOnly)) return false;
   // Reject repeating character spam (e.g. "aaaa", "xxxx") or keyboard-mash consonant strings (e.g. "gdgbsbvxbxhhdb")
   if (/(.)\1{3,}/i.test(lettersOnly)) return false;
   if (/^[a-zA-Z]+$/.test(lettersOnly)) {
@@ -422,9 +436,15 @@ function loadChatsStore() {
       let unlocked = 0;
       for (const c of data) {
         if (!c) continue;
-        // Clean unverified gibberish WhatsApp pushNames (e.g. "gdgbsbvxbxhhdb")
-        if (c.name && !c.nameVerified && !isPlausibleHumanName(c.name)) {
+        // Clean gibberish or non-name conversational words (e.g. "gdgbsbvxbxhhdb", "Chalo")
+        if (c.inquiryProfile?.guestName && !isPlausibleHumanName(c.inquiryProfile.guestName)) {
+          c.inquiryProfile.guestName = null;
+          c.nameVerified = false;
+          unlocked++;
+        }
+        if (c.name && !isPlausibleHumanName(c.name)) {
           c.name = sanitizeWhatsAppDisplayName('', c.phone);
+          c.nameVerified = false;
           unlocked++;
         }
         // Auto-release temporary human pause/lock on boot unless explicitly permanently locked
@@ -1371,6 +1391,7 @@ function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
   const rid = staticProp?.roomId || dbRoom?.room_id;
   const dispName = staticProp?.name || dbRoom?.nickname || dbRoom?.property_name || rid;
   const addrStr = (dbRoom?.address && dbRoom.address !== 'TBD') ? dbRoom.address : (staticProp?.address || staticProp?.area || 'Lucknow');
+  const notePdfMatch = String(dbRoom?.notes || '').match(/\[PDF_URL:\s*(https?:\/\/[^\]\s]+)\s*\]/i);
   return {
     ...(staticProp || {}),
     roomId: rid,
@@ -1399,7 +1420,7 @@ function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
         ? '7398004157 / 7307298408'
         : (dbRoom?.caretaker_phone || staticProp?.caretaker?.phone || '9194109911')
     },
-    driveUrl: (pdfGuides && pdfGuides[rid]) || staticProp?.driveUrl || '',
+    driveUrl: (pdfGuides && pdfGuides[rid]) || (notePdfMatch && notePdfMatch[1]) || staticProp?.driveUrl || '',
     pdfFile: staticProp?.pdfFile || `${String(rid).replace(/\s+/g, '_')}.pdf`,
     pdfTitle: staticProp?.pdfTitle || `${dispName} - TUHH.pdf`,
     features: staticProp?.features || `${dbRoom?.unit_type || 'Luxury Homestay'} at ${addrStr}`
@@ -1697,7 +1718,7 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
 
   const replyIsMenuQuestion = /\?/.test(decision.reply || '') && /(inme se|kis\b|kaun|jaise|or\b|ya\b)/i.test(replyLower);
 
-  const resolveSingleRoomId = () => {
+  const resolveSingleRoomId = (allowMemoryOnMenu = false) => {
     const livePool = crmCtx?.allRooms || STATIC_PROPERTIES;
     if (decision.roomId && livePool.some(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase())) {
       return livePool.find(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase()).roomId;
@@ -1708,7 +1729,7 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
       const fromReply = findPropertyMatch(decision.reply || '', livePool);
       if (fromReply) return fromReply.roomId;
     }
-    if (chat?.lastPropertyId && !replyIsMenuQuestion) return chat.lastPropertyId;
+    if (chat?.lastPropertyId && (allowMemoryOnMenu || !replyIsMenuQuestion)) return chat.lastPropertyId;
     if (bookingRoomId) return bookingRoomId;
     return null;
   };
@@ -1716,9 +1737,17 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   const clusterQuery = !findPropertyMatch(userText) && Boolean(detectLocationPreference(userText));
 
   const replyPromisesPdf = !replyIsMenuQuestion && /\b(pdf|brochure)\b/.test(replyLower) && /(bhej raha|bhej deta|aa raha|check kij|neeche|send kar)/.test(replyLower);
-  const userAskedPdf = /\b(pdf|fline|photo|photos|pic|pics|picture|pictures|image|images|brochure|catalogue|catalog|video|aaya nahi|nahi aaya|dobara bhej)\b/.test(userLower) && !clusterQuery;
+  const recentBotTexts = (Array.isArray(chat?.history) ? chat.history : [])
+    .filter(m => m && m.fromMe && m.text)
+    .slice(-2)
+    .map(m => String(m.text || '').toLowerCase());
+  const prevTurnPromisedPdf = recentBotTexts.some(t => /\b(pdf|brochure)\b/.test(t) && /(bhej raha|bhej deta|aa raha)/.test(t));
+  const userWaitingOnMedia = /\b(kya\s*hua|wait|waiting|aaya\s*nahi|nahi\s*aaya|mila\s*nahi|nahi\s*mila|abhi\s*tak|kaha\s*hai|bheja\s*nahi|send\s*nahi|resend|dobara\s*bhej)\b/.test(userLower)
+    && prevTurnPromisedPdf
+    && (!chat?.lastPdfSentAt || (Date.now() - Number(chat.lastPdfSentAt)) > 120000);
+  const userAskedPdf = (/\b(pdf|fline|photo|photos|pic|pics|picture|pictures|image|images|brochure|catalogue|catalog|video|aaya nahi|nahi aaya|dobara bhej)\b/.test(userLower) || userWaitingOnMedia) && !clusterQuery;
 
-  const replyPromisesLocation = /maps\.app\.goo\.gl|google\.com\/maps/.test(replyLower) || (!replyIsMenuQuestion && /\b(location|map|pin)\b/.test(replyLower) && /(ye rahi|bhej raha|bhej deta|pin neeche)/.test(replyLower));
+  const replyPromisesLocation = /maps\.app\.goo\.gl|google\.com\/maps/.test(replyLower) || (!replyIsMenuQuestion && /\b(location|map|pin)\b/.test(replyLower) && /(ye rahi|bhej raha|bhej deta|pin neeche|dono ek sath)/.test(replyLower));
   const userAskedLocation = /\b(location|map|maps|pin|direction|rasta)\b/.test(userLower) && !clusterQuery;
 
   if (decision.action === 'send_payment_qr' || decision.action === 'send_company_payment_qr') {
@@ -1740,8 +1769,36 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
     return decision;
   }
 
-  // If guest explicitly asked for BOTH PDF and Location/Map in the same message, send BOTH cleanly
-  if (userAskedPdf && userAskedLocation) {
+  const livePoolForNames = crmCtx?.allRooms || STATIC_PROPERTIES;
+
+  // If previous turn just sent Location for this same room and user is waiting on the promised PDF, resend PDF only (don't spam duplicate location pin)
+  if (userWaitingOnMedia && !userAskedLocation) {
+    const rid = resolveSingleRoomId(true);
+    if (rid) {
+      const propObj = livePoolForNames.find(p => p.roomId.toLowerCase() === rid.toLowerCase());
+      decision.action = 'send_pdf';
+      decision.roomId = rid;
+      const fallbackOrLoc = replyIsMenuQuestion || (/location/i.test(decision.reply || '') && chat?.lastLocRoomId === rid);
+      if (fallbackOrLoc) {
+        const { jiName } = getGuestAddressing(crmCtx, chat);
+        decision.reply = `Sorry wait karane ke liye ${jiName}, ${propObj ? propObj.name : 'property'} ki photos aur details wali PDF abhi bhej raha hoon.`;
+      }
+      return decision;
+    }
+  }
+
+  // If guest asked for BOTH PDF and Location/Map OR bot reply explicitly promised BOTH together, send BOTH cleanly
+  const explicitReplyBoth =
+    replyPromisesPdf &&
+    !replyIsMenuQuestion &&
+    /\b(pdf|brochure|photos?)\b.{0,30}\b(location|map|pin)\b|\b(location|map|pin)\b.{0,30}\b(pdf|brochure|photos?)\b/i.test(replyLower) &&
+    /(bhej raha|bhej deta|dono|ek sath|send kar|aa raha)/i.test(replyLower);
+  const wantsBothMedia =
+    (userAskedPdf && userAskedLocation) ||
+    explicitReplyBoth ||
+    (decision.action === 'send_location' && (userAskedPdf || replyPromisesPdf)) ||
+    (decision.action === 'send_pdf' && userAskedLocation);
+  if (wantsBothMedia) {
     const rid = resolveSingleRoomId();
     if (rid) {
       decision.action = 'send_pdf_and_location';
@@ -1912,17 +1969,20 @@ function extractGuestNameFromText(userText = '', { allowBareName = false } = {})
     const joinedLower = words.join(' ').toLowerCase();
     const stopWords = new Set([
       'hi', 'hii', 'hey', 'hello', 'hlo', 'namaste', 'ji', 'ok', 'okay', 'haan', 'han', 'haa', 'yes',
-      'nahi', 'nhi', 'no', 'nope', 'sir', 'madam', 'bhai', 'bro', 'good', 'morning', 'evening', 'night',
+      'nahi', 'nhi', 'no', 'nope', 'sir', 'madam', 'bhai', 'bhaiya', 'bro', 'boss', 'friend', 'dear',
+      'good', 'morning', 'evening', 'night', 'chalo', 'chlo', 'chaliye', 'wait', 'pending', 'abhi', 'yaar',
+      'bolo', 'btao', 'batao', 'suno', 'dekho', 'done', 'acha', 'accha', 'achha', 'theek', 'thik', 'thk',
       'flat', 'flats', 'villa', 'villas', 'room', 'rooms', 'stay', 'stayed', 'hotel', 'booking', 'book', 'rate',
       'price', 'rent', 'cost', 'pdf', 'photo', 'photos', 'location', 'map', 'caretaker', 'wifi', 'qr',
       'payment', 'pay', 'upi', 'gst', 'invoice', 'bill', 'lucknow', 'gomti', 'nagar', 'lulu', 'mall',
-      'medanta', 'ekana', 'chinhat', 'vikalp', 'vishesh', 'madhav', 'available', 'khali', 'today',
-      'tomorrow', 'kal', 'aaj', 'parso', 'first', 'time', 'pehle', 'pahle', 'pehli', 'pahli', 'baar', 'bar',
-      'ruka', 'ruke', 'chuka', 'chuke', 'raha', 'rahi', 'rahe', 'aa', 'aaya', 'aayi', 'kiya', 'kar',
-      'main', 'mein', 'hum', 'aap', 'yaha', 'yahan', 'waha', 'guest', 'thanks', 'thank', 'shukriya',
-      'dhanyawad', 'please', 'pls', 'kaise', 'kya', 'kaun', 'phonepe', 'gpay', 'paytm', 'never', 'new'
+      'medanta', 'ekana', 'chinhat', 'vikalp', 'vishesh', 'madhav', 'bhootnath', 'bhoothnath', 'indira',
+      'available', 'khali', 'today', 'tomorrow', 'kal', 'aaj', 'parso', 'first', 'time', 'pehle', 'pahle',
+      'pehli', 'pahli', 'baar', 'bar', 'ruka', 'ruke', 'chuka', 'chuke', 'raha', 'rahi', 'rahe', 'aa',
+      'aaya', 'aayi', 'kiya', 'kar', 'main', 'mein', 'hum', 'aap', 'yaha', 'yahan', 'waha', 'guest',
+      'thanks', 'thank', 'shukriya', 'dhanyawad', 'please', 'pls', 'kaise', 'kya', 'kaun', 'phonepe',
+      'gpay', 'paytm', 'never', 'new'
     ]);
-    if (words.some(w => stopWords.has(w.toLowerCase()) || w.length < 2)) return null;
+    if (words.some(w => stopWords.has(w.toLowerCase()) || !isPlausibleHumanName(w) || w.length < 2)) return null;
     if (/^\d+$/.test(joinedLower)) return null;
     return words.map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
   };
@@ -2804,8 +2864,9 @@ function hasExplicitHospitalityIntent(text = '') {
 function getGuestAddressing(crmCtx, chat) {
   const booking = crmCtx?.primaryBooking || null;
   const past = crmCtx?.pastBooking || null;
-  const profileName = chat?.inquiryProfile?.guestName || '';
-  const chatSafeName = (chat?.name && (chat.nameVerified || isPlausibleHumanName(chat.name))) ? String(chat.name) : '';
+  const rawProfileName = chat?.inquiryProfile?.guestName || '';
+  const profileName = isPlausibleHumanName(rawProfileName) ? rawProfileName : '';
+  const chatSafeName = (chat?.name && isPlausibleHumanName(chat.name)) ? String(chat.name) : '';
   const first = booking?.guest_name
     ? booking.guest_name.split(/\s+/)[0]
     : (profileName
@@ -2830,6 +2891,8 @@ function isLikelyEnglishGuestMsg(rawText) {
   if (/[\u0900-\u097F]/.test(txt)) return false;
   const clean = txt.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, ' ').replace(/\s+/g, ' ').trim();
   if (!clean) return false;
+  // Treat bare global greetings/acks ("hi", "hello", "hey", "ok", "thanks") as Hinglish-default so replies stay natural Hinglish
+  if (/^(?:hi+|hii+|hello+|hlo+|he+y+|gm|ok+|okay+|thanks?|thank\s*you)(?:\s+ji)?$/i.test(clean)) return false;
   const hasHinglishCue = /\b(kya|hai|hain|kaise|kaisa|kaisi|ho|h|bhej|bhejo|bhejiye|chahiye|chahte|aap|aapka|aapki|apna|apni|apne|nahi|nhi|haan|han|haanji|hanji|karo|karna|karoon|karu|batayein|batao|batana|bata|kab|kaha|kahan|kidhar|kitna|kitne|kaun|kon|kisi|kuch|koi|shukriya|dhanyawad|dhanyavad|namaste|namaskar|assalam|aslam|salam|bhai|bhaiya|yaar|accha|achha|acha|thik|theek|thk|samajh|chalta|chalte|badhiya|badiya|abhi|bilkul|zaroor|zaroori|matlab|liye|me|mein|par|pe|se|ko|ka|ki|ke|wala|wali|wale)\b/i.test(clean);
   if (hasHinglishCue) return false;
   return /[a-z]/i.test(clean);
@@ -3643,9 +3706,12 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
     clearFields.push('requestedDate', 'requestedTime');
   }
 
+  const safeProfLeadName = (chat?.inquiryProfile?.guestName && isPlausibleHumanName(chat.inquiryProfile.guestName)) ? chat.inquiryProfile.guestName : undefined;
+  const safeParamLeadName = (name && isPlausibleHumanName(name) && !String(name).startsWith('Guest ')) ? name : undefined;
+
   return upsertWhatsAppLead(phone, {
     _clearFields: clearFields,
-    name: booking?.guest_name || chat?.inquiryProfile?.guestName || (name && !String(name).startsWith('Guest ') ? name : undefined),
+    name: booking?.guest_name || safeProfLeadName || safeParamLeadName,
     category: catLabel,
     location: matchedProp?.area ? (locLabel || matchedProp.area) : locLabel,
     roomId: matchedProp?.roomId || ((!newBookingIntent && booking) ? booking.room_id : null),
@@ -3670,13 +3736,7 @@ function hasExplicitNewDatesForLead(parsedRange, booking) {
 
 function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   const lower = String(userText || '').toLowerCase().trim();
-  const booking = crmCtx?.primaryBooking || null;
-  const past = crmCtx?.pastBooking || null;
-  const profileName = chat?.inquiryProfile?.guestName || '';
-  const guestFirstName = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : (profileName ? profileName.split(/\s+/)[0] : (past?.guest_name ? past.guest_name.split(/\s+/)[0] : (chat?.name && (chat.nameVerified || isPlausibleHumanName(chat.name)) ? String(chat.name).split(/\s+/)[0] : '')));
-  const jiName = guestFirstName ? `${guestFirstName} ji` : 'ji';
-  const jiOpen = guestFirstName ? `Ji ${guestFirstName} ji` : 'Ji';
-  const haanjiOpen = guestFirstName ? `Haanji ${guestFirstName} ji!` : 'Haanji!';
+  const { booking, past, first: guestFirstName, jiName, jiOpen, haanjiOpen } = getGuestAddressing(crmCtx, chat);
 
   // 1. Human Handover / Call request OR Billing/Refund/Complaint escalation -> Firoz & Shahanshah ONLY (never echo +91 9194109911)
   if (lower.includes('human') || lower.includes('agent') || lower.includes('manager') || lower.includes('praveen') || lower.includes('firoz') || lower.includes('shahanshah') || lower.includes('shanshah') || lower.includes('call back') || lower.includes('callback') || lower === '5') {
@@ -3964,8 +4024,8 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     if (catPref) {
       return formatFilteredPropertyList(catPref, null, crmCtx, jiName, userText, chat);
     }
-    if ((chat?.pendingIntent === 'reel_choose_property' || chat?.pendingIntent === 'reel_next_step') && chat?.lastPropertyId) {
-      const remembered = STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId);
+    if (chat?.lastPropertyId && (!booking || !booking.property || chat?.pendingIntent === 'reel_next_step' || chat?.pendingIntent === 'reel_choose_property')) {
+      const remembered = (crmCtx?.allRooms || STATIC_PROPERTIES).find(p => p.roomId.toLowerCase() === String(chat.lastPropertyId).toLowerCase());
       if (remembered) return buildPropertyDetailAndPdf(remembered);
     }
     if (booking && booking.property) {
@@ -4518,16 +4578,51 @@ function isRecentDuplicateBotReply(chat, replyText, now = Date.now()) {
   return false;
 }
 
+async function ensurePropertyPdfPath(prop) {
+  const existing = getPropertyPdfPath(prop);
+  if (existing) return existing;
+  const rawDrive = String(prop?.driveUrl || '').trim();
+  const idMatch = rawDrive.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawDrive.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (!idMatch || !prop?.pdfFile) return null;
+  const fileId = idMatch[1];
+  const destPath = path.join(PDF_DIR, prop.pdfFile);
+  try {
+    fs.mkdirSync(PDF_DIR, { recursive: true });
+    const dlUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
+    const res = await fetch(dlUrl, { redirect: 'follow', signal: AbortSignal.timeout(12000) });
+    if (!res.ok) return null;
+    const len = Number(res.headers.get('content-length') || 0);
+    if (len > 22 * 1024 * 1024) return null; // avoid huge multi-10s-of-MB blocking downloads during live chat
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length < 1024 || buf.length > 22 * 1024 * 1024 || !buf.slice(0, 5).toString('ascii').startsWith('%PDF-')) {
+      return null;
+    }
+    fs.writeFileSync(destPath, buf);
+    console.log(`📥 Cached property PDF from Drive: ${prop.pdfFile} (${(buf.length / (1024 * 1024)).toFixed(2)} MB)`);
+    return destPath;
+  } catch (e) {
+    console.warn(`⚠️ Drive PDF auto-cache skipped for ${prop.roomId}:`, e.message);
+    return null;
+  }
+}
+
 // ─── TYPING INDICATOR + HUMAN CONCIERGE DISPATCHER ───
 async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction, channel, chat) {
   let sentId = null;
   const now = Date.now();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const replyText = sanitizeGuestReplyText(rawReplyText) || 'Namaste ji, batayein kya help chahiye aapko?';
+  let replyText = sanitizeGuestReplyText(rawReplyText) || 'Namaste ji, batayein kya help chahiye aapko?';
   const duplicateText = isRecentDuplicateBotReply(chat, replyText, now);
   if (duplicateText && !extraAction) {
     console.log(`🛡️ [No Repeat Guard] Skipped duplicate message to ${phone} within ${Math.round(BOT_REPEAT_TEXT_WINDOW_MS / 60000)}m.`);
     return { skippedDuplicate: true };
+  }
+
+  const wantsPdfPreCheck = (extraAction?.type === 'send_pdf' || extraAction?.type === 'send_pdf_and_location') && extraAction.prop;
+  const preResolvedPdfPath = wantsPdfPreCheck ? await ensurePropertyPdfPath(extraAction.prop) : null;
+  if (wantsPdfPreCheck && !preResolvedPdfPath && !extraAction.prop?.driveUrl && /\b(pdf|brochure)\b/i.test(replyText)) {
+    const p = extraAction.prop;
+    replyText = `Ji, ${p.name} (${p.area || 'Lucknow'}) ke details: ${p.type || ''}, Rate ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night. Photos abhi direct bhejwa rahe hain, urgent view ke liye +91 82996 00709 par call/WhatsApp kar sakte hain.`;
   }
 
   if (channel === 'meta') {
@@ -4591,7 +4686,7 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
     // Optional rich media follow-up: Compressed PDF and/or Native Location Pin
     if (wantsPdfAction) {
       const prop = extraAction.prop;
-      const pdfPath = getPropertyPdfPath(prop);
+      const pdfPath = preResolvedPdfPath || getPropertyPdfPath(prop);
       if (pdfPath) {
         try { await sock.sendPresenceUpdate('composing', activeJid); } catch {}
         await sleep(750);
@@ -4603,12 +4698,20 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
           caption: `${prop.name} (${prop.area})\nIs PDF me saare rooms ki photos aur details hain ji.`
         });
         recordBotSentId(pdfSent?.key?.id);
+        if (chat) {
+          chat.lastPdfSentAt = Date.now();
+          chat.lastPdfRoomId = prop.roomId;
+        }
         console.log(`📄 Sent Property PDF (${prop.roomId}) to ${phone}`);
       } else if (prop.driveUrl) {
         const drvSent = await sock.sendMessage(activeJid, {
           text: `${prop.name} Photos & PDF Guide:\n${prop.driveUrl}`
         });
         recordBotSentId(drvSent?.key?.id);
+        if (chat) {
+          chat.lastPdfSentAt = Date.now();
+          chat.lastPdfRoomId = prop.roomId;
+        }
       }
     }
     if (wantsLocAction) {
@@ -4626,6 +4729,10 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
           }
         });
         recordBotSentId(locSent?.key?.id);
+        if (chat) {
+          chat.lastLocSentAt = Date.now();
+          chat.lastLocRoomId = prop.roomId;
+        }
         console.log(`📍 Sent Native Location Pin (${prop.roomId}) to ${phone}`);
       }
       if (prop.map && (duplicateText || !replyText.includes(prop.map))) {
@@ -4633,6 +4740,10 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
           text: `Google Maps Link: ${prop.map}\nAddress: ${prop.address || prop.area}`
         });
         recordBotSentId(mapSent?.key?.id);
+        if (chat) {
+          chat.lastLocSentAt = Date.now();
+          chat.lastLocRoomId = prop.roomId;
+        }
       }
     }
     if (extraAction?.type === 'send_payment_qr' || extraAction?.type === 'send_company_payment_qr') {
@@ -4741,6 +4852,13 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     };
     chatsStore.set(phone, chat);
   } else {
+    if (chat.inquiryProfile?.guestName && !isPlausibleHumanName(chat.inquiryProfile.guestName)) {
+      chat.inquiryProfile.guestName = null;
+      chat.nameVerified = false;
+    }
+    if (chat.name && !isPlausibleHumanName(chat.name)) {
+      chat.nameVerified = false;
+    }
     if (!chat.nameVerified && (!isPlausibleHumanName(chat.name) || safeDisplayName !== `Guest ${String(phone).replace(/\D/g, '').slice(-4)}`)) {
       chat.name = isPlausibleHumanName(safeDisplayName) ? safeDisplayName : (isPlausibleHumanName(chat.name) ? chat.name : safeDisplayName);
     }
