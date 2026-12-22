@@ -767,7 +767,7 @@ async function showGuestLedger(guestName, bookingId, phone, airbnbCode, initialF
                 <span style="display:inline-flex;align-items:center;gap:4px;background:#F1F5F9;padding:2px 7px;border-radius:5px;font-weight:600;color:#334155;">
                   📞 ${displayPhone}
                 </span>
-                <a href="https://wa.me/${displayPhone.length === 10 ? '91' + displayPhone : displayPhone}" target="_blank" style="color:#16A34A;text-decoration:none;font-weight:700;">
+                <a href="https://wa.me/${window.toWhatsAppPhone ? window.toWhatsAppPhone(displayPhone) : (displayPhone.length === 10 ? '91' + displayPhone : displayPhone)}" target="_blank" style="color:#16A34A;text-decoration:none;font-weight:700;">
                   💬 WhatsApp
                 </a>
                 <a href="tel:${displayPhone}" style="color:#3A071E;text-decoration:none;font-weight:600;">
@@ -2025,7 +2025,7 @@ async function whatsappGuestLedger(guestName, phone, passedBookings, passedPayme
   shareModal.className = 'modal-overlay';
   shareModal.onclick = e => { if (e.target === shareModal) shareModal.remove(); };
 
-  const waTargetPhone = displayGuestPhone.length === 10 ? '91' + displayGuestPhone : displayGuestPhone;
+  const waTargetPhone = window.toWhatsAppPhone ? window.toWhatsAppPhone(displayGuestPhone) : (displayGuestPhone.length === 10 ? '91' + displayGuestPhone : displayGuestPhone);
   const sendBtn = waTargetPhone
     ? `<button style="background:#25D366;color:#fff;font-weight:700;padding:8px 16px;border:none;border-radius:8px;cursor:pointer;" onclick="window.open('https://wa.me/${waTargetPhone}?text=' + encodeURIComponent(document.getElementById('waLedgerMsg').value), '_blank')">📲 Send to ${displayGuestPhone}</button>`
     : '';
@@ -3268,33 +3268,39 @@ async function renderAddBooking(prefillOpts) {
           <div id="guestNameSuggestions" class="guest-name-suggestions" style="display:none;"></div>
         </div>
         <div class="form-group">
-          <label>Primary Phone (+91 / 0 / 10 digits)</label>
-          <input id="guestPhone" type="tel" placeholder="Mobile (e.g. 9876543210 or +91...)" value="${pre.guestPhone || ''}"
-            oninput="window.handleGuestPhoneInput(this.value)"
-            onblur="window.handleGuestPhoneInput(this.value)"
-            onpaste="window.handleGuestPhonePaste(event, this)" />
+          <label>Primary Phone (Country Code default +91)</label>
+          ${(() => {
+            const pSp = window.splitPhoneCountryAndLocal ? window.splitPhoneCountryAndLocal(pre.guestPhone || '') : { countryCode: '91', local: pre.guestPhone || '' };
+            const ccHtml = window.buildCountryCodeSelectHtml
+              ? window.buildCountryCodeSelectHtml('guestPhoneCC', pSp.countryCode, "window.handleGuestPhoneInput(document.getElementById('guestPhone')?.value || '')")
+              : '';
+            return `<div style="display:flex;gap:6px;align-items:stretch;">
+              ${ccHtml}
+              <input id="guestPhone" type="tel" placeholder="Mobile (e.g. 9876543210)" value="${escapeHtml(pSp.local || pre.guestPhone || '')}" style="flex:1;min-width:0;"
+                oninput="window.handleGuestPhoneInput(this.value, 'guestPhoneCC', this)"
+                onblur="window.handleGuestPhoneInput(this.value, 'guestPhoneCC', this)"
+                onpaste="window.handleGuestPhonePaste(event, this, 'guestPhoneCC')" />
+            </div>`;
+          })()}
         </div>
       </div>
 
       <div class="form-grid" style="margin-top:-6px;">
         <div class="form-group">
           <label>📱 Alternate / Second Mobile No (Optional)</label>
-          <input id="guestAltPhone" type="tel" placeholder="Second mobile / WhatsApp (e.g. 9123456789)" value="${pre.guestAltPhone || ''}"
-            oninput="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value)"
-            onblur="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value)" />
-          <div style="font-size:11px;color:var(--muted);margin-top:2px;">Guest can be looked up &amp; contacted via either phone number.</div>
-        </div>
-        <div class="form-group" style="display:flex;align-items:flex-end;">
-          <div id="guestRatingWarning" style="width:100%;margin-bottom:2px;"></div>
-        </div>
-      </div>
-
-      <div class="form-grid" style="margin-top:-6px;">
-        <div class="form-group">
-          <label>📱 Alternate / Second Mobile No (Optional)</label>
-          <input id="guestAltPhone" type="tel" placeholder="Second mobile / WhatsApp (e.g. 9123456789)" value="${pre.guestAltPhone || ''}"
-            oninput="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value)"
-            onblur="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value)" />
+          ${(() => {
+            const aSp = window.splitPhoneCountryAndLocal ? window.splitPhoneCountryAndLocal(pre.guestAltPhone || '') : { countryCode: '91', local: pre.guestAltPhone || '' };
+            const ccHtml = window.buildCountryCodeSelectHtml
+              ? window.buildCountryCodeSelectHtml('guestAltPhoneCC', aSp.countryCode, "window.handleGuestAltPhoneInput(document.getElementById('guestAltPhone')?.value || '')")
+              : '';
+            return `<div style="display:flex;gap:6px;align-items:stretch;">
+              ${ccHtml}
+              <input id="guestAltPhone" type="tel" placeholder="Second mobile / WhatsApp (optional)" value="${escapeHtml(aSp.local || pre.guestAltPhone || '')}" style="flex:1;min-width:0;"
+                oninput="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value, 'guestAltPhoneCC', this)"
+                onblur="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value, 'guestAltPhoneCC', this)"
+                onpaste="window.handleGuestPhonePaste && window.handleGuestPhonePaste(event, this, 'guestAltPhoneCC')" />
+            </div>`;
+          })()}
           <div style="font-size:11px;color:var(--muted);margin-top:2px;">Guest can be looked up &amp; contacted via either phone number.</div>
         </div>
         <div class="form-group" style="display:flex;align-items:flex-end;">
@@ -4396,7 +4402,9 @@ async function saveBooking() {
 
   try {
     const gn = document.getElementById('guestName').value.trim();
-    const ph = document.getElementById('guestPhone').value.trim();
+    const ph = (typeof window.getCombinedPhoneValue === 'function')
+      ? window.getCombinedPhoneValue('guestPhoneCC', 'guestPhone')
+      : document.getElementById('guestPhone').value.trim();
     const rid = document.getElementById('roomId').value;
     const mode = document.getElementById('bookingMode').value;
     const isOnline = mode === 'Online-Airbnb';
@@ -4445,7 +4453,9 @@ async function saveBooking() {
     const vehicleName = hasVehicle ? (document.getElementById('vehicleName')?.value.trim() || null) : null;
     const vehicleNumber = hasVehicle ? (document.getElementById('vehicleNumber')?.value.trim() || null) : null;
     let notes = document.getElementById('bkNotes').value.trim();
-    const altPh = document.getElementById('guestAltPhone')?.value?.trim();
+    const altPh = (typeof window.getCombinedPhoneValue === 'function')
+      ? window.getCombinedPhoneValue('guestAltPhoneCC', 'guestAltPhone')
+      : (document.getElementById('guestAltPhone')?.value?.trim() || '');
     if (altPh) {
       notes = notes ? `${notes} | [ALT_PHONE: ${altPh}]` : `[ALT_PHONE: ${altPh}]`;
     }
@@ -5200,23 +5210,45 @@ async function editBooking(bkId) {
           <div id="guestNameSuggestions" class="guest-name-suggestions" style="display:none;"></div>
         </div>
         <div class="form-group">
-          <label>Primary Phone (+91 / 0 / 10 digits)</label>
-          <input id="guestPhone" type="tel" inputmode="numeric" placeholder="10 digit mobile (or +91...)" value="${b.phone || ''}"
-            onfocus="this.select()"
-            oninput="window.handleGuestPhoneInput(this.value)"
-            onblur="window.handleGuestPhoneInput(this.value)"
-            onpaste="window.handleGuestPhonePaste(event, this)" />
+          <label>Primary Phone (Country Code default +91)</label>
+          ${(() => {
+            const rawPh = b.phone || '';
+            const isMasked = /x/i.test(rawPh);
+            const pSp = (!isMasked && window.splitPhoneCountryAndLocal) ? window.splitPhoneCountryAndLocal(rawPh) : { countryCode: '91', local: rawPh };
+            const ccHtml = window.buildCountryCodeSelectHtml
+              ? window.buildCountryCodeSelectHtml('guestPhoneCC', pSp.countryCode, "window.handleGuestPhoneInput(document.getElementById('guestPhone')?.value || '', 'guestPhoneCC')")
+              : '';
+            const dispVal = isMasked ? rawPh : (pSp.local || rawPh);
+            return `<div style="display:flex;gap:6px;align-items:stretch;">
+              ${ccHtml}
+              <input id="guestPhone" type="tel" inputmode="numeric" placeholder="Mobile number" value="${escapeHtml(dispVal)}" style="flex:1;min-width:0;"
+                onfocus="this.select()"
+                oninput="window.handleGuestPhoneInput(this.value, 'guestPhoneCC', this)"
+                onblur="window.handleGuestPhoneInput(this.value, 'guestPhoneCC', this)"
+                onpaste="window.handleGuestPhonePaste(event, this, 'guestPhoneCC')" />
+            </div>`;
+          })()}
         </div>
       </div>
 
       <div class="form-grid" style="margin-top:-6px;">
         <div class="form-group">
           <label>📱 Alternate / Second Mobile No (Optional)</label>
-          <input id="guestAltPhone" type="tel" inputmode="numeric" placeholder="Second mobile (e.g. 9123456789)" 
-            value="${(() => { const m = (b.notes || '').match(/\[ALT_PHONE:\s*([^\]]+)\]/i); return m ? m[1].trim() : ''; })()}"
-            onfocus="this.select()"
-            oninput="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value)"
-            onblur="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value)" />
+          ${(() => {
+            const altRaw = (() => { const m = (b.notes || '').match(/\[ALT_PHONE:\s*([^\]]+)\]/i); return m ? m[1].trim() : ''; })();
+            const aSp = window.splitPhoneCountryAndLocal ? window.splitPhoneCountryAndLocal(altRaw) : { countryCode: '91', local: altRaw };
+            const ccHtml = window.buildCountryCodeSelectHtml
+              ? window.buildCountryCodeSelectHtml('guestAltPhoneCC', aSp.countryCode, "window.handleGuestAltPhoneInput(document.getElementById('guestAltPhone')?.value || '', 'guestAltPhoneCC')")
+              : '';
+            return `<div style="display:flex;gap:6px;align-items:stretch;">
+              ${ccHtml}
+              <input id="guestAltPhone" type="tel" inputmode="numeric" placeholder="Second mobile (optional)" value="${escapeHtml(aSp.local || altRaw)}" style="flex:1;min-width:0;"
+                onfocus="this.select()"
+                oninput="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value, 'guestAltPhoneCC', this)"
+                onblur="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value, 'guestAltPhoneCC', this)"
+                onpaste="window.handleGuestPhonePaste && window.handleGuestPhonePaste(event, this, 'guestAltPhoneCC')" />
+            </div>`;
+          })()}
           <div style="font-size:11px;color:var(--muted);margin-top:2px;">Saved in notes as [ALT_PHONE: ...] for multi-phone lookup.</div>
         </div>
         <div class="form-group" style="display:flex;align-items:flex-end;">
@@ -5900,8 +5932,11 @@ async function updateBooking(bkId, parentBookingId = '', stayGroupId = '') {
     perDay = Math.round(totVal / effUnits);
   }
 
+  const combinedPhone = (typeof window.getCombinedPhoneValue === 'function')
+    ? window.getCombinedPhoneValue('guestPhoneCC', 'guestPhone')
+    : document.getElementById('guestPhone').value.trim();
   const obj = {
-    guest_name: gn, phone: document.getElementById('guestPhone').value.trim() || null,
+    guest_name: gn, phone: combinedPhone || null,
     is_review_booking: document.getElementById('isReviewBooking')?.checked || false,
     linked_booking_id: document.getElementById('linkedBookingId')?.value || null,
     id_proof_type: document.getElementById('idType').value || null,
@@ -5920,7 +5955,9 @@ async function updateBooking(bkId, parentBookingId = '', stayGroupId = '') {
     vehicle_number: hasVehicle ? (document.getElementById('vehicleNumber')?.value.trim() || null) : null,
     notes: (() => {
       let n = document.getElementById('bkNotes')?.value?.trim() || '';
-      const alt = document.getElementById('guestAltPhone')?.value?.trim();
+      const alt = (typeof window.getCombinedPhoneValue === 'function')
+        ? window.getCombinedPhoneValue('guestAltPhoneCC', 'guestAltPhone')
+        : document.getElementById('guestAltPhone')?.value?.trim();
       n = n.replace(/\[ALT_PHONE:\s*([^\]]+)\]/gi, '').replace(/\[PINK_UNIT:\s*([^\]]+)\]/gi, '').trim();
       if (alt) n = n ? `${n} | [ALT_PHONE: ${alt}]` : `[ALT_PHONE: ${alt}]`;
       if (editPinkPart) n = n ? `${n} | [PINK_UNIT: ${editPinkPart}]` : `[PINK_UNIT: ${editPinkPart}]`;
@@ -9351,19 +9388,20 @@ console.log('✅ Edit Payment Received-By module loaded');
 // Instantly detects if guest stayed before (with or without +91 / 0)
 // Auto-populates guest name, verifies VIP status & reuses past IDs
 // ═══════════════════════════════════════════════════════════
-window.checkReturningGuest = async function(rawPhone) {
+window.checkReturningGuest = async function(rawPhone, selectId = 'guestPhoneCC') {
   const warnEl = document.getElementById('guestRatingWarning');
   if (!warnEl) return;
 
-  if (!rawPhone) {
+  if (!rawPhone || /x/i.test(String(rawPhone))) {
     warnEl.innerHTML = '';
     return;
   }
 
-  const pNorm = window.normalizePhone ? window.normalizePhone(rawPhone) : { core10: String(rawPhone).replace(/\D/g, '').slice(-10) };
+  const selCC = (document.getElementById(selectId)?.value || '91').replace(/\D/g, '') || '91';
+  const pNorm = window.normalizePhone ? window.normalizePhone(rawPhone, selCC) : { core10: String(rawPhone).replace(/\D/g, '').slice(-10) };
   const corePhone = pNorm.core10 || '';
 
-  if (corePhone.length < 10) {
+  if (corePhone.length < 7) {
     warnEl.innerHTML = '';
     return;
   }
@@ -9587,30 +9625,46 @@ window.viewGuestStayHistory = function(corePhone) {
   document.body.appendChild(modal);
 };
 
-// Real-time debounce on typing guest phone or alternate phone
+// Real-time debounce on typing guest phone or alternate phone (auto-detects +CC cleanly)
 let _guestPhoneInputDebounce = null;
-window.handleGuestAltPhoneInput = function(val) {
+window.handleGuestAltPhoneInput = function(val, selectId = 'guestAltPhoneCC', inputEl = null) {
+  if (inputEl && typeof window.syncPhoneCountryFromRaw === 'function') {
+    const parsed = window.syncPhoneCountryFromRaw(val, selectId, inputEl);
+    val = inputEl.value || parsed?.local || val;
+  }
   clearTimeout(_guestPhoneInputDebounce);
   _guestPhoneInputDebounce = setTimeout(() => {
-    window.checkReturningGuest(val);
+    window.checkReturningGuest(val, selectId);
   }, 250);
 };
-window.handleGuestPhoneInput = function(val) {
+window.handleGuestPhoneInput = function(val, selectId = 'guestPhoneCC', inputEl = null) {
+  if (inputEl && typeof window.syncPhoneCountryFromRaw === 'function') {
+    const parsed = window.syncPhoneCountryFromRaw(val, selectId, inputEl);
+    val = inputEl.value || parsed?.local || val;
+  }
   clearTimeout(_guestPhoneInputDebounce);
   _guestPhoneInputDebounce = setTimeout(() => {
-    window.checkReturningGuest(val);
+    window.checkReturningGuest(val, selectId);
   }, 250);
 };
 
-// Handle pasting phone number (clean up +91, 0, spaces, dashes)
-window.handleGuestPhonePaste = function(event, inputEl) {
+// Handle pasting phone number (preserves +1 / +44 / +971 country codes and defaults to +91 for 10 digits)
+window.handleGuestPhonePaste = function(event, inputEl, selectId = 'guestPhoneCC') {
   event.preventDefault();
   const raw = (event.clipboardData || window.clipboardData).getData('text');
-  const pNorm = window.normalizePhone ? window.normalizePhone(raw) : { core10: raw.replace(/\D/g, '').slice(-10) };
-  const cleaned = pNorm.core10 || raw.replace(/\D/g, '');
+  const selCC = (document.getElementById(selectId)?.value || '91').replace(/\D/g, '') || '91';
+  if (typeof window.syncPhoneCountryFromRaw === 'function') {
+    const parsed = window.syncPhoneCountryFromRaw(raw, selectId, inputEl);
+    const cleanVal = parsed?.local || raw.replace(/\D/g, '');
+    if (inputEl) inputEl.value = cleanVal;
+    window.checkReturningGuest(cleanVal, selectId);
+    return;
+  }
+  const pNorm = window.normalizePhone ? window.normalizePhone(raw, selCC) : { core10: raw.replace(/\D/g, '').slice(-10) };
+  const cleaned = pNorm.local || pNorm.core10 || raw.replace(/\D/g, '');
   if (inputEl) {
     inputEl.value = cleaned;
-    window.checkReturningGuest(cleaned);
+    window.checkReturningGuest(cleaned, selectId);
   }
 };
 
@@ -10760,8 +10814,8 @@ window.openCustomPaymentQRModal = async function(prefill = {}) {
       }
     }
 
-    if (rawPhone.length >= 10) {
-      const targetWa = rawPhone.length === 10 ? '91' + rawPhone : rawPhone;
+    if (rawPhone.replace(/\D/g, '').length >= 10) {
+      const targetWa = window.toWhatsAppPhone ? window.toWhatsAppPhone(rawPhone) : (rawPhone.length === 10 ? '91' + rawPhone : rawPhone);
       window.open(`https://wa.me/${targetWa}?text=${encodeURIComponent(waMsg)}`, '_blank');
     } else {
       window.open(`https://wa.me/?text=${encodeURIComponent(waMsg)}`, '_blank');

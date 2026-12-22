@@ -75,7 +75,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v657';
+const BOT_VERSION = 'v659';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -419,11 +419,14 @@ function findChatEntryByPhone(phone) {
   if (!raw) return null;
   if (chatsStore.has(raw)) return chatsStore.get(raw);
   const p10 = raw.slice(-10);
+  const isIndiaOrBare10 = raw.length === 10 || (raw.length === 12 && raw.startsWith('91')) || (raw.length === 11 && raw.startsWith('0'));
   if (p10.length >= 10) {
-    if (chatsStore.has('91' + p10)) return chatsStore.get('91' + p10);
-    if (chatsStore.has(p10)) return chatsStore.get(p10);
+    if (isIndiaOrBare10 && chatsStore.has('91' + p10)) return chatsStore.get('91' + p10);
+    if (isIndiaOrBare10 && chatsStore.has(p10)) return chatsStore.get(p10);
     for (const c of chatsStore.values()) {
-      if (String(c?.phone || '').replace(/\D/g, '').slice(-10) === p10) return c;
+      const cDigits = String(c?.phone || '').replace(/\D/g, '');
+      if (cDigits === raw) return c;
+      if (isIndiaOrBare10 && cDigits.slice(-10) === p10 && (cDigits.length === 10 || cDigits.startsWith('91'))) return c;
     }
   }
   return null;
@@ -680,10 +683,12 @@ function buildShortLeadShareText(lead = {}, opts = {}) {
   const sourceLabel = opts.source || lead.source || 'WhatsApp';
   const msgSample = String(opts.userText || lead.lastMessage || '').replace(/\s+/g, ' ').trim().slice(0, 110);
 
+  const rawLeadDigits = String(lead.phone || lead.phone10 || '').replace(/\D/g, '');
+  const fullWa = rawLeadDigits.length === 10 ? ('91' + rawLeadDigits) : rawLeadDigits;
   const lines = [
     opts.isUpdate ? '🔄 *Lead Update — Follow-up*' : '🔥 *New Lead — Follow-up*',
     `👤 *Name:* ${displayName}`,
-    `📱 *Mo No:* ${p10 ? `+91 ${p10}` : (lead.phone || 'Unknown')}${p10 ? ` · wa.me/91${p10}` : ''}`,
+    fullWa ? `📱 *Mo No:* +${fullWa} · wa.me/${fullWa}` : `📱 *Mo No:* Unknown`,
     `🏡 *Property:* ${propText}`
   ];
   if (dateStr) lines.push(`📅 *Dates:* ${dateStr}`);
@@ -6841,7 +6846,7 @@ app.post('/api/booking-updated', async (req, res) => {
           await runPreCheckin4h5hSchedulerTick(cfg).catch(() => {});
         }
 
-        const guestPhone = normalizePhoneDigits10(fresh.phone);
+        const guestPhone = resolveBookingContactDigits(fresh);
         if (resendGuestUpdate && guestPhone && cfg.send_welcome !== false) {
           const updatedPass = sanitizeGuestReplyText(buildVpsGuestConfirmationText(fresh, room, cfg));
           const guestTxt = `*BOOKING UPDATED — THE UNIQUE HAVEN HOMES*\n\n${updatedPass}`;
@@ -7903,7 +7908,7 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
   }
 
   // 2. Guest Booking Confirmation Pass (ALWAYS immediate with brand logo!)
-  const guestPhone = normalizePhoneDigits10(fresh.phone);
+  const guestPhone = resolveBookingContactDigits(fresh);
   if (cfg.send_welcome !== false && guestPhone && !isBookingEventAlreadyDispatched(bid, 'welcomeSent')) {
     try {
       await new Promise(r => setTimeout(r, 800));
@@ -8062,7 +8067,7 @@ async function runNewBookingWatcherTick() {
         if (!knownSet.has(bid)) { knownSet.add(bid); storeDirty = true; }
         continue;
       }
-      const phoneDigits = normalizePhoneDigits10(b.phone);
+      const phoneDigits = resolveBookingContactDigits(b);
       if (Number(b.total_amount || 0) === 0 && !phoneDigits) {
         if (!knownSet.has(bid)) { knownSet.add(bid); storeDirty = true; }
         continue;
@@ -8288,9 +8293,22 @@ function normalizePhoneDigits10(rawPhone) {
   const first = String(rawPhone || '').split(/[,/\n;|]+/)[0].trim();
   if (!first || /x/i.test(first)) return null;
   let d = first.replace(/\D/g, '');
+  if (first.startsWith('00') && d.length > 11) d = d.slice(2);
   if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
   if (d.length < 10) return null;
   return d.length === 10 ? '91' + d : d;
+}
+
+function resolveBookingContactDigits(booking) {
+  if (!booking) return null;
+  const primary = normalizePhoneDigits10(booking.phone);
+  if (primary) return primary;
+  const altMatch = String(booking.notes || '').match(/\[ALT_PHONE:\s*([^\]]+)\]/i);
+  if (altMatch && altMatch[1]) {
+    const alt = normalizePhoneDigits10(altMatch[1]);
+    if (alt) return alt;
+  }
+  return null;
 }
 
 function buildVehicleRequestMessage(guestName, propList) {
@@ -8326,7 +8344,7 @@ async function build6PmVehiclePlan(targetDate, cfg) {
   for (const b of (activeRaw || [])) {
     if (!isValidDispatchBooking(b)) continue;
     if (String(b.check_in || '').slice(0, 10) !== dateStr) continue;
-    const digits = normalizePhoneDigits10(b.phone);
+    const digits = resolveBookingContactDigits(b);
     if (!digits) continue;
     const room = roomMap[b.room_id] || {};
     const propName = buildDailyPropDisplay(room, b.room_id);
@@ -8380,7 +8398,7 @@ async function build7PmGuestContactsPlan(targetDate, cfg) {
   for (const b of (activeRaw || [])) {
     if (!isValidDispatchBooking(b)) continue;
     if (String(b.check_in || '').slice(0, 10) !== dateStr) continue;
-    const digits = normalizePhoneDigits10(b.phone);
+    const digits = resolveBookingContactDigits(b);
     if (!digits) continue;
     const room = roomMap[b.room_id] || {};
     const cluster = resolveClusterContacts(b.room_id, room, cfg);
@@ -9171,7 +9189,7 @@ async function buildCheckoutReviewPlan(targetDate) {
   for (const b of (checkoutsRaw || [])) {
     if (!isValidDispatchBooking(b)) continue;
     if (String(b.check_out || '').slice(0, 10) !== dateStr) continue;
-    const phone = normalizePhoneDigits10(b.phone);
+    const phone = resolveBookingContactDigits(b);
     if (!phone) continue;
 
     const rm = roomMap[b.room_id] || {};
@@ -9932,7 +9950,7 @@ async function runPendingPostBookingVehicleDispatches() {
       const b = Array.isArray(rows) && rows[0] ? rows[0] : null;
       if (!b || !isValidDispatchBooking(b)) continue;
       if (b.vehicle_number && String(b.vehicle_number).trim()) continue;
-      const digits = normalizePhoneDigits10(b.phone || item.phone);
+      const digits = resolveBookingContactDigits(b) || normalizePhoneDigits10(item.phone);
       if (!digits) continue;
 
       const curL = loadDailyLedger();
@@ -10038,7 +10056,7 @@ async function runPreCheckin4h5hSchedulerTick(cfg) {
       }
 
       // 2) Send Same-Day Pre-Checkin Guest Reminder ("Aaj aapki booking hai, check-in 2 PM par hai")
-      const guestPhone = normalizePhoneDigits10(b.phone);
+      const guestPhone = resolveBookingContactDigits(b);
       if (cfg.send_welcome !== false && guestPhone && !isBookingEventAlreadyDispatched(bid, 'preCheckinReminderSent')) {
         try {
           const mapLink = resolveBotMapLink(room, b.room_id);

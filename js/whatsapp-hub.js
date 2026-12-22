@@ -735,9 +735,13 @@
 
     let targetPhone = String(to).trim();
     if (!isGroup) {
-      const digitsOnly = targetPhone.replace(/\D/g, '');
-      if (digitsOnly.length === 10) targetPhone = '91' + digitsOnly;
-      else if (digitsOnly.length > 10) targetPhone = digitsOnly;
+      if (typeof window.toWhatsAppPhone === 'function') {
+        targetPhone = window.toWhatsAppPhone(targetPhone) || targetPhone.replace(/\D/g, '');
+      } else {
+        const digitsOnly = targetPhone.replace(/\D/g, '');
+        if (digitsOnly.length === 10) targetPhone = '91' + digitsOnly;
+        else if (digitsOnly.length > 10) targetPhone = digitsOnly;
+      }
     }
 
     const logEntry = {

@@ -2637,25 +2637,186 @@ function renderShell(content, activePage = 'dashboard') {
 
   // ═══════════════════════════════════════════════════════════
   // 📞 ULTRA-ROBUST PHONE NORMALIZATION & LOOKUP ENGINE
-  // Handles +91, 91, 0, spaces, dashes, parentheses & partials
   // ═══════════════════════════════════════════════════════════
-  window.normalizePhone = function(raw) {
-    if (!raw) return { raw: '', digits: '', core10: '', formatted: '' };
+  // 📱 INTERNATIONAL & INDIAN PHONE NORMALIZATION + COUNTRY CODE
+  // Defaults to India (+91) for 10-digit numbers; preserves +1, +44, +971, etc.
+  // ═══════════════════════════════════════════════════════════
+  window.COUNTRY_CODE_OPTIONS = [
+    { code: '91',  label: '🇮🇳 +91',  country: 'India (+91)' },
+    { code: '1',   label: '🇺🇸 +1',   country: 'USA / Canada (+1)' },
+    { code: '44',  label: '🇬🇧 +44',  country: 'UK (+44)' },
+    { code: '971', label: '🇦🇪 +971', country: 'UAE (+971)' },
+    { code: '65',  label: '🇸🇬 +65',  country: 'Singapore (+65)' },
+    { code: '61',  label: '🇦🇺 +61',  country: 'Australia (+61)' },
+    { code: '49',  label: '🇩🇪 +49',  country: 'Germany (+49)' },
+    { code: '33',  label: '🇫🇷 +33',  country: 'France (+33)' },
+    { code: '966', label: '🇸🇦 +966', country: 'Saudi Arabia (+966)' },
+    { code: '974', label: '🇶🇦 +974', country: 'Qatar (+974)' },
+    { code: '977', label: '🇳🇵 +977', country: 'Nepal (+977)' },
+    { code: '880', label: '🇧🇩 +880', country: 'Bangladesh (+880)' },
+    { code: '94',  label: '🇱🇰 +94',  country: 'Sri Lanka (+94)' },
+    { code: '60',  label: '🇲🇾 +60',  country: 'Malaysia (+60)' },
+    { code: '66',  label: '🇹🇭 +66',  country: 'Thailand (+66)' },
+    { code: '81',  label: '🇯🇵 +81',  country: 'Japan (+81)' },
+    { code: '31',  label: '🇳🇱 +31',  country: 'Netherlands (+31)' },
+    { code: '39',  label: '🇮🇹 +39',  country: 'Italy (+39)' },
+    { code: '34',  label: '🇪🇸 +34',  country: 'Spain (+34)' },
+    { code: '41',  label: '🇨🇭 +41',  country: 'Switzerland (+41)' }
+  ];
+
+  const _KNOWN_CC_SORTED = window.COUNTRY_CODE_OPTIONS
+    .map(o => o.code)
+    .sort((a, b) => b.length - a.length);
+
+  window.splitPhoneCountryAndLocal = function(raw, defaultCC = '91') {
+    const defCC = String(defaultCC || '91').replace(/\D/g, '') || '91';
+    if (!raw) return { countryCode: defCC, local: '', hasExplicitCC: false };
+    const str = String(raw).trim();
+    if (!str || /x/i.test(str)) {
+      return { countryCode: defCC, local: '', hasExplicitCC: false };
+    }
+    const hadPlus = str.startsWith('+');
+    let digits = str.replace(/\D/g, '');
+    let had00 = false;
+    if (!hadPlus && str.startsWith('00') && digits.length > 10) {
+      digits = digits.slice(2);
+      had00 = true;
+    }
+
+    if (!hadPlus && !had00) {
+      // Indian local trunk 0 + 10 digits (e.g. 09876543210)
+      if (digits.length === 11 && digits.startsWith('0')) {
+        return { countryCode: defCC, local: digits.slice(1), hasExplicitCC: false };
+      }
+      if (digits.length <= 10) {
+        return { countryCode: defCC, local: digits, hasExplicitCC: false };
+      }
+    }
+
+    // Explicit + or >10 digits: match longest known country code first
+    for (const cc of _KNOWN_CC_SORTED) {
+      if (digits.startsWith(cc) && digits.length > cc.length) {
+        const rest = digits.slice(cc.length);
+        // For India 91, local is normally 10 digits (or partial while typing)
+        if (cc === '91' && digits.length >= 12 && rest.length >= 10) {
+          return { countryCode: '91', local: rest.replace(/^0+/, '') || rest, hasExplicitCC: true };
+        }
+        // For +1 US/CA (11 digits total) or other international codes
+        if (cc !== '91' && rest.length >= 6 && (hadPlus || had00 || digits.length >= 11)) {
+          return { countryCode: cc, local: rest, hasExplicitCC: true };
+        }
+        if (cc === '91' && hadPlus) {
+          return { countryCode: '91', local: rest.replace(/^0+/, '') || rest, hasExplicitCC: true };
+        }
+      }
+    }
+
+    if ((hadPlus || had00) && digits.length >= 9) {
+      // Fallback unknown 1-3 digit CC when user explicitly typed +
+      const guessedLen = digits.length >= 13 ? 3 : (digits.length >= 12 ? 2 : 1);
+      return {
+        countryCode: digits.slice(0, guessedLen),
+        local: digits.slice(guessedLen),
+        hasExplicitCC: true
+      };
+    }
+
+    if (digits.length >= 12 && digits.startsWith('91')) {
+      return { countryCode: '91', local: digits.slice(2), hasExplicitCC: true };
+    }
+    return { countryCode: defCC, local: digits.length > 10 ? digits.slice(-10) : digits, hasExplicitCC: false };
+  };
+
+  window.normalizePhone = function(raw, defaultCC = '91') {
+    if (!raw) return { raw: '', digits: '', core10: '', formatted: '', countryCode: '91', local: '', e164: '', waDigits: '', isInternational: false };
     const str = String(raw).trim();
     const digits = str.replace(/\D/g, '');
-    let core10 = digits;
-    if (digits.length >= 12 && digits.startsWith('91')) {
-      core10 = digits.slice(2);
-    } else if (digits.length >= 13 && digits.startsWith('091')) {
-      core10 = digits.slice(3);
-    } else if (digits.length >= 11 && digits.startsWith('0')) {
-      core10 = digits.slice(1);
+    const { countryCode, local } = window.splitPhoneCountryAndLocal(str, defaultCC);
+    const waDigits = local.length >= 7 ? `${countryCode}${local}` : '';
+    const e164 = waDigits ? `+${waDigits}` : '';
+    const core10 = local.length >= 10 ? local.slice(-10) : local;
+    const isInternational = Boolean(waDigits && countryCode !== '91');
+
+    let formatted = str;
+    if (countryCode === '91' && local.length === 10) {
+      formatted = `+91 ${local.slice(0, 5)} ${local.slice(5)}`;
+    } else if (countryCode === '1' && local.length === 10) {
+      formatted = `+1 ${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}`;
+    } else if (waDigits) {
+      formatted = `+${countryCode} ${local}`;
     }
-    if (core10.length > 10) {
-      core10 = core10.slice(-10);
+
+    return {
+      raw: str,
+      digits,
+      core10,
+      local,
+      countryCode,
+      waDigits,
+      e164,
+      formatted,
+      isInternational
+    };
+  };
+
+  window.toWhatsAppPhone = function(raw, defaultCC = '91') {
+    const str = String(raw || '').trim();
+    if (!str || /x/i.test(str)) return '';
+    const p = window.normalizePhone(str, defaultCC);
+    return p.waDigits || (p.digits.length === 10 ? `${String(defaultCC || '91')}${p.digits}` : p.digits);
+  };
+
+  window.buildCountryCodeSelectHtml = function(selectId, selectedCC = '91', onChangeAttr = '') {
+    const sel = String(selectedCC || '91').replace(/\D/g, '') || '91';
+    const hasKnown = window.COUNTRY_CODE_OPTIONS.some(o => o.code === sel);
+    const opts = hasKnown
+      ? window.COUNTRY_CODE_OPTIONS
+      : [{ code: sel, label: `🌐 +${sel}`, country: `Code +${sel}` }, ...window.COUNTRY_CODE_OPTIONS];
+    const chg = onChangeAttr ? ` onchange="${onChangeAttr}"` : '';
+    return `<select id="${selectId}" title="Country Code (Default +91 India)"${chg} style="width:106px;flex:0 0 106px;padding:8px 6px;font-weight:700;font-size:13px;background:#F8FAFC;border:1px solid var(--border);border-radius:8px;cursor:pointer;">${
+      opts.map(o => `<option value="${o.code}" ${o.code === sel ? 'selected' : ''}>${o.label}</option>`).join('')
+    }</select>`;
+  };
+
+  window.ensureCountryCodeOption = function(selectEl, cc) {
+    if (!selectEl || !cc) return;
+    const cleanCC = String(cc).replace(/\D/g, '');
+    if (!cleanCC) return;
+    if (!Array.from(selectEl.options).some(o => o.value === cleanCC)) {
+      const opt = document.createElement('option');
+      opt.value = cleanCC;
+      opt.textContent = `🌐 +${cleanCC}`;
+      selectEl.appendChild(opt);
     }
-    const formatted = core10.length === 10 ? `+91 ${core10.slice(0, 5)} ${core10.slice(5)}` : str;
-    return { raw: str, digits, core10, formatted };
+    selectEl.value = cleanCC;
+  };
+
+  window.syncPhoneCountryFromRaw = function(rawVal, selectId, inputEl) {
+    const selEl = selectId ? document.getElementById(selectId) : null;
+    const curCC = (selEl && selEl.value) ? selEl.value : '91';
+    const parsed = window.splitPhoneCountryAndLocal(rawVal, curCC);
+    if (parsed.hasExplicitCC && parsed.countryCode) {
+      if (selEl) window.ensureCountryCodeOption(selEl, parsed.countryCode);
+      if (inputEl && parsed.local) {
+        inputEl.value = parsed.local;
+      }
+      return parsed;
+    }
+    return parsed;
+  };
+
+  window.getCombinedPhoneValue = function(selectId, inputId) {
+    const raw = (document.getElementById(inputId)?.value || '').trim();
+    if (!raw) return '';
+    if (/x/i.test(raw)) return raw;
+    const selCC = (document.getElementById(selectId)?.value || '91').replace(/\D/g, '') || '91';
+    const parsed = window.normalizePhone(raw, selCC);
+    if (!parsed.local) return raw;
+    // Keep Indian numbers compatible (10 digits), and always store +CC prefix for international numbers
+    if (parsed.countryCode === '91' && parsed.local.length === 10) {
+      return parsed.local;
+    }
+    return `+${parsed.countryCode}${parsed.local}`;
   };
 
   window.matchPhoneSearch = function(query, targetPhone, altPhone) {

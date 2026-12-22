@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v658';
-const RUNTIME_CACHE = 'tuhh-runtime-v658';
+const CACHE_NAME = 'tuhh-live-v659';
+const RUNTIME_CACHE = 'tuhh-runtime-v659';
 
 const CORE_ASSETS = [
   '/admin.html',
