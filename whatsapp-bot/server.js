@@ -75,7 +75,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v654';
+const BOT_VERSION = 'v655';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -6525,6 +6525,140 @@ app.post('/api/config/payment-qr', (req, res) => {
   }
 });
 
+// 11C. Real-Time Booking Edit Sync (Invalidates AI calendar cache, cleans stale queues & updates Booking Data group if already alerted)
+app.post('/api/booking-updated', async (req, res) => {
+  try {
+    const bid = String(req.body?.booking_id || req.body?.bookingId || '').trim();
+    if (!bid) return res.status(400).json({ ok: false, error: 'booking_id is required' });
+    const changes = Array.isArray(req.body?.changes) ? req.body.changes : [];
+    const resendGroupUpdate = req.body?.resendGroupUpdate !== false;
+    const resendGuestUpdate = req.body?.resendGuestUpdate === true;
+
+    // 1. Immediately bust live AI room/calendar cache so concierge reads fresh dates/rooms right away
+    crmRoomsCache.ts = 0;
+
+    // 2. Fetch fresh row, room & payments from Supabase
+    const freshRows = await fetchSupabaseJson(`guest_register?select=*&booking_id=eq.${encodeURIComponent(bid)}&limit=1`).catch(() => []);
+    const fresh = Array.isArray(freshRows) && freshRows[0] ? freshRows[0] : null;
+    if (!fresh) {
+      updateDailyLedger(l => {
+        if (Array.isArray(l._pendingVehicleQueue)) {
+          l._pendingVehicleQueue = l._pendingVehicleQueue.filter(x => x && x.booking_id !== bid);
+        }
+      });
+      return res.json({ ok: true, deletedOrMissing: true, cacheCleared: true });
+    }
+
+    const [roomRows, payRows] = await Promise.all([
+      fresh.room_id ? fetchSupabaseJson(`rooms?select=*&room_id=eq.${encodeURIComponent(fresh.room_id)}&limit=1`).catch(() => []) : Promise.resolve([]),
+      fetchSupabaseJson(`payment_history?booking_id=eq.${encodeURIComponent(bid)}&verification_status=neq.rejected&select=amount`).catch(() => [])
+    ]);
+    const room = Array.isArray(roomRows) && roomRows[0] ? roomRows[0] : null;
+    const paidAmt = (Array.isArray(payRows) ? payRows : []).reduce((s, p) => s + Number(p.amount || 0), 0);
+
+    // 3. Clean stale pending vehicle queue entries if booking cancelled, has vehicle, or moved away from active window
+    const hotelToday = getHotelISTParts().dateStr;
+    const calToday = getISTParts().dateStr;
+    const ci = String(fresh.check_in || '').slice(0, 10);
+    const co = String(fresh.check_out || '').slice(0, 10);
+    const stillActiveOrToday = !fresh.is_cancelled && ((ci && co && ci <= hotelToday && co > hotelToday) || ci === calToday);
+    updateDailyLedger(l => {
+      if (Array.isArray(l._pendingVehicleQueue)) {
+        l._pendingVehicleQueue = l._pendingVehicleQueue.filter(x => {
+          if (!x || x.booking_id !== bid) return true;
+          return stillActiveOrToday && !(fresh.vehicle_number && String(fresh.vehicle_number).trim());
+        });
+      }
+    });
+
+    const cfg = loadPersistentConfig() || {};
+    const bookingGroupId = cfg.booking_group_id || '120363425834560086@g.us';
+    const wasGroupAlreadySent = isBookingEventAlreadyDispatched(bid, 'groupSent');
+    let groupUpdatedSent = false;
+    let guestUpdatedSent = false;
+
+    if (connectionStatus === 'connected' && sock && cfg.auto_send_enabled !== false) {
+      if (fresh.is_cancelled === true || fresh.is_cancelled === 'true') {
+        if (wasGroupAlreadySent && cfg.send_booking_group !== false && !isBookingEventAlreadyDispatched(bid, 'cancelledSent')) {
+          const cancelTxt = buildVpsBookingCancelledGroupAlertText(fresh, room);
+          await sock.sendMessage(formatJid(bookingGroupId), { text: cancelTxt });
+          markBookingEventDispatched(bid, 'cancelledSent');
+          recordAuditLog({
+            to: bookingGroupId,
+            isGroup: true,
+            text: cancelTxt,
+            type: 'booking_cancelled_group',
+            bookingId: bid,
+            guestName: fresh.guest_name || 'Guest',
+            propertyName: room?.nickname || fresh.room_id,
+            status: 'sent',
+            gateway: `Real-time Booking Sync (${getHostLabel()})`
+          });
+          groupUpdatedSent = true;
+        }
+      } else if (isValidDispatchBooking(fresh)) {
+        const hasSubstantiveChanges = changes.length > 0;
+        if (wasGroupAlreadySent && resendGroupUpdate && hasSubstantiveChanges && cfg.send_booking_group !== false) {
+          const updTxt = buildVpsBookingUpdatedGroupAlertText(fresh, room, paidAmt, changes);
+          await sock.sendMessage(formatJid(bookingGroupId), { text: updTxt });
+          recordAuditLog({
+            to: bookingGroupId,
+            isGroup: true,
+            text: updTxt,
+            type: 'booking_updated_group',
+            bookingId: bid,
+            guestName: fresh.guest_name || 'Guest',
+            propertyName: room?.nickname || fresh.room_id,
+            status: 'sent',
+            gateway: `Real-time Booking Sync (${getHostLabel()})`
+          });
+          groupUpdatedSent = true;
+        } else if (!wasGroupAlreadySent && isWithinPreCheckinWindow(fresh, 5)) {
+          await runPreCheckin4h5hSchedulerTick(cfg).catch(() => {});
+        }
+
+        const guestPhone = normalizePhoneDigits10(fresh.phone);
+        if (resendGuestUpdate && guestPhone && cfg.send_welcome !== false) {
+          const updatedPass = sanitizeGuestReplyText(buildVpsGuestConfirmationText(fresh, room, cfg));
+          const guestTxt = `*BOOKING UPDATED — THE UNIQUE HAVEN HOMES*\n\n${updatedPass}`;
+          const logoFile = resolveBrandLogoFile();
+          const sentGuest = logoFile
+            ? await sock.sendMessage(formatJid(guestPhone), { image: fs.readFileSync(logoFile), caption: guestTxt })
+            : await sock.sendMessage(formatJid(guestPhone), { text: guestTxt });
+          rememberSentMessage(sentGuest);
+          recordAuditLog({
+            id: sentGuest?.key?.id,
+            to: guestPhone,
+            isGroup: false,
+            text: guestTxt,
+            type: 'guest_welcome_updated',
+            bookingId: bid,
+            guestName: fresh.guest_name || 'Guest',
+            propertyName: room?.nickname || fresh.room_id,
+            status: 'sent',
+            gateway: `Real-time Booking Sync (${getHostLabel()})`
+          });
+          appendOutgoingToChatStore(guestPhone, fresh.guest_name || 'Guest', sentGuest?.key?.id, guestTxt);
+          guestUpdatedSent = true;
+        }
+      }
+    }
+
+    console.log(`🔄 [Booking Updated Sync] ${bid} (${fresh.guest_name}) | cacheCleared=true | groupUpdatedSent=${groupUpdatedSent} | guestUpdatedSent=${guestUpdatedSent}`);
+    res.json({
+      ok: true,
+      booking_id: bid,
+      cacheCleared: true,
+      wasGroupAlreadySent,
+      groupUpdatedSent,
+      guestUpdatedSent
+    });
+  } catch (err) {
+    console.warn('⚠️ /api/booking-updated error:', err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 // 11C. Direct QR Send Endpoint (Respects Company vs Firoz Toggle or Explicit Mode)
 app.post('/api/send-payment-qr', async (req, res) => {
   try {
@@ -7293,13 +7427,19 @@ function buildVpsBookingGroupAlertText(b, room, paidAmt) {
 
   const guest = (b.guest_name || 'Guest').trim();
   const phone = b.phone || '-';
+  const ciDateOnly = String(b.check_in || '').slice(0, 10);
+  const coDateOnly = String(b.check_out || '').slice(0, 10);
+  const isSameDay = Boolean(ciDateOnly && coDateOnly && ciDateOnly === coDateOnly);
   let nights = 1;
-  if (b.check_in && b.check_out) {
-    const d1 = new Date(String(b.check_in).slice(0, 10) + 'T00:00:00');
-    const d2 = new Date(String(b.check_out).slice(0, 10) + 'T00:00:00');
+  if (ciDateOnly && coDateOnly) {
+    const d1 = new Date(ciDateOnly + 'T00:00:00');
+    const d2 = new Date(coDateOnly + 'T00:00:00');
     const diff = Math.round((d2 - d1) / 86400000);
-    if (Number.isFinite(diff) && diff >= 1) nights = diff;
+    if (Number.isFinite(diff) && diff >= 0) nights = isSameDay ? 0 : Math.max(1, diff);
   }
+  const durationLabel = isSameDay
+    ? `Same-Day Stay (${b.check_in_time || '14:00'} - ${b.check_out_time || '11:00'})`
+    : `${nights} Night${nights > 1 ? 's' : ''}`;
   const tot = Number(b.total_amount || 0);
   const adv = Number.isFinite(Number(paidAmt)) ? Number(paidAmt) : 0;
   const due = Math.max(0, tot - adv);
@@ -7317,11 +7457,36 @@ function buildVpsBookingGroupAlertText(b, room, paidAmt) {
     `📞 *Phone:* ${phone}\n` +
     `📅 *Check-in:* ${fmtShortDate(b.check_in)} (${b.check_in_time || '14:00'})\n` +
     `📅 *Check-out:* ${fmtShortDate(b.check_out)} (${b.check_out_time || '11:00'})\n` +
-    `🌙 *Duration:* ${nights} Night${nights > 1 ? 's' : ''}\n` +
+    `🌙 *Duration:* ${durationLabel}\n` +
     `💰 *Total:* ₹${tot.toLocaleString('en-IN')} | Paid: ₹${adv.toLocaleString('en-IN')} | Due: ₹${due.toLocaleString('en-IN')}\n` +
     `🌐 *Source:* ${b.booking_mode || 'Offline'}\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
     `Caretaker: Please prepare property.`
+  );
+}
+
+function buildVpsBookingUpdatedGroupAlertText(b, room, paidAmt, changes = []) {
+  const newMsg = buildVpsBookingGroupAlertText(b, room, paidAmt)
+    .replace('🛎️ *NEW BOOKING CONFIRMED — 📒BOOKING DATA*', '✏️ *BOOKING UPDATED — 📒BOOKING DATA*')
+    .replace('Caretaker: Please prepare property.', 'Caretaker: Please note the updated booking details.');
+  if (!Array.isArray(changes) || changes.length === 0) return newMsg;
+  const changeLine = `📝 *Updated:* ${changes.join(' | ')}`;
+  return newMsg.replace('Caretaker: Please note the updated booking details.', `${changeLine}\nCaretaker: Please note the updated booking details.`);
+}
+
+function buildVpsBookingCancelledGroupAlertText(b, room) {
+  const rawNick = (room?.nickname || b.room_name || b.room_id || 'Apartment').replace(/\s*\(₹\s*[\d,]+\/night\)/gi, '').trim();
+  const unit = (room?.unit_no || '').trim();
+  const needsUnit = unit && !rawNick.toLowerCase().includes(unit.toLowerCase());
+  const roomName = `${rawNick}${needsUnit ? ' (' + unit + ')' : ''}`;
+  return (
+    `❌ *BOOKING CANCELLED — 📒BOOKING DATA*\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `🏠 *Property:* ${roomName}\n` +
+    `👤 *Guest:* ${(b.guest_name || 'Guest').trim()}\n` +
+    `📅 *Dates:* ${fmtShortDate(b.check_in)} to ${fmtShortDate(b.check_out)}\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `Caretaker: Slot ab free hai.`
   );
 }
 

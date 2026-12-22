@@ -5212,20 +5212,6 @@ async function editBooking(bkId) {
       <div class="form-grid" style="margin-top:-6px;">
         <div class="form-group">
           <label>📱 Alternate / Second Mobile No (Optional)</label>
-          <input id="guestAltPhone" type="tel" placeholder="Second mobile (e.g. 9123456789)" 
-            value="${(() => { const m = (b.notes || '').match(/\[ALT_PHONE:\s*([^\]]+)\]/i); return m ? m[1].trim() : ''; })()}"
-            oninput="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value)"
-            onblur="window.handleGuestAltPhoneInput && window.handleGuestAltPhoneInput(this.value)" />
-          <div style="font-size:11px;color:var(--muted);margin-top:2px;">Saved in notes as [ALT_PHONE: ...] for multi-phone lookup.</div>
-        </div>
-        <div class="form-group" style="display:flex;align-items:flex-end;">
-          <div id="guestRatingWarning" style="width:100%;margin-bottom:2px;"></div>
-        </div>
-      </div>
-
-      <div class="form-grid" style="margin-top:-6px;">
-        <div class="form-group">
-          <label>📱 Alternate / Second Mobile No (Optional)</label>
           <input id="guestAltPhone" type="tel" inputmode="numeric" placeholder="Second mobile (e.g. 9123456789)" 
             value="${(() => { const m = (b.notes || '').match(/\[ALT_PHONE:\s*([^\]]+)\]/i); return m ? m[1].trim() : ''; })()}"
             onfocus="this.select()"
@@ -5310,42 +5296,65 @@ async function editBooking(bkId) {
       ${b.parent_booking_id ? `<div class="sub">Extension of: <code>${b.parent_booking_id}</code></div>` : ''}
 
       <div class="form-grid">
-        <div class="form-group"><label>Check-in Date</label><input id="checkIn" type="date" value="${b.check_in || ''}" /></div>
+        <div class="form-group"><label>Check-in Date</label><input id="checkIn" type="date" value="${b.check_in || ''}" onchange="window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('date')" oninput="window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('date')" /></div>
         <div class="form-group">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
             <label style="margin:0;">Check-in Time</label>
             <div style="display:flex;gap:4px;">
-              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;font-weight:700;background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;border-radius:4px;" onclick="document.getElementById('checkInTime').value='09:30'">🌅 09:30 AM</button>
-              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:4px;" onclick="document.getElementById('checkInTime').value='13:00'">🕛 01:00 PM</button>
+              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;font-weight:700;background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;border-radius:4px;" onclick="document.getElementById('checkInTime').value='09:30'; window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('time');">🌅 09:30 AM</button>
+              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:4px;" onclick="document.getElementById('checkInTime').value='13:00'; window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('time');">🕛 01:00 PM</button>
             </div>
           </div>
-          <input id="checkInTime" type="time" value="${b.check_in_time || '14:00'}" />
+          <input id="checkInTime" type="time" value="${b.check_in_time || '14:00'}" onchange="window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('time')" />
         </div>
       </div>
       <div class="form-grid">
-        <div class="form-group"><label>Check-out Date</label><input id="checkOut" type="date" value="${b.check_out || ''}" /></div>
+        <div class="form-group"><label>Check-out Date</label><input id="checkOut" type="date" value="${b.check_out || ''}" onchange="window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('date')" oninput="window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('date')" /></div>
         <div class="form-group">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
             <label style="margin:0;">Check-out Time</label>
             <div style="display:flex;gap:4px;">
-              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:4px;" onclick="document.getElementById('checkOutTime').value='11:00'">🕚 11:00 AM</button>
-              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;font-weight:700;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;border-radius:4px;" onclick="document.getElementById('checkOutTime').value='16:30'">🌇 04:30 PM</button>
-              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;font-weight:700;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;border-radius:4px;" onclick="document.getElementById('checkOutTime').value='18:00'">🕕 06:00 PM</button>
+              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:4px;" onclick="document.getElementById('checkOutTime').value='11:00'; window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('time');">🕚 11:00 AM</button>
+              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;font-weight:700;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;border-radius:4px;" onclick="document.getElementById('checkOutTime').value='16:30'; window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('time');">🌇 04:30 PM</button>
+              <button type="button" class="btn-sm" style="padding:1px 6px;font-size:10px;font-weight:700;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;border-radius:4px;" onclick="document.getElementById('checkOutTime').value='18:00'; window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('time');">🕕 06:00 PM</button>
             </div>
           </div>
-          <input id="checkOutTime" type="time" value="${b.check_out_time || '11:00'}" />
+          <input id="checkOutTime" type="time" value="${b.check_out_time || '11:00'}" onchange="window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('time')" />
         </div>
       </div>
-      <div style="margin:-4px 0 10px;display:flex;gap:8px;align-items:center;">
-        <button type="button" class="btn-sm" style="padding:3px 10px;font-size:11px;font-weight:700;background:#F5F3FF;color:#6D28D9;border:1px dashed #A78BFA;border-radius:6px;cursor:pointer;" onclick="const ci=document.getElementById('checkIn').value;if(ci){document.getElementById('checkOut').value=ci;document.getElementById('checkInTime').value='09:30';document.getElementById('checkOutTime').value='16:30';}">
-          ⚡ Set as Same-Day Stay (${b.check_in || 'Today'} 09:30 AM → 04:30 PM)
+      <div style="margin:-2px 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between;">
+        <button type="button" class="btn-sm" style="padding:3px 10px;font-size:11px;font-weight:700;background:#F5F3FF;color:#6D28D9;border:1px dashed #A78BFA;border-radius:6px;cursor:pointer;" onclick="const ci=document.getElementById('checkIn').value;if(ci){document.getElementById('checkOut').value=ci;document.getElementById('checkInTime').value='09:30';document.getElementById('checkOutTime').value='16:30'; window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('date');}">
+          ⚡ Set as Same-Day Stay (09:30 AM → 04:30 PM)
         </button>
+        <div id="editStaySummaryBadge" style="font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:6px;background:#EEF2FF;color:#3730A3;"></div>
       </div>
-      <div class="form-group"><label>Checkout Type</label>
-        <select id="checkoutConfirmed" onchange="onCheckoutTypeChgEdit()">
-          <option value="yes" ${(b.checkout_confirmed !== false || b.check_out) ? 'selected' : ''}>Fixed Date</option>
-          <option value="no" ${(b.checkout_confirmed === false && !b.check_out) ? 'selected' : ''}>Open — Per Day</option>
-        </select>
+      ${(() => {
+        const origN = calcNights(b.check_in, b.check_out);
+        const origRate = Number(b.per_day_rate || 0);
+        const origTot = Number(b.total_amount || 0);
+        const autoSyncChecked = origRate > 0 && origN >= 1 && Math.abs(origTot - origRate * origN) <= 15;
+        return `
+          <div style="margin:-2px 0 10px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#475569;cursor:pointer;">
+              <input type="checkbox" id="editAutoSyncTotal" ${autoSyncChecked ? 'checked' : ''} style="width:15px;height:15px;" onchange="window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('date')" />
+              <span>Auto-calculate Total ₹ (Per Day × Nights) when Check-in / Check-out dates change</span>
+            </label>
+          </div>
+        `;
+      })()}
+      <div class="form-grid">
+        <div class="form-group"><label>Checkout Type</label>
+          <select id="checkoutConfirmed" onchange="onCheckoutTypeChgEdit()">
+            <option value="yes" ${(b.checkout_confirmed !== false || b.check_out) ? 'selected' : ''}>Fixed Date</option>
+            <option value="no" ${(b.checkout_confirmed === false && !b.check_out) ? 'selected' : ''}>Open — Per Day</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Booking Status</label>
+          <select id="editIsCancelled">
+            <option value="false" ${b.is_cancelled !== true ? 'selected' : ''}>✅ Confirmed / Active</option>
+            <option value="true" ${b.is_cancelled === true ? 'selected' : ''}>🚫 Cancelled</option>
+          </select>
+        </div>
       </div>
       <div id="editOpenStayNotice" style="display:${(b.checkout_confirmed === false && !b.check_out) ? 'flex' : 'none'};background:#FFF8E1;border:1px solid #FFC107;padding:10px 12px;border-radius:8px;font-size:12px;color:#856404;margin:4px 0 10px;align-items:center;gap:8px;">
         <span style="font-size:16px;">🔄</span>
@@ -5353,11 +5362,11 @@ async function editBooking(bkId) {
       </div>
       <div class="form-grid">
         <div class="form-group"><label>Guests</label><input id="guests" type="number" inputmode="numeric" onfocus="this.select()" onwheel="this.blur()" value="${guestCountForUI}" min="1" max="50" onchange="showEditIdSlots()" oninput="showEditIdSlots()" /></div>
-        <div class="form-group"><label>Per Day Rate ₹</label><input id="perDayRate" type="number" inputmode="numeric" onfocus="this.select()" onwheel="this.blur()" value="${b.per_day_rate || ''}" /></div>
+        <div class="form-group"><label>Per Day Rate ₹</label><input id="perDayRate" type="number" inputmode="numeric" onfocus="this.select()" onwheel="this.blur()" value="${b.per_day_rate || ''}" oninput="window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('rate')" /></div>
       </div>
       <div class="form-grid">
-        <div class="form-group"><label>Total ₹</label><input id="totalAmount" type="number" inputmode="numeric" onfocus="this.select()" onwheel="this.blur()" value="${b.total_amount || 0}" /></div>
-        <div class="form-group"><label>Status</label>
+        <div class="form-group"><label>Total ₹</label><input id="totalAmount" type="number" inputmode="numeric" onfocus="this.select()" onwheel="this.blur()" value="${b.total_amount || 0}" oninput="window.onEditBookingDateOrRateChange && window.onEditBookingDateOrRateChange('total')" /></div>
+        <div class="form-group"><label>Payment Status</label>
           <select id="paySt">
             <option value="Unpaid" ${b.payment_status === 'Unpaid' ? 'selected' : ''}>Unpaid</option>
             <option value="Partial" ${b.payment_status === 'Partial' ? 'selected' : ''}>Partial</option>
@@ -5520,7 +5529,17 @@ async function editBooking(bkId) {
       </div>
 
       <div class="form-group"><label>Notes</label><textarea id="bkNotes">${(typeof cleanNotesForDisplay === 'function' ? cleanNotesForDisplay(b.notes) : (b.notes || '')).replace(/\[PINK_UNIT:\s*([^\]]+)\]/gi, '').replace(/\s*\|\s*$/,'').trim()}</textarea></div>
-      <button id="updateBtn" onclick="updateBooking('${bkId}','${b.parent_booking_id || ''}','${b.stay_group_id || b.booking_id}')" style="width:100%;padding:14px;font-size:15px;margin-top:10px;">💾 Update Booking</button>
+      <div style="background:#F0FDF4;border:1px solid #86EFAC;border-radius:10px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#166534;cursor:pointer;">
+          <input type="checkbox" id="editSyncWaGroup" checked style="width:16px;height:16px;" />
+          <span>📲 Real-time WhatsApp &amp; Bot Sync (Booking Data group ko updated details bhejein agar pehle message ja chuka hai + AI calendar refresh karein)</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#15803D;cursor:pointer;">
+          <input type="checkbox" id="editSyncWaGuest" style="width:15px;height:15px;" />
+          <span>💬 Also send updated Booking Confirmation message to Guest on WhatsApp</span>
+        </label>
+      </div>
+      <button id="updateBtn" onclick="updateBooking('${bkId}','${b.parent_booking_id || ''}','${b.stay_group_id || b.booking_id}')" style="width:100%;padding:14px;font-size:15px;margin-top:6px;">💾 Update Booking</button>
 
       <div id="editBkErr"></div>
     </div>
@@ -5561,9 +5580,154 @@ async function editBooking(bkId) {
   showEditIdSlots();
   toggleEditSourceBox();
   onCheckoutTypeChgEdit();
+  if (typeof window.onEditBookingDateOrRateChange === 'function') window.onEditBookingDateOrRateChange('init');
   if (typeof initEditSecDropdowns === 'function') initEditSecDropdowns(sec);
 }
 window.editBooking = editBooking;
+
+window.onEditBookingDateOrRateChange = function(source = 'date') {
+  const ciEl = document.getElementById('checkIn');
+  const coEl = document.getElementById('checkOut');
+  const ciTimeEl = document.getElementById('checkInTime');
+  const coTimeEl = document.getElementById('checkOutTime');
+  const pdrEl = document.getElementById('perDayRate');
+  const totEl = document.getElementById('totalAmount');
+  const badgeEl = document.getElementById('editStaySummaryBadge');
+  const autoSyncEl = document.getElementById('editAutoSyncTotal');
+  if (!ciEl || !coEl || !badgeEl) return;
+
+  const ci = ciEl.value;
+  const co = coEl.value;
+  const ciTime = ciTimeEl?.value || '14:00';
+  const coTime = coTimeEl?.value || '11:00';
+
+  if (ci && co && co < ci) {
+    badgeEl.style.background = '#FEE2E2';
+    badgeEl.style.color = '#991B1B';
+    badgeEl.textContent = '⚠️ Check-out date check-in se pehle nahi ho sakti!';
+    return;
+  }
+
+  const isSameDay = Boolean(ci && co && ci === co);
+  const nights = (ci && co) ? calcNights(ci, co) : 0;
+  const effUnits = Math.max(nights, 1);
+
+  if (source === 'rate' && pdrEl && totEl) {
+    const r = parseFloat(pdrEl.value) || 0;
+    if (r >= 0) totEl.value = Math.round(r * effUnits);
+  } else if (source === 'total' && pdrEl && totEl) {
+    const t = parseFloat(totEl.value) || 0;
+    if (t >= 0) pdrEl.value = Math.round(t / effUnits);
+  } else if ((source === 'date' || source === 'time') && pdrEl && totEl) {
+    const r = parseFloat(pdrEl.value) || 0;
+    const t = parseFloat(totEl.value) || 0;
+    if (autoSyncEl?.checked && r > 0) {
+      totEl.value = Math.round(r * effUnits);
+    } else if (t > 0) {
+      pdrEl.value = Math.round(t / effUnits);
+    }
+  }
+
+  const curTot = parseFloat(totEl?.value) || 0;
+  const curRate = Math.round(curTot / effUnits);
+
+  if (isSameDay) {
+    badgeEl.style.background = '#FEF3C7';
+    badgeEl.style.color = '#92400E';
+    badgeEl.textContent = `☀️ Same-Day Stay (${ciTime} → ${coTime}) · ₹${curTot.toLocaleString('en-IN')}`;
+  } else if (nights >= 1) {
+    badgeEl.style.background = '#ECFDF5';
+    badgeEl.style.color = '#065F46';
+    badgeEl.textContent = `🌙 ${nights} Night${nights > 1 ? 's' : ''} · ₹${curRate.toLocaleString('en-IN')}/night`;
+  } else {
+    badgeEl.style.background = '#F1F5F9';
+    badgeEl.style.color = '#475569';
+    badgeEl.textContent = '📅 Select dates to calculate nights';
+  }
+};
+
+window.syncBookingEditRealtime = async function(bkId, updatedObj = {}, origObj = {}, changes = [], opts = {}) {
+  try {
+    const today = typeof todayStr === 'function' ? todayStr() : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const roomsToSync = new Set([origObj?.room_id, updatedObj?.room_id].filter(Boolean));
+    for (const rId of roomsToSync) {
+      try {
+        const { data: activeRows } = await sb.from('guest_register')
+          .select('booking_id,guest_name,check_in,check_out,is_cancelled,is_review_booking,verification_status')
+          .eq('room_id', rId)
+          .lte('check_in', today)
+          .gt('check_out', today)
+          .neq('is_cancelled', true);
+        const realActive = (activeRows || []).find(r =>
+          !r.is_review_booking && !['pending', 'rejected', 'phone_verified'].includes(String(r.verification_status || '').toLowerCase())
+        );
+        if (realActive) {
+          await sb.from('flats_status').upsert({
+            room_id: rId,
+            status: 'Booked',
+            active_booking_id: realActive.booking_id,
+            guest_name: realActive.guest_name,
+            updated_at: new Date().toISOString()
+          });
+        } else {
+          await sb.from('flats_status').update({
+            status: 'Free',
+            active_booking_id: null,
+            updated_at: new Date().toISOString()
+          }).eq('room_id', rId);
+        }
+      } catch (fsErr) { console.warn('flats_status real-time sync warning:', fsErr); }
+    }
+
+    // Patch all in-memory CRM lists & drawer immediately
+    const patchArr = (arr) => {
+      if (!Array.isArray(arr)) return;
+      const idx = arr.findIndex(x => x && x.booking_id === bkId);
+      if (idx !== -1) Object.assign(arr[idx], updatedObj);
+    };
+    patchArr(window._sbkState?.cachedBookings);
+    patchArr(window._cachedBookings);
+    patchArr(window._allBookings);
+    patchArr(window.bookings);
+    if (window._currentDrawerBooking && window._currentDrawerBooking.booking_id === bkId) {
+      Object.assign(window._currentDrawerBooking, updatedObj);
+    }
+
+    if (window.UHHSODManager && typeof window.UHHSODManager.calculateBalance === 'function') {
+      try { window.UHHSODManager.calculateBalance(); } catch (e) {}
+    }
+    if (typeof window.notifyDataChanged === 'function') {
+      try { window.notifyDataChanged(); } catch (e) {}
+    }
+
+    // Real-time ping to Cloud WhatsApp Bot so AI live availability, reminders & Booking Data group update instantaneously
+    const gwUrls = [];
+    try {
+      const savedHub = JSON.parse(localStorage.getItem('uh_whatsapp_hub_config') || '{}');
+      if (savedHub.gateway_url) gwUrls.push(String(savedHub.gateway_url).replace(/\/$/, ''));
+    } catch (e) {}
+    if (!gwUrls.includes('https://tuhh-gw.103-169-176-42.sslip.io')) gwUrls.push('https://tuhh-gw.103-169-176-42.sslip.io');
+
+    for (const gw of gwUrls) {
+      try {
+        const resp = await fetch(`${gw}/api/booking-updated`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            booking_id: bkId,
+            changes: Array.isArray(changes) ? changes : [],
+            resendGroupUpdate: opts.resendGroupUpdate !== false,
+            resendGuestUpdate: opts.resendGuestUpdate === true
+          }),
+          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined
+        });
+        if (resp.ok) break;
+      } catch (gwErr) { console.warn('WhatsApp booking-updated notify notice:', gwErr.message); }
+    }
+  } catch (err) {
+    console.warn('syncBookingEditRealtime warning:', err);
+  }
+};
 
 function toggleEditSourceBox() {
   const mode = document.getElementById('bookingMode')?.value;
@@ -5634,7 +5798,15 @@ async function updateBooking(bkId, parentBookingId = '', stayGroupId = '') {
   const sourceRoomId = mode === 'Online-Airbnb' ? (document.getElementById('sourceRoomId')?.value || rid) : null;
   const ci = document.getElementById('checkIn').value;
   const co = document.getElementById('checkOut').value;
+  if (ci && co && co < ci) {
+    document.getElementById('editBkErr').innerHTML = '<div class="error">❌ Check-out date cannot be before Check-in date.</div>';
+    return;
+  }
   const hasVehicle = document.getElementById('hasVehicle')?.value === 'true';
+
+  const updateBtnEl = document.getElementById('updateBtn');
+  if (updateBtnEl) { updateBtnEl.disabled = true; updateBtnEl.textContent = '⏳ Saving updates...'; }
+  try {
 
   const editPinkPart = (mode !== 'Online-Airbnb' && rid === 'VIL-103') ? (document.getElementById('pinkSplitPart')?.value || '') : '';
   const editDraftSplit = { room_id: rid, notes: editPinkPart ? `[PINK_UNIT: ${editPinkPart}]` : '' };
@@ -5719,12 +5891,13 @@ async function updateBooking(bkId, parentBookingId = '', stayGroupId = '') {
 
   let totVal = parseFloat(document.getElementById('totalAmount')?.value) || 0;
   const nights = calcNights(ci, co);
+  const effUnits = Math.max(nights, 1);
   const isConfirmed = document.getElementById('checkoutConfirmed')?.value === 'yes';
   let perDay = parseFloat(document.getElementById('perDayRate')?.value) || 0;
   if (!isConfirmed && perDay > 0 && totVal === 0) {
-    totVal = Math.max(nights, 1) * perDay;
-  } else if (nights > 0 && totVal > 0 && !perDay) {
-    perDay = Math.round(totVal / nights);
+    totVal = effUnits * perDay;
+  } else if (totVal > 0) {
+    perDay = Math.round(totVal / effUnits);
   }
 
   const obj = {
@@ -5739,6 +5912,7 @@ async function updateBooking(bkId, parentBookingId = '', stayGroupId = '') {
     check_in_time: document.getElementById('checkInTime')?.value || '14:00',
     check_out_time: document.getElementById('checkOutTime')?.value || '11:00',
     checkout_confirmed: document.getElementById('checkoutConfirmed')?.value === 'yes',
+    is_cancelled: document.getElementById('editIsCancelled')?.value === 'true',
     guests: gc, per_day_rate: perDay, total_amount: totVal,
     payment_status: document.getElementById('paySt').value,
     has_vehicle: hasVehicle,
@@ -5764,12 +5938,12 @@ async function updateBooking(bkId, parentBookingId = '', stayGroupId = '') {
       amount: secAmt,
       status: secStatus,
       mode: document.getElementById('eSecMode')?.value || 'UPI',
-      receivedBy: (typeof getReceiverValue === 'function' ? getReceiverValue('eSecReceivedBy', 'editSecReceivedByCustom') : (document.getElementById('eSecReceivedBy')?.value?.trim() || null)) || null,
+      receivedBy: (typeof getReceiverValue === 'function' ? getReceiverValue('eSecReceivedBy', 'eSecReceivedByCustom') : (document.getElementById('eSecReceivedBy')?.value?.trim() || null)) || null,
       receivedDate: document.getElementById('eSecReceivedDate')?.value || null,
       refundDate: document.getElementById('eSecRefundDate')?.value || null,
       refundAmount: parseFloat(document.getElementById('eSecRefundAmt')?.value) || 0,
       refundMode: document.getElementById('eSecRefundMode')?.value || 'UPI',
-      refundedBy: (typeof getReceiverValue === 'function' ? getReceiverValue('eSecRefundedBy', 'editSecRefundedByCustom') : (document.getElementById('eSecRefundedBy')?.value?.trim() || null)) || null,
+      refundedBy: (typeof getReceiverValue === 'function' ? getReceiverValue('eSecRefundedBy', 'eSecRefundedByCustom') : (document.getElementById('eSecRefundedBy')?.value?.trim() || null)) || null,
       deductedAmount: parseFloat(document.getElementById('eSecDeductedAmt')?.value) || 0,
       deductionReason: document.getElementById('eSecDeductionReason')?.value?.trim() || null,
       notes: document.getElementById('eSecNotes')?.value?.trim() || null
@@ -5778,28 +5952,9 @@ async function updateBooking(bkId, parentBookingId = '', stayGroupId = '') {
     secData = { status: 'none', amount: 0 };
   }
 
-  // Encode in notes as zero-downtime fallback
+  // Encode reliably inside notes (supported across all CRM views & Supabase schema without missing column errors)
   if (typeof encodeSecurityDepositInNotes === 'function') {
     obj.notes = encodeSecurityDepositInNotes(obj.notes, secData) || null;
-  }
-
-  // Also set native columns
-  if (secData && secData.status !== 'none') {
-    obj.security_deposit_amount = secData.amount || 0;
-    obj.security_deposit_status = secData.status;
-    obj.security_deposit_mode = secData.mode;
-    obj.security_deposit_received_by = secData.receivedBy;
-    obj.security_deposit_received_date = secData.receivedDate;
-    obj.security_deposit_refund_date = secData.refundDate;
-    obj.security_deposit_refund_amount = secData.refundAmount || 0;
-    obj.security_deposit_refund_mode = secData.refundMode;
-    obj.security_deposit_refunded_by = secData.refundedBy;
-    obj.security_deposit_deducted_amount = secData.deductedAmount || 0;
-    obj.security_deposit_deduction_reason = secData.deductionReason;
-    obj.security_deposit_notes = secData.notes;
-  } else {
-    obj.security_deposit_amount = 0;
-    obj.security_deposit_status = 'none';
   }
 
   obj.id_proof_front_paths = stringifyIdPathArray(fArr);
@@ -5832,32 +5987,18 @@ async function updateBooking(bkId, parentBookingId = '', stayGroupId = '') {
 
 
   const trackFields = {
-
-
     guest_name: 'Guest Name',
-
-
     phone: 'Phone',
-
-
     check_in: 'Check-in',
-
-
     check_out: 'Check-out',
-
-
-    room_id: 'Room',
-
-
+    check_in_time: 'Check-in Time',
+    check_out_time: 'Check-out Time',
+    room_id: 'Property',
     total_amount: 'Amount',
-
-
+    per_day_rate: 'Rate/Night',
     booking_mode: 'Mode',
-
-
-    guests: 'Guest Count'
-
-
+    guests: 'Guest Count',
+    is_cancelled: 'Status'
   };
 
 
@@ -5978,37 +6119,23 @@ async function updateBooking(bkId, parentBookingId = '', stayGroupId = '') {
         last_checkout: today
       }).eq('room_id', rid);
 
-      // Auto-sync room statuses after checkout
       try {
         if (typeof window.autoCheckout === 'function') {
           await window.autoCheckout();
-          console.log('🔄 Auto-sync done after checkout');
         }
       } catch(e) { console.warn('Auto-sync failed:', e); }
-      console.log('🧹 Auto-dirty triggered for room:', rid);
       fsn.success('Checked Out', '✅ Flat marked Dirty');
     }
   } catch(e) { console.warn('Auto-dirty error:', e); }
 
-  // Update in-memory caches so cards, table, and drawer reflect immediately without reload
-  if (window._sbkState && window._sbkState.cachedBookings) {
-    const idx = window._sbkState.cachedBookings.findIndex(x => x.booking_id === bkId);
-    if (idx !== -1) Object.assign(window._sbkState.cachedBookings[idx], obj);
-  }
-  if (window._cachedBookings) {
-    const idx = window._cachedBookings.findIndex(x => x.booking_id === bkId);
-    if (idx !== -1) Object.assign(window._cachedBookings[idx], obj);
-  }
-  if (window._allBookings) {
-    const idx = window._allBookings.findIndex(x => x.booking_id === bkId);
-    if (idx !== -1) Object.assign(window._allBookings[idx], obj);
-  }
-  if (window._currentDrawerBooking && window._currentDrawerBooking.booking_id === bkId) {
-    Object.assign(window._currentDrawerBooking, obj);
+  const resendGroupUpdate = document.getElementById('editSyncWaGroup')?.checked !== false;
+  const resendGuestUpdate = document.getElementById('editSyncWaGuest')?.checked === true;
+  if (typeof window.syncBookingEditRealtime === 'function') {
+    await window.syncBookingEditRealtime(bkId, obj, orig, changes, { resendGroupUpdate, resendGuestUpdate });
   }
 
   if (typeof fsn !== 'undefined' && fsn.success) {
-    fsn.success('Booking Updated', '✅ Booking details and guest count saved successfully');
+    fsn.success('Booking Updated', '✅ All changes saved & synced in real time!');
   }
 
   if (window._rateAuditReturnContext && typeof window.returnToRateAuditFromEdit === 'function') {
@@ -6020,6 +6147,10 @@ async function updateBooking(bkId, parentBookingId = '', stayGroupId = '') {
     await window.renderSmartManageBookings();
   } else {
     renderManageBookings();
+  }
+  } finally {
+    const btnReset = document.getElementById('updateBtn');
+    if (btnReset) { btnReset.disabled = false; btnReset.textContent = '💾 Update Booking'; }
   }
 }
 
@@ -6557,25 +6688,25 @@ window.onSecModeChange = async function() {
 window.onEditSecModeChange = async function() {
   const mode = document.getElementById('eSecMode')?.value || 'UPI';
   const sel = document.getElementById('eSecReceivedBy');
-  const custom = document.getElementById('editSecReceivedByCustom');
-  const curr = typeof getReceiverValue === 'function' ? getReceiverValue('eSecReceivedBy', 'editSecReceivedByCustom') : sel?.value;
+  const custom = document.getElementById('eSecReceivedByCustom');
+  const curr = typeof getReceiverValue === 'function' ? getReceiverValue('eSecReceivedBy', 'eSecReceivedByCustom') : sel?.value;
   await window.populateReceivedByDropdown(sel, mode, curr, custom);
 };
 
 window.onEditSecRefModeChange = async function() {
   const mode = document.getElementById('eSecRefundMode')?.value || 'UPI';
   const sel = document.getElementById('eSecRefundedBy');
-  const custom = document.getElementById('editSecRefundedByCustom');
-  const curr = typeof getReceiverValue === 'function' ? getReceiverValue('eSecRefundedBy', 'editSecRefundedByCustom') : sel?.value;
+  const custom = document.getElementById('eSecRefundedByCustom');
+  const curr = typeof getReceiverValue === 'function' ? getReceiverValue('eSecRefundedBy', 'eSecRefundedByCustom') : sel?.value;
   await window.populateReceivedByDropdown(sel, mode, curr, custom);
 };
 
 window.initEditSecDropdowns = function(sec) {
   setTimeout(async () => {
     const mode = document.getElementById('eSecMode')?.value || (sec && sec.mode) || 'Cash';
-    await window.populateReceivedByDropdown(document.getElementById('eSecReceivedBy'), mode, sec?.receivedBy || '', document.getElementById('editSecReceivedByCustom'));
+    await window.populateReceivedByDropdown(document.getElementById('eSecReceivedBy'), mode, sec?.receivedBy || '', document.getElementById('eSecReceivedByCustom'));
     const refMode = document.getElementById('eSecRefundMode')?.value || (sec && sec.refundMode) || 'UPI';
-    await window.populateReceivedByDropdown(document.getElementById('eSecRefundedBy'), refMode, sec?.refundedBy || '', document.getElementById('editSecRefundedByCustom'));
+    await window.populateReceivedByDropdown(document.getElementById('eSecRefundedBy'), refMode, sec?.refundedBy || '', document.getElementById('eSecRefundedByCustom'));
   }, 30);
 };
 

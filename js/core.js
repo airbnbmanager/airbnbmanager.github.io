@@ -488,24 +488,37 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 window.sb = sb;
 
 // ============ SCHEMA-RESILIENT DATABASE AUTO-HEALING HELPERS ============
-// Automatically catches and auto-heals any missing column / schema cache errors
+// Automatically catches and auto-heals any missing column / schema cache errors (with per-table cache)
+window._missingDbColsByTable = window._missingDbColsByTable || {};
+
+function _stripKnownMissingCols(table, row) {
+  const known = window._missingDbColsByTable?.[table];
+  if (known && row && typeof row === 'object') {
+    known.forEach(c => { delete row[c]; });
+  }
+}
+
 window.safeDbInsert = async function(table, payload) {
   if (!window.sb) throw new Error('Supabase client not initialized');
   let p = Array.isArray(payload) ? payload.map(x => ({ ...x })) : { ...payload };
+  if (Array.isArray(p)) p.forEach(row => _stripKnownMissingCols(table, row));
+  else _stripKnownMissingCols(table, p);
   let attempts = 0;
-  while (attempts < 8) {
+  while (attempts < 25) {
     attempts++;
     const res = await window.sb.from(table).insert(p);
     if (!res || !res.error) return res || { data: null, error: null };
-    
+
     const errMsg = res.error.message || '';
     const match = errMsg.match(/Could not find the '([^']+)' column/i) ||
                   errMsg.match(/column '([^']+)' does not exist/i) ||
                   errMsg.match(/column "([^"]+)" does not exist/i) ||
                   errMsg.match(/column "([^"]+)" of relation/i);
-                  
+
     if (match && match[1]) {
       const badCol = match[1];
+      window._missingDbColsByTable[table] = window._missingDbColsByTable[table] || new Set();
+      window._missingDbColsByTable[table].add(badCol);
       console.warn(`[safeDbInsert] Auto-stripped missing column '${badCol}' from table '${table}':`, errMsg);
       if (Array.isArray(p)) {
         p.forEach(row => { if (row && typeof row === 'object') delete row[badCol]; });
@@ -521,20 +534,23 @@ window.safeDbInsert = async function(table, payload) {
 window.safeDbUpdate = async function(table, payload, matchCol, matchVal) {
   if (!window.sb) throw new Error('Supabase client not initialized');
   let p = { ...payload };
+  _stripKnownMissingCols(table, p);
   let attempts = 0;
-  while (attempts < 8) {
+  while (attempts < 25) {
     attempts++;
     const res = await window.sb.from(table).update(p).eq(matchCol, matchVal);
     if (!res || !res.error) return res || { data: null, error: null };
-    
+
     const errMsg = res.error.message || '';
     const match = errMsg.match(/Could not find the '([^']+)' column/i) ||
                   errMsg.match(/column '([^']+)' does not exist/i) ||
                   errMsg.match(/column "([^"]+)" does not exist/i) ||
                   errMsg.match(/column "([^"]+)" of relation/i);
-                  
+
     if (match && match[1]) {
       const badCol = match[1];
+      window._missingDbColsByTable[table] = window._missingDbColsByTable[table] || new Set();
+      window._missingDbColsByTable[table].add(badCol);
       console.warn(`[safeDbUpdate] Auto-stripped missing column '${badCol}' from table '${table}':`, errMsg);
       delete p[badCol];
       continue;

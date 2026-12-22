@@ -2257,7 +2257,8 @@ window.generateBookingWAMessage = function(b, paymentsList) {
 
   const inTime = b.check_in_time || '14:00';
   const outTime = b.check_out_time || '11:00';
-  const durationStr = `${nights} Night${nights > 1 ? 's' : ''}`;
+  const isSameDay = Boolean(b.check_in && b.check_out && String(b.check_in).slice(0, 10) === String(b.check_out).slice(0, 10));
+  const durationStr = isSameDay ? `Same-Day Stay (${inTime} - ${outTime})` : `${Math.max(1, nights)} Night${nights > 1 ? 's' : ''}`;
 
   const isOnline = b.booking_mode === 'Online-Airbnb' || !!b.airbnb_confirmation_code;
   let source = b.booking_mode || (isOnline ? 'Online-Airbnb' : 'Offline');

@@ -1028,12 +1028,60 @@
         })
       .subscribe((s) => console.log('🔔 Tasks channel:', s));
 
-    // 4. Booking UPDATE (checkin/checkout/cancelled)
+    let _rtUiRefreshTimer = null;
+    function syncBookingRealtimeCachesAndUI(evType, newRow, oldRow) {
+      const bkId = newRow?.booking_id || oldRow?.booking_id;
+      if (!bkId) return;
+      const patchList = (list) => {
+        if (!Array.isArray(list)) return;
+        const idx = list.findIndex(x => x && x.booking_id === bkId);
+        if (evType === 'DELETE') {
+          if (idx !== -1) list.splice(idx, 1);
+        } else if (idx !== -1) {
+          Object.assign(list[idx], newRow);
+        } else if (newRow) {
+          list.unshift(newRow);
+        }
+      };
+      patchList(window._sbkState?.cachedBookings);
+      patchList(window._cachedBookings);
+      patchList(window._allBookings);
+      if (window._currentDrawerBooking && window._currentDrawerBooking.booking_id === bkId) {
+        if (evType === 'DELETE') {
+          if (typeof window.closeBookingDrawer === 'function') window.closeBookingDrawer();
+        } else if (newRow) {
+          Object.assign(window._currentDrawerBooking, newRow);
+        }
+      }
+      if (typeof window.fetchPendingCount === 'function') window.fetchPendingCount();
+      if (typeof window.notifyDataChanged === 'function') {
+        try { window.notifyDataChanged(); } catch (e) {}
+      }
+      clearTimeout(_rtUiRefreshTimer);
+      _rtUiRefreshTimer = setTimeout(() => {
+        try {
+          if (window._currentDrawerBookingId === bkId && document.getElementById('sbkDrawerContainer') && typeof window.openBookingDrawer === 'function' && evType !== 'DELETE') {
+            window.openBookingDrawer(bkId);
+          }
+          const curPage = window.SESSION?.currentPage;
+          if (curPage === 'bookings' && typeof window.renderSmartManageBookings === 'function' && !document.getElementById('editBkErr')) {
+            window.renderSmartManageBookings(true);
+          } else if (curPage === 'calendar' && typeof window.renderCalendar === 'function' && !document.getElementById('editBkErr')) {
+            window.renderCalendar();
+          } else if (curPage === 'dashboard' && typeof window.renderDashboard === 'function') {
+            window.renderDashboard();
+          }
+        } catch (e) { console.warn('Realtime UI refresh notice:', e); }
+      }, 280);
+    }
+
+    // 4. Booking UPDATE (checkin/checkout/dates/room/rate/cancelled)
     const c4 = sb.channel('rt-updates-' + Date.now())
       .on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'guest_register' },
         async (payload) => {
           const o = payload.old || {}, n = payload.new || {};
+          syncBookingRealtimeCachesAndUI('UPDATE', n, o);
           let rName = n.room_id || 'Homestay';
           try {
             const { data: r } = await sb.from('rooms').select('nickname, unit_no').eq('room_id', n.room_id).single();
@@ -1082,6 +1130,7 @@
         { event: 'DELETE', schema: 'public', table: 'guest_register' },
         (payload) => {
           const oldBk = payload.old || {};
+          syncBookingRealtimeCachesAndUI('DELETE', null, oldBk);
           if (!oldBk.booking_id || String(oldBk.booking_id).startsWith('BLK_')) return;
           const gLabel = oldBk.guest_name || oldBk.booking_id;
           notify({
