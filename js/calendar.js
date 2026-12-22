@@ -143,7 +143,9 @@ async function renderReports(forceRefresh = false) {
     // 5. Celebrity Garden
     'LUL-402',
     // 6. Madhav Kunj (4 properties)
-    'VIL-107', 'VIL-106', 'VIL-108', 'LUL-101'
+    'VIL-107', 'VIL-106', 'VIL-108', 'LUL-101',
+    // 7. Indira Nagar / Bhoothnath
+    'VIL-110'
   ];
   if (Array.isArray(roomsData)) {
     roomsData.sort((a, b) => {
@@ -311,12 +313,15 @@ async function renderReports(forceRefresh = false) {
     { label: '📍 Gomti Grand Villa', ids: ['VIL-101'] },
     { label: '📍 Whitehouse', ids: ['VIL-102'] },
     { label: '📍 Celebrity Garden', ids: ['LUL-402'] },
-    { label: '📍 Madhav Kunj (4 Properties)', ids: ['VIL-107', 'VIL-106', 'VIL-108', 'LUL-101'] }
+    { label: '📍 Madhav Kunj (4 Properties)', ids: ['VIL-107', 'VIL-106', 'VIL-108', 'LUL-101'] },
+    { label: '📍 Indira Nagar / Bhoothnath', ids: ['VIL-110'] }
   ];
 
   const allLabel = (window.SESSION?.role === 'caretaker') ? '🏘️ My Assigned Properties (' + allRooms.length + ')' : '🏘️ All Properties (' + allRooms.length + ')';
   let propOptions = '<option value="all">' + allLabel + '</option>';
+  const groupedIds = new Set();
   CAL_LOCATION_GROUPS.forEach(grp => {
+    grp.ids.forEach(id => groupedIds.add(id));
     let grpRooms = allRooms.filter(r => grp.ids.includes(r.room_id));
     if (window.SESSION?.role === 'caretaker' && window._myAssignedRooms?.length) {
       grpRooms = grpRooms.filter(r => window._myAssignedRooms.includes(r.room_id));
@@ -329,6 +334,14 @@ async function renderReports(forceRefresh = false) {
       propOptions += '</optgroup>';
     }
   });
+  const ungroupedRooms = allRooms.filter(r => !groupedIds.has(r.room_id));
+  if (ungroupedRooms.length > 0) {
+    propOptions += '<optgroup label="📍 Other Properties">';
+    ungroupedRooms.forEach(r => {
+      propOptions += `<option value="${r.room_id}"${r.room_id === selRoom ? ' selected' : ''}>${r.unit_no} — ${r.nickname || r.property_name || ''}</option>`;
+    });
+    propOptions += '</optgroup>';
+  }
 
   // ─── Upcoming + Open stays ───
   const upcoming7 = allBks.filter(b => !isBkBlocked(b) && b.check_in > todayStr && b.check_in <= dateAdd(todayStr, 7))
@@ -371,34 +384,10 @@ async function renderReports(forceRefresh = false) {
     renderReports();
   };
 
-  const ROOM_SLUG_MAP = {
-    'GOM-101': 'redrose-palace', 'GOM-102': 'black-beauty',
-    'GOM-201': 'the-dark-blue',  'GOM-202': 'the-brown',
-    'GOM-301': 'the-light-green','GOM-401': 'the-nawabi-stay',
-    'GOM-501': 'starlight-blue', 'GOM-302': 'the-unique',
-    'GOM-502': 'sukoon-stay',
-    'GOM-402': 'the-tehzeeb-nest', 'Flat 402': 'the-tehzeeb-nest',
-    'VIL-104': 'the-green-house','VIL-103': 'the-pink-house',
-    'VIL-105': 'the-yellow-house','VIL-106': 'green-forest',
-    'VIL-108': 'pink-paradise',  'LUL-402': 'celebrity-garden',
-    'VIL-101': 'gomti-grand-villa','VIL-102': 'royal-white-house',
-    'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven'
-  };
-
   const getPropThumb = (r) => {
-    const noteCover = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
-    const scProp = (window.ShowcaseData && typeof window.ShowcaseData.getProperty === 'function')
-      ? (window.ShowcaseData.getProperty(r.room_id) || window.ShowcaseData.getProperty(r.nickname))
-      : null;
-    let localCover = '';
-    try {
-      const arr = JSON.parse(localStorage.getItem('tuhh_room_photos_' + r.room_id) || '[]');
-      if (Array.isArray(arr) && arr[0]) localCover = arr[0];
-    } catch (e) {}
-    const slug = r.slug || ROOM_SLUG_MAP[r.room_id] || '';
-    const src = noteCover || scProp?.cover_image || localCover || (slug ? `assets/properties/${slug}/cover.jpg` : '');
+    const src = (typeof window.getPropertyCoverUrl === 'function') ? window.getPropertyCoverUrl(r) : '';
     if (src) {
-      return `<img src="${src}" alt="${r.nickname || r.room_id}" class="hh-prop-thumb" onerror="this.style.display='none'">`;
+      return `<img src="${src}" alt="${escapeHtml(r.nickname || r.room_id)}" class="hh-prop-thumb" onerror="this.style.display='none'">`;
     }
     return `<div class="hh-prop-thumb" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#140B04,#3A071E);color:#FDE68A;font-weight:800;font-size:12px;">${(r.unit_no || 'UH').slice(0, 4)}</div>`;
   };
@@ -1079,24 +1068,9 @@ async function renderReports(forceRefresh = false) {
       }
     }
 
-    // Resolve cover image path: prefer slug from DB, fallback to room_id-based slug map
-    const ROOM_SLUG_MAP = {
-      'GOM-101': 'redrose-palace', 'GOM-102': 'black-beauty',
-      'GOM-201': 'the-dark-blue',  'GOM-202': 'the-brown',
-      'GOM-301': 'the-light-green','GOM-401': 'the-nawabi-stay',
-      'GOM-501': 'starlight-blue', 'GOM-302': 'the-unique',
-      'GOM-502': 'sukoon-stay',
-      'GOM-402': 'the-tehzeeb-nest', 'Flat 402': 'the-tehzeeb-nest',
-      'VIL-104': 'the-green-house','VIL-103': 'the-pink-house',
-      'VIL-105': 'the-yellow-house','VIL-106': 'green-forest',
-      'VIL-108': 'pink-paradise',  'LUL-402': 'celebrity-garden',
-      'VIL-101': 'gomti-grand-villa','VIL-102': 'royal-white-house',
-      'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven'
-    };
-    const slug = r.slug || ROOM_SLUG_MAP[r.room_id] || '';
-    const thumbSrc = slug ? `assets/properties/${slug}/cover.jpg` : '';
+    const thumbSrc = (typeof window.getPropertyCoverUrl === 'function') ? window.getPropertyCoverUrl(r) : '';
     const thumbHtml = thumbSrc
-      ? `<img src="${thumbSrc}" alt="${r.nickname || r.room_id}" onerror="this.style.display='none'" style="width:40px;height:40px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid #E2E8F0;">`
+      ? `<img src="${thumbSrc}" alt="${escapeHtml(r.nickname || r.room_id)}" onerror="this.onerror=null;this.src='assets/logo-emblem.png'" style="width:40px;height:40px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid #E2E8F0;">`
       : `<div style="width:40px;height:40px;border-radius:8px;background:linear-gradient(135deg,#b58d3d,#8c6a23);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">🏠</div>`;
 
     html += `

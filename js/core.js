@@ -599,6 +599,44 @@ window.getOfficialReportFooterText = function() {
     'Developed by Praveen Singh';
 };
 
+window.ROOM_SLUG_MAP = {
+  'GOM-101': 'redrose-palace', 'GOM-102': 'black-beauty',
+  'GOM-201': 'the-dark-blue',  'GOM-202': 'the-brown',
+  'GOM-301': 'the-light-green','GOM-401': 'the-nawabi-stay',
+  'GOM-501': 'starlight-blue', 'GOM-302': 'the-unique',
+  'GOM-502': 'sukoon-stay',
+  'GOM-402': 'the-tehzeeb-nest', 'Flat 402': 'the-tehzeeb-nest',
+  'VIL-104': 'the-green-house','VIL-103': 'the-pink-house',
+  'VIL-105': 'the-yellow-house','VIL-106': 'green-forest',
+  'VIL-108': 'pink-paradise',  'LUL-402': 'celebrity-garden',
+  'VIL-101': 'gomti-grand-villa','VIL-102': 'royal-white-house',
+  'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven',
+  'VIL-110': 'spacious-royal-villa'
+};
+
+window.getPropertyCoverUrl = function(roomOrId) {
+  const r = (roomOrId && typeof roomOrId === 'object') ? roomOrId : { room_id: String(roomOrId || '') };
+  const rid = String(r.room_id || '').trim();
+  const noteCover = (String(r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '').replace(/&amp;/g, '&');
+  if (noteCover) return noteCover;
+  if (r.cover_image) return String(r.cover_image).trim().replace(/&amp;/g, '&');
+  if (window.ShowcaseData && typeof window.ShowcaseData.getProperty === 'function') {
+    const sc = window.ShowcaseData.getProperty(rid) ||
+               (r.nickname && window.ShowcaseData.getProperty(r.nickname)) ||
+               (window.ShowcaseData.BASELINE && window.ShowcaseData.BASELINE[rid]);
+    if (sc && sc.cover_image) return sc.cover_image;
+  }
+  try {
+    const arr = JSON.parse(localStorage.getItem('tuhh_room_photos_' + rid) || '[]');
+    if (Array.isArray(arr) && arr[0]) return arr[0];
+  } catch (e) {}
+  const slug = r.slug || (window.ROOM_SLUG_MAP && window.ROOM_SLUG_MAP[rid]) || '';
+  if (!slug) return '';
+  return slug === 'spacious-royal-villa'
+    ? `assets/properties/${slug}/01_cover.jpg`
+    : `assets/properties/${slug}/cover.jpg`;
+};
+
 let SESSION = {
   userId: null,
   role: null,

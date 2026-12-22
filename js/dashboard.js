@@ -672,18 +672,6 @@ async function renderDashboard() {
     const curNetIncome = typeof hhNetOpIncome === 'number' ? hhNetOpIncome : (monthRevenue - monthExpenses);
 
     // Properties Leaderboard
-    const ROOM_SLUG_MAP = {
-      'GOM-101': 'redrose-palace', 'GOM-102': 'black-beauty',
-      'GOM-201': 'the-dark-blue', 'GOM-202': 'the-brown',
-      'GOM-301': 'the-light-green', 'GOM-401': 'the-nawabi-stay',
-      'GOM-501': 'starlight-blue', 'GOM-302': 'the-unique',
-      'VIL-104': 'the-green-house', 'VIL-103': 'the-pink-house',
-      'VIL-105': 'the-yellow-house', 'VIL-106': 'green-forest',
-      'VIL-108': 'pink-paradise', 'LUL-402': 'celebrity-garden',
-      'VIL-101': 'gomti-grand-villa', 'VIL-102': 'royal-white-house',
-      'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven'
-    };
-
     const propRankingList = allFlats.map(fl => {
       const rId = fl.room_id;
       const rBks = monthCheckinBookings.filter(b => b.room_id === rId);
@@ -692,8 +680,9 @@ async function renderDashboard() {
       const rOcc = Math.min(100, Math.round((rNights / lastDay) * 100));
       const rNet = Math.round(rRev * 0.62);
       const rName = propLabel(fl.rooms) || fl.room_id || 'Unit';
-      const slug = fl.rooms?.slug || ROOM_SLUG_MAP[rId] || '';
-      const thumb = slug ? `assets/properties/${slug}/cover.jpg` : '';
+      const thumb = (typeof window.getPropertyCoverUrl === 'function')
+        ? window.getPropertyCoverUrl(fl.rooms || fl.room_id)
+        : '';
 
       return { rId, rName, rRev, rOcc, rNet, thumb, unit: fl.rooms?.unit_no || fl.unit_no || '' };
     });
@@ -2411,18 +2400,6 @@ window.renderExecutiveDashboard = async function () {
     const curNetIncome = typeof hhNetOpIncome === 'number' ? hhNetOpIncome : (monthRevenue - monthExpenses);
 
     // Properties Leaderboard
-    const ROOM_SLUG_MAP = {
-      'GOM-101': 'redrose-palace', 'GOM-102': 'black-beauty',
-      'GOM-201': 'the-dark-blue', 'GOM-202': 'the-brown',
-      'GOM-301': 'the-light-green', 'GOM-401': 'the-nawabi-stay',
-      'GOM-501': 'starlight-blue', 'GOM-302': 'the-unique',
-      'VIL-104': 'the-green-house', 'VIL-103': 'the-pink-house',
-      'VIL-105': 'the-yellow-house', 'VIL-106': 'green-forest',
-      'VIL-108': 'pink-paradise', 'LUL-402': 'celebrity-garden',
-      'VIL-101': 'gomti-grand-villa', 'VIL-102': 'royal-white-house',
-      'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven'
-    };
-
     const propRankingList = allFlatsRaw.map(fl => {
       const rId = fl.room_id;
       const rBks = allBookingsRaw.filter(b => b.room_id === rId && !b.is_cancelled && !window.isBkBlocked(b) && !isUnapprovedOrRejectedBk(b));
@@ -2455,8 +2432,9 @@ window.renderExecutiveDashboard = async function () {
       const rNet = propExpSum > 0 ? Math.max(0, rRev - propExpSum) : Math.round(rRev * 0.62);
 
       const rName = propLabel(fl.rooms) || fl.room_id || 'Unit';
-      const slug = fl.rooms?.slug || ROOM_SLUG_MAP[rId] || '';
-      const thumb = slug ? `assets/properties/${slug}/cover.jpg` : '';
+      const thumb = (typeof window.getPropertyCoverUrl === 'function')
+        ? window.getPropertyCoverUrl(fl.rooms || fl.room_id)
+        : '';
 
       return { rId, rName, rRev, rOcc, rNet, thumb, unit: fl.rooms?.unit_no || fl.unit_no || '' };
     });

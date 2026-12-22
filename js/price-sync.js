@@ -51,7 +51,11 @@
     'GOM-302': 'the-unique',
     'GOM-502': 'sukoon-stay',
     'VIL-106': 'green-forest',
-    'VIL-108': 'pink-paradise'
+    'VIL-108': 'pink-paradise',
+    'GOM-402': 'the-tehzeeb-nest',
+    'Flat 402': 'the-tehzeeb-nest',
+    'LUL-101': 'the-luxe-haven',
+    'VIL-110': 'spacious-royal-villa'
   };
 
   // ── Patch a single property card with new price data
