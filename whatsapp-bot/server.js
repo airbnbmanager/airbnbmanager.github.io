@@ -75,7 +75,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v656';
+const BOT_VERSION = 'v657';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -482,16 +482,59 @@ loadChatsStore();
 const leadsStore = new Map(); // key: phone10 -> lead object
 let leadsCloudSyncTimer = null;
 
+function parseCalendarDateIsoFromText(rawStr = '') {
+  const s = String(rawStr || '').trim();
+  if (!s) return null;
+  const isoM = s.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  if (isoM) return isoM[1];
+  const dmyM = s.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(20\d{2})\b/i);
+  if (dmyM) {
+    const monMap = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+    const mm = monMap[dmyM[2].slice(0, 3).toLowerCase()];
+    const dd = String(parseInt(dmyM[1], 10)).padStart(2, '0');
+    if (mm) return `${dmyM[3]}-${mm}-${dd}`;
+  }
+  const slashM = s.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+  if (slashM) {
+    return `${slashM[3]}-${String(parseInt(slashM[2], 10)).padStart(2, '0')}-${String(parseInt(slashM[1], 10)).padStart(2, '0')}`;
+  }
+  return null;
+}
+
+function isExpiredLeadDateText(rawDateStr = '') {
+  const iso = parseCalendarDateIsoFromText(rawDateStr);
+  if (!iso) return false;
+  try {
+    const todayIst = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+    return iso < todayIst;
+  } catch {
+    return false;
+  }
+}
+
 function loadLeadsStore() {
   try {
     if (fs.existsSync(LEADS_FILE)) {
       const data = JSON.parse(fs.readFileSync(LEADS_FILE, 'utf8'));
+      let cleanedCount = 0;
       for (const l of (Array.isArray(data) ? data : [])) {
         if (l && (l.phone10 || l.phone)) {
-          leadsStore.set(l.phone10 || String(l.phone).replace(/\D/g, '').slice(-10), l);
+          const p10 = l.phone10 || String(l.phone).replace(/\D/g, '').slice(-10);
+          if (l.name && !/^Guest\s+\d+$/i.test(String(l.name).trim()) && !isPlausibleHumanName(l.name)) {
+            l.name = sanitizeWhatsAppDisplayName('', p10);
+            cleanedCount++;
+          }
+          if (l.requestedDate && isExpiredLeadDateText(l.requestedDate)) {
+            l.requestedDate = null;
+            l.requestedTime = null;
+            l.lastGroupSharedDigest = '';
+            cleanedCount++;
+          }
+          leadsStore.set(p10, l);
         }
       }
-      console.log(`🎯 Loaded ${leadsStore.size} tracked WhatsApp lead(s).`);
+      if (cleanedCount > 0) saveLeadsStore(false);
+      console.log(`🎯 Loaded ${leadsStore.size} tracked WhatsApp lead(s)${cleanedCount ? ` (scrubbed ${cleanedCount} stale field(s))` : ''}.`);
     }
   } catch (err) {
     console.warn('⚠️ Could not load leads store:', err.message);
@@ -568,6 +611,13 @@ function upsertWhatsAppLead(phone, patch = {}) {
     updatedAt: nowIso
   };
   const next = { ...prev };
+  if (next.name && !/^Guest\s+\d+$/i.test(String(next.name).trim()) && !isPlausibleHumanName(next.name)) {
+    next.name = 'Guest ' + phone10.slice(-4);
+  }
+  if (next.requestedDate && isExpiredLeadDateText(next.requestedDate)) {
+    next.requestedDate = null;
+    next.requestedTime = null;
+  }
   if (Array.isArray(patch._clearFields)) {
     for (const field of patch._clearFields) {
       next[field] = null;
@@ -575,6 +625,8 @@ function upsertWhatsAppLead(phone, patch = {}) {
   }
   for (const [k, v] of Object.entries(patch)) {
     if (k === '_clearFields') continue;
+    if (k === 'requestedDate' && v && isExpiredLeadDateText(v)) continue;
+    if (k === 'name' && v && !/^Guest\s+\d+$/i.test(String(v).trim()) && !isPlausibleHumanName(v)) continue;
     if (v !== undefined && v !== null && v !== '') {
       next[k] = v;
     }
@@ -597,7 +649,7 @@ const INTERNAL_LEAD_SKIP_PHONES = new Set([
 function buildShortLeadShareText(lead = {}, opts = {}) {
   const p10 = String(lead.phone10 || lead.phone || '').replace(/\D/g, '').slice(-10);
   const rawName = String(lead.name || '').trim();
-  const displayName = (!rawName || /^Guest\s+\d+$/i.test(rawName)) ? 'WhatsApp Guest' : rawName;
+  const displayName = (!rawName || /^Guest\s+\d+$/i.test(rawName) || !isPlausibleHumanName(rawName)) ? 'WhatsApp Guest' : rawName;
 
   let propText = String(lead.propertyName || '').trim();
   if (!propText && lead.roomId && typeof STATIC_PROPERTIES !== 'undefined') {
@@ -611,7 +663,8 @@ function buildShortLeadShareText(lead = {}, opts = {}) {
     propText = `${propText} (${lead.location})`;
   }
 
-  const dateParts = [lead.requestedDate, lead.requestedTime].filter(Boolean);
+  const validReqDate = (lead.requestedDate && !isExpiredLeadDateText(lead.requestedDate)) ? lead.requestedDate : null;
+  const dateParts = [validReqDate, validReqDate ? lead.requestedTime : null].filter(Boolean);
   const dateStr = dateParts.join(' · ');
 
   const stageNames = {
@@ -645,12 +698,18 @@ function buildShortLeadShareText(lead = {}, opts = {}) {
   return lines.join('\n');
 }
 
+const LEAD_GROUP_UPDATE_COOLDOWN_MS = 10 * 60 * 1000;
+const LEAD_GROUP_FRESH_SESSION_MS = 6 * 3600 * 1000;
+const pendingLeadShareLocks = new Set();
+
 function getLeadShareDigest(lead = {}) {
   const rawName = String(lead.name || '').trim();
-  const realName = (rawName && !/^Guest\s+\d+$/i.test(rawName)) ? rawName.toLowerCase() : '';
+  const realName = (rawName && !/^Guest\s+\d+$/i.test(rawName) && isPlausibleHumanName(rawName)) ? rawName.toLowerCase() : '';
   const prop = String(lead.roomId || lead.propertyName || lead.category || lead.location || '').toLowerCase().trim();
-  const dt = String(lead.requestedDate || lead.requestedTime || '').toLowerCase().trim();
-  const hot = (lead.stage === 'visit_or_booking_requested' || lead.stage === 'follow_up_needed' || lead.stage === 'pdf_sent') ? lead.stage : '';
+  const validReqDate = (lead.requestedDate && !isExpiredLeadDateText(lead.requestedDate)) ? lead.requestedDate : '';
+  const dt = String(validReqDate || (validReqDate ? lead.requestedTime : '') || '').toLowerCase().trim();
+  // Only treat genuine visit/handover escalations as stage transitions (do not resend just for browsing <-> pdf_sent)
+  const hot = (lead.stage === 'visit_or_booking_requested' || lead.stage === 'follow_up_needed') ? lead.stage : '';
   return [realName, prop, dt, hot].join('|');
 }
 
@@ -661,28 +720,59 @@ async function shareLeadToFollowupGroup(lead, opts = {}) {
   const targetGroup = String(cfg.leads_group_id || DEFAULT_LEADS_GROUP_ID).trim();
   if (!targetGroup || !targetGroup.endsWith('@g.us')) return { ok: false, reason: 'invalid_leads_group_id' };
 
-  const text = buildShortLeadShareText(lead, opts);
-  const sent = await sock.sendMessage(targetGroup, { text });
-  recordBotSentId(sent?.key?.id);
   const p10 = String(lead.phone10 || lead.phone || '').replace(/\D/g, '').slice(-10);
-  recordAuditLog({
-    id: sent?.key?.id,
-    to: targetGroup,
-    isGroup: true,
-    text,
-    type: 'lead_group_share',
-    guestName: lead.name || p10,
-    status: 'sent',
-    gateway: `${GATEWAY_BASE_LABEL} (Follow-up Leads)`
-  });
+  if (p10 && pendingLeadShareLocks.has(p10)) {
+    return { ok: false, skipped: true, reason: 'in_flight_dedup' };
+  }
+  const digestNow = opts.digest || getLeadShareDigest(lead);
+  const propNow = String(lead.roomId || lead.propertyName || '').toLowerCase().trim();
+  const nowIso = new Date().toISOString();
+  const prevDigestSaved = lead.lastGroupSharedDigest;
+  const prevAtSaved = lead.lastGroupSharedAt;
+  const prevPropSaved = lead.lastGroupSharedProp;
 
   if (p10) {
+    pendingLeadShareLocks.add(p10);
+    // Lock/mark digest BEFORE awaiting sock.sendMessage so concurrent messages cannot race & duplicate
     upsertWhatsAppLead(p10, {
-      lastGroupSharedDigest: opts.digest || getLeadShareDigest(lead),
-      lastGroupSharedAt: new Date().toISOString()
+      lastGroupSharedDigest: digestNow,
+      lastGroupSharedAt: nowIso,
+      ...(propNow ? { lastGroupSharedProp: propNow } : {})
     });
   }
-  return { ok: true, groupId: targetGroup, messageId: sent?.key?.id || null, text };
+
+  try {
+    const text = buildShortLeadShareText(lead, opts);
+    const sent = await sock.sendMessage(targetGroup, { text });
+    recordBotSentId(sent?.key?.id);
+    recordAuditLog({
+      id: sent?.key?.id,
+      to: targetGroup,
+      isGroup: true,
+      text,
+      type: 'lead_group_share',
+      guestName: lead.name || p10,
+      status: 'sent',
+      gateway: `${GATEWAY_BASE_LABEL} (Follow-up Leads)`
+    });
+    return { ok: true, groupId: targetGroup, messageId: sent?.key?.id || null, text };
+  } catch (err) {
+    if (p10) {
+      const clr = [];
+      if (!prevDigestSaved) clr.push('lastGroupSharedDigest');
+      if (!prevAtSaved) clr.push('lastGroupSharedAt');
+      if (!prevPropSaved) clr.push('lastGroupSharedProp');
+      upsertWhatsAppLead(p10, {
+        _clearFields: clr,
+        ...(prevDigestSaved ? { lastGroupSharedDigest: prevDigestSaved } : {}),
+        ...(prevAtSaved ? { lastGroupSharedAt: prevAtSaved } : {}),
+        ...(prevPropSaved ? { lastGroupSharedProp: prevPropSaved } : {})
+      });
+    }
+    throw err;
+  } finally {
+    if (p10) pendingLeadShareLocks.delete(p10);
+  }
 }
 
 function hasNewBookingLeadIntent(userText = '', decision = {}, crmCtx = null, chat = {}) {
@@ -755,14 +845,27 @@ async function maybeShareLeadToFollowupGroup(lead, opts = {}) {
     const isFirstShare = !lastAt;
 
     if (!opts.force && !isFirstShare) {
-      if (digest === prevDigest) return { ok: false, skipped: true, reason: 'duplicate_digest' };
-      if (Date.now() - lastAt < 12000) return { ok: false, skipped: true, reason: 'cooldown_12s' };
+      const elapsedMs = Date.now() - lastAt;
+      const isFreshSession = elapsedMs > LEAD_GROUP_FRESH_SESSION_MS;
+      if (!isFreshSession && digest === prevDigest) {
+        return { ok: false, skipped: true, reason: 'duplicate_digest' };
+      }
+      if (elapsedMs < LEAD_GROUP_UPDATE_COOLDOWN_MS) {
+        const curPropKey = String(lead.roomId || lead.propertyName || '').toLowerCase().trim();
+        const prevPropKey = String(lead.lastGroupSharedProp || '').toLowerCase().trim();
+        const switchedProperty = Boolean(curPropKey && prevPropKey && curPropKey !== prevPropKey);
+        const escalatedHot = lead.stage === 'visit_or_booking_requested' || lead.stage === 'follow_up_needed';
+        const prevWasHot = prevDigest.endsWith('|visit_or_booking_requested') || prevDigest.endsWith('|follow_up_needed');
+        if (!switchedProperty && !(escalatedHot && !prevWasHot)) {
+          return { ok: false, skipped: true, reason: 'cooldown_10m' };
+        }
+      }
     }
 
     return await shareLeadToFollowupGroup(lead, {
       ...opts,
       digest,
-      isUpdate: !isFirstShare && !opts.forceNewHeader
+      isUpdate: !isFirstShare && !opts.forceNewHeader && (Date.now() - lastAt <= LEAD_GROUP_FRESH_SESSION_MS)
     });
   } catch (err) {
     console.warn('⚠️ Follow-up group lead share error:', err.message);
@@ -3595,17 +3698,20 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
   const action = decision?.action || 'none';
   const livePool = crmCtx?.allRooms || STATIC_PROPERTIES;
 
-  // Expire stale funnel context (> 4 hours idle) so old dates/properties from days ago never leak into new inquiries
+  // Expire stale funnel context (> 4 hours idle OR past calendar date) so old dates/properties never leak into new inquiries
   const nowMs = Date.now();
   const lastTrackedMs = Number(chat.lastLeadTrackedAt || 0);
-  if (lastTrackedMs && (nowMs - lastTrackedMs) > 4 * 3600 * 1000) {
+  const expiredPastDate = Boolean(chat.pendingDate && isExpiredLeadDateText(chat.pendingDate));
+  if (expiredPastDate || (lastTrackedMs && (nowMs - lastTrackedMs) > 4 * 3600 * 1000)) {
     chat.pendingCheckIn = null;
     chat.pendingCheckOut = null;
     chat.pendingDate = null;
     chat.pendingTime = null;
-    chat.lastPropertyId = null;
-    chat.preferredCategory = null;
-    chat.preferredLocation = null;
+    if (lastTrackedMs && (nowMs - lastTrackedMs) > 4 * 3600 * 1000) {
+      chat.lastPropertyId = null;
+      chat.preferredCategory = null;
+      chat.preferredLocation = null;
+    }
   }
   chat.lastLeadTrackedAt = nowMs;
 
