@@ -8,13 +8,13 @@
     /* Build 635 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
     (function () {
       try {
-        var TARGET = '646';
+        var TARGET = '661';
         if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
           localStorage.setItem('tuhh_synced_build', TARGET);
           var tasks = [];
           if (window.caches && caches.keys) {
             tasks.push(caches.keys().then(function (keys) {
-              return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+              return Promise.all(keys.filter(function (k) { return k !== 'tuhh-prefs-v1'; }).map(function (k) { return caches.delete(k); }));
             }));
           }
           if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
@@ -105,7 +105,7 @@
   <!-- App Modules — order matters -->
   <script src="js/glassy-otp.js?v=635"></script>
   <script src="js/biometric-auth.js?v=635"></script>
-  <script src="js/core.js?v=656"></script>
+  <script src="js/core.js?v=661"></script>
   <script src="js/user-audit.js?v=626"></script>
   <script src="js/notifications.js?v=656"></script>
   <script src="js/live-location.js?v=636"></script>
@@ -162,7 +162,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=660').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=661').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

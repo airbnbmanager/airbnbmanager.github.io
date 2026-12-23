@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v660';
-const RUNTIME_CACHE = 'tuhh-runtime-v660';
+const CACHE_NAME = 'tuhh-live-v661';
+const RUNTIME_CACHE = 'tuhh-runtime-v661';
 const SW_PREFS_CACHE = 'tuhh-prefs-v1';
 
 const CORE_ASSETS = [

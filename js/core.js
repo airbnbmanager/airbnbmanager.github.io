@@ -5278,10 +5278,10 @@ async function renderSettings() {
         </div>
 
         <div style="display:flex;gap:12px;flex-wrap:wrap;">
-          <button onclick="clearAppCacheAndReload()" style="background:#EF4444;color:#fff;padding:12px 20px;font-weight:700;border:none;border-radius:8px;cursor:pointer;">
+          <button type="button" id="clearCacheReloadBtn" onclick="window.clearAppCacheAndReload(this)" style="background:#EF4444;color:#fff;padding:12px 20px;font-weight:700;border:none;border-radius:8px;cursor:pointer;">
             🧹 Clear Cache & Hard Reload
           </button>
-          <button onclick="if(window.hybridSync){window.hybridSync.syncAll();fsn.info('iCal Sync', 'Syncing all calendars...');}" class="btn-sm outline" style="padding:12px 20px;">
+          <button type="button" onclick="if(window.hybridSync){window.hybridSync.syncAll();fsn.info('iCal Sync', 'Syncing all calendars...');}" class="btn-sm outline" style="padding:12px 20px;">
             🔄 Force iCal Resync
           </button>
         </div>
@@ -5348,14 +5348,38 @@ window.captureCurrentLocationForOffice = function() {
   );
 };
 
-window.clearAppCacheAndReload = function() {
-  if (!confirm('Clear all local app cache and reload fresh data?')) return;
-  window._appSettings = null;
-  window._roomCache = null;
-  localStorage.removeItem('uh_cache_rooms');
-  localStorage.removeItem('uh_cache_bks');
-  sessionStorage.clear();
-  location.reload();
+window.clearAppCacheAndReload = async function(btnEl) {
+  const btn = btnEl || document.getElementById('clearCacheReloadBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Clearing & Reloading...';
+  }
+  try {
+    if (window.fsn?.info) window.fsn.info('Refreshing', 'Clearing cached bundles & reloading fresh data...');
+    window._appSettings = null;
+    window._roomCache = null;
+    if (typeof window.clearAllAppCaches === 'function') {
+      await Promise.race([
+        window.clearAllAppCaches({ reload: false, clearDbStatus: false, silent: true }),
+        new Promise(r => setTimeout(r, 1500))
+      ]);
+    }
+    if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+      const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
+      await Promise.all((regs || []).map(r => r.unregister().catch(() => {})));
+    }
+    if (typeof caches !== 'undefined' && caches.keys) {
+      const keys = await caches.keys().catch(() => []);
+      await Promise.all((keys || []).filter(k => k !== 'tuhh-prefs-v1').map(k => caches.delete(k).catch(() => {})));
+    }
+    localStorage.removeItem('uh_cache_rooms');
+    localStorage.removeItem('uh_cache_bks');
+    try { sessionStorage.clear(); } catch (e) {}
+  } catch (e) {
+    console.warn('clearAppCacheAndReload notice:', e);
+  }
+  const target = window.location.pathname + '?fresh=' + Date.now() + (window.location.hash || '#settings');
+  window.location.replace(target);
 };
 
 async function saveSetting(key) {
@@ -6519,11 +6543,11 @@ window.clearAllAppCaches = async function({ reload = false, clearDbStatus = true
     } catch (e) {}
     try { sessionStorage.clear(); } catch (e) {}
 
-    // 3. Clear Service Worker CacheStorage (API runtime cache & old bundles)
+    // 3. Clear Service Worker CacheStorage (API runtime cache & old bundles; preserve notification prefs)
     if (typeof caches !== 'undefined') {
       try {
         const keys = await caches.keys();
-        await Promise.all(keys.map(k => caches.delete(k)));
+        await Promise.all(keys.filter(k => k !== 'tuhh-prefs-v1').map(k => caches.delete(k)));
       } catch (e) {}
     }
     if ('serviceWorker' in navigator) {
