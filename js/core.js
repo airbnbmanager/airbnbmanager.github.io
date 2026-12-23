@@ -488,24 +488,37 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 window.sb = sb;
 
 // ============ SCHEMA-RESILIENT DATABASE AUTO-HEALING HELPERS ============
-// Automatically catches and auto-heals any missing column / schema cache errors
+// Automatically catches and auto-heals any missing column / schema cache errors (with per-table cache)
+window._missingDbColsByTable = window._missingDbColsByTable || {};
+
+function _stripKnownMissingCols(table, row) {
+  const known = window._missingDbColsByTable?.[table];
+  if (known && row && typeof row === 'object') {
+    known.forEach(c => { delete row[c]; });
+  }
+}
+
 window.safeDbInsert = async function(table, payload) {
   if (!window.sb) throw new Error('Supabase client not initialized');
   let p = Array.isArray(payload) ? payload.map(x => ({ ...x })) : { ...payload };
+  if (Array.isArray(p)) p.forEach(row => _stripKnownMissingCols(table, row));
+  else _stripKnownMissingCols(table, p);
   let attempts = 0;
-  while (attempts < 8) {
+  while (attempts < 25) {
     attempts++;
     const res = await window.sb.from(table).insert(p);
     if (!res || !res.error) return res || { data: null, error: null };
-    
+
     const errMsg = res.error.message || '';
     const match = errMsg.match(/Could not find the '([^']+)' column/i) ||
                   errMsg.match(/column '([^']+)' does not exist/i) ||
                   errMsg.match(/column "([^"]+)" does not exist/i) ||
                   errMsg.match(/column "([^"]+)" of relation/i);
-                  
+
     if (match && match[1]) {
       const badCol = match[1];
+      window._missingDbColsByTable[table] = window._missingDbColsByTable[table] || new Set();
+      window._missingDbColsByTable[table].add(badCol);
       console.warn(`[safeDbInsert] Auto-stripped missing column '${badCol}' from table '${table}':`, errMsg);
       if (Array.isArray(p)) {
         p.forEach(row => { if (row && typeof row === 'object') delete row[badCol]; });
@@ -521,20 +534,23 @@ window.safeDbInsert = async function(table, payload) {
 window.safeDbUpdate = async function(table, payload, matchCol, matchVal) {
   if (!window.sb) throw new Error('Supabase client not initialized');
   let p = { ...payload };
+  _stripKnownMissingCols(table, p);
   let attempts = 0;
-  while (attempts < 8) {
+  while (attempts < 25) {
     attempts++;
     const res = await window.sb.from(table).update(p).eq(matchCol, matchVal);
     if (!res || !res.error) return res || { data: null, error: null };
-    
+
     const errMsg = res.error.message || '';
     const match = errMsg.match(/Could not find the '([^']+)' column/i) ||
                   errMsg.match(/column '([^']+)' does not exist/i) ||
                   errMsg.match(/column "([^"]+)" does not exist/i) ||
                   errMsg.match(/column "([^"]+)" of relation/i);
-                  
+
     if (match && match[1]) {
       const badCol = match[1];
+      window._missingDbColsByTable[table] = window._missingDbColsByTable[table] || new Set();
+      window._missingDbColsByTable[table].add(badCol);
       console.warn(`[safeDbUpdate] Auto-stripped missing column '${badCol}' from table '${table}':`, errMsg);
       delete p[badCol];
       continue;
@@ -581,6 +597,44 @@ window.getOfficialReportFooterText = function() {
     'THE UNIQUE HAVEN HOMES PRIVATE LIMITED' + NL +
     '🌐 uniquehavenhomesstay.com' + NL +
     'Developed by Praveen Singh';
+};
+
+window.ROOM_SLUG_MAP = {
+  'GOM-101': 'redrose-palace', 'GOM-102': 'black-beauty',
+  'GOM-201': 'the-dark-blue',  'GOM-202': 'the-brown',
+  'GOM-301': 'the-light-green','GOM-401': 'the-nawabi-stay',
+  'GOM-501': 'starlight-blue', 'GOM-302': 'the-unique',
+  'GOM-502': 'sukoon-stay',
+  'GOM-402': 'the-tehzeeb-nest', 'Flat 402': 'the-tehzeeb-nest',
+  'VIL-104': 'the-green-house','VIL-103': 'the-pink-house',
+  'VIL-105': 'the-yellow-house','VIL-106': 'green-forest',
+  'VIL-108': 'pink-paradise',  'LUL-402': 'celebrity-garden',
+  'VIL-101': 'gomti-grand-villa','VIL-102': 'royal-white-house',
+  'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven',
+  'VIL-110': 'spacious-royal-villa'
+};
+
+window.getPropertyCoverUrl = function(roomOrId) {
+  const r = (roomOrId && typeof roomOrId === 'object') ? roomOrId : { room_id: String(roomOrId || '') };
+  const rid = String(r.room_id || '').trim();
+  const noteCover = (String(r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '').replace(/&amp;/g, '&');
+  if (noteCover) return noteCover;
+  if (r.cover_image) return String(r.cover_image).trim().replace(/&amp;/g, '&');
+  if (window.ShowcaseData && typeof window.ShowcaseData.getProperty === 'function') {
+    const sc = window.ShowcaseData.getProperty(rid) ||
+               (r.nickname && window.ShowcaseData.getProperty(r.nickname)) ||
+               (window.ShowcaseData.BASELINE && window.ShowcaseData.BASELINE[rid]);
+    if (sc && sc.cover_image) return sc.cover_image;
+  }
+  try {
+    const arr = JSON.parse(localStorage.getItem('tuhh_room_photos_' + rid) || '[]');
+    if (Array.isArray(arr) && arr[0]) return arr[0];
+  } catch (e) {}
+  const slug = r.slug || (window.ROOM_SLUG_MAP && window.ROOM_SLUG_MAP[rid]) || '';
+  if (!slug) return '';
+  return slug === 'spacious-royal-villa'
+    ? `assets/properties/${slug}/01_cover.jpg`
+    : `assets/properties/${slug}/cover.jpg`;
 };
 
 let SESSION = {
@@ -2625,25 +2679,186 @@ function renderShell(content, activePage = 'dashboard') {
 
   // ═══════════════════════════════════════════════════════════
   // 📞 ULTRA-ROBUST PHONE NORMALIZATION & LOOKUP ENGINE
-  // Handles +91, 91, 0, spaces, dashes, parentheses & partials
   // ═══════════════════════════════════════════════════════════
-  window.normalizePhone = function(raw) {
-    if (!raw) return { raw: '', digits: '', core10: '', formatted: '' };
+  // 📱 INTERNATIONAL & INDIAN PHONE NORMALIZATION + COUNTRY CODE
+  // Defaults to India (+91) for 10-digit numbers; preserves +1, +44, +971, etc.
+  // ═══════════════════════════════════════════════════════════
+  window.COUNTRY_CODE_OPTIONS = [
+    { code: '91',  label: '🇮🇳 +91',  country: 'India (+91)' },
+    { code: '1',   label: '🇺🇸 +1',   country: 'USA / Canada (+1)' },
+    { code: '44',  label: '🇬🇧 +44',  country: 'UK (+44)' },
+    { code: '971', label: '🇦🇪 +971', country: 'UAE (+971)' },
+    { code: '65',  label: '🇸🇬 +65',  country: 'Singapore (+65)' },
+    { code: '61',  label: '🇦🇺 +61',  country: 'Australia (+61)' },
+    { code: '49',  label: '🇩🇪 +49',  country: 'Germany (+49)' },
+    { code: '33',  label: '🇫🇷 +33',  country: 'France (+33)' },
+    { code: '966', label: '🇸🇦 +966', country: 'Saudi Arabia (+966)' },
+    { code: '974', label: '🇶🇦 +974', country: 'Qatar (+974)' },
+    { code: '977', label: '🇳🇵 +977', country: 'Nepal (+977)' },
+    { code: '880', label: '🇧🇩 +880', country: 'Bangladesh (+880)' },
+    { code: '94',  label: '🇱🇰 +94',  country: 'Sri Lanka (+94)' },
+    { code: '60',  label: '🇲🇾 +60',  country: 'Malaysia (+60)' },
+    { code: '66',  label: '🇹🇭 +66',  country: 'Thailand (+66)' },
+    { code: '81',  label: '🇯🇵 +81',  country: 'Japan (+81)' },
+    { code: '31',  label: '🇳🇱 +31',  country: 'Netherlands (+31)' },
+    { code: '39',  label: '🇮🇹 +39',  country: 'Italy (+39)' },
+    { code: '34',  label: '🇪🇸 +34',  country: 'Spain (+34)' },
+    { code: '41',  label: '🇨🇭 +41',  country: 'Switzerland (+41)' }
+  ];
+
+  const _KNOWN_CC_SORTED = window.COUNTRY_CODE_OPTIONS
+    .map(o => o.code)
+    .sort((a, b) => b.length - a.length);
+
+  window.splitPhoneCountryAndLocal = function(raw, defaultCC = '91') {
+    const defCC = String(defaultCC || '91').replace(/\D/g, '') || '91';
+    if (!raw) return { countryCode: defCC, local: '', hasExplicitCC: false };
+    const str = String(raw).trim();
+    if (!str || /x/i.test(str)) {
+      return { countryCode: defCC, local: '', hasExplicitCC: false };
+    }
+    const hadPlus = str.startsWith('+');
+    let digits = str.replace(/\D/g, '');
+    let had00 = false;
+    if (!hadPlus && str.startsWith('00') && digits.length > 10) {
+      digits = digits.slice(2);
+      had00 = true;
+    }
+
+    if (!hadPlus && !had00) {
+      // Indian local trunk 0 + 10 digits (e.g. 09876543210)
+      if (digits.length === 11 && digits.startsWith('0')) {
+        return { countryCode: defCC, local: digits.slice(1), hasExplicitCC: false };
+      }
+      if (digits.length <= 10) {
+        return { countryCode: defCC, local: digits, hasExplicitCC: false };
+      }
+    }
+
+    // Explicit + or >10 digits: match longest known country code first
+    for (const cc of _KNOWN_CC_SORTED) {
+      if (digits.startsWith(cc) && digits.length > cc.length) {
+        const rest = digits.slice(cc.length);
+        // For India 91, local is normally 10 digits (or partial while typing)
+        if (cc === '91' && digits.length >= 12 && rest.length >= 10) {
+          return { countryCode: '91', local: rest.replace(/^0+/, '') || rest, hasExplicitCC: true };
+        }
+        // For +1 US/CA (11 digits total) or other international codes
+        if (cc !== '91' && rest.length >= 6 && (hadPlus || had00 || digits.length >= 11)) {
+          return { countryCode: cc, local: rest, hasExplicitCC: true };
+        }
+        if (cc === '91' && hadPlus) {
+          return { countryCode: '91', local: rest.replace(/^0+/, '') || rest, hasExplicitCC: true };
+        }
+      }
+    }
+
+    if ((hadPlus || had00) && digits.length >= 9) {
+      // Fallback unknown 1-3 digit CC when user explicitly typed +
+      const guessedLen = digits.length >= 13 ? 3 : (digits.length >= 12 ? 2 : 1);
+      return {
+        countryCode: digits.slice(0, guessedLen),
+        local: digits.slice(guessedLen),
+        hasExplicitCC: true
+      };
+    }
+
+    if (digits.length >= 12 && digits.startsWith('91')) {
+      return { countryCode: '91', local: digits.slice(2), hasExplicitCC: true };
+    }
+    return { countryCode: defCC, local: digits.length > 10 ? digits.slice(-10) : digits, hasExplicitCC: false };
+  };
+
+  window.normalizePhone = function(raw, defaultCC = '91') {
+    if (!raw) return { raw: '', digits: '', core10: '', formatted: '', countryCode: '91', local: '', e164: '', waDigits: '', isInternational: false };
     const str = String(raw).trim();
     const digits = str.replace(/\D/g, '');
-    let core10 = digits;
-    if (digits.length >= 12 && digits.startsWith('91')) {
-      core10 = digits.slice(2);
-    } else if (digits.length >= 13 && digits.startsWith('091')) {
-      core10 = digits.slice(3);
-    } else if (digits.length >= 11 && digits.startsWith('0')) {
-      core10 = digits.slice(1);
+    const { countryCode, local } = window.splitPhoneCountryAndLocal(str, defaultCC);
+    const waDigits = local.length >= 7 ? `${countryCode}${local}` : '';
+    const e164 = waDigits ? `+${waDigits}` : '';
+    const core10 = local.length >= 10 ? local.slice(-10) : local;
+    const isInternational = Boolean(waDigits && countryCode !== '91');
+
+    let formatted = str;
+    if (countryCode === '91' && local.length === 10) {
+      formatted = `+91 ${local.slice(0, 5)} ${local.slice(5)}`;
+    } else if (countryCode === '1' && local.length === 10) {
+      formatted = `+1 ${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}`;
+    } else if (waDigits) {
+      formatted = `+${countryCode} ${local}`;
     }
-    if (core10.length > 10) {
-      core10 = core10.slice(-10);
+
+    return {
+      raw: str,
+      digits,
+      core10,
+      local,
+      countryCode,
+      waDigits,
+      e164,
+      formatted,
+      isInternational
+    };
+  };
+
+  window.toWhatsAppPhone = function(raw, defaultCC = '91') {
+    const str = String(raw || '').trim();
+    if (!str || /x/i.test(str)) return '';
+    const p = window.normalizePhone(str, defaultCC);
+    return p.waDigits || (p.digits.length === 10 ? `${String(defaultCC || '91')}${p.digits}` : p.digits);
+  };
+
+  window.buildCountryCodeSelectHtml = function(selectId, selectedCC = '91', onChangeAttr = '') {
+    const sel = String(selectedCC || '91').replace(/\D/g, '') || '91';
+    const hasKnown = window.COUNTRY_CODE_OPTIONS.some(o => o.code === sel);
+    const opts = hasKnown
+      ? window.COUNTRY_CODE_OPTIONS
+      : [{ code: sel, label: `🌐 +${sel}`, country: `Code +${sel}` }, ...window.COUNTRY_CODE_OPTIONS];
+    const chg = onChangeAttr ? ` onchange="${onChangeAttr}"` : '';
+    return `<select id="${selectId}" title="Country Code (Default +91 India)"${chg} style="width:106px;flex:0 0 106px;padding:8px 6px;font-weight:700;font-size:13px;background:#F8FAFC;border:1px solid var(--border);border-radius:8px;cursor:pointer;">${
+      opts.map(o => `<option value="${o.code}" ${o.code === sel ? 'selected' : ''}>${o.label}</option>`).join('')
+    }</select>`;
+  };
+
+  window.ensureCountryCodeOption = function(selectEl, cc) {
+    if (!selectEl || !cc) return;
+    const cleanCC = String(cc).replace(/\D/g, '');
+    if (!cleanCC) return;
+    if (!Array.from(selectEl.options).some(o => o.value === cleanCC)) {
+      const opt = document.createElement('option');
+      opt.value = cleanCC;
+      opt.textContent = `🌐 +${cleanCC}`;
+      selectEl.appendChild(opt);
     }
-    const formatted = core10.length === 10 ? `+91 ${core10.slice(0, 5)} ${core10.slice(5)}` : str;
-    return { raw: str, digits, core10, formatted };
+    selectEl.value = cleanCC;
+  };
+
+  window.syncPhoneCountryFromRaw = function(rawVal, selectId, inputEl) {
+    const selEl = selectId ? document.getElementById(selectId) : null;
+    const curCC = (selEl && selEl.value) ? selEl.value : '91';
+    const parsed = window.splitPhoneCountryAndLocal(rawVal, curCC);
+    if (parsed.hasExplicitCC && parsed.countryCode) {
+      if (selEl) window.ensureCountryCodeOption(selEl, parsed.countryCode);
+      if (inputEl && parsed.local) {
+        inputEl.value = parsed.local;
+      }
+      return parsed;
+    }
+    return parsed;
+  };
+
+  window.getCombinedPhoneValue = function(selectId, inputId) {
+    const raw = (document.getElementById(inputId)?.value || '').trim();
+    if (!raw) return '';
+    if (/x/i.test(raw)) return raw;
+    const selCC = (document.getElementById(selectId)?.value || '91').replace(/\D/g, '') || '91';
+    const parsed = window.normalizePhone(raw, selCC);
+    if (!parsed.local) return raw;
+    // Keep Indian numbers compatible (10 digits), and always store +CC prefix for international numbers
+    if (parsed.countryCode === '91' && parsed.local.length === 10) {
+      return parsed.local;
+    }
+    return `+${parsed.countryCode}${parsed.local}`;
   };
 
   window.matchPhoneSearch = function(query, targetPhone, altPhone) {

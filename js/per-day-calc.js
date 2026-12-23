@@ -530,7 +530,11 @@
 
       window._rateAuditSelfSaving = true;
       try {
-        if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
+        if (typeof window.syncBookingEditRealtime === 'function') {
+          await window.syncBookingEditRealtime(bookingId, payload, bk, ['Rate / Dates updated'], { resendGroupUpdate: Boolean(fixCfg.check_out) });
+        } else if (typeof window.notifyDataChanged === 'function') {
+          window.notifyDataChanged();
+        }
       } finally {
         window._rateAuditSelfSaving = false;
       }

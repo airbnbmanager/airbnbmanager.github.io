@@ -735,9 +735,13 @@
 
     let targetPhone = String(to).trim();
     if (!isGroup) {
-      const digitsOnly = targetPhone.replace(/\D/g, '');
-      if (digitsOnly.length === 10) targetPhone = '91' + digitsOnly;
-      else if (digitsOnly.length > 10) targetPhone = digitsOnly;
+      if (typeof window.toWhatsAppPhone === 'function') {
+        targetPhone = window.toWhatsAppPhone(targetPhone) || targetPhone.replace(/\D/g, '');
+      } else {
+        const digitsOnly = targetPhone.replace(/\D/g, '');
+        if (digitsOnly.length === 10) targetPhone = '91' + digitsOnly;
+        else if (digitsOnly.length > 10) targetPhone = digitsOnly;
+      }
     }
 
     const logEntry = {
@@ -933,7 +937,11 @@
 
     const guest = b.guest_name || 'Guest';
     const phone = b.phone || '-';
+    const isSameDay = Boolean(b.check_in && b.check_out && String(b.check_in).slice(0, 10) === String(b.check_out).slice(0, 10));
     const nights = (b.check_in && b.check_out && window.calcNights) ? calcNights(b.check_in, b.check_out) : 1;
+    const durationText = isSameDay
+      ? `Same-Day Stay (${b.check_in_time || '14:00'} - ${b.check_out_time || '11:00'})`
+      : `${Math.max(1, nights)} Night${nights > 1 ? 's' : ''}`;
     const tot = Number(b.total_amount || 0);
     let adv = Number(b.advance);
     if (!Number.isFinite(adv)) {
@@ -967,7 +975,7 @@
       `📞 *Phone:* ${phone}\n` +
       `📅 *Check-in:* ${fmtD(b.check_in)} (${b.check_in_time || '14:00'})\n` +
       `📅 *Check-out:* ${fmtD(b.check_out)} (${b.check_out_time || '11:00'})\n` +
-      `🌙 *Duration:* ${nights} Night${nights > 1 ? 's' : ''}\n` +
+      `🌙 *Duration:* ${durationText}\n` +
       `💰 *Total:* ₹${tot.toLocaleString('en-IN')} | Paid: ₹${adv.toLocaleString('en-IN')} | Due: ₹${due.toLocaleString('en-IN')}\n` +
       `🌐 *Source:* ${b.booking_mode || 'Offline'}\n` +
       `━━━━━━━━━━━━━━━━━━\n` +

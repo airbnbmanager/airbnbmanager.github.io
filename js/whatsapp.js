@@ -622,8 +622,9 @@ async function sendViaBotFromModal(toPhone, guestName) {
 window.sendViaBotFromModal = sendViaBotFromModal;
 
 function showWhatsAppModal(guestName, propertyName, phone, msg) {
-  const cleanPhone = (phone || '').replace(/[^0-9]/g, '');
-  const fullPhone = cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone;
+  const fullPhone = (typeof window.toWhatsAppPhone === 'function')
+    ? window.toWhatsAppPhone(phone)
+    : (() => { const c = (phone || '').replace(/[^0-9]/g, ''); return c.length === 10 ? '91' + c : c; })();
 
   const modal = document.createElement('div');
   modal.className = 'modal-overlay';
@@ -661,8 +662,9 @@ function showInvestorAlertModal(propertyName, investors, msg, groupLink, groupNa
   modal.className = 'modal-overlay';
   modal.onclick = e => { if (e.target === modal) modal.remove(); };
   const recipients = (investors || []).map(inv => {
-    const clean = (inv.phone || '').replace(/[^0-9]/g, '');
-    const full = clean.length === 10 ? '91' + clean : clean;
+    const full = (typeof window.toWhatsAppPhone === 'function')
+      ? window.toWhatsAppPhone(inv.phone)
+      : (() => { const c = (inv.phone || '').replace(/[^0-9]/g, ''); return c.length === 10 ? '91' + c : c; })();
     return `<button class="secondary" style="margin-right:6px;margin-bottom:6px;" onclick="window.open('https://wa.me/${full}?text='+encodeURIComponent(document.getElementById('waMsg').value),'_blank')">
       📱 Send to ${inv.name} — ${inv.phone}
     </button>`;

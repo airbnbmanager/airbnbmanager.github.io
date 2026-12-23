@@ -476,6 +476,7 @@ const STATIC_PROPERTIES = [
     ...MAP_CLUSTERS.INDIRA_NAGAR,
     pdfFile: 'VIL-110.pdf',
     pdfTitle: 'The Spacious Royal Villa - 3 BHK Villa (B-1023 Indira Nagar, Bhoothnath).pdf',
+    driveUrl: 'https://drive.google.com/file/d/13M4p7MC0sfJkVfI_XW45hx2FdM4cntxn/view?usp=sharing',
     features: 'Expansive 3BHK independent luxury villa in B-Block Indira Nagar opposite Gurukul Academy & 2 min from Bhoothnath Metro/Market, private lawn, 3 AC bedrooms, 3 baths, free parking, up to 10 guests',
     aliases: ['spacious royal villa', 'spacious villa', 'the spacious royal villa', 'indira nagar', 'bhoothnath', 'bhootnath', 'munshipulia', 'munshipullia', 'munshi pulia', 'polytechnic', 'lekhraj', 'gurukul', 'vil-110', 'vil 110']
   }

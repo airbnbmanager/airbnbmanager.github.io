@@ -2257,7 +2257,8 @@ window.generateBookingWAMessage = function(b, paymentsList) {
 
   const inTime = b.check_in_time || '14:00';
   const outTime = b.check_out_time || '11:00';
-  const durationStr = `${nights} Night${nights > 1 ? 's' : ''}`;
+  const isSameDay = Boolean(b.check_in && b.check_out && String(b.check_in).slice(0, 10) === String(b.check_out).slice(0, 10));
+  const durationStr = isSameDay ? `Same-Day Stay (${inTime} - ${outTime})` : `${Math.max(1, nights)} Night${nights > 1 ? 's' : ''}`;
 
   const isOnline = b.booking_mode === 'Online-Airbnb' || !!b.airbnb_confirmation_code;
   let source = b.booking_mode || (isOnline ? 'Online-Airbnb' : 'Offline');
@@ -2876,13 +2877,22 @@ async function renderSmartAddBooking(prefillOpts) {
 
         <div class="form-grid">
           <div class="form-group">
-            <label style="font-weight:700;">Mobile Phone * <small style="color:var(--muted);">(10 Digits)</small></label>
-            <input id="guestPhone" type="tel" inputmode="numeric" placeholder="e.g. 9560172711" value="${pre.guestPhone || ''}"
-              oninput="window.handleSmartPhoneInput(this)"
-              onfocus="this.select()"
-              onpaste="window.handleSmartPhonePaste(event, this)"
-              autocomplete="tel"
-              style="font-size:15px;font-weight:700;letter-spacing:0.5px;" />
+            <label style="font-weight:700;">Mobile Phone * <small style="color:var(--muted);">(Country Code default +91)</small></label>
+            ${(() => {
+              const pSp = window.splitPhoneCountryAndLocal ? window.splitPhoneCountryAndLocal(pre.guestPhone || '') : { countryCode: '91', local: pre.guestPhone || '' };
+              const ccHtml = window.buildCountryCodeSelectHtml
+                ? window.buildCountryCodeSelectHtml('guestPhoneCC', pSp.countryCode, "const gp=document.getElementById('guestPhone');if(gp&&window.handleSmartPhoneInput)window.handleSmartPhoneInput(gp, 'guestPhoneCC')")
+                : '';
+              return `<div style="display:flex;gap:6px;align-items:stretch;">
+                ${ccHtml}
+                <input id="guestPhone" type="tel" inputmode="numeric" placeholder="e.g. 9560172711" value="${escapeHtml(pSp.local || pre.guestPhone || '')}"
+                  oninput="window.handleSmartPhoneInput(this, 'guestPhoneCC')"
+                  onfocus="this.select()"
+                  onpaste="window.handleSmartPhonePaste(event, this, 'guestPhoneCC')"
+                  autocomplete="tel"
+                  style="flex:1;min-width:0;font-size:15px;font-weight:700;letter-spacing:0.5px;" />
+              </div>`;
+            })()}
           </div>
           <div class="form-group">
             <label style="font-weight:700;">Guest Name *</label>
@@ -2897,9 +2907,19 @@ async function renderSmartAddBooking(prefillOpts) {
             <span>📱 Alternate / Second Mobile No</span>
             <span style="font-size:11px;color:var(--muted);font-weight:500;">(Optional — WhatsApp, Family, Office)</span>
           </label>
-          <input id="guestAltPhone" type="tel" inputmode="numeric" placeholder="Second mobile (e.g. 9876543210)" value="${pre.guestAltPhone || ''}"
-            oninput="window.handleSmartPhoneInput ? window.handleSmartPhoneInput(this) : (window.onSmartPhoneInput && window.onSmartPhoneInput(this.value))"
-            style="font-size:14px;font-weight:600;" />
+          ${(() => {
+            const aSp = window.splitPhoneCountryAndLocal ? window.splitPhoneCountryAndLocal(pre.guestAltPhone || '') : { countryCode: '91', local: pre.guestAltPhone || '' };
+            const ccHtml = window.buildCountryCodeSelectHtml
+              ? window.buildCountryCodeSelectHtml('guestAltPhoneCC', aSp.countryCode, "const ap=document.getElementById('guestAltPhone');if(ap&&window.handleSmartPhoneInput)window.handleSmartPhoneInput(ap, 'guestAltPhoneCC')")
+              : '';
+            return `<div style="display:flex;gap:6px;align-items:stretch;">
+              ${ccHtml}
+              <input id="guestAltPhone" type="tel" inputmode="numeric" placeholder="Second mobile (optional)" value="${escapeHtml(aSp.local || pre.guestAltPhone || '')}"
+                oninput="window.handleSmartPhoneInput ? window.handleSmartPhoneInput(this, 'guestAltPhoneCC') : (window.onSmartPhoneInput && window.onSmartPhoneInput(this.value, 'guestAltPhoneCC'))"
+                onpaste="window.handleSmartPhonePaste && window.handleSmartPhonePaste(event, this, 'guestAltPhoneCC')"
+                style="flex:1;min-width:0;font-size:14px;font-weight:600;" />
+            </div>`;
+          })()}
           <div style="font-size:11px;color:var(--muted);margin-top:2px;">Guest can be looked up &amp; contacted via either phone number.</div>
         </div>
 
@@ -3715,20 +3735,27 @@ window.setQuickAdvance = function(val) {
 };
 
 let _smartPhoneDebounceTimer = null;
-window.handleSmartPhoneInput = function(inputEl) {
+window.handleSmartPhoneInput = function(inputEl, selectId = 'guestPhoneCC') {
+  if (inputEl && typeof window.syncPhoneCountryFromRaw === 'function') {
+    window.syncPhoneCountryFromRaw(inputEl.value, selectId, inputEl);
+  }
   clearTimeout(_smartPhoneDebounceTimer);
   _smartPhoneDebounceTimer = setTimeout(() => {
-    window.onSmartPhoneInput(inputEl.value);
+    window.onSmartPhoneInput(inputEl.value, selectId);
   }, 250);
 };
 
-window.handleSmartPhonePaste = function(e, inputEl) {
+window.handleSmartPhonePaste = function(e, inputEl, selectId = 'guestPhoneCC') {
   e.preventDefault();
   const pasteData = (e.clipboardData || window.clipboardData).getData('text') || '';
-  const digits = pasteData.replace(/\D/g, '');
-  const clean10 = digits.slice(-10);
-  inputEl.value = clean10;
-  window.handleSmartPhoneInput(inputEl);
+  if (typeof window.syncPhoneCountryFromRaw === 'function') {
+    const parsed = window.syncPhoneCountryFromRaw(pasteData, selectId, inputEl);
+    inputEl.value = parsed?.local || pasteData.replace(/\D/g, '');
+  } else {
+    const digits = pasteData.replace(/\D/g, '');
+    inputEl.value = digits.slice(-10);
+  }
+  window.handleSmartPhoneInput(inputEl, selectId);
 };
 
 window.recalcSmartPrice = function() {
@@ -3786,16 +3813,17 @@ window.recalcSmartPrice = function() {
   }
 };
 
-window.onSmartPhoneInput = async function(val) {
-  const pNorm = window.normalizePhone ? window.normalizePhone(val) : { core10: String(val).replace(/\D/g, '').slice(-10) };
+window.onSmartPhoneInput = async function(val, selectId = 'guestPhoneCC') {
+  const selCC = (document.getElementById(selectId)?.value || '91').replace(/\D/g, '') || '91';
+  const pNorm = window.normalizePhone ? window.normalizePhone(val, selCC) : { core10: String(val).replace(/\D/g, '').slice(-10) };
   const clean = pNorm.core10 || '';
   const banner = document.getElementById('repeatGuestBanner') || document.getElementById('guestRatingWarning');
   if (!banner) return;
 
-  if (clean.length === 10) {
+  if (clean.length >= 7) {
     const { data: pastStays, error } = await sb.from('guest_register')
       .select('guest_name, phone, check_in, check_out, total_amount, id_proof_photo_paths, id_proof_photo_path, id_proof_front_paths, id_proof_back_paths, id_proof_type, id_proof_no, client_rating, rating_notes, rooms(nickname, property_name)')
-      .or(`phone.ilike.%${clean}%,phone.eq.${clean},phone.eq.+91${clean},phone.eq.91${clean},phone.eq.0${clean}`)
+      .or(`phone.ilike.%${clean}%,notes.ilike.%${clean}%`)
       .neq('is_cancelled', true)
       .order('check_in', { ascending: false });
 
@@ -3996,7 +4024,9 @@ window.saveSmartBooking = async function() {
   errDiv.innerHTML = '';
 
   const gn = document.getElementById('guestName')?.value?.trim();
-  const ph = document.getElementById('guestPhone')?.value?.trim();
+  const ph = (typeof window.getCombinedPhoneValue === 'function')
+    ? window.getCombinedPhoneValue('guestPhoneCC', 'guestPhone')
+    : document.getElementById('guestPhone')?.value?.trim();
   const rid = document.getElementById('roomId')?.value;
   const ci = document.getElementById('checkIn')?.value;
   const co = document.getElementById('checkOut')?.value;
@@ -4135,7 +4165,9 @@ window.saveSmartBooking = async function() {
     }
 
     let smartNotes = document.getElementById('bkNotes')?.value?.trim() || '';
-    const altPh = document.getElementById('guestAltPhone')?.value?.trim();
+    const altPh = (typeof window.getCombinedPhoneValue === 'function')
+      ? window.getCombinedPhoneValue('guestAltPhoneCC', 'guestAltPhone')
+      : document.getElementById('guestAltPhone')?.value?.trim();
     if (altPh) {
       smartNotes = smartNotes ? `${smartNotes} | [ALT_PHONE: ${altPh}]` : `[ALT_PHONE: ${altPh}]`;
     }
@@ -4506,7 +4538,11 @@ window.saveMultiSmartBooking = async function() {
 
   const guestName = document.getElementById('guestName')?.value?.trim();
   const rawPhone = document.getElementById('guestPhone')?.value?.trim();
-  const cleanPhone = (rawPhone || '').replace(/\D/g, '').slice(-10);
+  const selCC = (document.getElementById('guestPhoneCC')?.value || '91').replace(/\D/g, '') || '91';
+  const combinedPhone = (typeof window.getCombinedPhoneValue === 'function')
+    ? window.getCombinedPhoneValue('guestPhoneCC', 'guestPhone')
+    : ((rawPhone || '').replace(/\D/g, '').slice(-10));
+  const cleanPhoneDigits = (combinedPhone || '').replace(/\D/g, '');
   const ci = document.getElementById('checkIn')?.value;
   const co = document.getElementById('checkOut')?.value;
   const checkInTime = document.getElementById('checkInTime')?.value || '14:00';
@@ -4517,8 +4553,9 @@ window.saveMultiSmartBooking = async function() {
     document.getElementById('guestName')?.focus();
     return;
   }
-  if (!cleanPhone || cleanPhone.length !== 10) {
-    errDiv.innerHTML = '<div class="error" style="color:#DC2626;background:#FEF2F2;padding:10px;border-radius:8px;">⚠️ Please enter a valid 10-digit mobile number for WhatsApp receipts.</div>';
+  const phoneInvalid = selCC === '91' ? (cleanPhoneDigits.length !== 10) : (cleanPhoneDigits.length < 8);
+  if (!combinedPhone || phoneInvalid) {
+    errDiv.innerHTML = `<div class="error" style="color:#DC2626;background:#FEF2F2;padding:10px;border-radius:8px;">⚠️ Please enter a valid ${selCC === '91' ? '10-digit Indian' : 'international'} mobile number for WhatsApp receipts.</div>`;
     document.getElementById('guestPhone')?.focus();
     return;
   }
@@ -4623,7 +4660,7 @@ window.saveMultiSmartBooking = async function() {
       return {
         booking_id: bkId,
         guest_name: guestName,
-        phone: cleanPhone,
+        phone: combinedPhone,
         room_id: r.room_id,
         check_in: ci,
         check_out: co,
@@ -4769,7 +4806,7 @@ window.saveMultiSmartBooking = async function() {
     // Show celebratory multi-booking success modal with instant receipts
     window.showMultiBookingSuccessModal({
       guestName: guestName,
-      phone: cleanPhone,
+      phone: combinedPhone,
       stayGroupId: stayGroupId,
       checkIn: ci,
       checkOut: co,
@@ -4884,9 +4921,11 @@ window.renderAddBooking = renderSmartAddBooking;
 window.openGuestPassModal = function(bookingId, phone, guestName) {
   const origin = window.location.origin;
   const passUrl = `${origin}/guest.html?id=${encodeURIComponent(bookingId)}`;
-  const cleanPhone = String(phone || '').replace(/[^0-9]/g, '').slice(-10);
+  const targetWa = (typeof window.toWhatsAppPhone === 'function')
+    ? window.toWhatsAppPhone(phone)
+    : (() => { const d = String(phone || '').replace(/[^0-9]/g, ''); return d.length === 10 ? '91' + d : d; })();
   const waMsg = encodeURIComponent(`Namaste ${guestName || 'Guest'}!\n\nHere is your Digital Stay Pass for Unique Haven Homes:\n👉 ${passUrl}\n\n• High-Speed WiFi credentials\n• Live Google Maps navigation\n• 1-Tap Housekeeping concierge\n• Digital Aadhaar / ID check-in\n\nLooking forward to hosting you!`);
-  const waLink = cleanPhone ? `https://wa.me/91${cleanPhone}?text=${waMsg}` : '';
+  const waLink = targetWa ? `https://wa.me/${targetWa}?text=${waMsg}` : '';
 
   let overlay = document.getElementById('guestPassModalOverlay');
   if (!overlay) {

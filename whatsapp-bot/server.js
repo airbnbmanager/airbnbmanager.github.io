@@ -75,7 +75,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v653';
+const BOT_VERSION = 'v659';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -373,16 +373,88 @@ async function sendMetaImageMessage(to, imageUrl, caption = '') {
 const chatsStore = new Map(); // phone -> { phone, name, mode: 'ai'|'human', channel: 'meta'|'baileys', lastMessage, lastTime, history: [] }
 const userLastReply = new Map(); // phone -> timestamp of last auto-reply (anti-spam cooldown)
 
+const NON_HUMAN_NAME_WORDS = new Set([
+  'user', 'admin', 'owner', 'manager', 'caretaker', 'whatsapp', 'business', 'unknown', 'test', 'none', 'null',
+  'hi', 'hii', 'hiii', 'hello', 'hlo', 'hey', 'heyy', 'namaste', 'namaskar', 'salam', 'ji', 'ok', 'okay', 'okk',
+  'dot', 'me', 'chalo', 'chlo', 'chaliye', 'wait', 'pending', 'urgent', 'busy', 'available', 'khali', 'book',
+  'booked', 'booking', 'cancel', 'confirm', 'confirmed', 'done', 'acha', 'accha', 'achha', 'theek', 'thik', 'thk',
+  'bolo', 'btao', 'batao', 'suno', 'dekho', 'haan', 'han', 'haa', 'yes', 'nahi', 'nhi', 'no', 'kya', 'kyu', 'kyon',
+  'kab', 'kaha', 'kahan', 'abhi', 'kal', 'aaj', 'parso', 'bhai', 'bhaiya', 'bro', 'sir', 'madam', 'mam', 'boss',
+  'dear', 'friend', 'guest', 'customer', 'stay', 'room', 'flat', 'villa', 'home', 'homes', 'lucknow', 'property',
+  'inquiry', 'enquiry', 'call', 'message', 'msg', 'photo', 'photos', 'pic', 'pics', 'video', 'location', 'map', 'pdf',
+  'bhootnath', 'bhoothnath', 'indira', 'gomti', 'lulu', 'na', 'ne', 'ye', 'yeh', 'wo', 'woh', 'bhi', 'toh', 'to', 'hai', 'hain', 'ho'
+]);
+
+function isPlausibleHumanName(rawName) {
+  const s = String(rawName || '').trim();
+  if (!s || /^guest\b/i.test(s) || /^[\d+\s\-().]+$/.test(s)) return false;
+  const cleaned = s.replace(/[^\p{L}\s.]/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return false;
+  const lettersOnly = cleaned.replace(/[\s.]/g, '');
+  if (lettersOnly.length < 2 || lettersOnly.length > 40) return false;
+  // Reject generic placeholders & common Hindi/English conversational words (e.g. "Chalo", "Ok", "Wait")
+  const tokens = cleaned.toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || tokens.every(t => NON_HUMAN_NAME_WORDS.has(t))) return false;
+  if (/^(hi+|hello+|ji+|ok+|ha+n+|hmm+)$/i.test(lettersOnly)) return false;
+  // Reject repeating character spam (e.g. "aaaa", "xxxx") or keyboard-mash consonant strings (e.g. "gdgbsbvxbxhhdb")
+  if (/(.)\1{3,}/i.test(lettersOnly)) return false;
+  if (/^[a-zA-Z]+$/.test(lettersOnly)) {
+    if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(lettersOnly)) return false;
+    const vowels = (lettersOnly.match(/[aeiouy]/gi) || []).length;
+    if (lettersOnly.length >= 5 && (vowels / lettersOnly.length) < 0.16) return false;
+  }
+  return true;
+}
+
+function sanitizeWhatsAppDisplayName(rawName, phone = '') {
+  const clean10 = String(phone || '').replace(/\D/g, '').slice(-10);
+  const fallback = `Guest ${clean10 ? clean10.slice(-4) : '0000'}`;
+  const raw = String(rawName || '').replace(/\s+/g, ' ').trim();
+  if (!isPlausibleHumanName(raw)) return fallback;
+  return raw;
+}
+
+function findChatEntryByPhone(phone) {
+  const raw = String(phone || '').replace(/\D/g, '');
+  if (!raw) return null;
+  if (chatsStore.has(raw)) return chatsStore.get(raw);
+  const p10 = raw.slice(-10);
+  const isIndiaOrBare10 = raw.length === 10 || (raw.length === 12 && raw.startsWith('91')) || (raw.length === 11 && raw.startsWith('0'));
+  if (p10.length >= 10) {
+    if (isIndiaOrBare10 && chatsStore.has('91' + p10)) return chatsStore.get('91' + p10);
+    if (isIndiaOrBare10 && chatsStore.has(p10)) return chatsStore.get(p10);
+    for (const c of chatsStore.values()) {
+      const cDigits = String(c?.phone || '').replace(/\D/g, '');
+      if (cDigits === raw) return c;
+      if (isIndiaOrBare10 && cDigits.slice(-10) === p10 && (cDigits.length === 10 || cDigits.startsWith('91'))) return c;
+    }
+  }
+  return null;
+}
+
 function loadChatsStore() {
   try {
     if (fs.existsSync(CHATS_FILE)) {
       const data = JSON.parse(fs.readFileSync(CHATS_FILE, 'utf8'));
       let unlocked = 0;
       for (const c of data) {
-        // Auto-release temporary human lock on boot unless explicitly permanently locked
-        if (c && c.mode === 'human' && c.permanentHumanLock !== true) {
+        if (!c) continue;
+        // Clean gibberish or non-name conversational words (e.g. "gdgbsbvxbxhhdb", "Chalo")
+        if (c.inquiryProfile?.guestName && !isPlausibleHumanName(c.inquiryProfile.guestName)) {
+          c.inquiryProfile.guestName = null;
+          c.nameVerified = false;
+          unlocked++;
+        }
+        if (c.name && !isPlausibleHumanName(c.name)) {
+          c.name = sanitizeWhatsAppDisplayName('', c.phone);
+          c.nameVerified = false;
+          unlocked++;
+        }
+        // Auto-release temporary human pause/lock on boot unless explicitly permanently locked
+        if (c.manualPauseActive || (c.mode === 'human' && c.permanentHumanLock !== true)) {
           c.mode = 'ai';
           c.manualHumanOverride = false;
+          c.manualPauseActive = false;
           unlocked++;
         }
         chatsStore.set(c.phone, c);
@@ -413,16 +485,59 @@ loadChatsStore();
 const leadsStore = new Map(); // key: phone10 -> lead object
 let leadsCloudSyncTimer = null;
 
+function parseCalendarDateIsoFromText(rawStr = '') {
+  const s = String(rawStr || '').trim();
+  if (!s) return null;
+  const isoM = s.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  if (isoM) return isoM[1];
+  const dmyM = s.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(20\d{2})\b/i);
+  if (dmyM) {
+    const monMap = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+    const mm = monMap[dmyM[2].slice(0, 3).toLowerCase()];
+    const dd = String(parseInt(dmyM[1], 10)).padStart(2, '0');
+    if (mm) return `${dmyM[3]}-${mm}-${dd}`;
+  }
+  const slashM = s.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+  if (slashM) {
+    return `${slashM[3]}-${String(parseInt(slashM[2], 10)).padStart(2, '0')}-${String(parseInt(slashM[1], 10)).padStart(2, '0')}`;
+  }
+  return null;
+}
+
+function isExpiredLeadDateText(rawDateStr = '') {
+  const iso = parseCalendarDateIsoFromText(rawDateStr);
+  if (!iso) return false;
+  try {
+    const todayIst = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+    return iso < todayIst;
+  } catch {
+    return false;
+  }
+}
+
 function loadLeadsStore() {
   try {
     if (fs.existsSync(LEADS_FILE)) {
       const data = JSON.parse(fs.readFileSync(LEADS_FILE, 'utf8'));
+      let cleanedCount = 0;
       for (const l of (Array.isArray(data) ? data : [])) {
         if (l && (l.phone10 || l.phone)) {
-          leadsStore.set(l.phone10 || String(l.phone).replace(/\D/g, '').slice(-10), l);
+          const p10 = l.phone10 || String(l.phone).replace(/\D/g, '').slice(-10);
+          if (l.name && !/^Guest\s+\d+$/i.test(String(l.name).trim()) && !isPlausibleHumanName(l.name)) {
+            l.name = sanitizeWhatsAppDisplayName('', p10);
+            cleanedCount++;
+          }
+          if (l.requestedDate && isExpiredLeadDateText(l.requestedDate)) {
+            l.requestedDate = null;
+            l.requestedTime = null;
+            l.lastGroupSharedDigest = '';
+            cleanedCount++;
+          }
+          leadsStore.set(p10, l);
         }
       }
-      console.log(`🎯 Loaded ${leadsStore.size} tracked WhatsApp lead(s).`);
+      if (cleanedCount > 0) saveLeadsStore(false);
+      console.log(`🎯 Loaded ${leadsStore.size} tracked WhatsApp lead(s)${cleanedCount ? ` (scrubbed ${cleanedCount} stale field(s))` : ''}.`);
     }
   } catch (err) {
     console.warn('⚠️ Could not load leads store:', err.message);
@@ -499,6 +614,13 @@ function upsertWhatsAppLead(phone, patch = {}) {
     updatedAt: nowIso
   };
   const next = { ...prev };
+  if (next.name && !/^Guest\s+\d+$/i.test(String(next.name).trim()) && !isPlausibleHumanName(next.name)) {
+    next.name = 'Guest ' + phone10.slice(-4);
+  }
+  if (next.requestedDate && isExpiredLeadDateText(next.requestedDate)) {
+    next.requestedDate = null;
+    next.requestedTime = null;
+  }
   if (Array.isArray(patch._clearFields)) {
     for (const field of patch._clearFields) {
       next[field] = null;
@@ -506,6 +628,8 @@ function upsertWhatsAppLead(phone, patch = {}) {
   }
   for (const [k, v] of Object.entries(patch)) {
     if (k === '_clearFields') continue;
+    if (k === 'requestedDate' && v && isExpiredLeadDateText(v)) continue;
+    if (k === 'name' && v && !/^Guest\s+\d+$/i.test(String(v).trim()) && !isPlausibleHumanName(v)) continue;
     if (v !== undefined && v !== null && v !== '') {
       next[k] = v;
     }
@@ -528,7 +652,7 @@ const INTERNAL_LEAD_SKIP_PHONES = new Set([
 function buildShortLeadShareText(lead = {}, opts = {}) {
   const p10 = String(lead.phone10 || lead.phone || '').replace(/\D/g, '').slice(-10);
   const rawName = String(lead.name || '').trim();
-  const displayName = (!rawName || /^Guest\s+\d+$/i.test(rawName)) ? 'WhatsApp Guest' : rawName;
+  const displayName = (!rawName || /^Guest\s+\d+$/i.test(rawName) || !isPlausibleHumanName(rawName)) ? 'WhatsApp Guest' : rawName;
 
   let propText = String(lead.propertyName || '').trim();
   if (!propText && lead.roomId && typeof STATIC_PROPERTIES !== 'undefined') {
@@ -542,7 +666,8 @@ function buildShortLeadShareText(lead = {}, opts = {}) {
     propText = `${propText} (${lead.location})`;
   }
 
-  const dateParts = [lead.requestedDate, lead.requestedTime].filter(Boolean);
+  const validReqDate = (lead.requestedDate && !isExpiredLeadDateText(lead.requestedDate)) ? lead.requestedDate : null;
+  const dateParts = [validReqDate, validReqDate ? lead.requestedTime : null].filter(Boolean);
   const dateStr = dateParts.join(' · ');
 
   const stageNames = {
@@ -558,10 +683,12 @@ function buildShortLeadShareText(lead = {}, opts = {}) {
   const sourceLabel = opts.source || lead.source || 'WhatsApp';
   const msgSample = String(opts.userText || lead.lastMessage || '').replace(/\s+/g, ' ').trim().slice(0, 110);
 
+  const rawLeadDigits = String(lead.phone || lead.phone10 || '').replace(/\D/g, '');
+  const fullWa = rawLeadDigits.length === 10 ? ('91' + rawLeadDigits) : rawLeadDigits;
   const lines = [
     opts.isUpdate ? '🔄 *Lead Update — Follow-up*' : '🔥 *New Lead — Follow-up*',
     `👤 *Name:* ${displayName}`,
-    `📱 *Mo No:* ${p10 ? `+91 ${p10}` : (lead.phone || 'Unknown')}${p10 ? ` · wa.me/91${p10}` : ''}`,
+    fullWa ? `📱 *Mo No:* +${fullWa} · wa.me/${fullWa}` : `📱 *Mo No:* Unknown`,
     `🏡 *Property:* ${propText}`
   ];
   if (dateStr) lines.push(`📅 *Dates:* ${dateStr}`);
@@ -576,12 +703,18 @@ function buildShortLeadShareText(lead = {}, opts = {}) {
   return lines.join('\n');
 }
 
+const LEAD_GROUP_UPDATE_COOLDOWN_MS = 10 * 60 * 1000;
+const LEAD_GROUP_FRESH_SESSION_MS = 6 * 3600 * 1000;
+const pendingLeadShareLocks = new Set();
+
 function getLeadShareDigest(lead = {}) {
   const rawName = String(lead.name || '').trim();
-  const realName = (rawName && !/^Guest\s+\d+$/i.test(rawName)) ? rawName.toLowerCase() : '';
+  const realName = (rawName && !/^Guest\s+\d+$/i.test(rawName) && isPlausibleHumanName(rawName)) ? rawName.toLowerCase() : '';
   const prop = String(lead.roomId || lead.propertyName || lead.category || lead.location || '').toLowerCase().trim();
-  const dt = String(lead.requestedDate || lead.requestedTime || '').toLowerCase().trim();
-  const hot = (lead.stage === 'visit_or_booking_requested' || lead.stage === 'follow_up_needed' || lead.stage === 'pdf_sent') ? lead.stage : '';
+  const validReqDate = (lead.requestedDate && !isExpiredLeadDateText(lead.requestedDate)) ? lead.requestedDate : '';
+  const dt = String(validReqDate || (validReqDate ? lead.requestedTime : '') || '').toLowerCase().trim();
+  // Only treat genuine visit/handover escalations as stage transitions (do not resend just for browsing <-> pdf_sent)
+  const hot = (lead.stage === 'visit_or_booking_requested' || lead.stage === 'follow_up_needed') ? lead.stage : '';
   return [realName, prop, dt, hot].join('|');
 }
 
@@ -592,28 +725,59 @@ async function shareLeadToFollowupGroup(lead, opts = {}) {
   const targetGroup = String(cfg.leads_group_id || DEFAULT_LEADS_GROUP_ID).trim();
   if (!targetGroup || !targetGroup.endsWith('@g.us')) return { ok: false, reason: 'invalid_leads_group_id' };
 
-  const text = buildShortLeadShareText(lead, opts);
-  const sent = await sock.sendMessage(targetGroup, { text });
-  recordBotSentId(sent?.key?.id);
   const p10 = String(lead.phone10 || lead.phone || '').replace(/\D/g, '').slice(-10);
-  recordAuditLog({
-    id: sent?.key?.id,
-    to: targetGroup,
-    isGroup: true,
-    text,
-    type: 'lead_group_share',
-    guestName: lead.name || p10,
-    status: 'sent',
-    gateway: `${GATEWAY_BASE_LABEL} (Follow-up Leads)`
-  });
+  if (p10 && pendingLeadShareLocks.has(p10)) {
+    return { ok: false, skipped: true, reason: 'in_flight_dedup' };
+  }
+  const digestNow = opts.digest || getLeadShareDigest(lead);
+  const propNow = String(lead.roomId || lead.propertyName || '').toLowerCase().trim();
+  const nowIso = new Date().toISOString();
+  const prevDigestSaved = lead.lastGroupSharedDigest;
+  const prevAtSaved = lead.lastGroupSharedAt;
+  const prevPropSaved = lead.lastGroupSharedProp;
 
   if (p10) {
+    pendingLeadShareLocks.add(p10);
+    // Lock/mark digest BEFORE awaiting sock.sendMessage so concurrent messages cannot race & duplicate
     upsertWhatsAppLead(p10, {
-      lastGroupSharedDigest: opts.digest || getLeadShareDigest(lead),
-      lastGroupSharedAt: new Date().toISOString()
+      lastGroupSharedDigest: digestNow,
+      lastGroupSharedAt: nowIso,
+      ...(propNow ? { lastGroupSharedProp: propNow } : {})
     });
   }
-  return { ok: true, groupId: targetGroup, messageId: sent?.key?.id || null, text };
+
+  try {
+    const text = buildShortLeadShareText(lead, opts);
+    const sent = await sock.sendMessage(targetGroup, { text });
+    recordBotSentId(sent?.key?.id);
+    recordAuditLog({
+      id: sent?.key?.id,
+      to: targetGroup,
+      isGroup: true,
+      text,
+      type: 'lead_group_share',
+      guestName: lead.name || p10,
+      status: 'sent',
+      gateway: `${GATEWAY_BASE_LABEL} (Follow-up Leads)`
+    });
+    return { ok: true, groupId: targetGroup, messageId: sent?.key?.id || null, text };
+  } catch (err) {
+    if (p10) {
+      const clr = [];
+      if (!prevDigestSaved) clr.push('lastGroupSharedDigest');
+      if (!prevAtSaved) clr.push('lastGroupSharedAt');
+      if (!prevPropSaved) clr.push('lastGroupSharedProp');
+      upsertWhatsAppLead(p10, {
+        _clearFields: clr,
+        ...(prevDigestSaved ? { lastGroupSharedDigest: prevDigestSaved } : {}),
+        ...(prevAtSaved ? { lastGroupSharedAt: prevAtSaved } : {}),
+        ...(prevPropSaved ? { lastGroupSharedProp: prevPropSaved } : {})
+      });
+    }
+    throw err;
+  } finally {
+    if (p10) pendingLeadShareLocks.delete(p10);
+  }
 }
 
 function hasNewBookingLeadIntent(userText = '', decision = {}, crmCtx = null, chat = {}) {
@@ -656,7 +820,7 @@ function hasNewBookingLeadIntent(userText = '', decision = {}, crmCtx = null, ch
 
   // Unbooked contact: still require genuine new-booking / property / rate / visit inquiry (skip plain "Hi", "Ok", "Thanks", random chat)
   if (explicitProp || cat || loc || hasExplicitNewDates || hasBookingWords) return true;
-  if (['send_pdf', 'ask_pdf_property', 'human_handover'].includes(action)) return true;
+  if (['send_pdf', 'send_pdf_and_location', 'ask_pdf_property', 'human_handover'].includes(action)) return true;
   const st = String(decision?.funnelMeta?.leadStage || '');
   if (['pdf_sent', 'visit_or_booking_requested', 'follow_up_needed'].includes(st)) return true;
   if (['send_payment_qr', 'send_company_payment_qr'].includes(action)) return true;
@@ -686,14 +850,27 @@ async function maybeShareLeadToFollowupGroup(lead, opts = {}) {
     const isFirstShare = !lastAt;
 
     if (!opts.force && !isFirstShare) {
-      if (digest === prevDigest) return { ok: false, skipped: true, reason: 'duplicate_digest' };
-      if (Date.now() - lastAt < 12000) return { ok: false, skipped: true, reason: 'cooldown_12s' };
+      const elapsedMs = Date.now() - lastAt;
+      const isFreshSession = elapsedMs > LEAD_GROUP_FRESH_SESSION_MS;
+      if (!isFreshSession && digest === prevDigest) {
+        return { ok: false, skipped: true, reason: 'duplicate_digest' };
+      }
+      if (elapsedMs < LEAD_GROUP_UPDATE_COOLDOWN_MS) {
+        const curPropKey = String(lead.roomId || lead.propertyName || '').toLowerCase().trim();
+        const prevPropKey = String(lead.lastGroupSharedProp || '').toLowerCase().trim();
+        const switchedProperty = Boolean(curPropKey && prevPropKey && curPropKey !== prevPropKey);
+        const escalatedHot = lead.stage === 'visit_or_booking_requested' || lead.stage === 'follow_up_needed';
+        const prevWasHot = prevDigest.endsWith('|visit_or_booking_requested') || prevDigest.endsWith('|follow_up_needed');
+        if (!switchedProperty && !(escalatedHot && !prevWasHot)) {
+          return { ok: false, skipped: true, reason: 'cooldown_10m' };
+        }
+      }
     }
 
     return await shareLeadToFollowupGroup(lead, {
       ...opts,
       digest,
-      isUpdate: !isFirstShare && !opts.forceNewHeader
+      isUpdate: !isFirstShare && !opts.forceNewHeader && (Date.now() - lastAt <= LEAD_GROUP_FRESH_SESSION_MS)
     });
   } catch (err) {
     console.warn('⚠️ Follow-up group lead share error:', err.message);
@@ -776,6 +953,15 @@ async function startWhatsApp() {
         return undefined;
       }
     });
+
+    // Ensure EVERY outbound Baileys send from server.js records its ID so manual vs bot messages are distinguishable 100%
+    const rawBaileysSend = sock.sendMessage.bind(sock);
+    sock.sendMessage = async (...args) => {
+      const sendRes = await rawBaileysSend(...args);
+      recordBotSentId(sendRes?.key?.id);
+      rememberSentMessage(sendRes);
+      return sendRes;
+    };
 
     sock.ev.on('connection.update', async (update) => {
       const { connection, lastDisconnect, qr } = update;
@@ -892,10 +1078,21 @@ async function startWhatsApp() {
           } catch {}
         }
 
+        const innerMsg =
+          msg.message.ephemeralMessage?.message ||
+          msg.message.viewOnceMessage?.message ||
+          msg.message.viewOnceMessageV2?.message ||
+          msg.message.documentWithCaptionMessage?.message ||
+          msg.message;
+
         if (msg.key.fromMe) {
           const msgId = msg.key?.id;
           if (!msgId || !botSentMsgIds.has(msgId)) {
-            markOwnerReplied(senderPhone);
+            const manualText = textFromInner(innerMsg) ||
+              (innerMsg?.audioMessage ? '[Voice Note]' :
+              (innerMsg?.documentMessage ? `[Document: ${innerMsg.documentMessage.fileName || 'File'}]` :
+              (innerMsg?.imageMessage ? (innerMsg.imageMessage.caption || '[Image]') : '')));
+            markHumanTakeover(senderPhone, manualText, { fromJid: replyJid, channel: 'baileys', msgId });
           }
           continue;
         }
@@ -906,15 +1103,7 @@ async function startWhatsApp() {
           continue;
         }
 
-        // Extract message text (unwrap ephemeral/viewOnce wrappers)
-        const innerMsg =
-          msg.message.ephemeralMessage?.message ||
-          msg.message.viewOnceMessage?.message ||
-          msg.message.viewOnceMessageV2?.message ||
-          msg.message.documentWithCaptionMessage?.message ||
-          msg.message;
-
-        const senderName = msg.pushName || ('Guest ' + senderPhone.slice(-4));
+        const senderName = sanitizeWhatsAppDisplayName(msg.pushName, senderPhone);
 
         // 📍 Capture shared WhatsApp Location Pins / Live Location into Live Map Tracker
         const locMsg = innerMsg?.locationMessage || innerMsg?.liveLocationMessage || null;
@@ -1311,6 +1500,7 @@ function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
   const rid = staticProp?.roomId || dbRoom?.room_id;
   const dispName = staticProp?.name || dbRoom?.nickname || dbRoom?.property_name || rid;
   const addrStr = (dbRoom?.address && dbRoom.address !== 'TBD') ? dbRoom.address : (staticProp?.address || staticProp?.area || 'Lucknow');
+  const notePdfMatch = String(dbRoom?.notes || '').match(/\[PDF_URL:\s*(https?:\/\/[^\]\s]+)\s*\]/i);
   return {
     ...(staticProp || {}),
     roomId: rid,
@@ -1339,7 +1529,7 @@ function mergePropertyWithDb(propOrId, dbRooms = [], pdfGuides = {}) {
         ? '7398004157 / 7307298408'
         : (dbRoom?.caretaker_phone || staticProp?.caretaker?.phone || '9194109911')
     },
-    driveUrl: (pdfGuides && pdfGuides[rid]) || staticProp?.driveUrl || '',
+    driveUrl: (pdfGuides && pdfGuides[rid]) || (notePdfMatch && notePdfMatch[1]) || staticProp?.driveUrl || '',
     pdfFile: staticProp?.pdfFile || `${String(rid).replace(/\s+/g, '_')}.pdf`,
     pdfTitle: staticProp?.pdfTitle || `${dispName} - TUHH.pdf`,
     features: staticProp?.features || `${dbRoom?.unit_type || 'Luxury Homestay'} at ${addrStr}`
@@ -1637,7 +1827,7 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
 
   const replyIsMenuQuestion = /\?/.test(decision.reply || '') && /(inme se|kis\b|kaun|jaise|or\b|ya\b)/i.test(replyLower);
 
-  const resolveSingleRoomId = () => {
+  const resolveSingleRoomId = (allowMemoryOnMenu = false) => {
     const livePool = crmCtx?.allRooms || STATIC_PROPERTIES;
     if (decision.roomId && livePool.some(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase())) {
       return livePool.find(p => p.roomId.toLowerCase() === String(decision.roomId).toLowerCase()).roomId;
@@ -1648,7 +1838,7 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
       const fromReply = findPropertyMatch(decision.reply || '', livePool);
       if (fromReply) return fromReply.roomId;
     }
-    if (chat?.lastPropertyId && !replyIsMenuQuestion) return chat.lastPropertyId;
+    if (chat?.lastPropertyId && (allowMemoryOnMenu || !replyIsMenuQuestion)) return chat.lastPropertyId;
     if (bookingRoomId) return bookingRoomId;
     return null;
   };
@@ -1656,9 +1846,17 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   const clusterQuery = !findPropertyMatch(userText) && Boolean(detectLocationPreference(userText));
 
   const replyPromisesPdf = !replyIsMenuQuestion && /\b(pdf|brochure)\b/.test(replyLower) && /(bhej raha|bhej deta|aa raha|check kij|neeche|send kar)/.test(replyLower);
-  const userAskedPdf = /\b(pdf|photo|photos|pic|pics|aaya nahi|nahi aaya|dobara bhej)\b/.test(userLower) && !clusterQuery;
+  const recentBotTexts = (Array.isArray(chat?.history) ? chat.history : [])
+    .filter(m => m && m.fromMe && m.text)
+    .slice(-2)
+    .map(m => String(m.text || '').toLowerCase());
+  const prevTurnPromisedPdf = recentBotTexts.some(t => /\b(pdf|brochure)\b/.test(t) && /(bhej raha|bhej deta|aa raha)/.test(t));
+  const userWaitingOnMedia = /\b(kya\s*hua|wait|waiting|aaya\s*nahi|nahi\s*aaya|mila\s*nahi|nahi\s*mila|abhi\s*tak|kaha\s*hai|bheja\s*nahi|send\s*nahi|resend|dobara\s*bhej)\b/.test(userLower)
+    && prevTurnPromisedPdf
+    && (!chat?.lastPdfSentAt || (Date.now() - Number(chat.lastPdfSentAt)) > 120000);
+  const userAskedPdf = (/\b(pdf|fline|photo|photos|pic|pics|picture|pictures|image|images|brochure|catalogue|catalog|video|aaya nahi|nahi aaya|dobara bhej)\b/.test(userLower) || userWaitingOnMedia) && !clusterQuery;
 
-  const replyPromisesLocation = /maps\.app\.goo\.gl|google\.com\/maps/.test(replyLower) || (!replyIsMenuQuestion && /\b(location|map|pin)\b/.test(replyLower) && /(ye rahi|bhej raha|bhej deta|pin neeche)/.test(replyLower));
+  const replyPromisesLocation = /maps\.app\.goo\.gl|google\.com\/maps/.test(replyLower) || (!replyIsMenuQuestion && /\b(location|map|pin)\b/.test(replyLower) && /(ye rahi|bhej raha|bhej deta|pin neeche|dono ek sath)/.test(replyLower));
   const userAskedLocation = /\b(location|map|maps|pin|direction|rasta)\b/.test(userLower) && !clusterQuery;
 
   if (decision.action === 'send_payment_qr' || decision.action === 'send_company_payment_qr') {
@@ -1678,6 +1876,44 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
       ? (pCfg.companyQrAvailable ? 'send_company_payment_qr' : 'send_payment_qr')
       : 'send_payment_qr';
     return decision;
+  }
+
+  const livePoolForNames = crmCtx?.allRooms || STATIC_PROPERTIES;
+
+  // If previous turn just sent Location for this same room and user is waiting on the promised PDF, resend PDF only (don't spam duplicate location pin)
+  if (userWaitingOnMedia && !userAskedLocation) {
+    const rid = resolveSingleRoomId(true);
+    if (rid) {
+      const propObj = livePoolForNames.find(p => p.roomId.toLowerCase() === rid.toLowerCase());
+      decision.action = 'send_pdf';
+      decision.roomId = rid;
+      const fallbackOrLoc = replyIsMenuQuestion || (/location/i.test(decision.reply || '') && chat?.lastLocRoomId === rid);
+      if (fallbackOrLoc) {
+        const { jiName } = getGuestAddressing(crmCtx, chat);
+        decision.reply = `Sorry wait karane ke liye ${jiName}, ${propObj ? propObj.name : 'property'} ki photos aur details wali PDF abhi bhej raha hoon.`;
+      }
+      return decision;
+    }
+  }
+
+  // If guest asked for BOTH PDF and Location/Map OR bot reply explicitly promised BOTH together, send BOTH cleanly
+  const explicitReplyBoth =
+    replyPromisesPdf &&
+    !replyIsMenuQuestion &&
+    /\b(pdf|brochure|photos?)\b.{0,30}\b(location|map|pin)\b|\b(location|map|pin)\b.{0,30}\b(pdf|brochure|photos?)\b/i.test(replyLower) &&
+    /(bhej raha|bhej deta|dono|ek sath|send kar|aa raha)/i.test(replyLower);
+  const wantsBothMedia =
+    (userAskedPdf && userAskedLocation) ||
+    explicitReplyBoth ||
+    (decision.action === 'send_location' && (userAskedPdf || replyPromisesPdf)) ||
+    (decision.action === 'send_pdf' && userAskedLocation);
+  if (wantsBothMedia) {
+    const rid = resolveSingleRoomId();
+    if (rid) {
+      decision.action = 'send_pdf_and_location';
+      decision.roomId = rid;
+      return decision;
+    }
   }
 
   // Location takes explicit priority when guest asks "Location bhi" / "Map bhejo" without asking for PDF again
@@ -1842,17 +2078,20 @@ function extractGuestNameFromText(userText = '', { allowBareName = false } = {})
     const joinedLower = words.join(' ').toLowerCase();
     const stopWords = new Set([
       'hi', 'hii', 'hey', 'hello', 'hlo', 'namaste', 'ji', 'ok', 'okay', 'haan', 'han', 'haa', 'yes',
-      'nahi', 'nhi', 'no', 'nope', 'sir', 'madam', 'bhai', 'bro', 'good', 'morning', 'evening', 'night',
+      'nahi', 'nhi', 'no', 'nope', 'sir', 'madam', 'bhai', 'bhaiya', 'bro', 'boss', 'friend', 'dear',
+      'good', 'morning', 'evening', 'night', 'chalo', 'chlo', 'chaliye', 'wait', 'pending', 'abhi', 'yaar',
+      'bolo', 'btao', 'batao', 'suno', 'dekho', 'done', 'acha', 'accha', 'achha', 'theek', 'thik', 'thk',
       'flat', 'flats', 'villa', 'villas', 'room', 'rooms', 'stay', 'stayed', 'hotel', 'booking', 'book', 'rate',
       'price', 'rent', 'cost', 'pdf', 'photo', 'photos', 'location', 'map', 'caretaker', 'wifi', 'qr',
       'payment', 'pay', 'upi', 'gst', 'invoice', 'bill', 'lucknow', 'gomti', 'nagar', 'lulu', 'mall',
-      'medanta', 'ekana', 'chinhat', 'vikalp', 'vishesh', 'madhav', 'available', 'khali', 'today',
-      'tomorrow', 'kal', 'aaj', 'parso', 'first', 'time', 'pehle', 'pahle', 'pehli', 'pahli', 'baar', 'bar',
-      'ruka', 'ruke', 'chuka', 'chuke', 'raha', 'rahi', 'rahe', 'aa', 'aaya', 'aayi', 'kiya', 'kar',
-      'main', 'mein', 'hum', 'aap', 'yaha', 'yahan', 'waha', 'guest', 'thanks', 'thank', 'shukriya',
-      'dhanyawad', 'please', 'pls', 'kaise', 'kya', 'kaun', 'phonepe', 'gpay', 'paytm', 'never', 'new'
+      'medanta', 'ekana', 'chinhat', 'vikalp', 'vishesh', 'madhav', 'bhootnath', 'bhoothnath', 'indira',
+      'available', 'khali', 'today', 'tomorrow', 'kal', 'aaj', 'parso', 'first', 'time', 'pehle', 'pahle',
+      'pehli', 'pahli', 'baar', 'bar', 'ruka', 'ruke', 'chuka', 'chuke', 'raha', 'rahi', 'rahe', 'aa',
+      'aaya', 'aayi', 'kiya', 'kar', 'main', 'mein', 'hum', 'aap', 'yaha', 'yahan', 'waha', 'guest',
+      'thanks', 'thank', 'shukriya', 'dhanyawad', 'please', 'pls', 'kaise', 'kya', 'kaun', 'phonepe',
+      'gpay', 'paytm', 'never', 'new'
     ]);
-    if (words.some(w => stopWords.has(w.toLowerCase()) || w.length < 2)) return null;
+    if (words.some(w => stopWords.has(w.toLowerCase()) || !isPlausibleHumanName(w) || w.length < 2)) return null;
     if (/^\d+$/.test(joinedLower)) return null;
     return words.map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
   };
@@ -2269,7 +2508,7 @@ function extractReplyTextSafely(rawText) {
       if (recovered && !recovered.startsWith('{')) {
         return {
           reply: recovered,
-          action: (actM && actM[1] && ['none', 'send_pdf', 'send_location', 'send_payment_qr', 'send_company_payment_qr', 'ask_pdf_property', 'ask_location_property', 'ask_caretaker_property', 'ask_wifi_property', 'human_handover'].includes(actM[1])) ? actM[1] : 'none',
+          action: (actM && actM[1] && ['none', 'send_pdf', 'send_location', 'send_pdf_and_location', 'send_payment_qr', 'send_company_payment_qr', 'ask_pdf_property', 'ask_location_property', 'ask_caretaker_property', 'ask_wifi_property', 'human_handover'].includes(actM[1])) ? actM[1] : 'none',
           roomId: (ridM && ridM[1]) ? ridM[1] : null
         };
       }
@@ -2734,14 +2973,16 @@ function hasExplicitHospitalityIntent(text = '') {
 function getGuestAddressing(crmCtx, chat) {
   const booking = crmCtx?.primaryBooking || null;
   const past = crmCtx?.pastBooking || null;
-  const profileName = chat?.inquiryProfile?.guestName || '';
+  const rawProfileName = chat?.inquiryProfile?.guestName || '';
+  const profileName = isPlausibleHumanName(rawProfileName) ? rawProfileName : '';
+  const chatSafeName = (chat?.name && isPlausibleHumanName(chat.name)) ? String(chat.name) : '';
   const first = booking?.guest_name
     ? booking.guest_name.split(/\s+/)[0]
     : (profileName
         ? profileName.split(/\s+/)[0]
         : (past?.guest_name
             ? past.guest_name.split(/\s+/)[0]
-            : (chat?.name && !String(chat.name).startsWith('Guest ') ? String(chat.name).split(/\s+/)[0] : '')));
+            : (chatSafeName ? chatSafeName.split(/\s+/)[0] : '')));
   return {
     booking,
     past,
@@ -2759,6 +3000,8 @@ function isLikelyEnglishGuestMsg(rawText) {
   if (/[\u0900-\u097F]/.test(txt)) return false;
   const clean = txt.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, ' ').replace(/\s+/g, ' ').trim();
   if (!clean) return false;
+  // Treat bare global greetings/acks ("hi", "hello", "hey", "ok", "thanks") as Hinglish-default so replies stay natural Hinglish
+  if (/^(?:hi+|hii+|hello+|hlo+|he+y+|gm|ok+|okay+|thanks?|thank\s*you)(?:\s+ji)?$/i.test(clean)) return false;
   const hasHinglishCue = /\b(kya|hai|hain|kaise|kaisa|kaisi|ho|h|bhej|bhejo|bhejiye|chahiye|chahte|aap|aapka|aapki|apna|apni|apne|nahi|nhi|haan|han|haanji|hanji|karo|karna|karoon|karu|batayein|batao|batana|bata|kab|kaha|kahan|kidhar|kitna|kitne|kaun|kon|kisi|kuch|koi|shukriya|dhanyawad|dhanyavad|namaste|namaskar|assalam|aslam|salam|bhai|bhaiya|yaar|accha|achha|acha|thik|theek|thk|samajh|chalta|chalte|badhiya|badiya|abhi|bilkul|zaroor|zaroori|matlab|liye|me|mein|par|pe|se|ko|ka|ki|ke|wala|wali|wale)\b/i.test(clean);
   if (hasHinglishCue) return false;
   return /[a-z]/i.test(clean);
@@ -3086,7 +3329,7 @@ Functional Rules:
    - ONLINE GST BILL: Do NOT send Firoz's personal QR for GST bill requests; mention GST applies on Company account payment and connect Owners (+91 82996 00709 / +91 94500 55554) unless Company QR is active.
    - RETURNING GUEST CONFIDENTIALITY: If returning guest is recognized, NEVER reveal any previous booking tariff/paid amount to the guest; just welcome them back warmly confirming they stayed before.
 9. Always respond ONLY with valid JSON (no markdown code fence, ZERO emojis inside reply):
-{"reply":"...","action":"none|send_pdf|send_location|send_payment_qr|send_company_payment_qr|ask_pdf_property|ask_location_property|ask_caretaker_property|ask_wifi_property|human_handover","roomId":null or "GOM-102"}
+{"reply":"...","action":"none|send_pdf|send_location|send_pdf_and_location|send_payment_qr|send_company_payment_qr|ask_pdf_property|ask_location_property|ask_caretaker_property|ask_wifi_property|human_handover","roomId":null or "GOM-102"}
 
 === REFERENCE CONTEXT (DO NOT MENTION SOURCE TO GUEST) ===
 ${crmSummary}
@@ -3461,17 +3704,20 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
   const action = decision?.action || 'none';
   const livePool = crmCtx?.allRooms || STATIC_PROPERTIES;
 
-  // Expire stale funnel context (> 4 hours idle) so old dates/properties from days ago never leak into new inquiries
+  // Expire stale funnel context (> 4 hours idle OR past calendar date) so old dates/properties never leak into new inquiries
   const nowMs = Date.now();
   const lastTrackedMs = Number(chat.lastLeadTrackedAt || 0);
-  if (lastTrackedMs && (nowMs - lastTrackedMs) > 4 * 3600 * 1000) {
+  const expiredPastDate = Boolean(chat.pendingDate && isExpiredLeadDateText(chat.pendingDate));
+  if (expiredPastDate || (lastTrackedMs && (nowMs - lastTrackedMs) > 4 * 3600 * 1000)) {
     chat.pendingCheckIn = null;
     chat.pendingCheckOut = null;
     chat.pendingDate = null;
     chat.pendingTime = null;
-    chat.lastPropertyId = null;
-    chat.preferredCategory = null;
-    chat.preferredLocation = null;
+    if (lastTrackedMs && (nowMs - lastTrackedMs) > 4 * 3600 * 1000) {
+      chat.lastPropertyId = null;
+      chat.preferredCategory = null;
+      chat.preferredLocation = null;
+    }
   }
   chat.lastLeadTrackedAt = nowMs;
 
@@ -3511,8 +3757,8 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
     chat.pendingIntent = meta.pendingIntent;
   } else if (action === 'ask_pdf_property' || action === 'ask_location_property' || action === 'ask_caretaker_property' || action === 'ask_wifi_property') {
     chat.pendingIntent = action;
-  } else if (action === 'send_pdf' || action === 'send_location' || action === 'human_handover') {
-    chat.pendingIntent = action === 'send_pdf' ? 'reel_next_step' : null;
+  } else if (action === 'send_pdf' || action === 'send_location' || action === 'send_pdf_and_location' || action === 'human_handover') {
+    chat.pendingIntent = (action === 'send_pdf' || action === 'send_pdf_and_location') ? 'reel_next_step' : null;
   }
 
   if (action === 'human_handover') {
@@ -3526,7 +3772,7 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
   let nextStage = meta.leadStage || null;
   if (!nextStage) {
     if (booking && !newBookingIntent) nextStage = 'booked_guest';
-    else if (action === 'send_pdf') nextStage = 'pdf_sent';
+    else if (action === 'send_pdf' || action === 'send_pdf_and_location') nextStage = 'pdf_sent';
     else if (hasExplicitNewDatesForLead(parsedRange, booking) || action === 'send_payment_qr' || action === 'send_company_payment_qr') nextStage = 'visit_or_booking_requested';
     else if (meta.pendingIntent === 'reel_ask_visit_date' || meta.pendingIntent === 'reel_ask_visit_time') nextStage = 'visit_or_booking_requested';
     else if (meta.pendingIntent === 'reel_choose_property' || meta.pendingIntent === 'reel_ask_location' || matchedProp || detectedCat || detectedLoc) nextStage = 'browsing';
@@ -3572,9 +3818,12 @@ function updateChatAndTrackLead(phone, name, userText, decision, crmCtx, chat) {
     clearFields.push('requestedDate', 'requestedTime');
   }
 
+  const safeProfLeadName = (chat?.inquiryProfile?.guestName && isPlausibleHumanName(chat.inquiryProfile.guestName)) ? chat.inquiryProfile.guestName : undefined;
+  const safeParamLeadName = (name && isPlausibleHumanName(name) && !String(name).startsWith('Guest ')) ? name : undefined;
+
   return upsertWhatsAppLead(phone, {
     _clearFields: clearFields,
-    name: booking?.guest_name || chat?.inquiryProfile?.guestName || (name && !String(name).startsWith('Guest ') ? name : undefined),
+    name: booking?.guest_name || safeProfLeadName || safeParamLeadName,
     category: catLabel,
     location: matchedProp?.area ? (locLabel || matchedProp.area) : locLabel,
     roomId: matchedProp?.roomId || ((!newBookingIntent && booking) ? booking.room_id : null),
@@ -3599,13 +3848,7 @@ function hasExplicitNewDatesForLead(parsedRange, booking) {
 
 function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   const lower = String(userText || '').toLowerCase().trim();
-  const booking = crmCtx?.primaryBooking || null;
-  const past = crmCtx?.pastBooking || null;
-  const profileName = chat?.inquiryProfile?.guestName || '';
-  const guestFirstName = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : (profileName ? profileName.split(/\s+/)[0] : (past?.guest_name ? past.guest_name.split(/\s+/)[0] : (chat?.name && !String(chat.name).startsWith('Guest ') ? String(chat.name).split(/\s+/)[0] : '')));
-  const jiName = guestFirstName ? `${guestFirstName} ji` : 'ji';
-  const jiOpen = guestFirstName ? `Ji ${guestFirstName} ji` : 'Ji';
-  const haanjiOpen = guestFirstName ? `Haanji ${guestFirstName} ji!` : 'Haanji!';
+  const { booking, past, first: guestFirstName, jiName, jiOpen, haanjiOpen } = getGuestAddressing(crmCtx, chat);
 
   // 1. Human Handover / Call request OR Billing/Refund/Complaint escalation -> Firoz & Shahanshah ONLY (never echo +91 9194109911)
   if (lower.includes('human') || lower.includes('agent') || lower.includes('manager') || lower.includes('praveen') || lower.includes('firoz') || lower.includes('shahanshah') || lower.includes('shanshah') || lower.includes('call back') || lower.includes('callback') || lower === '5') {
@@ -3893,8 +4136,8 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     if (catPref) {
       return formatFilteredPropertyList(catPref, null, crmCtx, jiName, userText, chat);
     }
-    if ((chat?.pendingIntent === 'reel_choose_property' || chat?.pendingIntent === 'reel_next_step') && chat?.lastPropertyId) {
-      const remembered = STATIC_PROPERTIES.find(p => p.roomId === chat.lastPropertyId);
+    if (chat?.lastPropertyId && (!booking || !booking.property || chat?.pendingIntent === 'reel_next_step' || chat?.pendingIntent === 'reel_choose_property')) {
+      const remembered = (crmCtx?.allRooms || STATIC_PROPERTIES).find(p => p.roomId.toLowerCase() === String(chat.lastPropertyId).toLowerCase());
       if (remembered) return buildPropertyDetailAndPdf(remembered);
     }
     if (booking && booking.property) {
@@ -4142,18 +4385,25 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   };
 }
 
-// ─── NIGHT SLEEP FALLBACK (11:00 PM – 10:00 AM IST · 3-MIN WAIT -> FIROZ -> SHAHANSHAH) ───
-const NIGHT_ESCALATION_WAIT_MS = 3 * 60 * 1000; // Wait 3 mins (within 2-4 min window) before auto-sharing owner backup
-const NIGHT_ESCALATION_COOLDOWN_MS = 2 * 60 * 60 * 1000; // 2h anti-spam cooldown per stage
+// ─── NIGHT MISSED-CALL FALLBACK (11:00 PM – 10:00 AM IST · CALLS ONLY) & 3–5 MIN HUMAN HANDOFF ───
+const NIGHT_CALL_GRACE_MS = 2.5 * 60 * 1000; // Wait ~2.5 mins on night missed calls in case Praveen wakes up / replies manually
+const NIGHT_CALL_COOLDOWN_MS = 15 * 60 * 1000; // Ignore rapid repeat rings within 15 mins
+const NIGHT_CALL_NO_REPEAT_MS = 6 * 60 * 60 * 1000; // Never send the same night missed-call notice repeatedly in one night
+const MANUAL_HUMAN_HOLD_MS = 4 * 60 * 1000; // Pause AI ~4 mins (3–5 min window) when Praveen replies manually, then auto-resume
+const BOT_REPEAT_TEXT_WINDOW_MS = 15 * 60 * 1000; // Do not resend identical text message twice within 15 mins
+
 const botSentMsgIds = new Set();
 const lastOwnerReplyAt = new Map();
 const pendingNightTimers = new Map();
-const nightEscalationState = new Map();
+const pendingAutoResumeTimers = new Map();
+const nightEscalationState = new Map(); // Retained only for night missed-call deduplication
+const handledNightCallIds = new Set();
+const nightCallCooldown = new Map();
 
 function recordBotSentId(id) {
   if (!id) return;
   botSentMsgIds.add(id);
-  if (botSentMsgIds.size > 500) {
+  if (botSentMsgIds.size > 800) {
     const first = botSentMsgIds.values().next().value;
     if (first) botSentMsgIds.delete(first);
   }
@@ -4178,6 +4428,34 @@ function isNightSleepWindowIST(date = new Date()) {
   return h >= 23 || h < 10; // 11:00 PM to 9:59:59 AM IST
 }
 
+function getHumanPauseWindowMs(cfg = null) {
+  const c = cfg || ((typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {});
+  const mins = Number(c?.human_pause_minutes);
+  if (Number.isFinite(mins) && mins >= 2 && mins <= 15) {
+    return Math.round(mins * 60 * 1000);
+  }
+  return MANUAL_HUMAN_HOLD_MS;
+}
+
+function isPropertyPdfOrMapRequest(userText = '', chat = {}) {
+  const lower = String(userText || '').toLowerCase().trim();
+  if (!lower) return false;
+  const isConversationalWhere = /\b(kaha|kahan|kidhar)\s+(chale\s+ja(?:te|ti)?|chale\s+gaye|gaye|rehte|reh\s+gaye|ho\s+aap|gaya)\b/.test(lower);
+  const asksPdf = /\b(pdf|fline|photo|photos|pic|pics|picture|pictures|image|images|brochure|catalogue|catalog|video)\b/i.test(lower)
+    || (/\b(dekha|dekhna|dikhao)\b/i.test(lower) && Boolean(findPropertyMatch(userText)) && !/\b(rate|price|cost|rent)\b/i.test(lower))
+    || (chat?.pendingIntent === 'ask_pdf_property' && Boolean(findPropertyMatch(userText)));
+  const asksMap = (!isConversationalWhere && /\b(location|loc|map|maps|pin|direction|directions|address|rasta|route)\b/i.test(lower))
+    || (chat?.pendingIntent === 'ask_location_property' && Boolean(findPropertyMatch(userText)));
+  return Boolean(asksPdf || asksMap);
+}
+
+function isBareAcknowledgementOrClosing(userText = '') {
+  const clean = String(userText || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean) return true;
+  if (clean.split(/\s+/).length > 5) return false;
+  return /^(ji|haan|han|ok+|okay+|kk|k|hmm+|hm+|aha+|achha|acha|accha|thik(?:\s*hai)?|theek(?:\s*hai)?|thk(?:\s*hai)?|samajh\s*gaya|got\s*it|noted|sure|alright|fine|done|thank\s*you|thanks|thnx|tysm|shukriya|dhanyawad|bye+|good\s*night|gn|good\s*morning|gm|take\s*care|welcome)$/i.test(clean);
+}
+
 function markOwnerReplied(phone) {
   const key = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
   if (!key) return;
@@ -4186,85 +4464,137 @@ function markOwnerReplied(phone) {
   if (pending) {
     clearTimeout(pending.timer);
     pendingNightTimers.delete(key);
-    console.log(`👤 [Night Escalation Cancelled] Praveen replied manually to ${key}.`);
+    console.log(`👤 [Night Call Fallback Cancelled] Praveen replied manually to ${key}.`);
   }
-  nightEscalationState.delete(key);
+  const resumePending = pendingAutoResumeTimers.get(key);
+  if (resumePending) {
+    clearTimeout(resumePending.timer);
+    pendingAutoResumeTimers.delete(key);
+  }
 }
 
-function scheduleNightSleepFallback(fromJid, phone, name, text, channel = 'baileys', chat = null, opts = {}) {
-  const nowDate = new Date();
-  if (!isNightSleepWindowIST(nowDate)) return false;
-
-  const key = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
+function markHumanTakeover(phone, manualText = '', { fromJid = null, channel = 'baileys', msgId = null } = {}) {
+  const cleanPhone = String(phone || '').replace(/\D/g, '');
+  const key10 = cleanPhone.slice(-10);
+  if (!cleanPhone) return null;
   const now = Date.now();
-  const prevEsc = nightEscalationState.get(key);
-  const lower = String(text || '').toLowerCase();
+  markOwnerReplied(cleanPhone);
 
-  // Decide target stage: 'firoz' first -> 'shahanshah' if Firoz couldn't solve / didn't pick up / guest follows up
-  const unresolvedCue = /\b(nahi|nhi|no|busy|not\s*(pick|ans|reach|solve|reply|connect)|utha|unavailable|switch\s*off|another|second|dusra|shanshah|shahanshah|solve\s*nahi|call\s*nahi)\b/i.test(lower);
-  let targetStage = 'firoz';
-  if (opts.forceShahanshah || (prevEsc && prevEsc.stage === 'firoz' && (unresolvedCue || (now - prevEsc.lastSentAt > 45000)))) {
-    targetStage = 'shahanshah';
+  let chat = findChatEntryByPhone(cleanPhone);
+  if (!chat) {
+    const storeKey = key10.length === 10 ? '91' + key10 : cleanPhone;
+    chat = {
+      phone: storeKey,
+      name: sanitizeWhatsAppDisplayName('', storeKey),
+      mode: 'human',
+      manualHumanOverride: true,
+      manualPauseActive: true,
+      permanentHumanLock: false,
+      humanPausedAt: now,
+      lastManualReplyAt: now,
+      channel,
+      lastMessage: String(manualText || '').trim(),
+      lastTime: new Date(now).toISOString(),
+      pendingIntent: null,
+      lastPropertyId: null,
+      history: []
+    };
+    chatsStore.set(storeKey, chat);
+  } else {
+    chat.mode = 'human';
+    chat.manualHumanOverride = true;
+    chat.manualPauseActive = true;
+    chat.humanPausedAt = now;
+    chat.lastManualReplyAt = now;
+    if (channel) chat.channel = channel;
+    if (manualText) {
+      chat.lastMessage = String(manualText).trim();
+      chat.lastTime = new Date(now).toISOString();
+    }
   }
 
-  // Prevent repeat spam if already sent the same stage recently
-  if (prevEsc && prevEsc.stage === targetStage && (now - prevEsc.lastSentAt < NIGHT_ESCALATION_COOLDOWN_MS)) {
-    return false;
+  const trimmed = String(manualText || '').trim();
+  if (trimmed) {
+    const propMentioned = findPropertyMatch(trimmed);
+    if (propMentioned) {
+      chat.lastPropertyId = propMentioned.roomId;
+    }
+    const alreadyLogged = msgId && chat.history.some(h => h.id === msgId);
+    if (!alreadyLogged) {
+      chat.history.push({
+        id: msgId || ('manual_' + now),
+        fromMe: true,
+        manual: true,
+        text: trimmed,
+        time: new Date(now).toISOString()
+      });
+      if (chat.history.length > 50) chat.history.shift();
+    }
   }
+  saveChatsStore();
+  console.log(`👤 [Human Active Pause ~4m] Praveen manually replied to ${key10 || cleanPhone}${trimmed ? ` ("${trimmed.slice(0, 60)}")` : ''} — bot paused for ${Math.round(getHumanPauseWindowMs() / 60000)} mins (PDF/Map still active).`);
+  return chat;
+}
 
-  // Replace any active timer for the same user so we wait 3 mins cleanly from latest prompt
-  const existingTimer = pendingNightTimers.get(key);
-  if (existingTimer) {
-    clearTimeout(existingTimer.timer);
-  }
+function scheduleAutoResumeCheck(fromJid, phone, chat, channel, holdMs) {
+  const key = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
+  if (!key || !chat) return;
+  const lastManualTs = Math.max(Number(chat.lastManualReplyAt || 0), Number(chat.humanPausedAt || 0));
+  if (!lastManualTs) return;
+  const remainingMs = Math.max(1500, (lastManualTs + holdMs + 1500) - Date.now());
 
-  const triggeredAt = now;
-  const firstName = (name && !String(name).startsWith('Guest ')) ? String(name).split(/\s+/)[0] : '';
-  const jiName = firstName ? `${firstName} ji` : 'ji';
+  const existing = pendingAutoResumeTimers.get(key);
+  if (existing) clearTimeout(existing.timer);
 
   const timer = setTimeout(async () => {
-    pendingNightTimers.delete(key);
-
-    // Abort if Praveen manually replied within those 3 minutes
-    const manualTs = lastOwnerReplyAt.get(key) || 0;
-    if (manualTs >= triggeredAt) {
-      return;
-    }
-
-    const msgText = targetStage === 'shahanshah'
-      ? `Maaf kijiye ${jiName}, agar Mr. Firoz ji se connect nahi ho paya ya aapka issue abhi solve nahi hua hai toh aap seedhe Mr. Shahanshah ji se call ya WhatsApp par baat kar lein:\nMr. Shahanshah: +91 94500 55554\n\nWoh turant aapki help kar denge.`
-      : `Namaste ${jiName}, Praveen ji abhi late night hone ke kaaran unavailable hain. Urgent help ke liye aap Mr. Firoz Khan ji se call ya WhatsApp par baat kar sakte hain:\nMr. Firoz Khan: +91 82996 00709\n\nAgar unse bhi connect na ho paye toh yahin message kar dijiyega, main Mr. Shahanshah ji ka number share kar dunga.`;
-
+    pendingAutoResumeTimers.delete(key);
     try {
-      const targetChat = chat || chatsStore.get(phone);
-      if (channel === 'meta') {
-        const metaRes = await sendMetaMessage(phone, msgText);
-        recordBotSentId(metaRes?.messages?.[0]?.id);
-      } else if (sock) {
-        const sent = await sock.sendMessage(fromJid, { text: msgText });
-        recordBotSentId(sent?.key?.id);
+      const latestChat = findChatEntryByPhone(phone) || chat;
+      if (!latestChat || latestChat.permanentHumanLock === true) return;
+      const latestCfg = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
+      if (latestCfg.ai_auto_reply_enabled !== true) return;
+      const latestHold = getHumanPauseWindowMs(latestCfg);
+      const curManualTs = Math.max(Number(latestChat.lastManualReplyAt || 0), Number(latestChat.humanPausedAt || 0));
+      if (curManualTs && (Date.now() - curManualTs < latestHold)) {
+        // Praveen replied again during pause — push check forward without interrupting
+        scheduleAutoResumeCheck(fromJid, phone, latestChat, channel, latestHold);
+        return;
       }
-      if (targetChat) {
-        targetChat.history.push({ id: 'night_' + Date.now(), fromMe: true, text: msgText, time: new Date().toISOString() });
-        if (targetChat.history.length > 50) targetChat.history.shift();
-        saveChatsStore();
-      }
-      nightEscalationState.set(key, { stage: targetStage, lastSentAt: Date.now() });
-      console.log(`🌙 [Night Fallback Sent -> ${targetStage.toUpperCase()}] to ${phone} after 3-min no-reply.`);
-    } catch (err) {
-      console.warn(`⚠️ Failed to send Night Fallback (${targetStage}) to ${phone}:`, err.message);
-    }
-  }, NIGHT_ESCALATION_WAIT_MS);
 
-  pendingNightTimers.set(key, { timer, triggeredAt, targetStage });
-  console.log(`🌙 [Night Sleep Window] Scheduled 3-min fallback (${targetStage}) for ${phone} if Praveen does not reply.`);
-  return true;
+      // Resume AI cleanly
+      latestChat.mode = 'ai';
+      latestChat.manualHumanOverride = false;
+      latestChat.manualPauseActive = false;
+
+      // Check if guest left unanswered non-trivial question(s) after Praveen's last reply
+      const hist = Array.isArray(latestChat.history) ? latestChat.history : [];
+      const unanswered = [];
+      for (let i = hist.length - 1; i >= 0; i--) {
+        if (hist[i].fromMe) break;
+        if (hist[i].text) unanswered.unshift(hist[i].text);
+      }
+      saveChatsStore();
+
+      const combinedPending = unanswered.join(' ').replace(/\[Voice Note\]:\s*/gi, '').trim();
+      if (!combinedPending || isBareAcknowledgementOrClosing(combinedPending)) {
+        console.log(`🤖 [Auto-Resume Ready] ${key} human pause expired after ${Math.round(latestHold / 60000)}m inactivity — AI ready for next message.`);
+        return;
+      }
+
+      console.log(`🤖 [Auto-Resume Answering] ${key} silent > ${Math.round(latestHold / 60000)}m — AI naturally replying to pending query: "${combinedPending.slice(0, 80)}"`);
+      await handleGuestMessage(fromJid, phone, latestChat.name, combinedPending, Math.floor(Date.now() / 1000), channel, { isAutoResumeFlush: true });
+    } catch (err) {
+      console.warn(`⚠️ Auto-resume timer warning for ${key}:`, err.message);
+    }
+  }, remainingMs);
+
+  pendingAutoResumeTimers.set(key, { timer, scheduledAt: Date.now() });
 }
 
-const handledNightCallIds = new Set();
-const nightCallCooldown = new Map();
-const NIGHT_CALL_GRACE_MS = 2 * 60 * 1000; // Wait 2 mins in case Praveen wakes up and calls/messages back
-const NIGHT_CALL_COOLDOWN_MS = 15 * 60 * 1000; // Do not spam if guest rings multiple times in 15 mins
+// Text/voice messages should NEVER send automated "late night unavailable" escalation — only missed calls at night trigger owner helpline once.
+function scheduleNightSleepFallback() {
+  return false;
+}
 
 function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
   if (!isNightSleepWindowIST()) return false;
@@ -4281,11 +4611,17 @@ function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
   const now = Date.now();
   const prevAt = nightCallCooldown.get(key) || 0;
   if (now - prevAt < NIGHT_CALL_COOLDOWN_MS) return false;
-  nightCallCooldown.set(key, now);
 
+  // Never send the same night missed-call notice repeatedly in one night window
+  const prevNightEsc = nightEscalationState.get(key);
+  if (prevNightEsc && (now - prevNightEsc.lastSentAt < NIGHT_CALL_NO_REPEAT_MS)) {
+    return false;
+  }
+
+  nightCallCooldown.set(key, now);
   const triggeredAt = now;
   const callKind = isVideo ? 'video call' : 'call';
-  console.log(`📞 [Night Missed Call] Detected missed ${callKind} from ${phone} — waiting 2 mins for Praveen reply...`);
+  console.log(`📞 [Night Missed Call] Detected missed ${callKind} from ${phone} — waiting ${Math.round(NIGHT_CALL_GRACE_MS / 1000)}s for Praveen reply...`);
 
   const existing = pendingNightTimers.get(key);
   if (existing) clearTimeout(existing.timer);
@@ -4294,47 +4630,45 @@ function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
     pendingNightTimers.delete(key);
     const manualTs = lastOwnerReplyAt.get(key) || 0;
     if (manualTs >= triggeredAt) return;
+    const repeatGuard = nightEscalationState.get(key);
+    if (repeatGuard && (Date.now() - repeatGuard.lastSentAt < NIGHT_CALL_NO_REPEAT_MS)) return;
 
     let crmCtx = null;
     try { crmCtx = await fetchGuestCrmContext(phone); } catch {}
     const booking = crmCtx?.primaryBooking || null;
-    const guestFirst = booking?.guest_name ? booking.guest_name.split(/\s+/)[0] : '';
+    const past = crmCtx?.pastBooking || null;
+    const chat = findChatEntryByPhone(phone) || chatsStore.get(phone);
+    const rawGuest = booking?.guest_name || past?.guest_name || chat?.inquiryProfile?.guestName || '';
+    const guestFirst = isPlausibleHumanName(rawGuest) ? rawGuest.split(/\s+/)[0] : '';
     const jiOpen = guestFirst ? `${guestFirst} ji` : 'ji';
 
     let msgText;
     if (booking) {
-      const pName = booking.property?.name || booking.room_id || 'TUHH Stay';
+      const pName = booking.property?.name || booking.room_id || 'Stay';
       const ct = booking.property?.caretaker || {};
       const ctLine = ct.phone
         ? `- Caretaker (${ct.name || 'Property Staff'}): ${fmtCaretakerPhone(ct.phone)}\n`
         : '';
-      msgText = `Namaste ${jiOpen}, late night hone ke kaaran abhi aapki WhatsApp ${callKind} receive nahi ho payi.\n\nAapki ${pName} stay me kisi bhi urgent help ke liye in numbers par call kar sakte hain:\n${ctLine}- Mr. Firoz Khan: +91 82996 00709\n\nAgar wahan bhi baat na ho paye toh yahin likh dein, main Mr. Shahanshah ji ka number bhej dunga.`;
+      msgText = `Namaste ${jiOpen}, abhi aapki ${callKind} receive nahi ho payi.\n\n${pName} ke liye kisi bhi urgent help par aap inhe call kar sakte hain:\n${ctLine}- Mr. Firoz Khan: +91 82996 00709\n- Mr. Shahanshah: +91 94500 55554`;
     } else {
-      const prevEsc = nightEscalationState.get(key);
-      if (prevEsc && prevEsc.stage === 'firoz') {
-        msgText = `Maaf kijiye ji, agar Mr. Firoz ji se connect nahi ho paya toh aap seedhe Mr. Shahanshah ji se call ya WhatsApp par baat kar lein:\nMr. Shahanshah: +91 94500 55554`;
-        nightEscalationState.set(key, { stage: 'shahanshah', lastSentAt: Date.now() });
-      } else {
-        msgText = `Namaste ji, late night (11 PM - 10 AM) ke kaaran abhi aapki WhatsApp ${callKind} pick nahi ho payi. Urgent help ke liye Mr. Firoz Khan (+91 82996 00709) se baat kar lein, aur agar wahan bhi solve na ho toh yahan bata dein, main Mr. Shahanshah ji (+91 94500 55554) se connect kara dunga.`;
-        nightEscalationState.set(key, { stage: 'firoz', lastSentAt: Date.now() });
-      }
+      msgText = `Namaste ${jiOpen}, abhi aapki ${callKind} receive nahi ho payi. Urgent stay ya booking baat karne ke liye aap Mr. Firoz Khan (+91 82996 00709) ya Mr. Shahanshah (+91 94500 55554) se call ya WhatsApp par baat kar sakte hain.`;
     }
 
+    nightEscalationState.set(key, { stage: 'sent_once', lastSentAt: Date.now() });
     try {
       if (sock) {
         const sent = await sock.sendMessage(fromJid, { text: msgText });
         recordBotSentId(sent?.key?.id);
       }
-      const chat = chatsStore.get(phone);
       if (chat) {
         chat.history.push({ id: 'nightcall_' + Date.now(), fromMe: true, text: msgText, time: new Date().toISOString() });
         if (chat.history.length > 50) chat.history.shift();
         saveChatsStore();
       }
-      console.log(`📞🌙 [Night Missed Call Auto-Reply Sent] to ${phone}`);
+      console.log(`📞🌙 [Night Missed Call Auto-Reply Sent Once] to ${phone}`);
       sendBackgroundWebPush({
         title: `📞 Missed Night Call · ${guestFirst || phone}`,
-        body: booking ? `${booking.property?.name || booking.room_id} • Caretaker & Firoz shared` : `Shared Firoz / Shahanshah night helpline`,
+        body: booking ? `${booking.property?.name || booking.room_id} • Caretaker, Firoz & Shahanshah shared` : `Shared Firoz & Shahanshah helpline`,
         category: 'whatsapp',
         roomId: booking?.room_id || null,
         page: 'whatsapp-hub',
@@ -4358,22 +4692,82 @@ function humanPaceDelay(minMs = 1800, maxMs = 3800) {
   return new Promise(r => setTimeout(r, ms));
 }
 
+function isRecentDuplicateBotReply(chat, replyText, now = Date.now()) {
+  const norm = String(replyText || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!norm || !chat || !Array.isArray(chat.history)) return false;
+  for (let i = chat.history.length - 1; i >= 0; i--) {
+    const h = chat.history[i];
+    if (!h || !h.fromMe || !h.text) continue;
+    const hTs = h.time ? Date.parse(h.time) : 0;
+    if (hTs && (now - hTs > BOT_REPEAT_TEXT_WINDOW_MS)) break;
+    const hNorm = String(h.text).toLowerCase().replace(/\s+/g, ' ').trim();
+    if (hNorm === norm) return true;
+  }
+  return false;
+}
+
+async function ensurePropertyPdfPath(prop) {
+  const existing = getPropertyPdfPath(prop);
+  if (existing) return existing;
+  const rawDrive = String(prop?.driveUrl || '').trim();
+  const idMatch = rawDrive.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawDrive.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (!idMatch || !prop?.pdfFile) return null;
+  const fileId = idMatch[1];
+  const destPath = path.join(PDF_DIR, prop.pdfFile);
+  try {
+    fs.mkdirSync(PDF_DIR, { recursive: true });
+    const dlUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
+    const res = await fetch(dlUrl, { redirect: 'follow', signal: AbortSignal.timeout(12000) });
+    if (!res.ok) return null;
+    const len = Number(res.headers.get('content-length') || 0);
+    if (len > 22 * 1024 * 1024) return null; // avoid huge multi-10s-of-MB blocking downloads during live chat
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length < 1024 || buf.length > 22 * 1024 * 1024 || !buf.slice(0, 5).toString('ascii').startsWith('%PDF-')) {
+      return null;
+    }
+    fs.writeFileSync(destPath, buf);
+    console.log(`📥 Cached property PDF from Drive: ${prop.pdfFile} (${(buf.length / (1024 * 1024)).toFixed(2)} MB)`);
+    return destPath;
+  } catch (e) {
+    console.warn(`⚠️ Drive PDF auto-cache skipped for ${prop.roomId}:`, e.message);
+    return null;
+  }
+}
+
 // ─── TYPING INDICATOR + HUMAN CONCIERGE DISPATCHER ───
 async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction, channel, chat) {
   let sentId = null;
   const now = Date.now();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const replyText = sanitizeGuestReplyText(rawReplyText) || 'Namaste ji, batayein kya help chahiye aapko?';
+  let replyText = sanitizeGuestReplyText(rawReplyText) || 'Namaste ji, batayein kya help chahiye aapko?';
+  const duplicateText = isRecentDuplicateBotReply(chat, replyText, now);
+  if (duplicateText && !extraAction) {
+    console.log(`🛡️ [No Repeat Guard] Skipped duplicate message to ${phone} within ${Math.round(BOT_REPEAT_TEXT_WINDOW_MS / 60000)}m.`);
+    return { skippedDuplicate: true };
+  }
+
+  const wantsPdfPreCheck = (extraAction?.type === 'send_pdf' || extraAction?.type === 'send_pdf_and_location') && extraAction.prop;
+  const preResolvedPdfPath = wantsPdfPreCheck ? await ensurePropertyPdfPath(extraAction.prop) : null;
+  if (wantsPdfPreCheck && !preResolvedPdfPath && !extraAction.prop?.driveUrl && /\b(pdf|brochure)\b/i.test(replyText)) {
+    const p = extraAction.prop;
+    replyText = `Ji, ${p.name} (${p.area || 'Lucknow'}) ke details: ${p.type || ''}, Rate ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night. Photos abhi direct bhejwa rahe hain, urgent view ke liye +91 82996 00709 par call/WhatsApp kar sakte hain.`;
+  }
 
   if (channel === 'meta') {
-    const metaRes = await sendMetaMessage(phone, replyText);
-    sentId = metaRes?.messages?.[0]?.id;
-    recordBotSentId(sentId);
-    if (extraAction?.type === 'send_pdf' && extraAction.prop?.driveUrl) {
+    if (!duplicateText) {
+      const metaRes = await sendMetaMessage(phone, replyText);
+      sentId = metaRes?.messages?.[0]?.id;
+      recordBotSentId(sentId);
+    }
+    const wantsPdfAction = extraAction?.type === 'send_pdf' || extraAction?.type === 'send_pdf_and_location';
+    const wantsLocAction = extraAction?.type === 'send_location' || extraAction?.type === 'send_pdf_and_location';
+    if (wantsPdfAction && extraAction.prop?.driveUrl) {
       await sendMetaMessage(phone, `${extraAction.prop.name} Brochure & Photos:\n${extraAction.prop.driveUrl}`);
-    } else if (extraAction?.type === 'send_location' && extraAction.prop?.map) {
+    }
+    if (wantsLocAction && extraAction.prop?.map) {
       await sendMetaMessage(phone, `${extraAction.prop.name} Map:\n${extraAction.prop.map}`);
-    } else if (extraAction?.type === 'send_payment_qr' || extraAction?.type === 'send_company_payment_qr') {
+    }
+    if (extraAction?.type === 'send_payment_qr' || extraAction?.type === 'send_company_payment_qr') {
       const pCfg = extraAction.paymentQr || getPaymentQrConfig();
       const isCompany = extraAction.type === 'send_company_payment_qr';
       const qrUrl = isCompany ? pCfg.companyQrUrl : pCfg.firozQrUrl;
@@ -4389,33 +4783,38 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
       }
     }
   } else if (sock) {
-    // Show realistic human typing indicator ("typing...")
-    try { await sock.presenceSubscribe(fromJid); } catch {}
-    try { await sock.sendPresenceUpdate('composing', fromJid); } catch {}
-    const typingDelayMs = Math.min(3200, Math.max(1400, 950 + Math.round(String(replyText || '').length * 14)));
-    await sleep(typingDelayMs);
-    try { await sock.sendPresenceUpdate('paused', fromJid); } catch {}
-
-    let sent = null;
     let activeJid = fromJid;
-    try {
-      sent = await sock.sendMessage(activeJid, { text: replyText });
-    } catch (sendErr) {
-      const fallbackJid = formatJid(phone);
-      if (fallbackJid && fallbackJid !== activeJid) {
-        activeJid = fallbackJid;
-        sent = await sock.sendMessage(activeJid, { text: replyText });
-      } else {
-        throw sendErr;
-      }
-    }
-    sentId = sent?.key?.id;
-    recordBotSentId(sentId);
+    if (!duplicateText) {
+      // Show realistic human typing indicator ("typing...")
+      try { await sock.presenceSubscribe(fromJid); } catch {}
+      try { await sock.sendPresenceUpdate('composing', fromJid); } catch {}
+      const typingDelayMs = Math.min(3200, Math.max(1400, 950 + Math.round(String(replyText || '').length * 14)));
+      await sleep(typingDelayMs);
+      try { await sock.sendPresenceUpdate('paused', fromJid); } catch {}
 
-    // Optional rich media follow-up: Compressed PDF or Native Location Pin
-    if (extraAction?.type === 'send_pdf' && extraAction.prop) {
+      let sent = null;
+      try {
+        sent = await sock.sendMessage(activeJid, { text: replyText });
+      } catch (sendErr) {
+        const fallbackJid = formatJid(phone);
+        if (fallbackJid && fallbackJid !== activeJid) {
+          activeJid = fallbackJid;
+          sent = await sock.sendMessage(activeJid, { text: replyText });
+        } else {
+          throw sendErr;
+        }
+      }
+      sentId = sent?.key?.id;
+      recordBotSentId(sentId);
+    }
+
+    const wantsPdfAction = (extraAction?.type === 'send_pdf' || extraAction?.type === 'send_pdf_and_location') && extraAction.prop;
+    const wantsLocAction = (extraAction?.type === 'send_location' || extraAction?.type === 'send_pdf_and_location') && extraAction.prop;
+
+    // Optional rich media follow-up: Compressed PDF and/or Native Location Pin
+    if (wantsPdfAction) {
       const prop = extraAction.prop;
-      const pdfPath = getPropertyPdfPath(prop);
+      const pdfPath = preResolvedPdfPath || getPropertyPdfPath(prop);
       if (pdfPath) {
         try { await sock.sendPresenceUpdate('composing', activeJid); } catch {}
         await sleep(750);
@@ -4427,14 +4826,23 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
           caption: `${prop.name} (${prop.area})\nIs PDF me saare rooms ki photos aur details hain ji.`
         });
         recordBotSentId(pdfSent?.key?.id);
+        if (chat) {
+          chat.lastPdfSentAt = Date.now();
+          chat.lastPdfRoomId = prop.roomId;
+        }
         console.log(`📄 Sent Property PDF (${prop.roomId}) to ${phone}`);
       } else if (prop.driveUrl) {
         const drvSent = await sock.sendMessage(activeJid, {
           text: `${prop.name} Photos & PDF Guide:\n${prop.driveUrl}`
         });
         recordBotSentId(drvSent?.key?.id);
+        if (chat) {
+          chat.lastPdfSentAt = Date.now();
+          chat.lastPdfRoomId = prop.roomId;
+        }
       }
-    } else if (extraAction?.type === 'send_location' && extraAction.prop) {
+    }
+    if (wantsLocAction) {
       const prop = extraAction.prop;
       if (prop.lat && prop.lng) {
         try { await sock.sendPresenceUpdate('composing', activeJid); } catch {}
@@ -4449,15 +4857,24 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
           }
         });
         recordBotSentId(locSent?.key?.id);
+        if (chat) {
+          chat.lastLocSentAt = Date.now();
+          chat.lastLocRoomId = prop.roomId;
+        }
         console.log(`📍 Sent Native Location Pin (${prop.roomId}) to ${phone}`);
       }
-      if (prop.map && !replyText.includes(prop.map)) {
+      if (prop.map && (duplicateText || !replyText.includes(prop.map))) {
         const mapSent = await sock.sendMessage(activeJid, {
           text: `Google Maps Link: ${prop.map}\nAddress: ${prop.address || prop.area}`
         });
         recordBotSentId(mapSent?.key?.id);
+        if (chat) {
+          chat.lastLocSentAt = Date.now();
+          chat.lastLocRoomId = prop.roomId;
+        }
       }
-    } else if (extraAction?.type === 'send_payment_qr' || extraAction?.type === 'send_company_payment_qr') {
+    }
+    if (extraAction?.type === 'send_payment_qr' || extraAction?.type === 'send_company_payment_qr') {
       const pCfg = extraAction.paymentQr || getPaymentQrConfig();
       const isCompany = extraAction.type === 'send_company_payment_qr';
       const qrFilePath = isCompany ? pCfg.companyQrPath : pCfg.firozQrPath;
@@ -4483,13 +4900,15 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
 
   userLastReply.set(phone, now);
 
-  chat.history.push({
-    id: sentId || ('out_' + Date.now()),
-    fromMe: true,
-    text: replyText,
-    time: new Date().toISOString()
-  });
-  if (chat.history.length > 50) chat.history.shift();
+  if (!duplicateText) {
+    chat.history.push({
+      id: sentId || ('out_' + Date.now()),
+      fromMe: true,
+      text: replyText,
+      time: new Date().toISOString()
+    });
+    if (chat.history.length > 50) chat.history.shift();
+  }
   saveChatsStore();
 }
 
@@ -4531,23 +4950,27 @@ async function handleIncomingVoiceNoteBuffer(fromJid, phone, name, audioBuf, mim
 // ─── SMART AI AGENT FOR THE UNIQUE HAVEN HOMES ───
 async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel = 'baileys', opts = {}) {
   const isVoiceNote = Boolean(opts?.isVoiceNote);
+  const isAutoResumeFlush = Boolean(opts?.isAutoResumeFlush);
   const queryText = String(text || '').trim();
+  const safeDisplayName = sanitizeWhatsAppDisplayName(name, phone);
   const historyText = isVoiceNote
     ? (queryText ? `[Voice Note]: ${queryText}` : '[Voice Note - Audio unclear]')
     : queryText;
-  console.log(`📩 Incoming WhatsApp from ${phone} (${name}) via ${channel.toUpperCase()}: "${historyText}"`);
+  console.log(`📩 ${isAutoResumeFlush ? 'Auto-Resume Check' : 'Incoming WhatsApp'} from ${phone} (${safeDisplayName}) via ${channel.toUpperCase()}: "${historyText}"`);
 
   // 1. Get or create conversation record
   const persistentConfig = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
   const isAiGlobalEnabled = persistentConfig.ai_auto_reply_enabled === true; // Default is strictly OFF unless explicitly enabled!
 
-  let chat = chatsStore.get(phone);
+  let chat = findChatEntryByPhone(phone);
   if (!chat) {
     chat = {
       phone,
-      name,
+      name: safeDisplayName,
+      nameVerified: false,
       mode: 'ai',
       manualHumanOverride: false,
+      manualPauseActive: false,
       channel,
       lastMessage: historyText,
       lastTime: new Date(msgTime * 1000).toISOString(),
@@ -4557,60 +4980,80 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     };
     chatsStore.set(phone, chat);
   } else {
-    chat.name = name || chat.name;
+    if (chat.inquiryProfile?.guestName && !isPlausibleHumanName(chat.inquiryProfile.guestName)) {
+      chat.inquiryProfile.guestName = null;
+      chat.nameVerified = false;
+    }
+    if (chat.name && !isPlausibleHumanName(chat.name)) {
+      chat.nameVerified = false;
+    }
+    if (!chat.nameVerified && (!isPlausibleHumanName(chat.name) || safeDisplayName !== `Guest ${String(phone).replace(/\D/g, '').slice(-4)}`)) {
+      chat.name = isPlausibleHumanName(safeDisplayName) ? safeDisplayName : (isPlausibleHumanName(chat.name) ? chat.name : safeDisplayName);
+    }
     chat.channel = channel || chat.channel;
-    chat.lastMessage = historyText;
-    chat.lastTime = new Date(msgTime * 1000).toISOString();
+    if (!isAutoResumeFlush) {
+      chat.lastMessage = historyText;
+      chat.lastTime = new Date(msgTime * 1000).toISOString();
+    }
   }
 
-  // Record incoming message to history
-  chat.history.push({
-    id: 'in_' + Date.now(),
-    fromMe: false,
-    text: historyText,
-    time: new Date().toISOString()
-  });
-  if (chat.history.length > 50) chat.history.shift(); // keep last 50 messages
-  saveChatsStore();
+  // Cancel any pending night call escalation when guest interacts? Only owner reply cancels night call; text queries stay normal AI.
+  if (!isAutoResumeFlush) {
+    chat.history.push({
+      id: 'in_' + Date.now(),
+      fromMe: false,
+      text: historyText,
+      time: new Date().toISOString()
+    });
+    if (chat.history.length > 50) chat.history.shift();
+    saveChatsStore();
+  }
 
-  // 1.5 CHECK GLOBAL AI AUTO-REPLY MASTER SWITCH
+  // 1.5 CHECK GLOBAL AI AUTO-REPLY MASTER SWITCH (Do NOT schedule night call fallback on chat messages)
   if (!isAiGlobalEnabled) {
-    console.log(`🤖 [Global AI Auto-Reply is OFF] Muted automated menu reply for ${phone}. Staff will reply manually.`);
-    scheduleNightSleepFallback(fromJid, phone, name, queryText || historyText, channel, chat);
+    console.log(`🤖 [Global AI Auto-Reply is OFF] Muted automated reply for ${phone}. Staff will reply manually.`);
     return;
   }
 
-  // 2. CHECK MODE: Only mute if staff EXPLICITLY locked into Human Mode (auto-resume after 30 min idle so guests never hit dead bot!)
-  if (chat.mode === 'human' && (chat.manualHumanOverride === true || chat.permanentHumanLock === true)) {
-    const pausedAgeMs = Date.now() - Number(chat.humanPausedAt || 0);
-    if (chat.permanentHumanLock === true || (chat.humanPausedAt && pausedAgeMs < 30 * 60 * 1000)) {
-      console.log(`👤 [Human Mode Active] AI reply muted for ${phone}. Waiting for staff reply in CRM.`);
-      scheduleNightSleepFallback(fromJid, phone, name, queryText || historyText, channel, chat);
-      return;
-    }
-    chat.mode = 'ai';
-    chat.manualHumanOverride = false;
-  }
-  if (isAiGlobalEnabled && chat.mode === 'human' && chat.permanentHumanLock !== true) {
-    chat.mode = 'ai';
-    chat.manualHumanOverride = false;
+  // 2. CHECK HUMAN TAKEOVER PAUSE (~4 min window) vs HARD CRM LOCK
+  if (chat.permanentHumanLock === true) {
+    console.log(`🔒 [Permanent Human Lock Active] AI reply muted for ${phone}.`);
+    return;
   }
 
-  // 2.5 NIGHT WINDOW ESCALATION CHECK: Only pause for explicit "Firoz didn't pick up / issue unresolved" reports
-  if (isNightSleepWindowIST()) {
-    const nightKey = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
-    const prevNight = nightEscalationState.get(nightKey);
-    const unresolvedFollowup = /\b(firoz.*(nahi|nhi|not|busy|utha)|call\s*(nahi|nhi)\s*(utha|laga)|issue\s*solve\s*(nahi|nhi)|still\s*unresolved|shanshah|shahanshah)\b/i.test(queryText);
-    if (prevNight && prevNight.stage === 'firoz' && unresolvedFollowup) {
-      scheduleNightSleepFallback(fromJid, phone, name, queryText, channel, chat, { forceShahanshah: true });
+  const holdMs = getHumanPauseWindowMs(persistentConfig);
+  const lastManualTs = Math.max(Number(chat.lastManualReplyAt || 0), Number(chat.humanPausedAt || 0));
+  const pausedAgeMs = lastManualTs ? (Date.now() - lastManualTs) : Infinity;
+  const isTemporaryHumanPause = Boolean((chat.manualPauseActive || (chat.mode === 'human' && chat.manualHumanOverride === true)) && lastManualTs && pausedAgeMs < holdMs);
+
+  let bypassPauseForPdfOrMap = false;
+  if (isTemporaryHumanPause) {
+    // Remember any property mentioned even during manual chat so a follow-up "iska pdf aur map bhejo" knows which property
+    const mentionedDuringPause = findPropertyMatch(queryText);
+    if (mentionedDuringPause) {
+      chat.lastPropertyId = mentionedDuringPause.roomId;
+      saveChatsStore();
+    }
+
+    if (isPropertyPdfOrMapRequest(queryText, chat)) {
+      bypassPauseForPdfOrMap = true;
+      console.log(`📄📍 [Human Pause PDF/Map Bypass] Praveen active (${Math.round(pausedAgeMs / 1000)}s ago), sending requested property PDF/Map for ${phone} while keeping human pause active.`);
+    } else {
+      console.log(`👤 [Human Pause Active] Praveen replied ${Math.round(pausedAgeMs / 1000)}s ago (< ${Math.round(holdMs / 60000)}m) — staying quiet for ${phone}.`);
+      scheduleAutoResumeCheck(fromJid, phone, chat, channel, holdMs);
       return;
     }
+  } else if (chat.manualPauseActive || chat.mode === 'human') {
+    chat.mode = 'ai';
+    chat.manualHumanOverride = false;
+    chat.manualPauseActive = false;
+    saveChatsStore();
   }
 
   // 3. Debounce rapid identical messages (2 seconds debounce to prevent accidental double-tap)
   const lastReply = userLastReply.get(phone) || 0;
   const now = Date.now();
-  if (now - lastReply < 2000) {
+  if (!isAutoResumeFlush && now - lastReply < 2000) {
     console.log(`⏳ Rapid message debounce active for ${phone}. Skipping.`);
     return;
   }
@@ -4632,16 +5075,22 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   let crmCtx = null;
   try {
     crmCtx = await fetchGuestCrmContext(phone);
-    if (crmCtx?.primaryBooking?.guest_name) {
+    if (crmCtx?.primaryBooking?.guest_name && isPlausibleHumanName(crmCtx.primaryBooking.guest_name)) {
       chat.name = crmCtx.primaryBooking.guest_name;
-    } else if (crmCtx?.pastBooking?.guest_name) {
+      chat.nameVerified = true;
+    } else if (crmCtx?.pastBooking?.guest_name && isPlausibleHumanName(crmCtx.pastBooking.guest_name)) {
       chat.name = crmCtx.pastBooking.guest_name;
+      chat.nameVerified = true;
     }
   } catch (err) {
     console.warn('⚠️ CRM lookup failed during incoming message:', err.message);
   }
 
   const decision = await generateTuhhConciergeDecision(queryText, chat.history.slice(0, -1), crmCtx, chat, { phone, dryRun: false });
+  if (chat.inquiryProfile?.guestName && isPlausibleHumanName(chat.inquiryProfile.guestName)) {
+    chat.name = chat.inquiryProfile.guestName;
+    chat.nameVerified = true;
+  }
   const replyText = sanitizeGuestReplyText(decision?.reply || 'Namaste ji, The Unique Haven Homes me aapka swagat hai. Batayein kaise help kar sakta hoon?');
   const action = decision?.action || 'none';
   const targetRoomId = decision?.roomId || null;
@@ -4653,8 +5102,14 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     targetProp = STATIC_PROPERTIES.find(p => p.roomId.toLowerCase() === String(targetRoomId).toLowerCase()) || null;
   }
 
+  // Keep human pause state intact if this reply was only a PDF/Map bypass during Praveen's active session
+  const savedPaused = bypassPauseForPdfOrMap
+    ? { mode: chat.mode, manualHumanOverride: chat.manualHumanOverride, manualPauseActive: chat.manualPauseActive, humanPausedAt: chat.humanPausedAt, lastManualReplyAt: chat.lastManualReplyAt }
+    : null;
+
   // Update chat memory & log/enrich CRM WhatsApp Lead + auto-share short card to Follow-up Leads group
   const trackedLead = updateChatAndTrackLead(phone, chat.name, queryText, decision, crmCtx, chat);
+  if (savedPaused) Object.assign(chat, savedPaused);
   saveChatsStore();
   if (trackedLead) {
     maybeShareLeadToFollowupGroup(trackedLead, {
@@ -4668,7 +5123,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
 
   const extraAction = (action === 'send_payment_qr' || action === 'send_company_payment_qr')
     ? { type: action, paymentQr: getPaymentQrConfig(), prop: targetProp }
-    : ((action === 'send_pdf' || action === 'send_location') && targetProp
+    : ((action === 'send_pdf' || action === 'send_location' || action === 'send_pdf_and_location') && targetProp
         ? { type: action, prop: targetProp }
         : null);
 
@@ -4687,11 +5142,6 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
         entityType: 'whatsapp',
         tag: `lead-${phone}`
       }).catch(() => {});
-    }
-    if (isNightSleepWindowIST() && (action === 'human_handover' || /82996\s*00709/.test(replyText))) {
-      const nightKey = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
-      const hasSh = /94500\s*55554/.test(replyText);
-      nightEscalationState.set(nightKey, { stage: hasSh ? 'shahanshah' : 'firoz', lastSentAt: Date.now() });
     }
   } catch (err) {
     console.error(`❌ Failed to send Concierge reply to ${phone} via ${channel}:`, err.message);
@@ -5589,6 +6039,7 @@ app.post('/api/chat/mode', (req, res) => {
     chat.mode = mode;
     chat.manualHumanOverride = mode === 'human';
     chat.permanentHumanLock = mode === 'human';
+    chat.manualPauseActive = false;
     chat.humanPausedAt = mode === 'human' ? Date.now() : 0;
   }
   saveChatsStore();
@@ -5599,9 +6050,10 @@ app.post('/api/chat/mode', (req, res) => {
 app.post('/api/chats/unlock-all', (req, res) => {
   let unlocked = 0;
   for (const c of chatsStore.values()) {
-    if (c && c.mode === 'human') {
+    if (c && (c.mode === 'human' || c.manualPauseActive)) {
       c.mode = 'ai';
       c.manualHumanOverride = false;
+      c.manualPauseActive = false;
       c.permanentHumanLock = false;
       unlocked++;
     }
@@ -5646,40 +6098,34 @@ app.post('/api/chat/send', async (req, res) => {
     } else {
       return res.status(503).json({ ok: false, error: 'Neither Meta WhatsApp Cloud API nor QR connection is active.' });
     }
-    if (!keepAIMode) markOwnerReplied(cleanPhone);
-
-    // Update chat history
-    let chat = chatsStore.get(cleanPhone);
-    if (!chat) {
-      chat = {
-        phone: cleanPhone,
-        name: 'Guest ' + cleanPhone.slice(-4),
-        mode: keepAIMode ? 'ai' : 'human',
-        channel: sentVia,
-        lastMessage: message,
-        lastTime: new Date().toISOString(),
-        history: []
-      };
-      chatsStore.set(cleanPhone, chat);
+    let chat = findChatEntryByPhone(cleanPhone);
+    if (!keepAIMode) {
+      chat = markHumanTakeover(cleanPhone, message, { channel: sentVia, msgId: messageId });
     } else {
-      if (!keepAIMode) {
-        chat.mode = 'human'; // Staff replied manually, pause AI temporarily (30 min auto-resume)
-        chat.manualHumanOverride = true;
-        chat.humanPausedAt = Date.now();
+      if (!chat) {
+        chat = {
+          phone: cleanPhone,
+          name: 'Guest ' + cleanPhone.slice(-4),
+          mode: 'ai',
+          channel: sentVia,
+          lastMessage: message,
+          lastTime: new Date().toISOString(),
+          history: []
+        };
+        chatsStore.set(cleanPhone, chat);
       }
       chat.channel = sentVia;
       chat.lastMessage = message;
       chat.lastTime = new Date().toISOString();
+      chat.history.push({
+        id: messageId || ('out_' + Date.now()),
+        fromMe: true,
+        text: message,
+        time: new Date().toISOString()
+      });
+      if (chat.history.length > 50) chat.history.shift();
+      saveChatsStore();
     }
-
-    chat.history.push({
-      id: messageId || ('out_' + Date.now()),
-      fromMe: true,
-      text: message,
-      time: new Date().toISOString()
-    });
-    if (chat.history.length > 50) chat.history.shift();
-    saveChatsStore();
 
     res.json({
       ok: true,
@@ -5727,7 +6173,7 @@ app.post(['/api/whatsapp/webhook', '/webhook'], async (req, res) => {
     for (const m of messages) {
       const from = m.from; // Sender phone number
       const contact = val?.contacts?.find(c => c.wa_id === from);
-      const name = contact?.profile?.name || ('Guest ' + from.slice(-4));
+      const name = sanitizeWhatsAppDisplayName(contact?.profile?.name, from);
       const msgTime = parseInt(m.timestamp, 10) || Math.floor(Date.now() / 1000);
 
       let text = '';
@@ -6491,6 +6937,140 @@ app.post('/api/config/payment-qr', (req, res) => {
   }
 });
 
+// 11C. Real-Time Booking Edit Sync (Invalidates AI calendar cache, cleans stale queues & updates Booking Data group if already alerted)
+app.post('/api/booking-updated', async (req, res) => {
+  try {
+    const bid = String(req.body?.booking_id || req.body?.bookingId || '').trim();
+    if (!bid) return res.status(400).json({ ok: false, error: 'booking_id is required' });
+    const changes = Array.isArray(req.body?.changes) ? req.body.changes : [];
+    const resendGroupUpdate = req.body?.resendGroupUpdate !== false;
+    const resendGuestUpdate = req.body?.resendGuestUpdate === true;
+
+    // 1. Immediately bust live AI room/calendar cache so concierge reads fresh dates/rooms right away
+    crmRoomsCache.ts = 0;
+
+    // 2. Fetch fresh row, room & payments from Supabase
+    const freshRows = await fetchSupabaseJson(`guest_register?select=*&booking_id=eq.${encodeURIComponent(bid)}&limit=1`).catch(() => []);
+    const fresh = Array.isArray(freshRows) && freshRows[0] ? freshRows[0] : null;
+    if (!fresh) {
+      updateDailyLedger(l => {
+        if (Array.isArray(l._pendingVehicleQueue)) {
+          l._pendingVehicleQueue = l._pendingVehicleQueue.filter(x => x && x.booking_id !== bid);
+        }
+      });
+      return res.json({ ok: true, deletedOrMissing: true, cacheCleared: true });
+    }
+
+    const [roomRows, payRows] = await Promise.all([
+      fresh.room_id ? fetchSupabaseJson(`rooms?select=*&room_id=eq.${encodeURIComponent(fresh.room_id)}&limit=1`).catch(() => []) : Promise.resolve([]),
+      fetchSupabaseJson(`payment_history?booking_id=eq.${encodeURIComponent(bid)}&verification_status=neq.rejected&select=amount`).catch(() => [])
+    ]);
+    const room = Array.isArray(roomRows) && roomRows[0] ? roomRows[0] : null;
+    const paidAmt = (Array.isArray(payRows) ? payRows : []).reduce((s, p) => s + Number(p.amount || 0), 0);
+
+    // 3. Clean stale pending vehicle queue entries if booking cancelled, has vehicle, or moved away from active window
+    const hotelToday = getHotelISTParts().dateStr;
+    const calToday = getISTParts().dateStr;
+    const ci = String(fresh.check_in || '').slice(0, 10);
+    const co = String(fresh.check_out || '').slice(0, 10);
+    const stillActiveOrToday = !fresh.is_cancelled && ((ci && co && ci <= hotelToday && co > hotelToday) || ci === calToday);
+    updateDailyLedger(l => {
+      if (Array.isArray(l._pendingVehicleQueue)) {
+        l._pendingVehicleQueue = l._pendingVehicleQueue.filter(x => {
+          if (!x || x.booking_id !== bid) return true;
+          return stillActiveOrToday && !(fresh.vehicle_number && String(fresh.vehicle_number).trim());
+        });
+      }
+    });
+
+    const cfg = loadPersistentConfig() || {};
+    const bookingGroupId = cfg.booking_group_id || '120363425834560086@g.us';
+    const wasGroupAlreadySent = isBookingEventAlreadyDispatched(bid, 'groupSent');
+    let groupUpdatedSent = false;
+    let guestUpdatedSent = false;
+
+    if (connectionStatus === 'connected' && sock && cfg.auto_send_enabled !== false) {
+      if (fresh.is_cancelled === true || fresh.is_cancelled === 'true') {
+        if (wasGroupAlreadySent && cfg.send_booking_group !== false && !isBookingEventAlreadyDispatched(bid, 'cancelledSent')) {
+          const cancelTxt = buildVpsBookingCancelledGroupAlertText(fresh, room);
+          await sock.sendMessage(formatJid(bookingGroupId), { text: cancelTxt });
+          markBookingEventDispatched(bid, 'cancelledSent');
+          recordAuditLog({
+            to: bookingGroupId,
+            isGroup: true,
+            text: cancelTxt,
+            type: 'booking_cancelled_group',
+            bookingId: bid,
+            guestName: fresh.guest_name || 'Guest',
+            propertyName: room?.nickname || fresh.room_id,
+            status: 'sent',
+            gateway: `Real-time Booking Sync (${getHostLabel()})`
+          });
+          groupUpdatedSent = true;
+        }
+      } else if (isValidDispatchBooking(fresh)) {
+        const hasSubstantiveChanges = changes.length > 0;
+        if (wasGroupAlreadySent && resendGroupUpdate && hasSubstantiveChanges && cfg.send_booking_group !== false) {
+          const updTxt = buildVpsBookingUpdatedGroupAlertText(fresh, room, paidAmt, changes);
+          await sock.sendMessage(formatJid(bookingGroupId), { text: updTxt });
+          recordAuditLog({
+            to: bookingGroupId,
+            isGroup: true,
+            text: updTxt,
+            type: 'booking_updated_group',
+            bookingId: bid,
+            guestName: fresh.guest_name || 'Guest',
+            propertyName: room?.nickname || fresh.room_id,
+            status: 'sent',
+            gateway: `Real-time Booking Sync (${getHostLabel()})`
+          });
+          groupUpdatedSent = true;
+        } else if (!wasGroupAlreadySent && isWithinPreCheckinWindow(fresh, 5)) {
+          await runPreCheckin4h5hSchedulerTick(cfg).catch(() => {});
+        }
+
+        const guestPhone = resolveBookingContactDigits(fresh);
+        if (resendGuestUpdate && guestPhone && cfg.send_welcome !== false) {
+          const updatedPass = sanitizeGuestReplyText(buildVpsGuestConfirmationText(fresh, room, cfg));
+          const guestTxt = `*BOOKING UPDATED — THE UNIQUE HAVEN HOMES*\n\n${updatedPass}`;
+          const logoFile = resolveBrandLogoFile();
+          const sentGuest = logoFile
+            ? await sock.sendMessage(formatJid(guestPhone), { image: fs.readFileSync(logoFile), caption: guestTxt })
+            : await sock.sendMessage(formatJid(guestPhone), { text: guestTxt });
+          rememberSentMessage(sentGuest);
+          recordAuditLog({
+            id: sentGuest?.key?.id,
+            to: guestPhone,
+            isGroup: false,
+            text: guestTxt,
+            type: 'guest_welcome_updated',
+            bookingId: bid,
+            guestName: fresh.guest_name || 'Guest',
+            propertyName: room?.nickname || fresh.room_id,
+            status: 'sent',
+            gateway: `Real-time Booking Sync (${getHostLabel()})`
+          });
+          appendOutgoingToChatStore(guestPhone, fresh.guest_name || 'Guest', sentGuest?.key?.id, guestTxt);
+          guestUpdatedSent = true;
+        }
+      }
+    }
+
+    console.log(`🔄 [Booking Updated Sync] ${bid} (${fresh.guest_name}) | cacheCleared=true | groupUpdatedSent=${groupUpdatedSent} | guestUpdatedSent=${guestUpdatedSent}`);
+    res.json({
+      ok: true,
+      booking_id: bid,
+      cacheCleared: true,
+      wasGroupAlreadySent,
+      groupUpdatedSent,
+      guestUpdatedSent
+    });
+  } catch (err) {
+    console.warn('⚠️ /api/booking-updated error:', err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 // 11C. Direct QR Send Endpoint (Respects Company vs Firoz Toggle or Explicit Mode)
 app.post('/api/send-payment-qr', async (req, res) => {
   try {
@@ -6704,19 +7284,32 @@ app.post('/api/ai/rag-query', async (req, res) => {
 // ─── 13B. DRY-RUN CONCIERGE TEST ENDPOINT (NO WHATSAPP SENT) ───
 app.post('/api/ai/test-concierge', async (req, res) => {
   try {
-    const { phone, text, history, chat, saveLead } = req.body || {};
+    const { phone, text, history, chat, saveLead, pushName } = req.body || {};
     if (!text) return res.status(400).json({ ok: false, error: 'text is required' });
     const simChat = {
       ...(chat || {}),
       ...(chat?.inquiryProfile ? { inquiryProfile: { ...chat.inquiryProfile } } : {})
     };
+    if (pushName !== undefined) {
+      simChat.name = sanitizeWhatsAppDisplayName(pushName, phone);
+    } else if (simChat.name && !simChat.nameVerified && !isPlausibleHumanName(simChat.name)) {
+      simChat.name = sanitizeWhatsAppDisplayName(simChat.name, phone);
+    }
+    const holdMs = getHumanPauseWindowMs();
+    const lastManualTs = Math.max(Number(simChat.lastManualReplyAt || 0), Number(simChat.humanPausedAt || 0));
+    const pausedAgeMs = lastManualTs ? (Date.now() - lastManualTs) : Infinity;
+    const isTemporaryHumanPause = Boolean((simChat.manualPauseActive || (simChat.mode === 'human' && simChat.manualHumanOverride === true)) && lastManualTs && pausedAgeMs < holdMs);
+    const pdfOrMapBypass = isPropertyPdfOrMapRequest(text, simChat);
+    const pausedWithoutReply = Boolean(simChat.permanentHumanLock === true || (isTemporaryHumanPause && !pdfOrMapBypass));
     const crmCtx = phone ? await fetchGuestCrmContext(phone) : null;
-    const decision = await generateTuhhConciergeDecision(text, history || [], crmCtx, simChat, { phone, dryRun: true });
+    const decision = pausedWithoutReply
+      ? { reply: null, action: 'paused_for_human', roomId: null, pausedForHuman: true, pauseRemainingSec: Math.max(0, Math.round((holdMs - pausedAgeMs) / 1000)) }
+      : await generateTuhhConciergeDecision(text, history || [], crmCtx, simChat, { phone, dryRun: true });
     if (decision && decision.reply) decision.reply = sanitizeGuestReplyText(decision.reply);
     let trackedLead = null;
-    if (saveLead === true && phone) {
+    if (!pausedWithoutReply && saveLead === true && phone) {
       trackedLead = updateChatAndTrackLead(phone, simChat.name || 'Test Guest', text, decision, crmCtx, simChat);
-    } else {
+    } else if (!pausedWithoutReply) {
       // Simulate next chat state for multi-turn test verification
       const meta = decision?.funnelMeta || {};
       if (meta.preferredCategory) simChat.preferredCategory = meta.preferredCategory;
@@ -6744,6 +7337,12 @@ app.post('/api/ai/test-concierge', async (req, res) => {
         pending_due: crmCtx.primaryBooking.pending_due
       } : null,
       returningRecognized: Boolean(simChat?.inquiryProfile?.returningMatchConfirmed || crmCtx?.pastBooking),
+      humanPauseState: {
+        holdMs,
+        isTemporaryHumanPause,
+        pdfOrMapBypass,
+        pausedWithoutReply
+      },
       availableTodayCount: crmCtx?.availableToday?.length ?? null,
       decision,
       nextChatState: simChat,
@@ -7240,13 +7839,19 @@ function buildVpsBookingGroupAlertText(b, room, paidAmt) {
 
   const guest = (b.guest_name || 'Guest').trim();
   const phone = b.phone || '-';
+  const ciDateOnly = String(b.check_in || '').slice(0, 10);
+  const coDateOnly = String(b.check_out || '').slice(0, 10);
+  const isSameDay = Boolean(ciDateOnly && coDateOnly && ciDateOnly === coDateOnly);
   let nights = 1;
-  if (b.check_in && b.check_out) {
-    const d1 = new Date(String(b.check_in).slice(0, 10) + 'T00:00:00');
-    const d2 = new Date(String(b.check_out).slice(0, 10) + 'T00:00:00');
+  if (ciDateOnly && coDateOnly) {
+    const d1 = new Date(ciDateOnly + 'T00:00:00');
+    const d2 = new Date(coDateOnly + 'T00:00:00');
     const diff = Math.round((d2 - d1) / 86400000);
-    if (Number.isFinite(diff) && diff >= 1) nights = diff;
+    if (Number.isFinite(diff) && diff >= 0) nights = isSameDay ? 0 : Math.max(1, diff);
   }
+  const durationLabel = isSameDay
+    ? `Same-Day Stay (${b.check_in_time || '14:00'} - ${b.check_out_time || '11:00'})`
+    : `${nights} Night${nights > 1 ? 's' : ''}`;
   const tot = Number(b.total_amount || 0);
   const adv = Number.isFinite(Number(paidAmt)) ? Number(paidAmt) : 0;
   const due = Math.max(0, tot - adv);
@@ -7264,11 +7869,36 @@ function buildVpsBookingGroupAlertText(b, room, paidAmt) {
     `📞 *Phone:* ${phone}\n` +
     `📅 *Check-in:* ${fmtShortDate(b.check_in)} (${b.check_in_time || '14:00'})\n` +
     `📅 *Check-out:* ${fmtShortDate(b.check_out)} (${b.check_out_time || '11:00'})\n` +
-    `🌙 *Duration:* ${nights} Night${nights > 1 ? 's' : ''}\n` +
+    `🌙 *Duration:* ${durationLabel}\n` +
     `💰 *Total:* ₹${tot.toLocaleString('en-IN')} | Paid: ₹${adv.toLocaleString('en-IN')} | Due: ₹${due.toLocaleString('en-IN')}\n` +
     `🌐 *Source:* ${b.booking_mode || 'Offline'}\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
     `Caretaker: Please prepare property.`
+  );
+}
+
+function buildVpsBookingUpdatedGroupAlertText(b, room, paidAmt, changes = []) {
+  const newMsg = buildVpsBookingGroupAlertText(b, room, paidAmt)
+    .replace('🛎️ *NEW BOOKING CONFIRMED — 📒BOOKING DATA*', '✏️ *BOOKING UPDATED — 📒BOOKING DATA*')
+    .replace('Caretaker: Please prepare property.', 'Caretaker: Please note the updated booking details.');
+  if (!Array.isArray(changes) || changes.length === 0) return newMsg;
+  const changeLine = `📝 *Updated:* ${changes.join(' | ')}`;
+  return newMsg.replace('Caretaker: Please note the updated booking details.', `${changeLine}\nCaretaker: Please note the updated booking details.`);
+}
+
+function buildVpsBookingCancelledGroupAlertText(b, room) {
+  const rawNick = (room?.nickname || b.room_name || b.room_id || 'Apartment').replace(/\s*\(₹\s*[\d,]+\/night\)/gi, '').trim();
+  const unit = (room?.unit_no || '').trim();
+  const needsUnit = unit && !rawNick.toLowerCase().includes(unit.toLowerCase());
+  const roomName = `${rawNick}${needsUnit ? ' (' + unit + ')' : ''}`;
+  return (
+    `❌ *BOOKING CANCELLED — 📒BOOKING DATA*\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `🏠 *Property:* ${roomName}\n` +
+    `👤 *Guest:* ${(b.guest_name || 'Guest').trim()}\n` +
+    `📅 *Dates:* ${fmtShortDate(b.check_in)} to ${fmtShortDate(b.check_out)}\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `Caretaker: Slot ab free hai.`
   );
 }
 
@@ -7461,7 +8091,7 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
   }
 
   // 2. Guest Booking Confirmation Pass (ALWAYS immediate with brand logo!)
-  const guestPhone = normalizePhoneDigits10(fresh.phone);
+  const guestPhone = resolveBookingContactDigits(fresh);
   if (cfg.send_welcome !== false && guestPhone && !isBookingEventAlreadyDispatched(bid, 'welcomeSent')) {
     try {
       await new Promise(r => setTimeout(r, 800));
@@ -7624,7 +8254,7 @@ async function runNewBookingWatcherTick() {
         if (!knownSet.has(bid)) { knownSet.add(bid); storeDirty = true; }
         continue;
       }
-      const phoneDigits = normalizePhoneDigits10(b.phone);
+      const phoneDigits = resolveBookingContactDigits(b);
       if (Number(b.total_amount || 0) === 0 && !phoneDigits) {
         if (!knownSet.has(bid)) { knownSet.add(bid); storeDirty = true; }
         continue;
@@ -7852,9 +8482,22 @@ function normalizePhoneDigits10(rawPhone) {
   const first = String(rawPhone || '').split(/[,/\n;|]+/)[0].trim();
   if (!first || /x/i.test(first)) return null;
   let d = first.replace(/\D/g, '');
+  if (first.startsWith('00') && d.length > 11) d = d.slice(2);
   if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
   if (d.length < 10) return null;
   return d.length === 10 ? '91' + d : d;
+}
+
+function resolveBookingContactDigits(booking) {
+  if (!booking) return null;
+  const primary = normalizePhoneDigits10(booking.phone);
+  if (primary) return primary;
+  const altMatch = String(booking.notes || '').match(/\[ALT_PHONE:\s*([^\]]+)\]/i);
+  if (altMatch && altMatch[1]) {
+    const alt = normalizePhoneDigits10(altMatch[1]);
+    if (alt) return alt;
+  }
+  return null;
 }
 
 function buildVehicleRequestMessage(guestName, propList) {
@@ -7890,7 +8533,7 @@ async function build6PmVehiclePlan(targetDate, cfg) {
   for (const b of (activeRaw || [])) {
     if (!isValidDispatchBooking(b)) continue;
     if (String(b.check_in || '').slice(0, 10) !== dateStr) continue;
-    const digits = normalizePhoneDigits10(b.phone);
+    const digits = resolveBookingContactDigits(b);
     if (!digits) continue;
     const room = roomMap[b.room_id] || {};
     const propName = buildDailyPropDisplay(room, b.room_id);
@@ -7944,7 +8587,7 @@ async function build7PmGuestContactsPlan(targetDate, cfg) {
   for (const b of (activeRaw || [])) {
     if (!isValidDispatchBooking(b)) continue;
     if (String(b.check_in || '').slice(0, 10) !== dateStr) continue;
-    const digits = normalizePhoneDigits10(b.phone);
+    const digits = resolveBookingContactDigits(b);
     if (!digits) continue;
     const room = roomMap[b.room_id] || {};
     const cluster = resolveClusterContacts(b.room_id, room, cfg);
@@ -8735,7 +9378,7 @@ async function buildCheckoutReviewPlan(targetDate) {
   for (const b of (checkoutsRaw || [])) {
     if (!isValidDispatchBooking(b)) continue;
     if (String(b.check_out || '').slice(0, 10) !== dateStr) continue;
-    const phone = normalizePhoneDigits10(b.phone);
+    const phone = resolveBookingContactDigits(b);
     if (!phone) continue;
 
     const rm = roomMap[b.room_id] || {};
@@ -9497,7 +10140,7 @@ async function runPendingPostBookingVehicleDispatches() {
       const b = Array.isArray(rows) && rows[0] ? rows[0] : null;
       if (!b || !isValidDispatchBooking(b)) continue;
       if (b.vehicle_number && String(b.vehicle_number).trim()) continue;
-      const digits = normalizePhoneDigits10(b.phone || item.phone);
+      const digits = resolveBookingContactDigits(b) || normalizePhoneDigits10(item.phone);
       if (!digits) continue;
 
       const curL = loadDailyLedger();
@@ -9603,7 +10246,7 @@ async function runPreCheckin4h5hSchedulerTick(cfg) {
       }
 
       // 2) Send Same-Day Pre-Checkin Guest Reminder ("Aaj aapki booking hai, check-in 2 PM par hai")
-      const guestPhone = normalizePhoneDigits10(b.phone);
+      const guestPhone = resolveBookingContactDigits(b);
       if (cfg.send_welcome !== false && guestPhone && !isBookingEventAlreadyDispatched(bid, 'preCheckinReminderSent')) {
         try {
           const mapLink = resolveBotMapLink(room, b.room_id);
