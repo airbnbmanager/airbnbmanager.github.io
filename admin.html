@@ -35,22 +35,22 @@
     })();
   </script>
   <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>The Unique Haven Homes</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png?v=625" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png?v=625" />
   <link rel="shortcut icon" href="favicon.ico?v=625" />
-  <link rel="manifest" href="manifest.json?v=625" />
-  <meta name="theme-color" content="#140B04" />
+  <link rel="manifest" href="manifest.json?v=655" />
+  <meta name="theme-color" content="#4A1228" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Unique Haven Homes" />
+  <meta name="apple-mobile-web-app-title" content="Unique Haven" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=625" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..900;1,9..40,300..900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet">
   <!-- Tabler Icons Webfont (HomeyIndia CRM Vector Icons) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
@@ -59,6 +59,8 @@
   <link rel="stylesheet" href="css/homeyindia-crm-theme.css?v=638" />
   <!-- AppCrafting Native UI & Motion Layer -->
   <link rel="stylesheet" href="css/appcrafting-ui.css?v=635" />
+  <!-- TUHH System B Commercial SaaS Operations Design System -->
+  <link rel="stylesheet" href="css/tuhh-crm.css?v=655" />
   <script>
     (function () {
       try {
@@ -103,18 +105,18 @@
   <!-- App Modules — order matters -->
   <script src="js/glassy-otp.js?v=635"></script>
   <script src="js/biometric-auth.js?v=635"></script>
-  <script src="js/core.js?v=641"></script>
+  <script src="js/core.js?v=656"></script>
   <script src="js/user-audit.js?v=626"></script>
-  <script src="js/notifications.js?v=626"></script>
+  <script src="js/notifications.js?v=656"></script>
   <script src="js/live-location.js?v=636"></script>
-  <script src="js/dashboard.js?v=630"></script>
+  <script src="js/dashboard.js?v=655"></script>
   <script src="js/daily-report.js?v=636"></script>
-  <script src="js/reminders.js?v=492"></script>
+  <script src="js/reminders.js?v=656"></script>
   <script src="js/showcase-data.js?v=646"></script>
-  <script src="js/calendar.js?v=639"></script>
-  <script src="js/bookings.js?v=633"></script>
+  <script src="js/calendar.js?v=655"></script>
+  <script src="js/bookings.js?v=656"></script>
   <script src="js/seasonal-pricing.js?v=492"></script>
-  <script src="js/smart-bookings.js?v=637"></script>
+  <script src="js/smart-bookings.js?v=656"></script>
   <script src="js/pos-terminal.js?v=626"></script>
   <script src="js/html2canvas.min.js"></script>
   <script src="js/booking-receipt.js?v=626"></script>
@@ -125,11 +127,11 @@
   <script src="js/ca-audit-pack.js?v=626"></script>
   <script src="js/per-day-calc.js?v=633"></script>
   <script src="js/properties.js?v=642"></script>
-  <script src="js/employees.js?v=641"></script>
+  <script src="js/employees.js?v=656"></script>
   <script src="js/directory-manager.js?v=626"></script>
   <script src="js/expenses.js?v=626"></script>
   <script src="js/store.js?v=492"></script>
-  <script src="js/maintenance.js?v=626"></script>
+  <script src="js/maintenance.js?v=656"></script>
   <script src="js/investors.js?v=637"></script>
   <script src="js/sop.js?v=492"></script>
   <script src="js/whatsapp.js?v=631"></script>
@@ -160,7 +162,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=646').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=656').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
@@ -198,8 +200,12 @@
     });
   </script>
 
-  <!-- 📱 Executive SaaS Mobile Bottom Navigation Bar (Bookings, Properties, Employees, Expenses, Menu) - Strictly Authenticated Mobile Only -->
+  <!-- Native PWA Mobile Bottom Navigation Bar (Today, Bookings, Properties, Expenses, Menu) - Authenticated Mobile Only -->
   <nav id="pwa-bottom-nav" class="pwa-bottom-nav">
+    <button type="button" class="pwa-nav-item" data-page="dashboard" onclick="navigate('dashboard')">
+      <span class="pwa-nav-icon"><i class="ti ti-layout-dashboard"></i></span>
+      <span class="pwa-nav-label">Today</span>
+    </button>
     <button type="button" class="pwa-nav-item active" data-page="bookings" onclick="navigate('bookings')">
       <span class="pwa-nav-icon"><i class="ti ti-calendar-check"></i></span>
       <span class="pwa-nav-label">Bookings</span>
@@ -208,10 +214,6 @@
     <button type="button" class="pwa-nav-item" data-page="rooms" onclick="navigate('rooms')">
       <span class="pwa-nav-icon"><i class="ti ti-building-estate"></i></span>
       <span class="pwa-nav-label">Properties</span>
-    </button>
-    <button type="button" class="pwa-nav-item" data-page="employees" onclick="navigate('employees')">
-      <span class="pwa-nav-icon"><i class="ti ti-users"></i></span>
-      <span class="pwa-nav-label">Employees</span>
     </button>
     <button type="button" class="pwa-nav-item" data-page="expenses" onclick="navigate('expenses')">
       <span class="pwa-nav-icon"><i class="ti ti-receipt-2"></i></span>
@@ -223,58 +225,75 @@
     </button>
   </nav>
 
-  <!-- PWA Install Banner (Dismissible & Non-blocking) -->
+  <!-- PWA Install Banner (Dismissible & Safe-Area Aware) -->
   <div id="pwa-install-bar" class="auth-nav-hidden"
-    style="display:none !important;position:fixed;bottom:calc(72px + env(safe-area-inset-bottom, 0px));right:14px;z-index:99995;background:linear-gradient(135deg, #0f172a 0%, #1e293b 100%);color:white;padding:6px 12px;border-radius:999px;font-size:11.5px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.3);align-items:center;gap:8px;font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:0.3px;border:1px solid rgba(255,255,255,0.18);white-space:nowrap;max-width:85vw;">
+    style="display:none !important;position:fixed;bottom:calc(74px + env(safe-area-inset-bottom, 0px));right:14px;z-index:99995;background:#4A1228;color:white;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.28);align-items:center;gap:8px;font-family:'Plus Jakarta Sans',sans-serif;border:1px solid rgba(255,255,255,0.2);white-space:nowrap;max-width:calc(100vw - 28px);">
     <span id="pwa-install-trigger" style="cursor:pointer;display:flex;align-items:center;gap:6px;">
-      <span>📲</span> <span>Install App</span>
+      <span>📲</span> <span id="pwa-install-label">Install CRM App</span>
     </span>
     <button type="button" id="pwa-dismiss-btn" aria-label="Dismiss"
-      style="background:rgba(255,255,255,0.18);border:none;color:#fff;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0;transition:background 0.2s;">✕</button>
+      style="background:rgba(255,255,255,0.2);border:none;color:#fff;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0;">✕</button>
   </div>
 
   <script>
     let deferredPrompt;
+    const _isIOSPWA = /iPad|iPhone|iPod/.test(navigator.userAgent || '') && !window.MSStream;
+    const _isStandalonePWA = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      // Do not display if user has already dismissed or is running in standalone PWA mode
-      if (localStorage.getItem('uhhs_pwa_dismissed') === '1') return;
-      if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) return;
+      if (localStorage.getItem('uhhs_pwa_dismissed') === '1' || _isStandalonePWA) return;
       const bar = document.getElementById("pwa-install-bar");
       if (bar) {
-        bar.style.display = "inline-flex";
+        bar.style.setProperty('display', 'inline-flex', 'important');
         bar.style.opacity = "1";
-        // Auto-dismiss after 10 seconds so it never permanently blocks view
         setTimeout(() => {
           if (bar && bar.style.display !== 'none') {
             bar.style.opacity = '0';
             bar.style.transition = 'opacity 0.4s ease';
-            setTimeout(() => { bar.style.display = 'none'; }, 400);
+            setTimeout(() => { bar.style.setProperty('display', 'none', 'important'); }, 400);
           }
-        }, 10000);
+        }, 12000);
       }
     });
 
+    if (_isIOSPWA && !_isStandalonePWA && localStorage.getItem('uhhs_pwa_dismissed') !== '1') {
+      window.addEventListener('load', () => {
+        setTimeout(() => {
+          if (document.body.classList.contains('auth-logged-out')) return;
+          const bar = document.getElementById("pwa-install-bar");
+          const lbl = document.getElementById("pwa-install-label");
+          if (bar && lbl) {
+            lbl.textContent = "iPhone: Tap Share → Add to Home Screen";
+            bar.style.setProperty('display', 'inline-flex', 'important');
+          }
+        }, 2500);
+      });
+    }
+
     document.getElementById("pwa-install-trigger")?.addEventListener("click", async () => {
+      if (_isIOSPWA && !_isStandalonePWA) {
+        alert("iPhone Safari me bottom/top Share button tap karein aur 'Add to Home Screen' select karein. Home Screen se open karne par background push notifications bhi chalenge.");
+        return;
+      }
       if (!deferredPrompt) return;
       deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
+      await deferredPrompt.userChoice;
       deferredPrompt = null;
-      document.getElementById("pwa-install-bar").style.display = "none";
+      document.getElementById("pwa-install-bar").style.setProperty('display', 'none', 'important');
     });
 
     document.getElementById("pwa-dismiss-btn")?.addEventListener("click", (e) => {
       e.stopPropagation();
       localStorage.setItem('uhhs_pwa_dismissed', '1');
       const bar = document.getElementById("pwa-install-bar");
-      if (bar) bar.style.display = "none";
+      if (bar) bar.style.setProperty('display', 'none', 'important');
     });
 
     window.addEventListener("appinstalled", () => {
       localStorage.setItem('uhhs_pwa_dismissed', '1');
-      document.getElementById("pwa-install-bar").style.display = "none";
+      document.getElementById("pwa-install-bar").style.setProperty('display', 'none', 'important');
     });
   </script>
 

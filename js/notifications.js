@@ -87,8 +87,52 @@
     initAudioUnlock();
   }
 
+  function resolveNotifCategory(cfgOrType) {
+    const raw = typeof cfgOrType === 'string'
+      ? cfgOrType
+      : (cfgOrType?.category || cfgOrType?.type || cfgOrType?.entityType || cfgOrType?.page || '');
+    const t = String(raw).toLowerCase().trim();
+    if (!t) return 'system';
+    if (t.includes('payment') || t === 'upi' || t === 'receipt' || t === 'due') return 'payment';
+    if (t === 'checkin' || t === 'arrival') return 'checkin';
+    if (t === 'checkout' || t === 'departure') return 'checkout';
+    if (t === 'hr' || t.includes('attendance') || t.includes('advance') || t.includes('petrol') || t === 'salary' || t === 'shift' || t === 'employees') return 'hr';
+    if (t.includes('maint') || t === 'repair' || t === 'issue') return 'maintenance';
+    if (t === 'task' || t === 'tasks' || t === 'housekeeping') return 'task';
+    if (t.includes('whatsapp') || t === 'wa' || t === 'lead' || t === 'whatsapp-hub') return 'whatsapp';
+    if (t.includes('book') || t === 'pending_approval' || t === 'cancel') return 'booking';
+    if (t === 'reminder' || t === 'reminders' || t === 'system' || t === 'info') return 'system';
+    return 'booking';
+  }
+
+  function isRoleNotificationAllowed(cat, cfg) {
+    const role = String(window.SESSION?.role || '').toLowerCase().trim();
+    if (!role) return true;
+    if (role === 'owner') {
+      if (['task', 'hr', 'whatsapp'].includes(cat)) return false;
+      const p = String(cfg?.page || '').toLowerCase();
+      if (['tasks', 'whatsapp-hub', 'whatsapp', 'employees', 'laundry', 'user-mgmt'].includes(p)) return false;
+    }
+    if (role === 'caretaker') {
+      if (!['booking', 'checkin', 'checkout', 'task', 'maintenance', 'system'].includes(cat)) return false;
+      const rid = String(cfg?.room_id || cfg?.roomId || '').trim().toUpperCase();
+      if (rid && Array.isArray(window._myAssignedRooms) && window._myAssignedRooms.length > 0) {
+        const assignedSet = new Set(window._myAssignedRooms.map(r => String(r.room_id || r).trim().toUpperCase()));
+        if (!assignedSet.has(rid)) return false;
+      }
+    }
+    if (role === 'employee' || role === 'staff') {
+      if (!['task', 'hr', 'maintenance', 'system'].includes(cat)) return false;
+    }
+    return true;
+  }
+
   function playSound(type) {
     if (NOTIF.isMuted) return;
+    try {
+      const prefs = window.notifSettings?.get?.();
+      if (prefs && (prefs.master === false || prefs.sound === false)) return;
+    } catch (e) {}
     try {
       const ctx = getAudioContext();
       if (!ctx) return;
@@ -150,7 +194,12 @@
   }
 
   function vibrate(pattern) {
-    try { navigator.vibrate && navigator.vibrate(pattern); } catch(e) {}
+    if (NOTIF.isMuted) return;
+    try {
+      const prefs = window.notifSettings?.get?.();
+      if (prefs && (prefs.master === false || prefs.vibrate === false)) return;
+      navigator.vibrate && navigator.vibrate(pattern);
+    } catch(e) {}
   }
 
   // ─── History (Strict Deduplication) ───
@@ -434,22 +483,30 @@
   async function showNativeNotification(cfg) {
     if (!('Notification' in window)) return;
     if (Notification.permission !== 'granted') return;
+    try {
+      const prefs = window.notifSettings?.get?.();
+      if (prefs && !cfg._forceTest && (prefs.master === false || prefs.push === false)) return;
+    } catch (e) {}
 
+    const cat = resolveNotifCategory(cfg);
+    const prefs = (window.notifSettings && window.notifSettings.get) ? window.notifSettings.get() : { vibrate: true };
     const title = cfg.title || 'The Unique Haven Homes';
     const body = (cfg.message || '') + (cfg.sub ? ` • ${cfg.sub}` : '');
-    const tag = 'uhhs-' + (cfg.entityId || Date.now());
+    const tag = cfg.tag || ('uhhs-' + cat + '-' + (cfg.entityId || 'gen'));
 
     const options = {
       body: body,
       icon: '/assets/icon-192.png',
       badge: '/assets/logo.png',
       tag: tag,
-      renotify: true,
-      vibrate: [100, 50, 100],
+      renotify: Boolean(cfg._forceTest),
+      silent: prefs.sound === false,
+      vibrate: (prefs.vibrate !== false) ? [100, 50, 100] : undefined,
       data: {
         page: cfg.page,
         entityId: cfg.entityId,
-        entityType: cfg.entityType
+        entityType: cfg.entityType,
+        category: cat
       }
     };
 
@@ -520,8 +577,15 @@
         }
         return false;
       }
+      const prefs = (window.notifSettings && window.notifSettings.get) ? window.notifSettings.get() : { master: true, push: true };
       const reg = await navigator.serviceWorker.ready;
       let sub = await reg.pushManager.getSubscription();
+      if (prefs.master === false || prefs.push === false) {
+        if (sub) {
+          await sub.unsubscribe().catch(() => {});
+        }
+        return false;
+      }
       if (!sub) {
         sub = await reg.pushManager.subscribe({
           userVisibleOnly: true,
@@ -533,7 +597,12 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           subscription: sub.toJSON(),
-          deviceLabel: navigator.platform || navigator.userAgent.slice(0, 40)
+          deviceLabel: navigator.platform || navigator.userAgent.slice(0, 40),
+          role: window.SESSION?.role || '',
+          userId: window.SESSION?.userId || '',
+          empId: window.SESSION?.empId || '',
+          assignedRooms: Array.isArray(window._myAssignedRooms) ? window._myAssignedRooms : [],
+          preferences: prefs
         })
       });
       localStorage.setItem('uh_bg_push_synced', '1');
@@ -542,6 +611,33 @@
       console.warn('Background Web Push sync notice:', e.message);
       return false;
     }
+  }
+
+  async function syncPushPreferencesRemote(prefs) {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+      const reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise(r => setTimeout(() => r(null), 400))
+      ]);
+      const sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
+      const endpoint = sub?.endpoint || '';
+      const userId = window.SESSION?.userId || '';
+      if (!endpoint && !userId) return;
+      const gw = getPushGatewayUrl();
+      await fetch(`${gw}/api/push/preferences`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          endpoint,
+          userId,
+          role: window.SESSION?.role || '',
+          empId: window.SESSION?.empId || '',
+          assignedRooms: Array.isArray(window._myAssignedRooms) ? window._myAssignedRooms : [],
+          preferences: prefs
+        })
+      }).catch(() => {});
+    } catch (e) {}
   }
 
   async function sendEventPush(payload = {}) {
@@ -622,12 +718,41 @@
   }
 
   const _recentNotifSignatures = new Map();
+  function isDuplicateCrossTab(sig, now) {
+    try {
+      const storeKey = 'uh_notif_recent_sigs';
+      const raw = JSON.parse(localStorage.getItem(storeKey) || '{}');
+      const cleaned = {};
+      let dup = false;
+      for (const [k, ts] of Object.entries(raw)) {
+        if (now - Number(ts) < 15000) {
+          cleaned[k] = ts;
+          if (k === sig) dup = true;
+        }
+      }
+      if (!dup) cleaned[sig] = now;
+      localStorage.setItem(storeKey, JSON.stringify(cleaned));
+      return dup;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function notify(cfg) {
     if (!cfg || isStoreNotification(cfg)) return;
+    const cat = resolveNotifCategory(cfg);
+    if (!cfg._forceTest && !isRoleNotificationAllowed(cat, cfg)) return;
+
+    const prefs = (window.notifSettings && window.notifSettings.get) ? window.notifSettings.get() : null;
+    if (prefs && !cfg._forceTest) {
+      if (prefs.master === false) return;
+      if (prefs[cat] === false) return;
+    }
+
     const now = Date.now();
-    const sig = `${cfg.type||''}:${cfg.entityId||''}:${(cfg.title||'').trim()}:${(cfg.message||'').trim()}`;
+    const sig = `${cat}:${cfg.entityId||''}:${(cfg.title||'').trim()}:${(cfg.message||'').trim()}`;
     const lastTime = _recentNotifSignatures.get(sig);
-    if (lastTime && (now - lastTime < 10000)) {
+    if (!cfg._forceTest && ((lastTime && (now - lastTime < 15000)) || isDuplicateCrossTab(sig, now))) {
       console.log('🔔 Duplicate notification suppressed:', sig);
       return;
     }
@@ -638,11 +763,15 @@
       }
     }
 
-    saveHist(cfg);
-    showToast(cfg);
+    saveHist({ ...cfg, category: cat });
+    if (!prefs || prefs.inApp !== false || cfg._forceTest) {
+      showToast(cfg);
+    }
     playSound(cfg.sound || cfg.type);
     vibrate([50, 30, 50]);
-    showNativeNotification(cfg);
+    if (!prefs || prefs.push !== false || cfg._forceTest) {
+      showNativeNotification({ ...cfg, category: cat });
+    }
   }
 
   // ─── Bell Panel ───
@@ -960,7 +1089,8 @@
             page: isWeb ? 'pendingApprovals' : 'bookings',
             sound: 'booking',
             entityId: b.booking_id,
-            entityType: 'booking'
+            entityType: 'booking',
+            room_id: b.room_id
           });
 
           if (isWeb && typeof window.fetchPendingCount === 'function') {
@@ -1048,7 +1178,8 @@
               sub: `Check-in time: ${new Date(n.check_in_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`,
               page: 'bookings', sound: 'checkin',
               entityId: n.booking_id,
-              entityType: 'booking'
+              entityType: 'booking',
+              room_id: n.room_id
             });
           }
           if (!o.check_out_time && n.check_out_time) {
@@ -1059,7 +1190,8 @@
               sub: `Check-out time: ${new Date(n.check_out_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`,
               page: 'bookings', sound: 'checkout',
               entityId: n.booking_id,
-              entityType: 'booking'
+              entityType: 'booking',
+              room_id: n.room_id
             });
           }
           if (!o.is_cancelled && n.is_cancelled === true) {
@@ -1070,7 +1202,20 @@
               sub: `Dates: ${n.check_in || '-'} to ${n.check_out || '-'}`,
               page: 'bookings', sound: 'booking',
               entityId: n.booking_id,
-              entityType: 'booking'
+              entityType: 'booking',
+              room_id: n.room_id
+            });
+          }
+          if ((o.verification_status === 'pending' || o.verification_status === 'phone_verified') && n.verification_status === 'verified') {
+            notify({
+              type: 'booking', icon: '✅',
+              title: `✅ Booking Approved: ${n.guest_name || 'Guest'} (${rName})`,
+              message: `${n.guest_name || 'Guest'} confirmed for ${n.check_in || '-'}`,
+              sub: `${rName} • Website approval completed`,
+              page: 'bookings', sound: 'booking',
+              entityId: n.booking_id,
+              entityType: 'booking',
+              room_id: n.room_id
             });
           }
         })
@@ -1096,7 +1241,85 @@
         })
       .subscribe((s) => console.log('🔔 Deletes channel:', s));
 
-    NOTIF.channels = [c1, c2, c3, c4, c5];
+    // 6. Staff Attendance (HR Alerts)
+    const c6 = sb.channel('rt-attendance-' + Date.now())
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'attendance_log' },
+        (payload) => {
+          const a = payload.new;
+          if (!a || !a.status) return;
+          notify({
+            type: 'hr', icon: '🪪',
+            title: `🪪 Staff Attendance: ${a.status}`,
+            message: `${a.emp_id || 'Staff'} marked ${a.status}`,
+            sub: `Date: ${a.att_date || '-'}`,
+            page: 'employees', sound: 'info',
+            entityId: a.id,
+            entityType: 'hr'
+          });
+        })
+      .subscribe((s) => console.log('🔔 Attendance channel:', s));
+
+    // 7. Property Maintenance Log
+    const c7 = sb.channel('rt-maintenance-' + Date.now())
+      .on('postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'maintenance_log' },
+        (payload) => {
+          const m = payload.new;
+          if (!m) return;
+          notify({
+            type: 'maintenance', icon: '🔧',
+            title: `🔧 Maintenance Logged${m.room_id ? ': ' + m.room_id : ''}`,
+            message: `${m.issue_type || 'Issue'} — ${m.description || 'Check ticket'}`,
+            sub: m.priority ? `Priority: ${m.priority}` : 'Maintenance Alert',
+            page: 'maintenance', sound: 'task',
+            entityId: m.id,
+            entityType: 'maintenance',
+            room_id: m.room_id
+          });
+        })
+      .subscribe((s) => console.log('🔔 Maintenance channel:', s));
+
+    // 8. Staff Advances / Petrol / HR Financial Alerts
+    const c8 = sb.channel('rt-advance-' + Date.now())
+      .on('postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'advance_tracker' },
+        (payload) => {
+          const av = payload.new;
+          if (!av) return;
+          notify({
+            type: 'hr', icon: '🧾',
+            title: `🧾 Staff Advance: ₹${Number(av.advance_amount || 0).toLocaleString('en-IN')}`,
+            message: `${av.emp_id || 'Staff'}${av.reason ? ' — ' + av.reason : ''}`,
+            sub: `Date: ${av.date_given || '-'}`,
+            page: 'employees', sound: 'info',
+            entityId: av.id,
+            entityType: 'hr'
+          });
+        })
+      .subscribe((s) => console.log('🔔 Advance channel:', s));
+
+    // 9. Reminders INSERT
+    const c9 = sb.channel('rt-reminders-' + Date.now())
+      .on('postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'reminders' },
+        (payload) => {
+          const r = payload.new;
+          if (!r) return;
+          notify({
+            type: 'system', icon: '⏰',
+            title: `⏰ New Reminder: ${String(r.reminder_type || 'Task').toUpperCase()}`,
+            message: r.reminder_note || (r.booking_id ? `Follow up on ${r.booking_id}` : 'Scheduled reminder'),
+            sub: r.amount > 0 ? `Amount: ₹${Number(r.amount).toLocaleString('en-IN')}` : 'CRM Reminder',
+            page: r.booking_id ? 'bookings' : 'reminders',
+            sound: 'info',
+            entityId: r.booking_id || r.id,
+            entityType: r.booking_id ? 'booking' : 'reminder'
+          });
+        })
+      .subscribe((s) => console.log('🔔 Reminders channel:', s));
+
+    NOTIF.channels = [c1, c2, c3, c4, c5, c6, c7, c8, c9];
     NOTIF.started = true;
     console.log('🔔 Started', NOTIF.channels.length, 'channels');
     return true;
@@ -1125,7 +1348,8 @@
       message: 'Sound and popup are working perfectly on this device!',
       sub: 'Realtime Audio & Toast Verified',
       sound: type,
-      page: 'bookings'
+      page: 'bookings',
+      _forceTest: true
     });
   }
 
@@ -1139,6 +1363,7 @@
     requestPushPermission: requestPushPermission,
     testBgPush: testBackgroundWebPush,
     syncWebPush: syncWebPushSubscription,
+    syncPushPrefs: syncPushPreferencesRemote,
     sendEventPush: sendEventPush,
     checkLowInventory: checkLowInventoryAlert,
     testSound: testNotificationSound,
@@ -1232,6 +1457,9 @@
     tries++;
     if (window.sb && window.SESSION && window.SESSION.role) {
       clearInterval(timer);
+      if (window.notifSettings?.syncFromServer) {
+        window.notifSettings.syncFromServer().catch(() => {});
+      }
       startAll();
       updateBadge();
       fetchUnreadFromDB(); // ✅ Load persistent notifications on login
@@ -1281,74 +1509,199 @@
 })();
 
 // ═══════════════════════════════════════════════════════════
-// 🔔 NOTIFICATION SETTINGS (Custom Rules)
+// 🔔 NOTIFICATION SETTINGS (Enforced, Cloud-Synced & Role-Aware)
 // ═══════════════════════════════════════════════════════════
 window.notifSettings = (function() {
   const KEY = 'uh_notif_settings';
+  const SW_PREFS_CACHE = 'tuhh-prefs-v1';
   const DEFAULT = {
+    master: true,
+    push: true,
+    inApp: true,
     booking: true,
     payment: true,
     checkin: true,
     checkout: true,
     task: true,
+    hr: true,
+    maintenance: true,
+    whatsapp: true,
+    system: true,
     sound: true,
-    vibrate: true
+    vibrate: true,
+    updatedAt: null
   };
 
   function get() {
     try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
-    catch(e) { return DEFAULT; }
+    catch(e) { return { ...DEFAULT }; }
   }
 
-  function save(settings) {
-    localStorage.setItem(KEY, JSON.stringify(settings));
+  async function syncToServiceWorker(settings) {
+    try {
+      const payload = { ...DEFAULT, ...settings, role: window.SESSION?.role || '' };
+      if ('caches' in window) {
+        const c = await caches.open(SW_PREFS_CACHE);
+        await c.put('/_tuhh_notif_prefs.json', new Response(JSON.stringify(payload), {
+          headers: { 'Content-Type': 'application/json' }
+        }));
+      }
+      if ('serviceWorker' in navigator) {
+        let ctrl = navigator.serviceWorker.controller;
+        if (!ctrl) {
+          const reg = await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise(r => setTimeout(() => r(null), 350))
+          ]);
+          ctrl = reg?.active || null;
+        }
+        if (ctrl) ctrl.postMessage({ type: 'SYNC_NOTIF_PREFS', prefs: payload });
+      }
+    } catch (e) {}
+  }
+
+  async function syncServiceWorkerSubscription(settings) {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if ((settings.master === false || settings.push === false) && sub) {
+        await sub.unsubscribe().catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  async function save(settings, { skipRemote = false } = {}) {
+    const merged = { ...DEFAULT, ...settings, updatedAt: settings.updatedAt || new Date().toISOString() };
+    localStorage.setItem(KEY, JSON.stringify(merged));
+    await syncToServiceWorker(merged);
+
+    if (!skipRemote && window.sb && window.SESSION?.userId) {
+      const dbKey = 'notif_prefs_' + String(window.SESSION.userId).trim();
+      try {
+        await sb.from('app_settings').upsert({
+          key: dbKey,
+          value: JSON.stringify(merged),
+          description: `Notification preferences for ${window.SESSION.displayName || window.SESSION.userId}`,
+          updated_at: merged.updatedAt
+        }, { onConflict: 'key' });
+      } catch (e) {
+        console.warn('Notification cloud sync skipped:', e.message);
+      }
+      if (window.notifications?.syncPushPrefs) {
+        window.notifications.syncPushPrefs(merged).catch(() => {});
+      }
+    }
+    return merged;
+  }
+
+  async function syncFromServer() {
+    const local = get();
+    await syncToServiceWorker(local);
+    if (!window.sb || !window.SESSION?.userId) return local;
+    try {
+      const dbKey = 'notif_prefs_' + String(window.SESSION.userId).trim();
+      const { data } = await sb.from('app_settings').select('value, updated_at').eq('key', dbKey).maybeSingle();
+      if (data && data.value) {
+        const remote = JSON.parse(data.value);
+        const remoteTs = new Date(remote.updatedAt || data.updated_at || 0).getTime();
+        const localTs = new Date(local.updatedAt || 0).getTime();
+        if (remoteTs >= localTs) {
+          const merged = { ...DEFAULT, ...remote };
+          localStorage.setItem(KEY, JSON.stringify(merged));
+          await syncToServiceWorker(merged);
+          return merged;
+        }
+      }
+    } catch (e) {}
+    return local;
+  }
+
+  function getCategoriesForRole(role = window.SESSION?.role) {
+    const r = String(role || '').toLowerCase();
+    const all = [
+      { key: 'booking', icon: '📅', label: 'Bookings & Website Approvals', desc: 'New stays, booking requests & cancellations' },
+      { key: 'payment', icon: '💰', label: 'Payments & Settlements', desc: 'UPI payments, receipts & balance collections' },
+      { key: 'checkin', icon: '✅', label: 'Guest Check-ins', desc: 'Live check-in confirmations & arrival updates' },
+      { key: 'checkout', icon: '📤', label: 'Guest Check-outs', desc: 'Departure alerts & turnover notifications' },
+      { key: 'task', icon: '🧰', label: 'Tasks & Housekeeping', desc: 'Assigned property tasks & housekeeping turnover' },
+      { key: 'hr', icon: '🪪', label: 'Staff Attendance & HR', desc: 'Attendance logs, advances, petrol & shift alerts' },
+      { key: 'maintenance', icon: '🔧', label: 'Property Maintenance', desc: 'Repair tickets, plumbing/AC issues & vendor updates' },
+      { key: 'whatsapp', icon: '💬', label: 'WhatsApp Leads & Messages', desc: 'Guest inquiries & concierge escalations' },
+      { key: 'system', icon: '⏰', label: 'System & Overdue Reminders', desc: 'Shift reminders, dues & sync status' }
+    ];
+    if (r === 'owner') return all.filter(c => !['task', 'hr', 'whatsapp'].includes(c.key));
+    if (r === 'caretaker') return all.filter(c => ['booking', 'checkin', 'checkout', 'task', 'maintenance', 'system'].includes(c.key));
+    if (r === 'employee' || r === 'staff') return all.filter(c => ['task', 'hr', 'maintenance', 'system'].includes(c.key));
+    return all;
   }
 
   function isEnabled(type) {
-    return get()[type] !== false;
+    const s = get();
+    if (s.master === false) return false;
+    const cat = resolveNotifCategory(type);
+    return s[cat] !== false;
   }
 
   function openSettings() {
     const s = get();
+    const cats = getCategoriesForRole();
+    const perm = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
     const overlay = document.createElement('div');
     overlay.className = 'notif-panel-overlay show';
     overlay.innerHTML = `
-      <div class="notif-panel" style="max-width:400px;">
+      <div class="notif-panel" style="max-width:440px;">
         <div class="notif-panel-header">
           <h3>🔔 Notification Settings</h3>
           <button class="notif-panel-close">×</button>
         </div>
-        <div style="padding:20px;">
-          <div style="font-size:12px;color:#888;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;font-weight:700;">Notify me about</div>
-          ${[
-            ['booking', '📅', 'New Bookings'],
-            ['payment', '💰', 'Payments'],
-            ['checkin', '✅', 'Check-ins'],
-            ['checkout', '📤', 'Check-outs'],
-            ['task', '🧰', 'Tasks']
-          ].map(([key, icon, label]) => `
-            <label style="display:flex;align-items:center;justify-content:space-between;padding:12px;border-bottom:1px solid #eee;cursor:pointer;">
-              <span>${icon} ${label}</span>
-              <input type="checkbox" data-setting="${key}" ${s[key] !== false ? 'checked' : ''} style="width:20px;height:20px;cursor:pointer;">
+        <div style="padding:18px;max-height:76vh;overflow-y:auto;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:10px;margin-bottom:14px;">
+            <span style="font-size:12.5px;font-weight:700;color:#111827;">Browser Permission: ${perm}</span>
+            <button type="button" class="btn-sm" style="background:#4A1228;color:#fff;border:none;" onclick="window.notifications?.requestPushPermission()">${perm === 'granted' ? 'Active ✓' : 'Enable Push'}</button>
+          </div>
+          <label class="tuhh-notif-row">
+            <div><div class="tuhh-notif-row-title">Master Notifications</div><div class="tuhh-notif-row-desc">Turn off all alerts temporarily</div></div>
+            <input type="checkbox" class="tuhh-switch-input" data-setting="master" ${s.master !== false ? 'checked' : ''}>
+          </label>
+          <label class="tuhh-notif-row">
+            <div><div class="tuhh-notif-row-title">In-App Popups &amp; Toasts</div></div>
+            <input type="checkbox" class="tuhh-switch-input" data-setting="inApp" ${s.inApp !== false ? 'checked' : ''}>
+          </label>
+          <label class="tuhh-notif-row">
+            <div><div class="tuhh-notif-row-title">Background Web Push</div></div>
+            <input type="checkbox" class="tuhh-switch-input" data-setting="push" ${s.push !== false ? 'checked' : ''}>
+          </label>
+          <div style="font-size:11px;color:#6B7280;text-transform:uppercase;letter-spacing:0.08em;margin:16px 0 6px;font-weight:800;">Categories</div>
+          ${cats.map(c => `
+            <label class="tuhh-notif-row">
+              <div><div class="tuhh-notif-row-title">${c.icon} ${c.label}</div></div>
+              <input type="checkbox" class="tuhh-switch-input" data-setting="${c.key}" ${s[c.key] !== false ? 'checked' : ''}>
             </label>`).join('')}
-          <div style="font-size:12px;color:#888;text-transform:uppercase;letter-spacing:1px;margin:20px 0 12px;font-weight:700;">Feedback</div>
-          <label style="display:flex;align-items:center;justify-content:space-between;padding:12px;border-bottom:1px solid #eee;cursor:pointer;">
-            <span>🔊 Sound</span>
-            <input type="checkbox" data-setting="sound" ${s.sound !== false ? 'checked' : ''} style="width:20px;height:20px;cursor:pointer;">
+          <div style="font-size:11px;color:#6B7280;text-transform:uppercase;letter-spacing:0.08em;margin:16px 0 6px;font-weight:800;">Feedback</div>
+          <label class="tuhh-notif-row">
+            <div><div class="tuhh-notif-row-title">🔊 Alert Sound</div></div>
+            <input type="checkbox" class="tuhh-switch-input" data-setting="sound" ${s.sound !== false ? 'checked' : ''}>
           </label>
-          <label style="display:flex;align-items:center;justify-content:space-between;padding:12px;cursor:pointer;">
-            <span>📳 Vibrate</span>
-            <input type="checkbox" data-setting="vibrate" ${s.vibrate !== false ? 'checked' : ''} style="width:20px;height:20px;cursor:pointer;">
+          <label class="tuhh-notif-row">
+            <div><div class="tuhh-notif-row-title">📳 Vibrate</div></div>
+            <input type="checkbox" class="tuhh-switch-input" data-setting="vibrate" ${s.vibrate !== false ? 'checked' : ''}>
           </label>
+          <div style="display:flex;gap:8px;margin-top:16px;">
+            <button type="button" class="btn-sm outline" style="flex:1;" onclick="window.notifications?.testSound('booking')">🔊 Test Alert</button>
+            <button type="button" class="btn-sm" style="flex:1;background:#4A1228;color:#fff;border:none;" onclick="window.notifications?.testBgPush()">📲 Test Push</button>
+          </div>
         </div>
       </div>`;
     document.body.appendChild(overlay);
 
     overlay.querySelectorAll('input[data-setting]').forEach(input => {
-      input.onchange = () => {
-        const settings = get();
-        settings[input.dataset.setting] = input.checked;
-        save(settings);
+      input.onchange = async () => {
+        const settings = { ...get(), [input.dataset.setting]: input.checked };
+        await save(settings);
+        if (input.dataset.setting === 'master' || input.dataset.setting === 'push') {
+          await syncServiceWorkerSubscription(settings);
+        }
       };
     });
 
@@ -1360,8 +1713,40 @@ window.notifSettings = (function() {
     overlay.querySelector('.notif-panel-close').onclick = close;
   }
 
-  return { get, save, isEnabled, openSettings };
+  return { get, save, isEnabled, syncFromServer, syncServiceWorkerSubscription, getCategoriesForRole, openSettings };
 })();
+
+// Handle Service Worker notificationclick messages & cold-start deep-links
+window._handlePendingNotifDeepLink = function() {
+  try {
+    const sp = new URLSearchParams(window.location.search || '');
+    const nPage = sp.get('notifPage');
+    const nEnt = sp.get('notifEntity');
+    const nType = sp.get('notifType');
+    if (nPage || nEnt) {
+      sp.delete('notifPage');
+      sp.delete('notifEntity');
+      sp.delete('notifType');
+      const qs = sp.toString();
+      const cleanUrl = window.location.pathname + (qs ? '?' + qs : '') + (window.location.hash || '');
+      history.replaceState(null, '', cleanUrl);
+      if (typeof window.openNotificationTarget === 'function') {
+        window.openNotificationTarget({ page: nPage || undefined, entityId: nEnt || undefined, entityType: nType || undefined });
+      }
+    }
+  } catch (e) {}
+};
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    const msg = event.data || {};
+    if (msg.type === 'OPEN_NOTIFICATION_TARGET' && msg.data) {
+      if (typeof window.openNotificationTarget === 'function') {
+        window.openNotificationTarget(msg.data);
+      }
+    }
+  });
+}
 
 
 // ═══════════════════════════════════════════════════════════
@@ -1378,7 +1763,10 @@ window.openNotificationTarget = function(n) {
 
   let targetPage = n.page;
   if (!targetPage) {
-    if (entityType === 'task') targetPage = 'tasks';
+    if (entityType === 'task' || n.category === 'task') targetPage = 'tasks';
+    else if (entityType === 'maintenance' || n.category === 'maintenance') targetPage = 'maintenance';
+    else if (entityType === 'hr' || n.category === 'hr') targetPage = 'employees';
+    else if (entityType === 'whatsapp' || n.category === 'whatsapp') targetPage = 'whatsapp-hub';
     else if (entityType === 'reminder') targetPage = 'reminders';
     else if (entityType === 'booking' || entityType === 'payment') targetPage = 'bookings';
   }

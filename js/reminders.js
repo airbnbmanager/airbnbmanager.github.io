@@ -192,6 +192,18 @@ window.saveReminder = async function(bookingId) {
   }
 
   fsn.success('Success', '🔔 Reminder set!');
+  try {
+    window.notifications?.sendEventPush?.({
+      title: `⏰ Reminder Scheduled: ${String(type || 'Task').toUpperCase()}`,
+      body: `${note || 'Follow-up reminder'}${amt > 0 ? ' • ₹' + amt.toLocaleString('en-IN') : ''}`,
+      category: 'system',
+      targetEmpIds: assignedEmpIds?.length ? assignedEmpIds : undefined,
+      page: bookingId ? 'bookings' : 'reminders',
+      entityId: bookingId || null,
+      entityType: bookingId ? 'booking' : 'reminder',
+      tag: `rem-set-${bookingId || Date.now()}`
+    });
+  } catch (e) {}
   document.querySelector('.modal-overlay').remove();
   loadPendingRemindersBadge(); // Update bell
 };

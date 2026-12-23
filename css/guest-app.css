@@ -5,29 +5,28 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
-  --ga-bg: #FFF8F2;
-  --ga-linen: #FAF5EF;
+  --ga-bg: #FBF8F3;
+  --ga-linen: #F3EDE3;
   --ga-surface: #FFFFFF;
-  --ga-ink: #140B04;
-  --ga-muted: #6B5C50;
-  --ga-border: #EAE2D7;
-  --ga-border-strong: #D9CCBD;
-  --ga-burgundy: #3A071E;
-  --ga-burgundy-dk: #140B04;
+  --ga-ink: #18120F;
+  --ga-muted: #5A4E47;
+  --ga-border: #EAE0D2;
+  --ga-border-strong: #D6C9B8;
+  --ga-burgundy: #4A1228;
+  --ga-burgundy-dk: #2D0917;
   --ga-gold-foil: #FDE68A;
-  --ga-gold: #B5892D;
-  --ga-gold-dk: #8C6218;
-  --ga-coral: #E05A34;
-  --ga-coral-dk: #C2410C;
-  --ga-emerald: #15803D;
+  --ga-gold: #B58832;
+  --ga-gold-dk: #8E671D;
+  --ga-coral: #4A1228;
+  --ga-coral-dk: #340A1A;
+  --ga-emerald: #16794C;
   --ga-emerald-bg: #ECFDF5;
-  --ga-gold: #B45309;
   --ga-radius-xl: 24px;
   --ga-radius-lg: 20px;
   --ga-radius-md: 14px;
-  --ga-shadow-card: 0 8px 26px rgba(20, 11, 4, 0.06);
-  --ga-shadow-hero: 0 18px 38px rgba(58, 7, 30, 0.24);
-  --ga-shadow-dock: 0 12px 36px rgba(20, 11, 4, 0.16);
+  --ga-shadow-card: 0 8px 26px rgba(24, 18, 15, 0.06);
+  --ga-shadow-hero: 0 18px 38px rgba(74, 18, 40, 0.22);
+  --ga-shadow-dock: 0 12px 36px rgba(24, 18, 15, 0.14);
 }
 
 html, body {

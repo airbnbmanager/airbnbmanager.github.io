@@ -14,8 +14,8 @@
     "client_mode": "focus-existing"
   },
   "orientation": "any",
-  "background_color": "#140B04",
-  "theme_color": "#3A071E",
+  "background_color": "#F6F7F9",
+  "theme_color": "#4A1228",
   "lang": "en-IN",
   "dir": "ltr",
   "categories": [
@@ -69,13 +69,25 @@
   ],
   "shortcuts": [
     {
+      "name": "Today's Operations",
+      "short_name": "Today",
+      "description": "Check-ins, check-outs, KPI summary and active stays",
+      "url": "/admin.html#dashboard",
+      "icons": [
+        {
+          "src": "assets/icon-192.png?v=622",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Calendar & Matrix",
       "short_name": "Calendar",
       "description": "Multi-property occupancy calendar and stay timeline",
       "url": "/admin.html#calendar",
       "icons": [
         {
-          "src": "assets/icon-192.png?v=3",
+          "src": "assets/icon-192.png?v=622",
           "sizes": "192x192"
         }
       ]
@@ -87,19 +99,7 @@
       "url": "/admin.html#bookings",
       "icons": [
         {
-          "src": "assets/icon-192.png?v=3",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
-      "name": "Staff Management",
-      "short_name": "Staff",
-      "description": "Manage caretakers, cleaners, and salary settlements",
-      "url": "/admin.html#employees",
-      "icons": [
-        {
-          "src": "assets/icon-192.png?v=3",
+          "src": "assets/icon-192.png?v=622",
           "sizes": "192x192"
         }
       ]
@@ -111,7 +111,7 @@
       "url": "/admin.html#expenses",
       "icons": [
         {
-          "src": "assets/icon-192.png?v=3",
+          "src": "assets/icon-192.png?v=622",
           "sizes": "192x192"
         }
       ]

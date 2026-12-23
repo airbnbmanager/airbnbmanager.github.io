@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Rate Your Stay — The Unique Haven Homes Private Limited</title>
   <meta name="description" content="Share your stay experience with The Unique Haven Homes Private Limited. Top-rated luxury serviced homestays and apartments in Lucknow.">
   <meta property="og:title" content="Rate Your Stay — The Unique Haven Homes Private Limited">
@@ -473,15 +473,51 @@
       text-decoration: underline;
     }
   </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
+<link rel="stylesheet" href="css/tuhh-public.css?v=300"/>
 </head>
-<body>
+<body class="tuhh-portal-page">
+
+<!-- ─── UNIFIED TUHH FLOATING NAVIGATION (5 ITEMS) ─── -->
+<div class="pub-header-wrap">
+  <header class="pub-nav-pill">
+    <a class="pub-brand" href="index.html">
+      <span class="pub-brand-emblem">
+        <img src="assets/logo-emblem.png?v=625" alt="The Unique Haven Homes" width="24" height="24"/>
+      </span>
+      <span>
+        <span class="pub-brand-wordmark">The Unique Haven Homes</span>
+        <span class="pub-brand-sub">Curated Lucknow Stays</span>
+      </span>
+    </a>
+
+    <nav class="pub-nav-links" aria-label="Primary Navigation">
+      <a class="pub-nav-link" href="index.html">Home</a>
+      <a class="pub-nav-link" href="properties.html">Our Properties</a>
+      <a class="pub-nav-link" href="index.html#about">About Us</a>
+      <a class="pub-nav-link" href="#contact">Contact Us</a>
+    </nav>
+
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a class="pub-btn-cta" href="book.html">Book Now</a>
+      <button type="button" class="pub-hamburger" id="mgMenuBtn" aria-label="Open menu" onclick="window.toggleMgDrawer && window.toggleMgDrawer()">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      </button>
+    </div>
+  </header>
+</div>
+
+<nav class="pub-mobile-drawer" id="mgMobileDrawer" aria-label="Mobile Menu" aria-hidden="true">
+  <a class="pub-mobile-link" href="index.html">Home <span>→</span></a>
+  <a class="pub-mobile-link" href="properties.html">Our Properties (21) <span>→</span></a>
+  <a class="pub-mobile-link" href="index.html#about">About Us <span>→</span></a>
+  <a class="pub-mobile-link" href="#contact" onclick="window.toggleMgDrawer && window.toggleMgDrawer(false)">Contact Us <span>→</span></a>
+  <a class="pub-mobile-link" href="guest.html">My Stay Pass &amp; Wi-Fi <span>→</span></a>
+  <a class="pub-btn-cta" href="book.html" style="width:100%;margin-top:6px;">Book Now</a>
+</nav>
+
 
   <div class="container">
-    <div class="tuhh-internal-nav">
-      <a class="tuhh-back-home" href="index.html">← Back to All Stays</a>
-      <a class="tuhh-back-home" href="guest.html">My Stay Pass</a>
-    </div>
-
     <!-- 1. OFFICIAL REGISTERED COMPANY BADGE -->
     <header class="company-header-card">
       <div class="company-emblem">🏛️</div>
@@ -531,7 +567,7 @@
 
         <!-- Quick copy suggested review text -->
         <div class="review-template-box">
-          <div style="font-weight:700;color:#FCD34D;margin-bottom:4px;">💡 Quick Suggested Review (Tap to Copy):</div>
+          <div style="font-weight:700;color:#785310;margin-bottom:4px;">💡 Quick Suggested Review (Tap to Copy):</div>
           <div id="suggestedText">"Had a wonderful and comfortable stay with The Unique Haven Homes in Lucknow! The apartment was spotless, beautifully designed, and Praveen and the team provided 5-star hospitality. Highly recommended!"</div>
           <button class="copy-template-btn" onclick="copySuggestedReview(this)">
             <span>📋</span> <span id="copyBtnText">Copy Review Text</span>
@@ -539,10 +575,10 @@
         </div>
 
         <!-- VIP Repeat Guest Loyalty Gift Card -->
-        <div style="background:linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(16, 185, 129, 0.12)); border:1px solid rgba(245, 158, 11, 0.4); border-radius:12px; padding:14px; margin-top:16px; text-align:center;">
-          <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#FCD34D; font-weight:800;">👑 Exclusive Guest Privilege</div>
-          <div style="font-size:14px; font-weight:800; color:#FFFFFF; margin:4px 0 6px;">Thank You! Claim Your 10% Repeat Stay Voucher</div>
-          <p style="font-size:12px; color:#CBD5E1; line-height:1.4; margin-bottom:10px;">
+        <div style="background:#FAF2DF; border:1px solid rgba(245, 158, 11, 0.4); border-radius:12px; padding:14px; margin-top:16px; text-align:center;">
+          <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#785310; font-weight:800;">👑 Exclusive Guest Privilege</div>
+          <div style="font-size:14px; font-weight:800; color:#18120F; margin:4px 0 6px;">Thank You! Claim Your 10% Repeat Stay Voucher</div>
+          <p style="font-size:12px; color:#5A4E47; line-height:1.4; margin-bottom:10px;">
             Use code <strong style="color:#10B981; font-size:14px; background:rgba(16, 185, 129, 0.15); padding:2px 8px; border-radius:6px; border:1px dashed #10B981;">REPEAT10</strong> on your next Lucknow visit or share it with family &amp; friends for direct savings!
           </p>
           <a href="book.html?coupon=REPEAT10" style="display:inline-flex; align-items:center; gap:6px; background:#10B981; color:#FFFFFF; text-decoration:none; font-size:12px; font-weight:700; padding:8px 16px; border-radius:8px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
@@ -817,5 +853,53 @@
       } catch (_) {}
     }
   </script>
+
+<footer class="pub-footer" id="contact" style="margin-top:52px;">
+  <div class="pub-container">
+    <div class="pub-footer-grid">
+      <div>
+        <strong style="font-family:var(--pub-font-display);font-style:italic;font-size:1.35rem;display:block;margin-bottom:10px;color:#FFF8F2;">The Unique Haven Homes</strong>
+        <p style="margin:0;font-size:13.5px;color:rgba(255,248,242,0.72);max-width:330px;">
+          Curated private villas, penthouses, and boutique 3BHK stays across Gomti Nagar, Golf City &amp; Indira Nagar, Lucknow.
+        </p>
+      </div>
+      <div class="pub-footer-col">
+        <h4>Explore</h4>
+        <a href="index.html">Home</a>
+        <a href="properties.html">Our Properties (21)</a>
+        <a href="book.html">Direct Booking</a>
+        <a href="index.html#about">About Us</a>
+      </div>
+      <div class="pub-footer-col">
+        <h4>Guest Utilities</h4>
+        <a href="guest.html">My Stay Pass &amp; Wi-Fi</a>
+        <a href="pay.html">Direct Payment Portal</a>
+        <a href="review.html">Share Stay Feedback</a>
+        <a href="staff.html">Team Directory</a>
+        <a href="vendors.html">Maintenance &amp; Vendors</a>
+      </div>
+      <div class="pub-footer-col">
+        <h4>Contact Concierge</h4>
+        <a href="https://wa.me/919194109911?text=Namaste!%20Please%20share%20availability." target="_blank" rel="noopener">WhatsApp: +91 91941 09911</a>
+        <a href="tel:+919450055554">Call: +91 94500 55554</a>
+        <a href="tel:+918299600709">Call: +91 82996 00709</a>
+        <a href="mailto:hello@uniquehavenhomes.com">hello@uniquehavenhomes.com</a>
+      </div>
+    </div>
+    <div class="pub-footer-bottom" style="padding-right:0;">
+      <span>© 2026 THE UNIQUE HAVEN HOMES PRIVATE LIMITED · CIN: U55101UP2026PTC244637</span>
+      <span>Official Direct Stay Website</span>
+    </div>
+  </div>
+</footer>
+<script>
+  window.toggleMgDrawer = function (forceState) {
+    var d = document.getElementById("mgMobileDrawer");
+    if (!d) return;
+    var next = typeof forceState === "boolean" ? forceState : !d.classList.contains("open");
+    d.classList.toggle("open", next);
+    d.setAttribute("aria-hidden", next ? "false" : "true");
+  };
+</script>
 </body>
 </html>

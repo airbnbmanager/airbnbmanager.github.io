@@ -461,6 +461,21 @@ async function saveMaintenance() {
   window._maintBillBlob = null;
   window._maintPayBlob = null;
   fsn.success('Success', '✅ Issue saved!');
+  try {
+    const maintRoom = document.getElementById('mRoom')?.value || null;
+    const assignedEmp = document.getElementById('mAssigned')?.value || null;
+    window.notifications?.sendEventPush?.({
+      title: `🔧 Maintenance Alert${maintRoom ? ': ' + maintRoom : ''}`,
+      body: `${getMaintType()} • ${desc}`,
+      category: 'maintenance',
+      roomId: maintRoom,
+      targetEmpIds: assignedEmp ? [assignedEmp] : undefined,
+      page: 'maintenance',
+      entityId: newMaint?.id ? String(newMaint.id) : null,
+      entityType: 'maintenance',
+      tag: `maint-${newMaint?.id || Date.now()}`
+    });
+  } catch (e) {}
   if (window.notifyDataChanged) window.notifyDataChanged();
   renderMaintenanceLog();
 }

@@ -4301,6 +4301,20 @@ window.saveSmartBooking = async function() {
       console.warn('WhatsApp trigger error in smart bookings:', e);
     }
 
+    if (window.notifications) {
+      const amtFmt = Number(insertObj.total_amount || 0).toLocaleString('en-IN');
+      window.notifications.sendEventPush?.({
+        title: `📅 New Booking: ${insertObj.guest_name || 'Guest'}`,
+        body: `${insertObj.room_id} · Check-in ${insertObj.check_in || '-'} to ${insertObj.check_out || '-'} · ₹${amtFmt}`,
+        category: 'booking',
+        roomId: insertObj.room_id,
+        page: 'bookings',
+        entityId: bkId,
+        entityType: 'booking',
+        tag: `bk-add-${bkId}`
+      });
+    }
+
     if (window.fsn?.toast) {
       fsn.toast('🎉 Booking Saved Successfully!');
     } else {

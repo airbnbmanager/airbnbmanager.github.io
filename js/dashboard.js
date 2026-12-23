@@ -677,11 +677,14 @@ async function renderDashboard() {
       'GOM-201': 'the-dark-blue', 'GOM-202': 'the-brown',
       'GOM-301': 'the-light-green', 'GOM-401': 'the-nawabi-stay',
       'GOM-501': 'starlight-blue', 'GOM-302': 'the-unique',
+      'GOM-502': 'sukoon-stay',
+      'GOM-402': 'the-tehzeeb-nest', 'Flat 402': 'the-tehzeeb-nest',
       'VIL-104': 'the-green-house', 'VIL-103': 'the-pink-house',
       'VIL-105': 'the-yellow-house', 'VIL-106': 'green-forest',
       'VIL-108': 'pink-paradise', 'LUL-402': 'celebrity-garden',
       'VIL-101': 'gomti-grand-villa', 'VIL-102': 'royal-white-house',
-      'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven'
+      'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven',
+      'VIL-110': 'spacious-royal-villa'
     };
 
     const propRankingList = allFlats.map(fl => {
@@ -2416,11 +2419,14 @@ window.renderExecutiveDashboard = async function () {
       'GOM-201': 'the-dark-blue', 'GOM-202': 'the-brown',
       'GOM-301': 'the-light-green', 'GOM-401': 'the-nawabi-stay',
       'GOM-501': 'starlight-blue', 'GOM-302': 'the-unique',
+      'GOM-502': 'sukoon-stay',
+      'GOM-402': 'the-tehzeeb-nest', 'Flat 402': 'the-tehzeeb-nest',
       'VIL-104': 'the-green-house', 'VIL-103': 'the-pink-house',
       'VIL-105': 'the-yellow-house', 'VIL-106': 'green-forest',
       'VIL-108': 'pink-paradise', 'LUL-402': 'celebrity-garden',
       'VIL-101': 'gomti-grand-villa', 'VIL-102': 'royal-white-house',
-      'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven'
+      'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven',
+      'VIL-110': 'spacious-royal-villa'
     };
 
     const propRankingList = allFlatsRaw.map(fl => {
@@ -2782,10 +2788,15 @@ window.renderExecutiveDashboard = async function () {
                 <div class="hh-kpi-card-v2" onclick="navigate('claims')" style="cursor:pointer;" title="Gross booked guest tariff across Direct & OTA channels">
                   <div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
-                      <div class="hh-kpi-header" style="margin:0;font-weight:800;color:#0F172A;">Net revenue</div>
-                      <button type="button" onclick="event.stopPropagation(); window.showKpiInfoModal('revenue')" aria-label="Revenue formula details" title="View exact calculation formula" style="width:19px;height:19px;border-radius:50%;border:1px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:11px;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">i</button>
+                      <div class="hh-kpi-header" style="margin:0;">Net revenue</div>
+                      <div class="crm-info-wrap">
+                        <button type="button" class="crm-info-btn" onclick="event.stopPropagation(); window.showKpiInfoModal('revenue')" aria-label="Revenue formula details">
+                          <span class="crm-info-circle">i</span>
+                        </button>
+                        <span class="crm-info-tip">Gross confirmed Direct + OTA booking revenue for this period. Tap for exact formula.</span>
+                      </div>
                     </div>
-                    <div style="font-size:11px;color:#64748B;font-weight:600;margin-bottom:8px;line-height:1.2;">Total confirmed booking revenue</div>
+                    <div style="font-size:11.5px;color:#6B7280;font-weight:500;margin-bottom:8px;line-height:1.25;">Total confirmed booking revenue</div>
                   </div>
                   <div class="hh-kpi-val-row">
                     <div class="hh-kpi-main-val">₹${Math.round(monthRevenue).toLocaleString('en-IN')}</div>
@@ -2798,10 +2809,15 @@ window.renderExecutiveDashboard = async function () {
                 <div class="hh-kpi-card-v2" title="Net Operating Income (NOI = Net Revenue minus operating costs)">
                   <div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
-                      <div class="hh-kpi-header" style="margin:0;font-weight:800;color:#0F172A;">Net op. income</div>
-                      <button type="button" onclick="event.stopPropagation(); window.showKpiInfoModal('noi')" aria-label="NOI formula details" title="View exact calculation formula" style="width:19px;height:19px;border-radius:50%;border:1px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:11px;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">i</button>
+                      <div class="hh-kpi-header" style="margin:0;">Net op. income</div>
+                      <div class="crm-info-wrap">
+                        <button type="button" class="crm-info-btn" onclick="event.stopPropagation(); window.showKpiInfoModal('noi')" aria-label="NOI formula details">
+                          <span class="crm-info-circle">i</span>
+                        </button>
+                        <span class="crm-info-tip">Net Operating Income = Confirmed Revenue minus operating expenses &amp; utilities. Tap for breakdown.</span>
+                      </div>
                     </div>
-                    <div style="font-size:11px;color:#64748B;font-weight:600;margin-bottom:8px;line-height:1.2;">Revenue minus operating costs (NOI)</div>
+                    <div style="font-size:11.5px;color:#6B7280;font-weight:500;margin-bottom:8px;line-height:1.25;">Revenue minus operating costs (NOI)</div>
                   </div>
                   <div class="hh-kpi-val-row">
                     <div class="hh-kpi-main-val">₹${Math.round(hhNetOpIncome).toLocaleString('en-IN')}</div>
@@ -2814,26 +2830,36 @@ window.renderExecutiveDashboard = async function () {
                 <div class="hh-kpi-card-v2" onclick="navigate('flats')" style="cursor:pointer;" title="Click to inspect occupancy formula & breakdown">
                   <div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
-                      <div class="hh-kpi-header" style="margin:0;font-weight:800;color:#0F172A;">Occupancy</div>
-                      <button type="button" onclick="event.stopPropagation(); window.showKpiInfoModal('occupancy')" aria-label="Occupancy formula details" title="View exact calculation formula" style="width:19px;height:19px;border-radius:50%;border:1px solid #3A071E;background:#FFFBEB;color:#3A071E;font-size:11px;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">i</button>
+                      <div class="hh-kpi-header" style="margin:0;">Occupancy</div>
+                      <div class="crm-info-wrap">
+                        <button type="button" class="crm-info-btn" onclick="event.stopPropagation(); window.showKpiInfoModal('occupancy')" aria-label="Occupancy formula details">
+                          <span class="crm-info-circle">i</span>
+                        </button>
+                        <span class="crm-info-tip">Unique booked property nights ÷ available active property nights (excluding cancelled/blocked slots).</span>
+                      </div>
                     </div>
-                    <div style="font-size:11px;color:#64748B;font-weight:600;margin-bottom:8px;line-height:1.2;">${isRunningPeriod && periodMode === 'this_month' ? `MTD ${elapsedBookedNights}/${elapsedAvailRoomNights} nights · Full mo ${fullCommittedOccPct}%` : `${totalBookedNights}/${totalAvailRoomNights} booked capacity nights`}</div>
+                    <div style="font-size:11.5px;color:#6B7280;font-weight:500;margin-bottom:8px;line-height:1.25;">${isRunningPeriod && periodMode === 'this_month' ? `MTD ${elapsedBookedNights}/${elapsedAvailRoomNights} nights · Full mo ${fullCommittedOccPct}%` : `${totalBookedNights}/${totalAvailRoomNights} booked capacity nights`}</div>
                   </div>
                   <div class="hh-kpi-val-row">
                     <div class="hh-kpi-main-val">${periodOccupancyPct > 0 ? periodOccupancyPct : occupancyPct}%</div>
                     ${formatDeltaTag(occDiffPts, true)}
                   </div>
-                  ${sparklineSvg(parseFloat(occDiffPts) >= 0, '#5E1438')}
+                  ${sparklineSvg(parseFloat(occDiffPts) >= 0, '#4A1228')}
                 </div>
 
                 <!-- KPI 4: ADR -->
                 <div class="hh-kpi-card-v2" title="Average Daily Rate (Net Revenue ÷ Booked Nights)">
                   <div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
-                      <div class="hh-kpi-header" style="margin:0;font-weight:800;color:#0F172A;">ADR</div>
-                      <button type="button" onclick="event.stopPropagation(); window.showKpiInfoModal('adr')" aria-label="ADR formula details" title="View exact calculation formula" style="width:19px;height:19px;border-radius:50%;border:1px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:11px;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">i</button>
+                      <div class="hh-kpi-header" style="margin:0;">ADR</div>
+                      <div class="crm-info-wrap">
+                        <button type="button" class="crm-info-btn" onclick="event.stopPropagation(); window.showKpiInfoModal('adr')" aria-label="ADR formula details">
+                          <span class="crm-info-circle">i</span>
+                        </button>
+                        <span class="crm-info-tip">Average Daily Rate = Net Revenue ÷ Total Booked Room Nights.</span>
+                      </div>
                     </div>
-                    <div style="font-size:11px;color:#64748B;font-weight:600;margin-bottom:8px;line-height:1.2;">Avg daily tariff per booked room-night</div>
+                    <div style="font-size:11.5px;color:#6B7280;font-weight:500;margin-bottom:8px;line-height:1.25;">Avg daily tariff per booked room-night</div>
                   </div>
                   <div class="hh-kpi-val-row">
                     <div class="hh-kpi-main-val">₹${Math.round(hhAdr).toLocaleString('en-IN')}</div>
@@ -2846,10 +2872,15 @@ window.renderExecutiveDashboard = async function () {
                 <div class="hh-kpi-card-v2" title="Revenue Per Available Room night across fleet">
                   <div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
-                      <div class="hh-kpi-header" style="margin:0;font-weight:800;color:#0F172A;">RevPAR</div>
-                      <button type="button" onclick="event.stopPropagation(); window.showKpiInfoModal('revpar')" aria-label="RevPAR formula details" title="View exact calculation formula" style="width:19px;height:19px;border-radius:50%;border:1px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:11px;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">i</button>
+                      <div class="hh-kpi-header" style="margin:0;">RevPAR</div>
+                      <div class="crm-info-wrap">
+                        <button type="button" class="crm-info-btn" onclick="event.stopPropagation(); window.showKpiInfoModal('revpar')" aria-label="RevPAR formula details">
+                          <span class="crm-info-circle">i</span>
+                        </button>
+                        <span class="crm-info-tip">Revenue Per Available Room = Net Revenue ÷ Total Available Fleet Nights.</span>
+                      </div>
                     </div>
-                    <div style="font-size:11px;color:#64748B;font-weight:600;margin-bottom:8px;line-height:1.2;">Revenue per available fleet room night</div>
+                    <div style="font-size:11.5px;color:#6B7280;font-weight:500;margin-bottom:8px;line-height:1.25;">Revenue per available fleet room night</div>
                   </div>
                   <div class="hh-kpi-val-row">
                     <div class="hh-kpi-main-val">₹${Math.round(hhRevPar).toLocaleString('en-IN')}</div>

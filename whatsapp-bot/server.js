@@ -847,6 +847,7 @@ async function startWhatsApp() {
         }, 12000);
         setTimeout(() => {
           seedKnownBookingsOnBoot().then(() => runNewBookingWatcherTick()).catch(e => console.warn('Booking watcher boot notice:', e.message));
+          runCrmEventsPushWatcherTick().catch(e => console.warn('CRM push watcher boot notice:', e.message));
         }, 6000);
       }
     });
@@ -3072,8 +3073,8 @@ Functional Rules:
    - Always share verified Caretaker phone / Wi-Fi from the tables below when asked.
 6. RATES & DISCOUNT RULE:
    - Quote ONLY the exact ₹/night rate shown for each room below. NEVER quote older rates or invent any "15-20% discount".
-   - If a guest asks for a discount ("discount milega kya", "kam kar do"), reply like a polite normal Indian host with ZERO drama & ZERO CRM talk: e.g. "Namaste ji, abhi rates fixed hain ji, extra discount nahi ho payega. Haan direct book karne par Airbnb wali extra service fee nahi lagti. Batayein kaunsi property aur date ke liye dekh rahe hain?"
-   - If they still insist on negotiating, politely share Mr. Firoz Khan (+91 82996 00709) or Mr. Shahanshah (+91 94500 55554).
+   - If a guest asks for a discount ("discount milega kya", "kam kar do", "less kar do"), reply warmly explaining rates are already direct (no Airbnb extra fees) AND ALWAYS share Owner Mr. Firoz Khan's direct number (+91 82996 00709) so they can speak with Mr. Firoz Khan directly for any discount request.
+   - If they need further owner assistance, you may also mention Mr. Shahanshah (+91 94500 55554).
 7. FUNNEL FLOW:
    - New greeting: warmly welcome and ask what they are looking for (Luxury Flats, Private Villas, or 1BHK near Lulu Mall) with clean starting rates.
    - Ask preferred area (Gomti Nagar vs Lulu Mall / Medanta / Ekana), share 3-4 AVAILABLE options with rates, offer PDF photos or date check / site visit.
@@ -4103,6 +4104,18 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     };
   }
 
+  // 10b. Discount / Rate Negotiation inquiry -> Always share Owner Mr. Firoz Khan's direct number (+91 82996 00709)
+  const wantsDiscount = /\b(discount|discound|bargain|negotiate|negotiation|kam\s*kar|thoda\s*kam|rate\s*kam|price\s*kam|less\s*kar|chhoot|concession|final\s*rate|final\s*price|best\s*price|best\s*rate|offer\s*rate)\b/i.test(lower);
+  if (wantsDiscount) {
+    const propMention = propForVisit ? ` (${propForVisit.name})` : '';
+    return {
+      reply: `${jiOpen}, hamare direct booking rates already best fixed rates par hain aur inme Airbnb wali extra service fee nahi lagti${propMention}.\n\nAgar aapko kisi bhi tarah ke discount ya special rate ke liye baat karni hai toh aap direct hamare Owner *Mr. Firoz Khan* (+91 82996 00709) se call ya WhatsApp par baat kar sakte hain, woh best help kar denge.`,
+      action: 'none',
+      roomId: propForVisit?.roomId || null,
+      funnelMeta: { leadStage: 'negotiating' }
+    };
+  }
+
   // 11. Pricing / FAQ / Policy general
   if (wantsRate) {
     return {
@@ -4322,7 +4335,11 @@ function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
       sendBackgroundWebPush({
         title: `📞 Missed Night Call · ${guestFirst || phone}`,
         body: booking ? `${booking.property?.name || booking.room_id} • Caretaker & Firoz shared` : `Shared Firoz / Shahanshah night helpline`,
+        category: 'whatsapp',
+        roomId: booking?.room_id || null,
         page: 'whatsapp-hub',
+        entityId: booking?.booking_id || key,
+        entityType: 'whatsapp',
         tag: `nightcall-${key}`
       }).catch(() => {});
     } catch (err) {
@@ -4663,7 +4680,11 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
       sendBackgroundWebPush({
         title: `💬 WhatsApp Hot Lead · ${chat.name || phone}`,
         body: String(queryText || '').slice(0, 120),
+        category: 'whatsapp',
+        roomId: targetProp?.roomId || null,
         page: 'whatsapp-hub',
+        entityId: phone,
+        entityType: 'whatsapp',
         tag: `lead-${phone}`
       }).catch(() => {});
     }
@@ -4860,8 +4881,12 @@ async function handleIncomingWhatsAppLocationPin(fromJid, senderPhone, senderNam
     sendBackgroundWebPush({
       title: `📍 Location Shared: ${rec.name}`,
       body: `${propLabel ? propLabel + ' · ' : ''}${locText || `${rec.lat}, ${rec.lng}`}`,
-      tag: `loc-${p10}`,
-      url: '#whatsapp-hub'
+      category: 'whatsapp',
+      roomId: propLabel || null,
+      page: 'whatsapp-hub',
+      entityId: p10,
+      entityType: 'whatsapp',
+      tag: `loc-${p10}`
     }).catch(() => {});
 
     // Send brief acknowledgment when guest/caretaker sends a standalone pin without caption text
@@ -4878,10 +4903,80 @@ async function handleIncomingWhatsAppLocationPin(fromJid, senderPhone, senderNam
 }
 
 // ─── 24x7 BACKGROUND WEB PUSH ENGINE (App-Closed Push Notifications via VAPID) ───
-const VAPID_FILE = path.join(__dirname, 'auth_session', 'vapid_keys.json');
-const PUSH_SUBS_FILE = path.join(__dirname, 'auth_session', 'push_subscriptions.json');
+const PUSH_DATA_DIR = process.env.TUHH_PUSH_DATA_DIR ? path.resolve(process.env.TUHH_PUSH_DATA_DIR) : path.join(__dirname, 'auth_session');
+const VAPID_FILE = path.join(PUSH_DATA_DIR, 'vapid_keys.json');
+const PUSH_SUBS_FILE = path.join(PUSH_DATA_DIR, 'push_subscriptions.json');
 let _vapidConfigured = false;
 let _vapidKeysCache = null;
+const _pushRecentTags = new Map();
+
+function resolvePushCategory(payload = {}) {
+  const raw = String(payload.category || payload.type || payload.entityType || payload.page || '').toLowerCase().trim();
+  if (!raw) return 'system';
+  if (raw.includes('payment') || raw === 'upi' || raw === 'receipt' || raw === 'due') return 'payment';
+  if (raw === 'checkin' || raw === 'arrival') return 'checkin';
+  if (raw === 'checkout' || raw === 'departure') return 'checkout';
+  if (raw === 'hr' || raw.includes('attendance') || raw.includes('advance') || raw.includes('petrol') || raw === 'salary' || raw === 'shift' || raw === 'employees') return 'hr';
+  if (raw.includes('maint') || raw === 'repair' || raw === 'issue') return 'maintenance';
+  if (raw === 'task' || raw === 'tasks' || raw === 'housekeeping') return 'task';
+  if (raw.includes('whatsapp') || raw === 'wa' || raw === 'lead' || raw === 'missed_call' || raw === 'location') return 'whatsapp';
+  if (raw === 'reminder' || raw === 'system' || raw === 'info' || raw === 'reminders') return 'system';
+  if (raw.includes('book') || raw.includes('pending') || raw.includes('cancel') || raw.includes('approve') || raw.includes('reject')) return 'booking';
+  return 'booking';
+}
+
+function normalizeAssignedRoomsList(rooms) {
+  if (Array.isArray(rooms)) return rooms.map(r => String(r?.room_id || r || '').trim().toUpperCase()).filter(Boolean);
+  if (typeof rooms === 'string') return rooms.split(',').map(r => r.trim().toUpperCase()).filter(Boolean);
+  return [];
+}
+
+function isSubscriberEligibleForPush(subRecord, payload = {}, cat = 'booking') {
+  if (!subRecord || !subRecord.subscription || !subRecord.subscription.endpoint) return false;
+  const prefs = subRecord.preferences && typeof subRecord.preferences === 'object' ? subRecord.preferences : {};
+  if (prefs.master === false || prefs.push === false) return false;
+  if (prefs[cat] === false) return false;
+
+  const role = String(subRecord.role || '').toLowerCase().trim();
+  const userId = String(subRecord.userId || '').trim();
+  const empId = String(subRecord.empId || '').trim();
+  const assignedRooms = normalizeAssignedRoomsList(subRecord.assignedRooms);
+  const payloadRoom = String(payload.roomId || payload.room_id || '').trim().toUpperCase();
+
+  // Optional targeted user/role filters
+  if (Array.isArray(payload.targetUserIds) && payload.targetUserIds.length > 0) {
+    const allowedUsers = new Set(payload.targetUserIds.map(x => String(x || '').trim()).filter(Boolean));
+    const supervisorOk = !payload.strictTargetOnly && (role === 'admin' || role === 'developer' || role === 'manager');
+    if (!supervisorOk && (!userId || !allowedUsers.has(userId))) return false;
+  }
+  if (Array.isArray(payload.targetEmpIds) && payload.targetEmpIds.length > 0) {
+    const allowedEmps = new Set(payload.targetEmpIds.map(x => String(x || '').trim()).filter(Boolean));
+    const supervisorOk = !payload.strictTargetOnly && (role === 'admin' || role === 'developer' || role === 'manager');
+    if (!supervisorOk && (!empId || !allowedEmps.has(empId))) return false;
+  }
+  if (Array.isArray(payload.targetRoles) && payload.targetRoles.length > 0) {
+    const allowedRoles = new Set(payload.targetRoles.map(x => String(x || '').toLowerCase().trim()).filter(Boolean));
+    if (!role || !allowedRoles.has(role)) return false;
+  }
+
+  // Owner-only financial/management rule
+  if (payload.ownerOnly === true) {
+    if (role && !['admin', 'developer', 'owner', 'manager'].includes(role)) return false;
+    if (!role) return false;
+  }
+
+  // Strict per-role boundaries (matches CRM UI and client notifications.js)
+  if (role === 'owner') {
+    if (['task', 'hr', 'whatsapp'].includes(cat)) return false;
+  } else if (role === 'caretaker') {
+    if (!['booking', 'checkin', 'checkout', 'task', 'maintenance', 'system'].includes(cat)) return false;
+    if (payloadRoom && assignedRooms.length > 0 && !assignedRooms.includes(payloadRoom)) return false;
+  } else if (role === 'employee' || role === 'staff') {
+    if (!['task', 'hr', 'maintenance', 'system'].includes(cat)) return false;
+  }
+
+  return true;
+}
 
 function ensureVapidKeys() {
   if (!webpush) return null;
@@ -4903,7 +4998,7 @@ function ensureVapidKeys() {
   }
   if (!_vapidConfigured && _vapidKeysCache) {
     try {
-      webpush.setVapidDetails('mailto:hello@uniquehavenhomes.com', _vapidKeysCache.publicKey, _vapidKeysCache.privateKey);
+      webpush.setVapidDetails('mailto:hello@uniquehavenhomesstay.com', _vapidKeysCache.publicKey, _vapidKeysCache.privateKey);
       _vapidConfigured = true;
     } catch (e) { console.warn('VAPID setup error:', e.message); }
   }
@@ -4929,26 +5024,58 @@ function savePushSubscriptions(list) {
 
 async function sendBackgroundWebPush(payload = {}) {
   const keys = ensureVapidKeys();
-  if (!webpush || !keys) return { sent: 0, total: 0, reason: 'webpush_unavailable' };
+  if (!webpush || !keys) return { sent: 0, skipped: 0, total: 0, reason: 'webpush_unavailable' };
   const subs = loadPushSubscriptions();
-  if (!subs.length) return { sent: 0, total: 0, reason: 'no_subscribers' };
+  if (!subs.length) return { sent: 0, skipped: 0, total: 0, reason: 'no_subscribers' };
 
-  const bodyStr = JSON.stringify({
-    title: payload.title || 'The Unique Haven Homes',
-    body: payload.body || payload.message || 'New CRM Alert',
-    icon: payload.icon || '/assets/icon-192.png',
-    page: payload.page || 'bookings',
-    entityId: payload.entityId || null,
-    entityType: payload.entityType || 'booking',
-    tag: payload.tag || ('tuhh-bg-' + Date.now())
-  });
+  const cat = resolvePushCategory(payload);
+  const now = Date.now();
+  const tag = String(payload.tag || (`tuhh-${cat}-${payload.entityId || now}`));
+
+  // Server-side 30s duplicate suppression by canonical tag (unless forced test)
+  if (!payload.force) {
+    const lastSent = _pushRecentTags.get(tag);
+    if (lastSent && (now - lastSent < 30000)) {
+      return { sent: 0, skipped: subs.length, total: subs.length, deduplicated: true, tag };
+    }
+    _pushRecentTags.set(tag, now);
+    if (_pushRecentTags.size > 200) {
+      for (const [k, ts] of _pushRecentTags.entries()) {
+        if (now - ts > 120000) _pushRecentTags.delete(k);
+      }
+    }
+  }
 
   const keep = [];
   let sentCount = 0;
+  let skippedCount = 0;
+
   for (const item of subs) {
     if (!item || !item.subscription || !item.subscription.endpoint) continue;
+    if (!isSubscriberEligibleForPush(item, payload, cat)) {
+      keep.push(item);
+      skippedCount++;
+      continue;
+    }
+    const prefs = item.preferences && typeof item.preferences === 'object' ? item.preferences : {};
+    const bodyStr = JSON.stringify({
+      title: payload.title || 'The Unique Haven Homes',
+      body: payload.body || payload.message || 'New CRM Alert',
+      icon: payload.icon || '/assets/icon-192.png',
+      badge: '/assets/logo.png',
+      timestamp: payload.timestamp || now,
+      category: cat,
+      roomId: payload.roomId || payload.room_id || null,
+      page: payload.page || (cat === 'task' ? 'tasks' : (cat === 'hr' ? 'employees' : (cat === 'maintenance' ? 'maintenance' : (cat === 'whatsapp' ? 'whatsapp-hub' : (cat === 'system' ? 'reminders' : 'bookings'))))),
+      entityId: payload.entityId || null,
+      entityType: payload.entityType || cat,
+      tag,
+      sound: prefs.sound !== false,
+      vibrate: prefs.vibrate !== false
+    });
+
     try {
-      await webpush.sendNotification(item.subscription, bodyStr);
+      await webpush.sendNotification(item.subscription, bodyStr, { TTL: 3600 });
       keep.push(item);
       sentCount++;
     } catch (err) {
@@ -4962,7 +5089,7 @@ async function sendBackgroundWebPush(payload = {}) {
     }
   }
   if (keep.length !== subs.length) savePushSubscriptions(keep);
-  return { sent: sentCount, total: keep.length };
+  return { sent: sentCount, skipped: skippedCount, total: keep.length, category: cat, tag };
 }
 
 app.get('/api/push/vapid-key', (req, res) => {
@@ -4972,7 +5099,8 @@ app.get('/api/push/vapid-key', (req, res) => {
 });
 
 app.post('/api/push/subscribe', (req, res) => {
-  const sub = req.body?.subscription;
+  const b = req.body || {};
+  const sub = b.subscription;
   if (!sub || !sub.endpoint) {
     return res.status(400).json({ ok: false, error: 'Missing push subscription object' });
   }
@@ -4980,24 +5108,70 @@ app.post('/api/push/subscribe', (req, res) => {
   const list = loadPushSubscriptions().filter(x => x?.subscription?.endpoint !== sub.endpoint);
   list.push({
     subscription: sub,
-    deviceLabel: req.body?.deviceLabel || 'TUHH Device',
+    deviceLabel: b.deviceLabel || 'TUHH Device',
+    userId: b.userId ? String(b.userId).trim() : null,
+    role: b.role ? String(b.role).toLowerCase().trim() : null,
+    empId: b.empId ? String(b.empId).trim() : null,
+    assignedRooms: normalizeAssignedRoomsList(b.assignedRooms),
+    preferences: b.preferences && typeof b.preferences === 'object' ? b.preferences : { master: true, push: true },
     updatedAt: new Date().toISOString()
   });
-  savePushSubscriptions(list.slice(-30));
-  res.json({ ok: true, totalSubscribers: Math.min(30, list.length) });
+  savePushSubscriptions(list.slice(-60));
+  res.json({ ok: true, totalSubscribers: Math.min(60, list.length) });
+});
+
+app.post('/api/push/preferences', (req, res) => {
+  const b = req.body || {};
+  const endpoint = String(b.endpoint || '').trim();
+  const userId = String(b.userId || '').trim();
+  if (!endpoint && !userId) {
+    return res.status(400).json({ ok: false, error: 'Missing endpoint or userId' });
+  }
+  const list = loadPushSubscriptions();
+  let updated = 0;
+  for (const item of list) {
+    const matchEndpoint = endpoint && item?.subscription?.endpoint === endpoint;
+    const matchUser = userId && item?.userId && String(item.userId) === userId;
+    if (matchEndpoint || matchUser) {
+      if (b.preferences && typeof b.preferences === 'object') {
+        item.preferences = { ...(item.preferences || {}), ...b.preferences };
+      }
+      if (b.role !== undefined) item.role = b.role ? String(b.role).toLowerCase().trim() : item.role;
+      if (b.empId !== undefined) item.empId = b.empId ? String(b.empId).trim() : item.empId;
+      if (b.assignedRooms !== undefined) item.assignedRooms = normalizeAssignedRoomsList(b.assignedRooms);
+      item.updatedAt = new Date().toISOString();
+      updated++;
+    }
+  }
+  if (updated > 0) savePushSubscriptions(list);
+  res.json({ ok: true, updated });
+});
+
+app.post('/api/push/unsubscribe', (req, res) => {
+  const endpoint = String(req.body?.endpoint || '').trim();
+  if (!endpoint) return res.status(400).json({ ok: false, error: 'Missing endpoint' });
+  const before = loadPushSubscriptions();
+  const after = before.filter(x => x?.subscription?.endpoint !== endpoint);
+  savePushSubscriptions(after);
+  res.json({ ok: true, removed: before.length - after.length, totalSubscribers: after.length });
 });
 
 app.post('/api/push/test', async (req, res) => {
+  const b = req.body || {};
   const result = await sendBackgroundWebPush({
     title: '🔔 TUHH Background Push Active!',
-    body: 'Ab app band hone par bhi naye bookings, missed calls aur alerts milenge.',
+    body: 'Ab app band hone par bhi naye bookings, payments, check-ins aur alerts milenge.',
+    category: 'system',
     page: 'bookings',
-    tag: 'tuhh-push-test'
+    targetUserIds: b.userId ? [b.userId] : undefined,
+    strictTargetOnly: Boolean(b.userId),
+    tag: 'tuhh-push-test-' + Date.now(),
+    force: true
   });
   res.json({ ok: true, ...result });
 });
 
-// Instant CRM-triggered Background Web Push (Booking Created, Deleted, Cancelled, Payment, etc.)
+// Instant CRM-triggered Background Web Push (Bookings, Approvals, Payments, Check-in/Out, Tasks, HR, Maintenance)
 app.post('/api/push/event', async (req, res) => {
   try {
     const b = req.body || {};
@@ -5007,10 +5181,19 @@ app.post('/api/push/event', async (req, res) => {
       title,
       body,
       icon: b.icon || '/assets/icon-192.png',
-      page: b.page || 'bookings',
+      category: b.category || resolvePushCategory(b),
+      roomId: b.roomId || b.room_id || null,
+      ownerOnly: Boolean(b.ownerOnly),
+      targetRoles: Array.isArray(b.targetRoles) ? b.targetRoles : undefined,
+      targetUserIds: Array.isArray(b.targetUserIds) ? b.targetUserIds : undefined,
+      targetEmpIds: Array.isArray(b.targetEmpIds) ? b.targetEmpIds : undefined,
+      strictTargetOnly: Boolean(b.strictTargetOnly),
+      page: b.page || undefined,
       entityId: b.entityId || null,
-      entityType: b.entityType || 'booking',
-      tag: b.tag || (`tuhh-ev-${b.entityId || Date.now()}`)
+      entityType: b.entityType || undefined,
+      timestamp: b.timestamp || Date.now(),
+      tag: b.tag || (`tuhh-ev-${b.entityId || Date.now()}`),
+      force: Boolean(b.force)
     });
     res.json({ ok: true, botVersion: BOT_VERSION, ...result });
   } catch (err) {
@@ -7391,6 +7574,8 @@ async function runNewBookingWatcherTick() {
           sendBackgroundWebPush({
             title: `🗑️ Booking ${!stillThere ? 'Deleted' : 'Cancelled'}: ${oldRow.guest_name || 'Guest'}`,
             body: `${oldRow.room_id || 'Unit'} · ${oldRow.check_in || ''} to ${oldRow.check_out || ''}`,
+            category: 'booking',
+            roomId: oldRow.room_id || null,
             page: 'bookings',
             entityId: oldId,
             entityType: 'booking',
@@ -7424,7 +7609,9 @@ async function runNewBookingWatcherTick() {
           sendBackgroundWebPush({
             title: '🌐 Website Booking Approval Needed!',
             body: `${b.guest_name || 'Guest'} · ${b.room_id || 'Stay'} (${b.check_in || ''})`,
-            page: 'bookings',
+            category: 'booking',
+            roomId: b.room_id || null,
+            page: 'pendingApprovals',
             entityId: b.booking_id,
             entityType: 'booking',
             tag: `pending-${bid}`
@@ -7469,6 +7656,8 @@ async function runNewBookingWatcherTick() {
       sendBackgroundWebPush({
         title: `🏠 New Booking · ${b.guest_name || 'Guest'}`,
         body: `${b.room_id || 'Unit'} · ${b.check_in || ''} to ${b.check_out || ''} · ₹${Number(b.total_amount || 0).toLocaleString('en-IN')}`,
+        category: 'booking',
+        roomId: b.room_id || null,
         page: 'bookings',
         entityId: b.booking_id,
         entityType: 'booking',
@@ -9258,8 +9447,9 @@ async function runCaretakerAlertsDispatch({ slot = 'kiosk_checkin', force = fals
       sendBackgroundWebPush({
         title: `👷 Caretaker Alerts Sent (${slotNames[validSlot]})`,
         body: `Notified: ${sentNames.join(', ')}`,
-        tag: `caretaker-${validSlot}-${dateStr}`,
-        url: '#whatsapp-hub'
+        category: 'whatsapp',
+        page: 'whatsapp-hub',
+        tag: `caretaker-${validSlot}-${dateStr}`
       }).catch(() => {});
     }
 
@@ -10347,6 +10537,211 @@ app.post('/api/trigger-caretaker-calls', async (req, res) => {
   }
 });
 
+// ─── 24x7 CRM EVENTS PUSH WATCHER (Payments, Check-in/Out, Tasks, HR, Maintenance, Due Reminders) ───
+const _crmPushWatcherState = {
+  seeded: false,
+  paymentIds: new Set(),
+  taskIds: new Set(),
+  attKeys: new Set(),
+  advIds: new Set(),
+  maintIds: new Set(),
+  remIds: new Set(),
+  stayFlags: new Map()
+};
+let _isRunningCrmPushWatcher = false;
+
+async function runCrmEventsPushWatcherTick() {
+  if (_isRunningCrmPushWatcher) return;
+  if (!SUPABASE_URL || !SUPABASE_KEY) return;
+  const subs = loadPushSubscriptions();
+  if (!subs.length) return;
+  _isRunningCrmPushWatcher = true;
+  try {
+    const todayStr = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+    const nowIso = new Date().toISOString();
+    const [pays, tasks, atts, advs, maints, rems, stays] = await Promise.all([
+      fetchSupabaseJson('payment_history?select=id,booking_id,amount,payment_mode,received_by,created_at&order=id.desc&limit=30').catch(() => []),
+      fetchSupabaseJson('employee_tasks?select=id,emp_id,room_id,task_type,task_description,priority,status&order=id.desc&limit=30').catch(() => []),
+      fetchSupabaseJson(`attendance_log?select=id,emp_id,att_date,status&att_date=eq.${todayStr}&limit=60`).catch(() => []),
+      fetchSupabaseJson('advance_tracker?select=id,emp_id,advance_amount,reason,paid_by&order=id.desc&limit=25').catch(() => []),
+      fetchSupabaseJson('maintenance_log?select=id,room_id,issue_type,description,priority,assigned_to,status&order=id.desc&limit=25').catch(() => []),
+      fetchSupabaseJson(`reminders?select=id,booking_id,reminder_type,reminder_time,reminder_note,amount,assigned_to&is_resolved=eq.false&reminder_time=lte.${encodeURIComponent(nowIso)}&limit=25`).catch(() => []),
+      fetchSupabaseJson(`guest_register?select=booking_id,guest_name,room_id,check_in,check_out,check_in_time,check_out_time,checkout_confirmed,verification_status,is_cancelled&check_out=gte.${todayStr}&limit=120`).catch(() => [])
+    ]);
+
+    if (!_crmPushWatcherState.seeded) {
+      for (const p of (Array.isArray(pays) ? pays : [])) if (p?.id) _crmPushWatcherState.paymentIds.add(String(p.id));
+      for (const t of (Array.isArray(tasks) ? tasks : [])) if (t?.id) _crmPushWatcherState.taskIds.add(String(t.id));
+      for (const a of (Array.isArray(atts) ? atts : [])) if (a?.id) _crmPushWatcherState.attKeys.add(`${a.id}:${a.status}`);
+      for (const av of (Array.isArray(advs) ? advs : [])) if (av?.id) _crmPushWatcherState.advIds.add(String(av.id));
+      for (const m of (Array.isArray(maints) ? maints : [])) if (m?.id) _crmPushWatcherState.maintIds.add(String(m.id));
+      for (const s of (Array.isArray(stays) ? stays : [])) {
+        if (s?.booking_id) {
+          _crmPushWatcherState.stayFlags.set(String(s.booking_id), {
+            checkedIn: Boolean(s.check_in_time),
+            checkedOut: Boolean(s.check_out_time) || s.checkout_confirmed === true,
+            vst: String(s.verification_status || '').toLowerCase()
+          });
+        }
+      }
+      _crmPushWatcherState.seeded = true;
+      return;
+    }
+
+    for (const p of (Array.isArray(pays) ? pays : [])) {
+      const pid = p?.id ? String(p.id) : '';
+      if (!pid || _crmPushWatcherState.paymentIds.has(pid)) continue;
+      _crmPushWatcherState.paymentIds.add(pid);
+      await sendBackgroundWebPush({
+        title: `💰 Payment Received: ₹${Number(p.amount || 0).toLocaleString('en-IN')}`,
+        body: `${p.payment_mode || 'Payment'}${p.received_by ? ' • By ' + p.received_by : ''}${p.booking_id ? ' • ' + p.booking_id : ''}`,
+        category: 'payment',
+        ownerOnly: true,
+        page: 'bookings',
+        entityId: p.booking_id || pid,
+        entityType: 'payment',
+        tag: `pay-${pid}`
+      });
+    }
+
+    for (const t of (Array.isArray(tasks) ? tasks : [])) {
+      const tid = t?.id ? String(t.id) : '';
+      if (!tid || _crmPushWatcherState.taskIds.has(tid)) continue;
+      _crmPushWatcherState.taskIds.add(tid);
+      await sendBackgroundWebPush({
+        title: `🧰 New Task Assigned${t.room_id ? ': ' + t.room_id : ''}`,
+        body: `${t.task_description || t.task_type || 'Property task'}${t.priority === 'High' || t.priority === 'Urgent' ? ' • ' + t.priority : ''}`,
+        category: 'task',
+        roomId: t.room_id || null,
+        targetEmpIds: t.emp_id ? [String(t.emp_id)] : undefined,
+        page: 'tasks',
+        entityId: tid,
+        entityType: 'task',
+        tag: `task-${tid}`
+      });
+    }
+
+    for (const a of (Array.isArray(atts) ? atts : [])) {
+      const key = a?.id ? `${a.id}:${a.status}` : '';
+      if (!key || _crmPushWatcherState.attKeys.has(key)) continue;
+      _crmPushWatcherState.attKeys.add(key);
+      await sendBackgroundWebPush({
+        title: `🪪 Staff Attendance: ${a.status || 'Marked'}`,
+        body: `Staff ID ${a.emp_id || '-'} marked ${a.status || '-'} (${a.att_date || todayStr})`,
+        category: 'hr',
+        targetEmpIds: a.emp_id ? [String(a.emp_id)] : undefined,
+        page: 'employees',
+        entityId: String(a.id),
+        entityType: 'hr',
+        tag: `att-${a.id}-${a.status}`
+      });
+    }
+
+    for (const av of (Array.isArray(advs) ? advs : [])) {
+      const avid = av?.id ? String(av.id) : '';
+      if (!avid || _crmPushWatcherState.advIds.has(avid)) continue;
+      _crmPushWatcherState.advIds.add(avid);
+      await sendBackgroundWebPush({
+        title: `🧾 Staff Advance / Expense: ₹${Number(av.advance_amount || 0).toLocaleString('en-IN')}`,
+        body: `${av.emp_id || 'Staff'}${av.reason ? ' • ' + av.reason : ''}`,
+        category: 'hr',
+        targetEmpIds: av.emp_id ? [String(av.emp_id)] : undefined,
+        page: 'employees',
+        entityId: avid,
+        entityType: 'hr',
+        tag: `adv-${avid}`
+      });
+    }
+
+    for (const m of (Array.isArray(maints) ? maints : [])) {
+      const mid = m?.id ? String(m.id) : '';
+      if (!mid || _crmPushWatcherState.maintIds.has(mid)) continue;
+      _crmPushWatcherState.maintIds.add(mid);
+      await sendBackgroundWebPush({
+        title: `🔧 Maintenance Alert${m.room_id ? ': ' + m.room_id : ''}`,
+        body: `${m.issue_type || 'Issue'}: ${m.description || 'Check maintenance log'}`,
+        category: 'maintenance',
+        roomId: m.room_id || null,
+        targetEmpIds: m.assigned_to ? [String(m.assigned_to)] : undefined,
+        page: 'maintenance',
+        entityId: mid,
+        entityType: 'maintenance',
+        tag: `maint-${mid}`
+      });
+    }
+
+    for (const r of (Array.isArray(rems) ? rems : [])) {
+      const rid = r?.id ? String(r.id) : '';
+      if (!rid || _crmPushWatcherState.remIds.has(rid)) continue;
+      _crmPushWatcherState.remIds.add(rid);
+      await sendBackgroundWebPush({
+        title: `⏰ Due Reminder: ${String(r.reminder_type || 'Task').toUpperCase()}${Number(r.amount || 0) > 0 ? ' · ₹' + Number(r.amount).toLocaleString('en-IN') : ''}`,
+        body: r.reminder_note || (r.booking_id ? `Follow up on ${r.booking_id}` : 'Scheduled reminder due now'),
+        category: 'system',
+        targetEmpIds: Array.isArray(r.assigned_to) && r.assigned_to.length ? r.assigned_to.map(String) : undefined,
+        page: r.booking_id ? 'bookings' : 'reminders',
+        entityId: r.booking_id || rid,
+        entityType: r.booking_id ? 'booking' : 'reminder',
+        tag: `rem-${rid}`
+      });
+    }
+
+    for (const s of (Array.isArray(stays) ? stays : [])) {
+      const bid = s?.booking_id ? String(s.booking_id) : '';
+      if (!bid) continue;
+      const prev = _crmPushWatcherState.stayFlags.get(bid);
+      const cur = {
+        checkedIn: Boolean(s.check_in_time),
+        checkedOut: Boolean(s.check_out_time) || s.checkout_confirmed === true,
+        vst: String(s.verification_status || '').toLowerCase()
+      };
+      if (prev) {
+        if (!prev.checkedIn && cur.checkedIn) {
+          await sendBackgroundWebPush({
+            title: `✅ Guest Checked-in: ${s.guest_name || 'Guest'} (${s.room_id || 'Stay'})`,
+            body: `Arrived at ${s.check_in_time || 'property'} • Ready in CRM`,
+            category: 'checkin',
+            roomId: s.room_id || null,
+            page: 'bookings',
+            entityId: bid,
+            entityType: 'booking',
+            tag: `checkin-${bid}`
+          });
+        }
+        if (!prev.checkedOut && cur.checkedOut) {
+          await sendBackgroundWebPush({
+            title: `📤 Guest Checked-out: ${s.guest_name || 'Guest'} (${s.room_id || 'Stay'})`,
+            body: `Departed • Turnover & cleaning required`,
+            category: 'checkout',
+            roomId: s.room_id || null,
+            page: 'bookings',
+            entityId: bid,
+            entityType: 'booking',
+            tag: `checkout-${bid}`
+          });
+        }
+        if ((prev.vst === 'pending' || prev.vst === 'phone_verified') && cur.vst === 'verified') {
+          await sendBackgroundWebPush({
+            title: `✅ Booking Approved: ${s.guest_name || 'Guest'}`,
+            body: `${s.room_id || 'Stay'} • ${s.check_in || ''} to ${s.check_out || ''}`,
+            category: 'booking',
+            roomId: s.room_id || null,
+            page: 'bookings',
+            entityId: bid,
+            entityType: 'booking',
+            tag: `approve-${bid}`
+          });
+        }
+      }
+      _crmPushWatcherState.stayFlags.set(bid, cur);
+    }
+  } catch (err) {
+    console.warn('⚠️ [CRM Push Watcher] Tick error:', err.message);
+  } finally {
+    _isRunningCrmPushWatcher = false;
+  }
+}
+
 if (process.env.SKIP_WA_CONNECT !== '1') {
   setInterval(() => {
     runDailySchedulerTick().catch(e => console.warn('Daily scheduler tick warning:', e.message));
@@ -10355,6 +10750,10 @@ if (process.env.SKIP_WA_CONNECT !== '1') {
   setInterval(() => {
     runNewBookingWatcherTick().catch(e => console.warn('Booking watcher tick notice:', e.message));
   }, 20 * 1000);
+
+  setInterval(() => {
+    runCrmEventsPushWatcherTick().catch(e => console.warn('CRM push watcher notice:', e.message));
+  }, 35 * 1000);
 
   // Auto-check GitHub for new whatsapp-bot updates every 15 minutes (active on Linux VPS/Pi)
   setTimeout(() => {

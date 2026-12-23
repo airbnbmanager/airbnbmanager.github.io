@@ -382,10 +382,11 @@ async function renderReports(forceRefresh = false) {
     'VIL-105': 'the-yellow-house','VIL-106': 'green-forest',
     'VIL-108': 'pink-paradise',  'LUL-402': 'celebrity-garden',
     'VIL-101': 'gomti-grand-villa','VIL-102': 'royal-white-house',
-    'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven'
+    'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven',
+    'VIL-110': 'spacious-royal-villa'
   };
 
-  const getPropThumb = (r) => {
+  const getPropThumb = (r, sizePx) => {
     const noteCover = (r.notes || '').match(/\[COVER_IMG:\s*([^\]]+)\]/)?.[1]?.trim() || '';
     const scProp = (window.ShowcaseData && typeof window.ShowcaseData.getProperty === 'function')
       ? (window.ShowcaseData.getProperty(r.room_id) || window.ShowcaseData.getProperty(r.nickname))
@@ -397,10 +398,14 @@ async function renderReports(forceRefresh = false) {
     } catch (e) {}
     const slug = r.slug || ROOM_SLUG_MAP[r.room_id] || '';
     const src = noteCover || scProp?.cover_image || localCover || (slug ? `assets/properties/${slug}/cover.jpg` : '');
+    const styleStr = sizePx ? `width:${sizePx}px;height:${sizePx}px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid #E5E7EB;` : '';
+    const fbStyle = sizePx
+      ? `width:${sizePx}px;height:${sizePx}px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:#4A1228;color:#FFFFFF;font-weight:800;font-size:12px;flex-shrink:0;`
+      : 'display:flex;align-items:center;justify-content:center;background:#4A1228;color:#FFFFFF;font-weight:800;font-size:12px;';
     if (src) {
-      return `<img src="${src}" alt="${r.nickname || r.room_id}" class="hh-prop-thumb" onerror="this.style.display='none'">`;
+      return `<img src="${src}" alt="${escapeHtml(r.nickname || r.room_id)}" ${styleStr ? `style="${styleStr}"` : 'class="hh-prop-thumb"'} onerror="this.onerror=null;this.src='assets/logo-emblem.png';">`;
     }
-    return `<div class="hh-prop-thumb" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#140B04,#3A071E);color:#FDE68A;font-weight:800;font-size:12px;">${(r.unit_no || 'UH').slice(0, 4)}</div>`;
+    return `<div ${styleStr ? `style="${fbStyle}"` : `class="hh-prop-thumb" style="${fbStyle}"`}>${escapeHtml((r.unit_no || 'UH').slice(0, 4))}</div>`;
   };
 
   if (window._calViewMode === 'timeline') {
@@ -591,7 +596,7 @@ async function renderReports(forceRefresh = false) {
           <div><span style="color:#64748B;">Properties:</span> <strong style="color:#0F172A;">${displayRooms.length}</strong></div>
           <div><span style="color:#64748B;">Total Bookings:</span> <strong style="color:#0F172A;">${realMb.length}</strong></div>
           <div><span style="color:#64748B;">Revenue:</span> <strong style="color:#10B981;">₹${(rev/1000).toFixed(0)}K</strong></div>
-          <div><span style="color:#64748B;">Occupancy:</span> <strong style="color:#3A071E;">${occ}%</strong> <button type="button" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" title="View occupancy & revenue breakdown" style="width:17px;height:17px;border-radius:50%;border:1px solid #3A071E;background:#FFFBEB;color:#3A071E;font-size:10px;font-weight:900;line-height:1;cursor:pointer;padding:0;vertical-align:middle;">i</button></div>
+          <div style="display:inline-flex;align-items:center;gap:6px;"><span style="color:#6B7280;">Occupancy:</span> <strong style="color:#4A1228;">${occ}%</strong> <span class="crm-info-wrap"><button type="button" class="crm-info-btn" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" aria-label="Occupancy breakdown"><span class="crm-info-circle">i</span></button><span class="crm-info-tip">Active property occupancy % &amp; revenue breakdown across this calendar window.</span></span></div>
           <div><span style="color:#64748B;">Direct:</span> <strong style="color:#3A071E;">${offCount}</strong></div>
           <div><span style="color:#64748B;">Airbnb:</span> <strong style="color:#FF385C;">${onCount}</strong></div>
           ${bcomCount > 0 ? `<div><span style="color:#64748B;">Booking.com:</span> <strong style="color:#003580;">${bcomCount}</strong></div>` : ''}
@@ -830,8 +835,9 @@ async function renderReports(forceRefresh = false) {
           <h1 style="margin:0;font-size:20px;font-weight:900;color:var(--dark);letter-spacing:-0.3px;display:flex;align-items:center;gap:6px;">
             <span>📆</span> ${mName} ${yr}
           </h1>
-          <div class="sub" style="margin-top:2px;font-size:12px;color:#64748B;">
-            ${selRoom === 'all' ? 'All Properties (' + allRooms.length + ')' : allRooms.find(r => r.room_id === selRoom)?.nickname || selRoom} &bull; <strong style="color:#3A071E;">${occ}% Occupancy</strong> <span style="font-size:11px;color:#64748B;">(${realGuestOcc}% guests)</span> <button type="button" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" title="View Occupancy & Revenue breakdown" style="width:17px;height:17px;border-radius:50%;border:1px solid #3A071E;background:#FFFBEB;color:#3A071E;font-size:10px;font-weight:900;line-height:1;cursor:pointer;padding:0;vertical-align:middle;">i</button>
+          <div class="sub" style="margin-top:2px;font-size:12px;color:#6B7280;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span>${selRoom === 'all' ? 'All Properties (' + allRooms.length + ')' : allRooms.find(r => r.room_id === selRoom)?.nickname || selRoom} &bull; <strong style="color:#4A1228;">${occ}% Occupancy</strong> <span style="font-size:11px;color:#6B7280;">(${realGuestOcc}% guests)</span></span>
+            <span class="crm-info-wrap"><button type="button" class="crm-info-btn" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" aria-label="Occupancy & Revenue breakdown"><span class="crm-info-circle">i</span></button><span class="crm-info-tip">Active property occupancy % &amp; revenue breakdown for this month.</span></span>
           </div>
         </div>
 
@@ -885,8 +891,8 @@ async function renderReports(forceRefresh = false) {
       </div>
       <div class="stat-card" style="border-left:4px solid #10B981;border-radius:12px;padding:12px 14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-          <div class="stat-num" style="font-size:20px;font-weight:900;color:#10B981;">₹${(rev/1000).toFixed(0)}K</div>
-          <button type="button" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" title="View Revenue Paid & Occupancy details" style="width:18px;height:18px;border-radius:50%;border:1px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:10.5px;font-weight:900;line-height:1;cursor:pointer;padding:0;flex-shrink:0;">i</button>
+          <div class="stat-num" style="font-size:20px;font-weight:900;color:#15803D;">₹${(rev/1000).toFixed(0)}K</div>
+          <span class="crm-info-wrap"><button type="button" class="crm-info-btn" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" aria-label="Revenue Paid & Occupancy details"><span class="crm-info-circle">i</span></button><span class="crm-info-tip">Total collected payment across non-cancelled bookings in this month.</span></span>
         </div>
         <div class="stat-label" style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;">Revenue Paid</div>
       </div>
@@ -1079,25 +1085,8 @@ async function renderReports(forceRefresh = false) {
       }
     }
 
-    // Resolve cover image path: prefer slug from DB, fallback to room_id-based slug map
-    const ROOM_SLUG_MAP = {
-      'GOM-101': 'redrose-palace', 'GOM-102': 'black-beauty',
-      'GOM-201': 'the-dark-blue',  'GOM-202': 'the-brown',
-      'GOM-301': 'the-light-green','GOM-401': 'the-nawabi-stay',
-      'GOM-501': 'starlight-blue', 'GOM-302': 'the-unique',
-      'GOM-502': 'sukoon-stay',
-      'GOM-402': 'the-tehzeeb-nest', 'Flat 402': 'the-tehzeeb-nest',
-      'VIL-104': 'the-green-house','VIL-103': 'the-pink-house',
-      'VIL-105': 'the-yellow-house','VIL-106': 'green-forest',
-      'VIL-108': 'pink-paradise',  'LUL-402': 'celebrity-garden',
-      'VIL-101': 'gomti-grand-villa','VIL-102': 'royal-white-house',
-      'VIL-107': 'the-velvet-house', 'LUL-101': 'the-luxe-haven'
-    };
-    const slug = r.slug || ROOM_SLUG_MAP[r.room_id] || '';
-    const thumbSrc = slug ? `assets/properties/${slug}/cover.jpg` : '';
-    const thumbHtml = thumbSrc
-      ? `<img src="${thumbSrc}" alt="${r.nickname || r.room_id}" onerror="this.style.display='none'" style="width:40px;height:40px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid #E2E8F0;">`
-      : `<div style="width:40px;height:40px;border-radius:8px;background:linear-gradient(135deg,#b58d3d,#8c6a23);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">🏠</div>`;
+    // Resolve cover image path consistently with unified helper
+    const thumbHtml = getPropThumb(r, 42);
 
     html += `
       <div class="card cal-room-card" style="padding:12px;border-radius:14px;margin-bottom:14px;">

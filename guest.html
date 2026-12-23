@@ -33,7 +33,7 @@
       } catch (e) { }
     })();
   </script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#140B04">
   <title>TUHH Guest App — Digital Stay Pass &amp; Concierge</title>
   <meta name="description" content="Official Guest App for The Unique Haven Homes. Access Digital Stay Pass, Wi-Fi, live Maps navigation, 1-tap WhatsApp butler, and direct Lucknow villa stays.">
@@ -653,27 +653,51 @@
   <script src="js/glassy-otp.js?v=635"></script>
   <script src="js/sms-service.js?v=644"></script>
   <script src="js/guest-app-ui.js?v=635"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
+<link rel="stylesheet" href="css/tuhh-public.css?v=300"/>
 </head>
-<body>
+<body class="tuhh-portal-page">
+
+<!-- ─── UNIFIED TUHH FLOATING NAVIGATION (5 ITEMS) ─── -->
+<div class="pub-header-wrap">
+  <header class="pub-nav-pill">
+    <a class="pub-brand" href="index.html">
+      <span class="pub-brand-emblem">
+        <img src="assets/logo-emblem.png?v=625" alt="The Unique Haven Homes" width="24" height="24"/>
+      </span>
+      <span>
+        <span class="pub-brand-wordmark">The Unique Haven Homes</span>
+        <span class="pub-brand-sub">Curated Lucknow Stays</span>
+      </span>
+    </a>
+
+    <nav class="pub-nav-links" aria-label="Primary Navigation">
+      <a class="pub-nav-link" href="index.html">Home</a>
+      <a class="pub-nav-link" href="properties.html">Our Properties</a>
+      <a class="pub-nav-link" href="index.html#about">About Us</a>
+      <a class="pub-nav-link" href="#contact">Contact Us</a>
+    </nav>
+
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a class="pub-btn-cta" href="book.html">Book Now</a>
+      <button type="button" class="pub-hamburger" id="mgMenuBtn" aria-label="Open menu" onclick="window.toggleMgDrawer && window.toggleMgDrawer()">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      </button>
+    </div>
+  </header>
+</div>
+
+<nav class="pub-mobile-drawer" id="mgMobileDrawer" aria-label="Mobile Menu" aria-hidden="true">
+  <a class="pub-mobile-link" href="index.html">Home <span>→</span></a>
+  <a class="pub-mobile-link" href="properties.html">Our Properties (21) <span>→</span></a>
+  <a class="pub-mobile-link" href="index.html#about">About Us <span>→</span></a>
+  <a class="pub-mobile-link" href="#contact" onclick="window.toggleMgDrawer && window.toggleMgDrawer(false)">Contact Us <span>→</span></a>
+  <a class="pub-mobile-link" href="guest.html">My Stay Pass &amp; Wi-Fi <span>→</span></a>
+  <a class="pub-btn-cta" href="book.html" style="width:100%;margin-top:6px;">Book Now</a>
+</nav>
+
 
   <div class="ga-shell">
-    <!-- Persistent Top App Header -->
-    <header class="ga-topbar">
-      <a class="ga-brand-link" href="index.html">
-        <img src="assets/logo-emblem.png?v=625" alt="The Unique Haven Homes" class="ga-brand-logo" />
-        <div style="min-width:0;">
-          <div class="ga-brand-title">The Unique Haven Homes</div>
-          <div class="ga-brand-sub">Guest Stay App · Lucknow</div>
-        </div>
-      </a>
-      <div class="ga-topbar-actions">
-        <button type="button" class="ga-icon-pill" onclick="window.GuestAppUI && GuestAppUI.copyLink('https://uniquehavenhomesstay.com/', 'Website URL')" title="Copy Website URL">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          <span>Site URL</span>
-        </button>
-        <a class="ga-icon-pill primary" href="book.html">Book</a>
-      </div>
-    </header>
 
     <!-- Tab 1: My Stay (Search / Digital Stay Pass) -->
     <section id="gaPanelStay" class="ga-panel active" data-panel="stay">

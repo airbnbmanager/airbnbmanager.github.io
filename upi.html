@@ -3,7 +3,7 @@
 <head>
 <meta name="robots" content="noindex, nofollow"/>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <!-- Primary Meta Tags -->
   <title>The Unique Haven Homes | Official Payment Portal</title>
   <meta name="title" content="The Unique Haven Homes | Official Payment Portal">
@@ -58,7 +58,7 @@
     }
 
     .pay-header {
-      background: linear-gradient(135deg, #0F172A 0%, #1E1B4B 60%, #4338CA 100%);
+      background: linear-gradient(135deg, #0F172A 0%, #18120F 60%, #4338CA 100%);
       color: #FFFFFF;
       padding: 10px 14px;
       text-align: center;
@@ -85,7 +85,7 @@
       outline: none;
       transition: border-color 0.2s;
     }
-    .input-box:focus { border-color: #4F46E5; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); }
+    .input-box:focus { border-color: #4A1228; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); }
 
     .payee-grid {
       display: grid;
@@ -102,7 +102,7 @@
       transition: all 0.2s;
     }
     .payee-btn.active {
-      border: 2px solid #4F46E5;
+      border: 2px solid #4A1228;
       background: #EEF2FF;
       box-shadow: 0 2px 6px rgba(79, 70, 229, 0.15);
     }
@@ -120,7 +120,7 @@
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
     }
     .qr-card-top {
-      background: linear-gradient(135deg, #0F172A 0%, #1E1B4B 60%, #4338CA 100%);
+      background: linear-gradient(135deg, #0F172A 0%, #18120F 60%, #4338CA 100%);
       color: #FFFFFF;
       padding: 6px 10px;
       display: flex;
@@ -149,7 +149,7 @@
       padding: 5px;
       background: #FFFFFF;
       border-radius: 10px;
-      border: 2px solid #818CF8;
+      border: 2px solid #4A1228;
       display: inline-block;
       box-shadow: 0 2px 8px rgba(99, 102, 241, 0.15);
     }
@@ -251,10 +251,51 @@
       color: #94A3B8;
       margin-top: 8px;
     }
-    .footer-note a { color: #818CF8; text-decoration: none; font-weight: 700; }
+    .footer-note a { color: #4A1228; text-decoration: none; font-weight: 700; }
   </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
+<link rel="stylesheet" href="css/tuhh-public.css?v=300"/>
 </head>
-<body>
+<body class="tuhh-portal-page">
+
+<!-- ─── UNIFIED TUHH FLOATING NAVIGATION (5 ITEMS) ─── -->
+<div class="pub-header-wrap">
+  <header class="pub-nav-pill">
+    <a class="pub-brand" href="index.html">
+      <span class="pub-brand-emblem">
+        <img src="assets/logo-emblem.png?v=625" alt="The Unique Haven Homes" width="24" height="24"/>
+      </span>
+      <span>
+        <span class="pub-brand-wordmark">The Unique Haven Homes</span>
+        <span class="pub-brand-sub">Curated Lucknow Stays</span>
+      </span>
+    </a>
+
+    <nav class="pub-nav-links" aria-label="Primary Navigation">
+      <a class="pub-nav-link" href="index.html">Home</a>
+      <a class="pub-nav-link" href="properties.html">Our Properties</a>
+      <a class="pub-nav-link" href="index.html#about">About Us</a>
+      <a class="pub-nav-link" href="#contact">Contact Us</a>
+    </nav>
+
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a class="pub-btn-cta" href="book.html">Book Now</a>
+      <button type="button" class="pub-hamburger" id="mgMenuBtn" aria-label="Open menu" onclick="window.toggleMgDrawer && window.toggleMgDrawer()">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      </button>
+    </div>
+  </header>
+</div>
+
+<nav class="pub-mobile-drawer" id="mgMobileDrawer" aria-label="Mobile Menu" aria-hidden="true">
+  <a class="pub-mobile-link" href="index.html">Home <span>→</span></a>
+  <a class="pub-mobile-link" href="properties.html">Our Properties (21) <span>→</span></a>
+  <a class="pub-mobile-link" href="index.html#about">About Us <span>→</span></a>
+  <a class="pub-mobile-link" href="#contact" onclick="window.toggleMgDrawer && window.toggleMgDrawer(false)">Contact Us <span>→</span></a>
+  <a class="pub-mobile-link" href="guest.html">My Stay Pass &amp; Wi-Fi <span>→</span></a>
+  <a class="pub-btn-cta" href="book.html" style="width:100%;margin-top:6px;">Book Now</a>
+</nav>
+
 
   <div class="pay-card">
     
@@ -271,16 +312,16 @@
       
       <!-- 1. Enter Amount (FIRST) -->
       <div class="field-group">
-        <label class="field-label" style="font-size:12px;font-weight:800;color:#1E1B4B;">1. Enter Amount (₹) *</label>
+        <label class="field-label" style="font-size:12px;font-weight:800;color:#18120F;">1. Enter Amount (₹) *</label>
         <div style="position:relative;">
-          <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:20px;font-weight:900;color:#4F46E5;pointer-events:none;user-select:none;">₹</span>
-          <input type="text" inputmode="numeric" pattern="[0-9]*" id="customAmount" class="input-box" style="padding-left:32px;font-size:18px;font-weight:900;color:#0F172A;border:2px solid #4F46E5;" placeholder="e.g. 2500" value="2500" autofocus autocomplete="off" />
+          <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:20px;font-weight:900;color:#4A1228;pointer-events:none;user-select:none;">₹</span>
+          <input type="text" inputmode="numeric" pattern="[0-9]*" id="customAmount" class="input-box" style="padding-left:32px;font-size:18px;font-weight:900;color:#0F172A;border:2px solid #4A1228;" placeholder="e.g. 2500" value="2500" autofocus autocomplete="off" />
         </div>
       </div>
 
       <!-- 2. Select Property (SECOND) -->
       <div class="field-group">
-        <label class="field-label" style="font-size:12px;font-weight:800;color:#1E1B4B;">2. Select Property / Unit *</label>
+        <label class="field-label" style="font-size:12px;font-weight:800;color:#18120F;">2. Select Property / Unit *</label>
         <select id="roomSelect" class="input-box" style="font-size:14px;font-weight:700;">
           <option value="General Homestay">-- General Homestay --</option>
           <option value="101 - Pink Paradise (Villa)">101 - Pink Paradise (Villa)</option>
@@ -342,13 +383,13 @@
         </div>
 
         <div class="qr-guest-strip">
-          <div style="font-weight:800;color:#1E1B4B;" id="previewGuest">👤 Guest: (Not specified)</div>
+          <div style="font-weight:800;color:#18120F;" id="previewGuest">👤 Guest: (Not specified)</div>
           <div style="font-weight:700;color:#4338CA;" id="previewRoom">🏡 FLAT501</div>
         </div>
 
         <div class="qr-image-wrap">
           <div class="qr-frame">
-            <img id="qrImg" src="" alt="UPI QR" />
+            <img id="qrImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="UPI QR" />
           </div>
           <div style="margin-top:6px;font-size:10px;font-weight:800;color:#4338CA;letter-spacing:0.5px;">
             SCAN WITH ANY UPI APP
@@ -519,7 +560,7 @@
       // Header Gradient
       const grad = ctx.createLinearGradient(0, 0, 800, 170);
       grad.addColorStop(0, '#0F172A');
-      grad.addColorStop(0.5, '#1E1B4B');
+      grad.addColorStop(0.5, '#18120F');
       grad.addColorStop(1, '#3730A3');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 800, 170);
@@ -570,7 +611,7 @@
       ctx.fillText(`₹${amt.toLocaleString('en-IN')}`, 400, 368);
 
       // QR Frame
-      roundRect(235, 405, 330, 330, 16, '#FFFFFF', 3, '#818CF8');
+      roundRect(235, 405, 330, 330, 16, '#FFFFFF', 3, '#4A1228');
       try {
         const img = new Image();
         img.crossOrigin = 'anonymous';
@@ -809,5 +850,53 @@
       });
     });
   </script>
+
+<footer class="pub-footer" id="contact" style="margin-top:52px;">
+  <div class="pub-container">
+    <div class="pub-footer-grid">
+      <div>
+        <strong style="font-family:var(--pub-font-display);font-style:italic;font-size:1.35rem;display:block;margin-bottom:10px;color:#FFF8F2;">The Unique Haven Homes</strong>
+        <p style="margin:0;font-size:13.5px;color:rgba(255,248,242,0.72);max-width:330px;">
+          Curated private villas, penthouses, and boutique 3BHK stays across Gomti Nagar, Golf City &amp; Indira Nagar, Lucknow.
+        </p>
+      </div>
+      <div class="pub-footer-col">
+        <h4>Explore</h4>
+        <a href="index.html">Home</a>
+        <a href="properties.html">Our Properties (21)</a>
+        <a href="book.html">Direct Booking</a>
+        <a href="index.html#about">About Us</a>
+      </div>
+      <div class="pub-footer-col">
+        <h4>Guest Utilities</h4>
+        <a href="guest.html">My Stay Pass &amp; Wi-Fi</a>
+        <a href="pay.html">Direct Payment Portal</a>
+        <a href="review.html">Share Stay Feedback</a>
+        <a href="staff.html">Team Directory</a>
+        <a href="vendors.html">Maintenance &amp; Vendors</a>
+      </div>
+      <div class="pub-footer-col">
+        <h4>Contact Concierge</h4>
+        <a href="https://wa.me/919194109911?text=Namaste!%20Please%20share%20availability." target="_blank" rel="noopener">WhatsApp: +91 91941 09911</a>
+        <a href="tel:+919450055554">Call: +91 94500 55554</a>
+        <a href="tel:+918299600709">Call: +91 82996 00709</a>
+        <a href="mailto:hello@uniquehavenhomes.com">hello@uniquehavenhomes.com</a>
+      </div>
+    </div>
+    <div class="pub-footer-bottom" style="padding-right:0;">
+      <span>© 2026 THE UNIQUE HAVEN HOMES PRIVATE LIMITED · CIN: U55101UP2026PTC244637</span>
+      <span>Official Direct Stay Website</span>
+    </div>
+  </div>
+</footer>
+<script>
+  window.toggleMgDrawer = function (forceState) {
+    var d = document.getElementById("mgMobileDrawer");
+    if (!d) return;
+    var next = typeof forceState === "boolean" ? forceState : !d.classList.contains("open");
+    d.classList.toggle("open", next);
+    d.setAttribute("aria-hidden", next ? "false" : "true");
+  };
+</script>
 </body>
 </html>

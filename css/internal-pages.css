@@ -5,32 +5,47 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
-  --tuhh-bg: #FFF8F2;
-  --tuhh-cream: #FAF5EF;
+  --tuhh-bg: #FBF8F3;
+  --tuhh-cream: #F3EDE3;
   --tuhh-surface: #FFFFFF;
-  --tuhh-border: #EAE2D7;
-  --tuhh-border-strong: #D9CCBD;
-  --tuhh-ink: #140B04;
-  --tuhh-muted: #6B5C50;
-  --tuhh-coral: #FF7B54;
-  --tuhh-coral-dk: #E05A34;
-  --tuhh-burgundy: #5E1438;
-  --tuhh-burgundy-dk: #3A071E;
-  --tuhh-emerald: #16A34A;
-  --tuhh-emerald-dk: #15803D;
-  --tuhh-gold: #B45309;
-  --tuhh-shadow: 0 12px 32px rgba(20, 11, 4, 0.08);
-  --tuhh-shadow-sm: 0 4px 14px rgba(20, 11, 4, 0.05);
+  --tuhh-border: #EAE0D2;
+  --tuhh-border-strong: #D6C9B8;
+  --tuhh-ink: #18120F;
+  --tuhh-muted: #5A4E47;
+  --tuhh-coral: #4A1228;
+  --tuhh-coral-dk: #340A1A;
+  --tuhh-burgundy: #4A1228;
+  --tuhh-burgundy-dk: #2D0917;
+  --tuhh-emerald: #16794C;
+  --tuhh-emerald-dk: #115E3B;
+  --tuhh-gold: #B58832;
+  --tuhh-shadow: 0 12px 32px rgba(24, 18, 15, 0.07);
+  --tuhh-shadow-sm: 0 4px 14px rgba(24, 18, 15, 0.04);
 }
 
 html, body {
   background-color: var(--tuhh-bg) !important;
   background-image:
-    radial-gradient(at 0% 0%, rgba(255, 123, 84, 0.08) 0px, transparent 52%),
-    radial-gradient(at 100% 100%, rgba(94, 20, 56, 0.06) 0px, transparent 52%) !important;
+    radial-gradient(at 0% 0%, rgba(181, 136, 50, 0.07) 0px, transparent 52%),
+    radial-gradient(at 100% 100%, rgba(74, 18, 40, 0.05) 0px, transparent 52%) !important;
   color: var(--tuhh-ink) !important;
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip !important;
+}
+
+.container {
+  min-width: 0;
+  width: 100%;
+  margin-inline: auto !important;
+}
+
+.nav-shortcuts {
+  flex-wrap: wrap;
+}
+
+.tabs-nav {
+  max-width: 100%;
 }
 
 /* Shared Cards across Guest, Staff, Vendors, Review */

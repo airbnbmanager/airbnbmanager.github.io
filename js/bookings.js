@@ -138,6 +138,19 @@ window.approveBooking = async function(bkId) {
   if (typeof window.dispatchWhatsAppAfterBookingApproval === 'function') {
     window.dispatchWhatsAppAfterBookingApproval([bkId]);
   }
+  try {
+    const bkRef = (window._allBookings || window._sbkState?.cachedBookings || []).find(x => x.booking_id === bkId);
+    window.notifications?.sendEventPush?.({
+      title: `✅ Booking Approved: ${bkRef?.guest_name || bkId}`,
+      body: `${bkRef?.room_id || 'Stay'} • ${bkRef?.check_in || ''} to ${bkRef?.check_out || ''}`,
+      category: 'booking',
+      roomId: bkRef?.room_id || null,
+      page: 'bookings',
+      entityId: bkId,
+      entityType: 'booking',
+      tag: `approve-${bkId}`
+    });
+  } catch (e) {}
   
   // Update cached state & clear stale desk caches so approved booking appears everywhere immediately
   if (window._sbkState && window._sbkState.cachedBookings) {
@@ -192,6 +205,18 @@ window.rejectBooking = async function(bkId) {
   }
 
   fsn.warning('Rejected', 'Booking marked rejected');
+  try {
+    window.notifications?.sendEventPush?.({
+      title: `❌ Booking Rejected: ${bkId}`,
+      body: `${bk?.room_id || 'Stay'} • ${reason.trim().slice(0, 90)}`,
+      category: 'booking',
+      roomId: bk?.room_id || null,
+      page: 'bookings',
+      entityId: bkId,
+      entityType: 'booking',
+      tag: `reject-${bkId}`
+    });
+  } catch (e) {}
   
   if (window._sbkState && window._sbkState.cachedBookings) {
     const c = window._sbkState.cachedBookings.find(x => x.booking_id === bkId);
@@ -4702,6 +4727,8 @@ async function saveBooking() {
       window.notifications.sendEventPush?.({
         title: `📅 New Booking: ${gn || 'Guest'}`,
         body: `${rid} · Check-in ${ci || '-'} to ${co || '-'} · ₹${amtFmt}`,
+        category: 'booking',
+        roomId: rid,
         page: 'bookings', entityId: bkId, entityType: 'booking', tag: `bk-add-${bkId}`
       });
     }
@@ -5087,6 +5114,18 @@ window.saveCheckoutWithRating = async function(bkId, roomId, today, nowTime, nig
         }
       } catch(e) { console.warn('Auto-sync failed:', e); }
   fsn.success(`Success`, `✅ ${bk.guest_name} checked out! Total: ₹${calcTotal.toLocaleString('en-IN')}`);
+  try {
+    window.notifications?.sendEventPush?.({
+      title: `📤 Guest Checked-out: ${bk?.guest_name || 'Guest'} (${roomId || 'Stay'})`,
+      body: `Total: ₹${Number(calcTotal || 0).toLocaleString('en-IN')} • Ready for turnover`,
+      category: 'checkout',
+      roomId: roomId || null,
+      page: 'bookings',
+      entityId: bkId,
+      entityType: 'booking',
+      tag: `checkout-${bkId}`
+    });
+  } catch (e) {}
   renderManageBookings();
 }
 
@@ -6114,6 +6153,8 @@ async function delBooking(bkId, guestName, roomId) {
       window.notifications.sendEventPush?.({
         title: `🗑️ Booking Deleted: ${delGuest}`,
         body: `${delRoom} · ${bk?.check_in || ''} to ${bk?.check_out || ''} removed from CRM`,
+        category: 'booking',
+        roomId: delRoom,
         page: 'bookings', entityId: bkId, entityType: 'booking', tag: `del-${bkId}`
       });
     }
@@ -6966,6 +7007,18 @@ async function savePaymentModal(bkId) {
   }
 
   if (window.UHHSODManager && window.UHHSODManager.calculateBalance) window.UHHSODManager.calculateBalance();
+  try {
+    window.notifications?.sendEventPush?.({
+      title: `💰 Payment Received: ₹${Number(totalPaying || 0).toLocaleString('en-IN')}`,
+      body: `${mode || 'Payment'} • ${receivedBy || 'Firoz'} • Booking ${bkId}`,
+      category: 'payment',
+      ownerOnly: true,
+      page: 'bookings',
+      entityId: bkId,
+      entityType: 'payment',
+      tag: `pay-${bkId}-${Math.round(totalPaying || 0)}`
+    });
+  } catch (e) {}
   if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
   if (document.getElementById('editBkErr')) editBooking(bkId);
   else renderManageBookings();
@@ -7091,6 +7144,18 @@ async function delPayment(payId, bkId) {
   await sb.from('payment_history').delete().eq('id', payId);
   await recalcPaymentStatus(bkId);
   if (window.UHHSODManager && window.UHHSODManager.calculateBalance) window.UHHSODManager.calculateBalance();
+  try {
+    window.notifications?.sendEventPush?.({
+      title: `💰 Payment Received: ₹${Number(totalPaying || 0).toLocaleString('en-IN')}`,
+      body: `${mode || 'Payment'} • ${receivedBy || 'Firoz'} • Booking ${bkId}`,
+      category: 'payment',
+      ownerOnly: true,
+      page: 'bookings',
+      entityId: bkId,
+      entityType: 'payment',
+      tag: `pay-${bkId}-${Math.round(totalPaying || 0)}`
+    });
+  } catch (e) {}
   if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
   if (window._sbkState && window._sbkState.cachedPaidMap) {
     delete window._sbkState.cachedPaidMap[bkId];
@@ -7704,6 +7769,18 @@ window.saveCancelBooking = async function(bkId) {
   }
 
   fsn.warning('Cancelled', '❌ Booking cancelled\n💰 Refund: ₹' + refund.toLocaleString('en-IN'));
+  try {
+    window.notifications?.sendEventPush?.({
+      title: `🚫 Booking Cancelled: ${bkId}`,
+      body: `${bk?.room_id || 'Stay'} • ${fullReason}${refund > 0 ? ' • Refund ₹' + refund.toLocaleString('en-IN') : ''}`,
+      category: 'booking',
+      roomId: bk?.room_id || null,
+      page: 'bookings',
+      entityId: bkId,
+      entityType: 'booking',
+      tag: `cancel-${bkId}`
+    });
+  } catch (e) {}
   document.querySelector('.modal-overlay')?.remove();
   if (typeof window.renderSmartManageBookings === 'function') {
     await window.renderSmartManageBookings(true);
@@ -9922,6 +9999,18 @@ window.submitSecurityCollection = async function(bkId) {
   document.querySelector('.modal-overlay')?.remove();
   if (window.renderManageBookings) renderManageBookings();
   if (window.UHHSODManager && window.UHHSODManager.calculateBalance) window.UHHSODManager.calculateBalance();
+  try {
+    window.notifications?.sendEventPush?.({
+      title: `💰 Payment Received: ₹${Number(totalPaying || 0).toLocaleString('en-IN')}`,
+      body: `${mode || 'Payment'} • ${receivedBy || 'Firoz'} • Booking ${bkId}`,
+      category: 'payment',
+      ownerOnly: true,
+      page: 'bookings',
+      entityId: bkId,
+      entityType: 'payment',
+      tag: `pay-${bkId}-${Math.round(totalPaying || 0)}`
+    });
+  } catch (e) {}
   if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
 };
 
@@ -9970,6 +10059,18 @@ window.submitSecurityRefund = async function(bkId) {
   document.querySelector('.modal-overlay')?.remove();
   if (window.renderManageBookings) renderManageBookings();
   if (window.UHHSODManager && window.UHHSODManager.calculateBalance) window.UHHSODManager.calculateBalance();
+  try {
+    window.notifications?.sendEventPush?.({
+      title: `💰 Payment Received: ₹${Number(totalPaying || 0).toLocaleString('en-IN')}`,
+      body: `${mode || 'Payment'} • ${receivedBy || 'Firoz'} • Booking ${bkId}`,
+      category: 'payment',
+      ownerOnly: true,
+      page: 'bookings',
+      entityId: bkId,
+      entityType: 'payment',
+      tag: `pay-${bkId}-${Math.round(totalPaying || 0)}`
+    });
+  } catch (e) {}
   if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
 };
 

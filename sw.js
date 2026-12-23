@@ -1,7 +1,10 @@
-const CACHE_NAME = 'tuhh-live-v646';
-const RUNTIME_CACHE = 'tuhh-runtime-v646';
+const CACHE_NAME = 'tuhh-live-v656';
+const RUNTIME_CACHE = 'tuhh-runtime-v656';
+const SW_PREFS_CACHE = 'tuhh-prefs-v1';
 
 const CORE_ASSETS = [
+  '/index.html',
+  '/properties.html',
   '/admin.html',
   '/staff.html',
   '/vendors.html',
@@ -9,6 +12,8 @@ const CORE_ASSETS = [
   '/review.html',
   '/guest.html',
   '/manifest-guest.json',
+  '/css/tuhh-public.css',
+  '/css/tuhh-crm.css',
   '/css/guest-app.css',
   '/js/guest-app-ui.js',
   '/book.html',
@@ -80,22 +85,62 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
+  // Preserve tuhh-prefs-v1 across cache updates; prune old version caches
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(
-      keys.filter(k => k !== CACHE_NAME && k !== RUNTIME_CACHE).map(k => caches.delete(k))
+      keys.filter(k => k !== CACHE_NAME && k !== RUNTIME_CACHE && k !== SW_PREFS_CACHE).map(k => caches.delete(k))
     );
     await self.clients.claim();
   })());
 });
 
+let _swNotifPrefs = null;
+const _swRecentTags = new Map();
+
+async function _readSwNotifPrefs() {
+  if (_swNotifPrefs) return _swNotifPrefs;
+  try {
+    const c = await caches.open(SW_PREFS_CACHE);
+    const res = await c.match('/_tuhh_notif_prefs.json');
+    if (res) {
+      _swNotifPrefs = await res.json();
+      return _swNotifPrefs;
+    }
+  } catch (e) {}
+  return { master: true, push: true, sound: true, vibrate: true };
+}
+
+function _resolveSwCategory(data) {
+  const raw = String(data?.category || data?.type || data?.entityType || data?.page || '').toLowerCase().trim();
+  if (!raw) return 'system';
+  if (raw.includes('payment') || raw === 'upi' || raw === 'receipt' || raw === 'due') return 'payment';
+  if (raw === 'checkin' || raw === 'arrival') return 'checkin';
+  if (raw === 'checkout' || raw === 'departure') return 'checkout';
+  if (raw === 'hr' || raw.includes('attendance') || raw.includes('advance') || raw.includes('petrol') || raw === 'salary' || raw === 'shift' || raw === 'employees') return 'hr';
+  if (raw.includes('maint') || raw === 'repair' || raw === 'issue') return 'maintenance';
+  if (raw === 'task' || raw === 'tasks' || raw === 'housekeeping') return 'task';
+  if (raw.includes('whatsapp') || raw === 'wa' || raw === 'lead' || raw === 'whatsapp-hub') return 'whatsapp';
+  if (raw.includes('book') || raw === 'pending_approval' || raw === 'pendingapprovals' || raw === 'cancel') return 'booking';
+  if (raw === 'reminder' || raw === 'reminders' || raw === 'system' || raw === 'info') return 'system';
+  return 'booking';
+}
+
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
+  if (event.data && event.data.type === 'SYNC_NOTIF_PREFS' && event.data.prefs) {
+    _swNotifPrefs = event.data.prefs;
+    event.waitUntil(
+      caches.open(SW_PREFS_CACHE).then(c => c.put('/_tuhh_notif_prefs.json', new Response(JSON.stringify(event.data.prefs), {
+        headers: { 'Content-Type': 'application/json' }
+      }))).catch(() => {})
+    );
+  }
   if (event.data && event.data.type === 'CLEAR_ALL_CACHES') {
     event.waitUntil(
-      caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k))))
+      caches.keys().then(keys => Promise.all(keys.filter(k => k !== SW_PREFS_CACHE).map(k => caches.delete(k))))
     );
   }
 });
@@ -187,9 +232,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Other static assets (property photos, unversioned css): cache first
+  // Other static assets (property photos, unversioned css): cache first with ignoreSearch fallback
   event.respondWith(
-    caches.match(req).then(cached => {
+    caches.match(req).then(c => c || caches.match(req, { ignoreSearch: true })).then(cached => {
       const fetchPromise = fetch(req)
         .then(res => {
           if (res && res.status === 200) {
@@ -220,49 +265,90 @@ self.addEventListener('push', event => {
     }
   }
 
-  const title = data.title || 'The Unique Haven Homes';
-  const options = {
-    body: data.body || data.message || 'New update from TUHH CRM',
-    icon: data.icon || '/assets/icon-192.png',
-    badge: '/assets/logo.png',
-    tag: data.tag || ('tuhh-notif-' + Date.now()),
-    data: data,
-    vibrate: [100, 50, 100],
-    requireInteraction: true,
-    actions: [
-      { action: 'open', title: 'Open TUHH' },
-      { action: 'dismiss', title: 'Dismiss' }
-    ]
-  };
+  event.waitUntil((async () => {
+    const prefs = await _readSwNotifPrefs();
+    const cat = _resolveSwCategory(data);
+    const stableTag = data.tag || (`tuhh-${cat}-${data.entityId || 'gen'}`);
+    const now = Date.now();
+    const lastTs = _swRecentTags.get(stableTag);
+    if (lastTs && (now - lastTs < 20000)) {
+      return; // Prevent rapid duplicate background push stacking
+    }
+    _swRecentTags.set(stableTag, now);
+    if (_swRecentTags.size > 80) {
+      for (const [k, ts] of _swRecentTags.entries()) {
+        if (now - ts > 60000) _swRecentTags.delete(k);
+      }
+    }
 
-  event.waitUntil(self.registration.showNotification(title, options));
+    const role = String(prefs.role || '').toLowerCase();
+    const blockedByPrefs = prefs.master === false || prefs.push === false || prefs[cat] === false ||
+      (role === 'owner' && (cat === 'task' || cat === 'hr' || cat === 'whatsapp')) ||
+      (role === 'caretaker' && !['booking', 'checkin', 'checkout', 'task', 'maintenance', 'system'].includes(cat)) ||
+      ((role === 'employee' || role === 'staff') && !['task', 'hr', 'maintenance', 'system'].includes(cat));
+
+    const title = data.title || 'The Unique Haven Homes';
+    const options = {
+      body: data.body || data.message || 'New update from TUHH CRM',
+      icon: data.icon || '/assets/icon-192.png',
+      badge: '/assets/logo.png',
+      timestamp: Number(data.timestamp) || now,
+      tag: stableTag,
+      renotify: !blockedByPrefs,
+      silent: blockedByPrefs || prefs.sound === false,
+      data: { ...data, category: cat },
+      vibrate: (!blockedByPrefs && prefs.vibrate !== false) ? [100, 50, 100] : undefined,
+      requireInteraction: !blockedByPrefs,
+      actions: [
+        { action: 'open', title: 'Open TUHH' },
+        { action: 'dismiss', title: 'Dismiss' }
+      ]
+    };
+
+    if (blockedByPrefs) {
+      // Unsubscribe gently if user turned off push altogether; keep silent if just category muted
+      try {
+        if (prefs.master === false || prefs.push === false) {
+          const sub = await self.registration.pushManager.getSubscription();
+          if (sub) await sub.unsubscribe().catch(() => {});
+        }
+      } catch (e) {}
+      return;
+    }
+
+    return self.registration.showNotification(title, options);
+  })());
 });
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
+  if (event.action === 'dismiss') return;
+
   const d = event.notification.data || {};
-  let targetUrl = '/admin.html';
-  if (d.page === 'bookings' || d.entityType === 'booking') {
-    targetUrl = '/admin.html#bookings';
-  } else if (d.page === 'whatsapp-hub') {
-    targetUrl = '/admin.html#whatsapp-hub';
-  } else if (d.page === 'investors') {
-    targetUrl = '/admin.html#investors';
-  } else if (d.page === 'daily-report') {
-    targetUrl = '/admin.html#daily-report';
-  } else if (d.page === 'store') {
-    targetUrl = '/admin.html#store';
-  } else if (d.page === 'expenses') {
-    targetUrl = '/admin.html#expenses';
+  const allowedPages = ['dashboard', 'bookings', 'calendar', 'pendingApprovals', 'rooms', 'flats', 'expenses', 'analytics', 'investors', 'employees', 'tasks', 'maintenance', 'whatsapp-hub', 'daily-report', 'reminders', 'settings'];
+  let targetPage = allowedPages.includes(d.page) ? d.page : '';
+  if (!targetPage) {
+    if (d.entityType === 'task' || d.category === 'task') targetPage = 'tasks';
+    else if (d.entityType === 'maintenance' || d.category === 'maintenance') targetPage = 'maintenance';
+    else if (d.entityType === 'hr' || d.category === 'hr') targetPage = 'employees';
+    else if (d.entityType === 'whatsapp' || d.category === 'whatsapp') targetPage = 'whatsapp-hub';
+    else if (d.entityType === 'reminder') targetPage = 'reminders';
+    else if (d.entityType === 'booking' || d.entityType === 'payment') targetPage = 'bookings';
+    else targetPage = 'bookings';
   }
+
+  const qp = new URLSearchParams();
+  if (targetPage) qp.set('notifPage', targetPage);
+  if (d.entityId) qp.set('notifEntity', String(d.entityId));
+  if (d.entityType) qp.set('notifType', String(d.entityType));
+  const qs = qp.toString();
+  const targetUrl = '/admin.html' + (qs ? '?' + qs : '') + '#' + targetPage;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
       for (const client of clientList) {
         if (client.url.includes('admin.html') && 'focus' in client) {
-          if (d.entityId) {
-            client.postMessage({ type: 'OPEN_NOTIFICATION_TARGET', data: d });
-          }
+          client.postMessage({ type: 'OPEN_NOTIFICATION_TARGET', data: { ...d, page: targetPage } });
           return client.focus();
         }
       }
@@ -280,9 +366,10 @@ self.addEventListener('message', event => {
       body: n.body || n.message || '',
       icon: n.icon || '/assets/icon-192.png',
       badge: '/assets/logo.png',
-      tag: n.tag || ('uhhs-' + Date.now()),
+      tag: n.tag || ('uhhs-' + _resolveSwCategory(n) + '-' + (n.entityId || 'gen')),
       data: n,
-      vibrate: [100, 50, 100],
+      silent: n.silent === true,
+      vibrate: n.silent ? undefined : [100, 50, 100],
       requireInteraction: false
     });
   }

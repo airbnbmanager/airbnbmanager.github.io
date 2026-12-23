@@ -1120,12 +1120,15 @@ async function loadProfile(userId) {
     renderCheckinManagerViewNew();
     try { window.UserPageAudit?.trackVisit(userId, SESSION.displayName, p.role, 'checkin'); } catch(e) {}
   } else {
-    const hashPage = (window.location.hash || '').replace('#', '').trim();
+    const hashPage = (window.location.hash || '').split('?')[0].replace('#', '').trim();
     const lastPage = localStorage.getItem('uh_last_page');
-    const cleanHash = (hashPage && hashPage !== 'dashboard' && hashPage !== 'today') ? hashPage : '';
-    const cleanLast = (lastPage && lastPage !== 'dashboard' && lastPage !== 'today') ? lastPage : '';
+    const cleanHash = (hashPage && hashPage !== 'today') ? hashPage : '';
+    const cleanLast = (lastPage && lastPage !== 'today') ? lastPage : '';
     const targetPage = cleanHash || cleanLast || 'bookings';
     navigate(targetPage);
+    if (typeof window._handlePendingNotifDeepLink === 'function') {
+      setTimeout(() => window._handlePendingNotifDeepLink(), 350);
+    }
     try { window.UserPageAudit?.trackVisit(userId, SESSION.displayName, p.role, targetPage); } catch(e) {}
   }
 }
@@ -1929,6 +1932,7 @@ function renderShell(content, activePage = 'dashboard') {
   const PAGE_TO_SIDEBAR_MAP = {
     dashboard: 'dashboard',
     dailyReport: 'dashboard',
+    'daily-report': 'dashboard',
 
     bookings: 'bookings',
     calendar: 'bookings',
@@ -1965,6 +1969,8 @@ function renderShell(content, activePage = 'dashboard') {
     'att-summary': 'employees',
     tasks: 'employees',
     'employee-ledger': 'employees',
+    'employee-pay-report': 'employees',
+    'cleaner-report': 'employees',
     advance: 'employees',
     sop: 'employees',
     'company-advances': 'employees',
@@ -2003,46 +2009,54 @@ function renderShell(content, activePage = 'dashboard') {
     }
   }
 
-  // Minimal, uncluttered left drawer list as requested by user
+  // Grouped commercial SaaS sidebar structure per role
   if (isPureOwner) {
-    // 👑 OWNER ROLE (Firoz, Shanshah) — Full business access, restricted admin pages
-    // Hidden: User Management, Laundry, HRMS & Tasks, WhatsApp Hub, Help & Guide
+    // OWNER ROLE — Executive operations & financials
     nav = [
+      { section: 'Operations' },
       ['dashboard', 'Today · Operations'],
       ['bookings', 'Bookings / Calendar'],
       ['rooms', 'Properties'],
+      { section: 'Finance & Audit' },
       ['expenses', 'Expenses'],
       ['analytics', 'Finances'],
     ];
   } else if (isAdmin) {
-    // 🛠️ DEVELOPER / ADMIN — Full access to everything
+    // DEVELOPER / ADMIN — Full access
     nav = [
+      { section: 'Operations' },
       ['dashboard', 'Today · Operations'],
       ['bookings', 'Bookings / Calendar'],
       ['rooms', 'Properties'],
+      { section: 'Finance & Audit' },
       ['expenses', 'Expenses'],
       ['analytics', 'Finances'],
+      { section: 'Team & Comms' },
       ['employees', 'HRMS & Tasks'],
       ['whatsapp-hub', 'WhatsApp Hub'],
+      { section: 'Administration' },
       ['user-mgmt', 'User Management'],
       ['help', 'Help & Guide'],
     ];
   } else if (SESSION.role === 'moderator') {
     nav = [
+      { section: 'Operations' },
       ['dashboard', 'Today · Operations'],
       ['bookings', 'Bookings / Calendar'],
       ['rooms', 'Properties'],
+      { section: 'Team & Comms' },
       ['employees', 'HRMS & Tasks'],
       ['whatsapp-hub', 'WhatsApp Hub'],
       ['help', 'Help & Guide'],
     ];
   } else if (SESSION.role === 'caretaker') {
-    // 🏠 Caretaker: Strictly Calendar View ONLY (No booking create/edit/delete or other pages)
     nav = [
-      ['calendar', '🗓️ Calendar'],
+      { section: 'Operations' },
+      ['calendar', 'Calendar'],
     ];
   } else if (isCheckinMgr || isCheckin) {
     nav = [
+      { section: 'Operations' },
       ['dashboard', 'Today · Operations'],
       ['bookings', 'Bookings / Calendar'],
       ['rooms', 'Properties'],
@@ -2051,6 +2065,7 @@ function renderShell(content, activePage = 'dashboard') {
     ];
   } else if (isBookingStaff) {
     nav = [
+      { section: 'Operations' },
       ['dashboard', 'Today · Operations'],
       ['bookings', 'Bookings / Calendar'],
       ['rooms', 'Properties'],
@@ -2059,6 +2074,7 @@ function renderShell(content, activePage = 'dashboard') {
     ];
   } else if (isViewer) {
     nav = [
+      { section: 'Operations' },
       ['dashboard', 'Today · Operations'],
       ['bookings', 'Bookings / Calendar'],
       ['rooms', 'Properties'],
@@ -2066,11 +2082,14 @@ function renderShell(content, activePage = 'dashboard') {
     ];
   } else {
     nav = [
+      { section: 'Operations' },
       ['dashboard', 'Today · Operations'],
       ['bookings', 'Bookings / Calendar'],
       ['rooms', 'Properties'],
+      { section: 'Finance & Audit' },
       ['expenses', 'Expenses'],
       ['analytics', 'Finances'],
+      { section: 'Team & Comms' },
       ['employees', 'HRMS & Tasks'],
       ['whatsapp-hub', 'WhatsApp Hub'],
       ['help', 'Help & Guide'],
@@ -2128,6 +2147,7 @@ function renderShell(content, activePage = 'dashboard') {
     'ca-audit': { title: 'CA Payout & Tax Audit (Section 194-O TDS)', sub: 'Audited Airbnb payouts, 1% Section 194-O TDS, gross earnings & 1-click CA export', icon: '💼' },
     investors: { title: 'Investors Ledger', sub: 'Property investor shares & payouts', icon: '🧑‍💼' },
     dailyReport: { title: 'Daily Operations Report', sub: 'End-of-day revenue, checkins & summaries', icon: '📈' },
+    'daily-report': { title: 'Daily Operations Report', sub: 'End-of-day revenue, checkins & summaries', icon: '📈' },
     analytics: { title: 'Executive Financial Dashboard', sub: 'Net revenue, ADR, RevPAR, NOI & property performance', icon: '📊' },
     reminders: { title: 'Reminders & Follow-ups', sub: 'Checkout alarms & upcoming tasks', icon: '🔔' },
     employees: { title: 'Team & Staff', sub: 'Employee profiles, roles & contacts', icon: '👥' },
@@ -2351,28 +2371,33 @@ function renderShell(content, activePage = 'dashboard') {
 
         <div class="sidebar-footer">
           ${SESSION.role === 'caretaker' ? `
-            <button class="sidebar-action-btn logout-btn" id="logoutBtn" style="background:#FEF2F2;color:#DC2626;border:1.5px solid #FECACA;font-weight:800;"><i class="ti ti-logout"></i> Logout Session</button>
+            <button class="sidebar-action-btn logout-btn" id="logoutBtn"><i class="ti ti-logout"></i> Sign Out</button>
           ` : `
-            <button class="sidebar-action-btn pref-btn ${activePage === 'settings' ? 'active' : ''}" onclick="navigate('settings')" title="Global Settings &amp; Preferences" style="display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:9px 12px;font-size:12.5px;font-weight:700;border-radius:8px;">
-              <i class="ti ti-settings" style="font-size:16px;"></i> Global Settings
-            </button>
-            <button class="sidebar-action-btn logout-btn" id="logoutBtn" style="display:none;"><i class="ti ti-logout"></i> Logout</button>
+            ${showSettings ? `
+              <button class="sidebar-action-btn pref-btn ${activePage === 'settings' ? 'active' : ''}" onclick="navigate('settings')" title="Global Settings &amp; Preferences" style="display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:8px 12px;">
+                <i class="ti ti-settings" style="font-size:16px;"></i> Global Settings
+              </button>
+            ` : ''}
+            <button class="sidebar-action-btn logout-btn" id="logoutBtn"><i class="ti ti-logout" style="font-size:15px;"></i> Sign Out</button>
           `}
         </div>
       </aside>
 
       <!-- ─── MAIN WRAPPER ─── -->
       <div class="app-main-wrapper">
-        <!-- Top App Bar — HomeyHuts / Airbnb Style Horizontal Header -->
         <header class="app-topbar">
           <div class="topbar-left">
             <button type="button" class="sidebar-toggle-btn" id="hamburgerBtn" aria-label="Toggle Navigation" title="Toggle Navigation"><i class="ti ti-menu-2"></i></button>
             <div class="topbar-brand-group" onclick="${SESSION.role === 'caretaker' ? "navigate('calendar')" : "navigate('dashboard')"}" style="display:flex;align-items:center;gap:10px;cursor:pointer;flex-shrink:0;">
-              <img src="assets/logo-emblem.png" onerror="this.onerror=null;this.src='assets/logo.png';" alt="TUHH" style="width:34px;height:34px;border-radius:10px;object-fit:cover;box-shadow:0 2px 6px rgba(0,0,0,0.1);flex-shrink:0;" />
+              <img src="assets/logo-emblem.png" onerror="this.onerror=null;this.src='assets/logo.png';" alt="TUHH" style="width:34px;height:34px;border-radius:10px;object-fit:cover;flex-shrink:0;" />
               <div class="topbar-brand-titles" style="display:flex;flex-direction:column;">
-                <span class="topbar-brand-main" style="font-weight:900;font-size:13px;color:#222222;letter-spacing:0.2px;white-space:nowrap;line-height:1.2;">UNIQUE HAVEN</span>
-                <span class="topbar-brand-sub" style="font-size:9px;color:var(--primary);font-weight:800;letter-spacing:0.5px;white-space:nowrap;">HOMES OPS</span>
+                <span class="topbar-brand-main" style="font-weight:800;font-size:13px;color:#111827;white-space:nowrap;line-height:1.2;">UNIQUE HAVEN</span>
+                <span class="topbar-brand-sub" style="font-size:9px;color:var(--tuhh-brass);font-weight:700;letter-spacing:0.5px;white-space:nowrap;">HOMES OPS</span>
               </div>
+            </div>
+            <div class="topbar-page-context" title="${escapeHtml(pageMeta.sub)}">
+              <span class="topbar-context-badge page-icon">${pageMeta.icon}</span>
+              <span class="topbar-context-title page-title">${escapeHtml(pageMeta.title)}</span>
             </div>
           </div>
 
@@ -2381,36 +2406,35 @@ function renderShell(content, activePage = 'dashboard') {
             ${(() => {
               if (SESSION.role === 'caretaker') {
                 return `
-                  <a href="javascript:void(0)" onclick="navigate('calendar')" class="${activePage==='calendar'?'active':''}"><i class="ti ti-calendar"></i> 🗓️ Calendar (View Only)</a>
+                  <a href="javascript:void(0)" onclick="navigate('calendar')" class="${activePage==='calendar'?'active':''}"><i class="ti ti-calendar"></i> Calendar</a>
                 `;
               }
               const topKey = PAGE_TO_SIDEBAR_MAP[activePage] || (activePage === 'reports' ? 'bookings' : activePage);
               return `
                 <a href="javascript:void(0)" onclick="navigate('dashboard')" class="${topKey==='dashboard'?'active':''}"><i class="ti ti-calendar-event"></i> Today</a>
-                <a href="javascript:void(0)" onclick="navigate('bookings')" class="${topKey==='bookings'?'active':''}"><i class="ti ti-calendar-check"></i> Bookings &amp; Calendar</a>
+                <a href="javascript:void(0)" onclick="navigate('bookings')" class="${topKey==='bookings'?'active':''}"><i class="ti ti-calendar-check"></i> Bookings</a>
                 <a href="javascript:void(0)" onclick="navigate('rooms')" class="${topKey==='rooms'?'active':''}"><i class="ti ti-building-community"></i> Properties</a>
                 <a href="javascript:void(0)" onclick="navigate('expenses')" class="${topKey==='expenses'?'active':''}"><i class="ti ti-receipt-2"></i> Expenses</a>
                 <a href="javascript:void(0)" onclick="navigate('analytics')" class="${topKey==='analytics'?'active':''}"><i class="ti ti-wallet"></i> Finances</a>
-                <a href="javascript:void(0)" onclick="navigate('employees')" class="${topKey==='employees'?'active':''}"><i class="ti ti-id-badge-2"></i> HRMS &amp; Tasks</a>
+                ${!isPureOwner ? `<a href="javascript:void(0)" onclick="navigate('employees')" class="${topKey==='employees'?'active':''}"><i class="ti ti-id-badge-2"></i> Team</a>` : ''}
               `;
             })()}
           </nav>
 
           <div class="topbar-right">
-            <!-- Global Command / Ctrl+K Search Pill (Hidden for Caretaker view-only role) -->
             ${SESSION.role !== 'caretaker' ? `
-              <button type="button" class="topbar-search-menu-btn" onclick="window.openCommandPalette ? window.openCommandPalette() : (window.openMobileSearch && window.openMobileSearch())" title="Search Menu, Features & Actions (Press Ctrl+K or /)">
+              <button type="button" class="topbar-search-menu-btn" onclick="window.openCommandPalette ? window.openCommandPalette() : (window.openMobileSearch && window.openMobileSearch())" title="Quick Search (Ctrl+K or /)">
                 <span class="search-btn-icon"><i class="ti ti-search"></i></span>
-                <span class="search-btn-text">Search customers, bookings, units...</span>
+                <span class="search-btn-text">Search stays, guests...</span>
                 <kbd class="search-btn-kbd">Ctrl+K</kbd>
               </button>
             ` : ''}
 
             <!-- Global Property Switcher -->
-            <div class="topbar-property-selector ${window.getGlobalSelectedProperty ? (window.getGlobalSelectedProperty() ? 'has-filter' : '') : ''}" id="topbarPropSelector" title="Switch property view">
-              <span class="topbar-prop-icon"><i class="ti ti-building" style="color:var(--crm-primary);font-size:1.1rem;"></i></span>
+            <div class="topbar-property-selector ${window.getGlobalSelectedProperty ? (window.getGlobalSelectedProperty() ? 'has-filter' : '') : ''}" id="topbarPropSelector" title="Filter workspace by property">
+              <span class="topbar-prop-icon"><i class="ti ti-building" style="color:var(--tuhh-brand);font-size:1rem;"></i></span>
               <select id="topbarPropertySelect" onchange="window.handleGlobalPropertyFilterChange && window.handleGlobalPropertyFilterChange(this.value)">
-                <option value="">All Properties (${(window._globalRoomsList || []).length || 18})</option>
+                <option value="">All Properties (${(window._globalRoomsList || []).length || 21})</option>
                 ${(window._globalRoomsList || []).map(r => {
                   const isSel = (window.getGlobalSelectedProperty ? (window.getGlobalSelectedProperty() || '').trim().toUpperCase() : '') === (r.room_id || '').trim().toUpperCase();
                   return `<option value="${r.room_id}" ${isSel ? 'selected' : ''}>
@@ -2419,63 +2443,55 @@ function renderShell(content, activePage = 'dashboard') {
                 }).join('')}
               </select>
               ${(window.getGlobalSelectedProperty && window.getGlobalSelectedProperty()) ? `
-                <button type="button" class="topbar-prop-clear-btn" onclick="event.stopPropagation(); window.handleGlobalPropertyFilterChange('');" title="Clear property filter" style="background:transparent;border:none;color:#DC2626;font-weight:900;cursor:pointer;padding:0 4px;font-size:13px;line-height:1;display:inline-flex;align-items:center;">✕</button>
+                <button type="button" class="topbar-prop-clear-btn" onclick="event.stopPropagation(); window.handleGlobalPropertyFilterChange('');" title="Clear property filter" style="background:transparent;border:none;color:#DC2626;font-weight:800;cursor:pointer;padding:0 4px;font-size:13px;line-height:1;display:inline-flex;align-items:center;">✕</button>
               ` : ''}
             </div>
 
             ${SESSION.role !== 'caretaker' ? `
-              <!-- 1-Click Caretaker Desk Sheet -->
-              <button type="button" class="topbar-desk-sheet-btn" onclick="typeof window.openCaretakerDeskSheetModal === 'function' ? window.openCaretakerDeskSheetModal() : (window.navigate('daily-report'), setTimeout(() => window.openCaretakerDeskSheetModal?.(), 500))" title="1-Click Caretaker Desk Sheet (A4 Single-Page Print)" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg, #D97706 0%, #B45309 100%);color:#ffffff;border:none;border-radius:10px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(217,119,6,0.3);white-space:nowrap;transition:all 0.15s ease;">
-                <i class="ti ti-printer" style="font-size:15px;"></i>
-                <span class="topbar-desk-sheet-text">Desk Sheet</span>
-              </button>
-              <button type="button" class="topbar-wa-panel-btn" onclick="typeof window.openWhatsAppControlPanel === 'function' ? window.openWhatsAppControlPanel() : (window.navigate('whatsapp-hub'), setTimeout(() => window.openWhatsAppControlPanel?.(), 400))" title="WhatsApp Dispatch Panel (Investors, WA Status, 6 PM Vehicle & 7 PM Contacts)" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg, #25D366 0%, #128C7E 100%);color:#ffffff;border:none;border-radius:10px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(37,211,102,0.3);white-space:nowrap;transition:all 0.15s ease;">
-                <i class="ti ti-brand-whatsapp" style="font-size:16px;"></i>
-                <span class="topbar-wa-panel-text">WhatsApp Panel</span>
-              </button>
-
-              <!-- Primary Action Button: New Booking -->
+              <!-- Primary Action Button -->
               <button type="button" class="topbar-new-booking-btn" onclick="if(window.renderAddBooking) renderAddBooking();" title="Create New Reservation">
                 <span class="topbar-new-booking-icon"><i class="ti ti-plus"></i></span> <span class="topbar-new-booking-text">New Booking</span>
               </button>
 
-              ${(window.isPraveenUser && window.isPraveenUser()) ? `
-              <!-- Live Staff, Mobile App & Guest Location Map Button (STRICTLY Praveen Only) -->
-              <button class="topbar-icon-btn" id="topbarLiveMapBtn" onclick="if(window.openLiveLocationsMapModal) openLiveLocationsMapModal();" title="Live Team, Installed App &amp; Location Map (Praveen Only)" aria-label="Live Location Map">
-                <span><i class="ti ti-map-pin" style="font-size:1.15rem;color:#E11D48;"></i></span>
-              </button>` : ''}
+              ${!isPureOwner ? `
+                <!-- Compact WhatsApp Control Quick-Open -->
+                <button type="button" class="topbar-icon-btn topbar-wa-dot-btn" onclick="typeof window.openWhatsAppControlPanel === 'function' ? window.openWhatsAppControlPanel() : (window.navigate('whatsapp-hub'), setTimeout(() => window.openWhatsAppControlPanel?.(), 400))" title="WhatsApp Dispatch & Automation" aria-label="WhatsApp Panel">
+                  <i class="ti ti-brand-whatsapp" style="font-size:1.15rem;"></i>
+                </button>
+              ` : ''}
 
-              <!-- Help Center Button (Non-caretaker only) -->
-              <button class="topbar-icon-btn" onclick="navigate('help')" title="Help & User Operating Guide (Press ? or F1)" aria-label="Help & Guide">
-                <span><i class="ti ti-help-circle" style="font-size:1.18rem;color:#5E1438;"></i></span>
-              </button>
+              ${(window.isPraveenUser && window.isPraveenUser()) ? `
+                <!-- Live Team Map (Praveen Only) -->
+                <button type="button" class="topbar-icon-btn" id="topbarLiveMapBtn" onclick="if(window.openLiveLocationsMapModal) openLiveLocationsMapModal();" title="Live Team & App Map" aria-label="Live Location Map">
+                  <i class="ti ti-map-pin" style="font-size:1.1rem;color:#E11D48;"></i>
+                </button>
+              ` : ''}
 
               <!-- Notifications Bell -->
-              <button class="topbar-icon-btn" id="topbarNotifBtn" onclick="window.notifications&&window.notifications.openPanel();" title="Notifications" aria-label="Notifications">
-                <span><i class="ti ti-bell" style="font-size:1.15rem;"></i></span><span class="notif-bell-badge" style="display:none;"></span>
+              <button type="button" class="topbar-icon-btn" id="topbarNotifBtn" onclick="window.notifications&&window.notifications.openPanel();" title="Notifications & Alerts" aria-label="Notifications">
+                <i class="ti ti-bell" style="font-size:1.1rem;"></i><span class="notif-bell-badge" style="display:none;"></span>
               </button>
             ` : ''}
 
-            <!-- User Avatar Pill (Unified Account & Profile) -->
-            <div class="topbar-avatar-pill" ${SESSION.role !== 'caretaker' ? `onclick="navigate('menu')"` : ''} title="${SESSION.role === 'caretaker' ? 'Caretaker View-Only Access' : 'Account, Role &amp; Preferences'}" style="display:inline-flex;align-items:center;gap:8px;padding:4px 10px 4px 6px;background:#F8FAFC;border:1px solid var(--crm-border);border-radius:999px;cursor:${SESSION.role === 'caretaker' ? 'default' : 'pointer'};">
+            <!-- User Avatar Pill -->
+            <div class="topbar-avatar-pill" ${SESSION.role !== 'caretaker' ? `onclick="navigate('menu')"` : ''} title="${SESSION.role === 'caretaker' ? 'Caretaker View-Only Access' : 'Account, Role & Preferences'}" style="display:inline-flex;align-items:center;gap:8px;cursor:${SESSION.role === 'caretaker' ? 'default' : 'pointer'};">
               ${(shortName.toLowerCase().includes('praveen') || (SESSION.email || '').toLowerCase().includes('praveen')) ? `
-                <img src="assets/founders/praveen-singh.jpg" alt="Praveen Singh" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid #3A071E;box-shadow:0 1px 4px rgba(58,7,30,0.25);flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'user-avatar-mini\\\' style=\\\'width:28px;height:28px;border-radius:50%;background:var(--crm-primary);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;\\\'>${shortName.charAt(0).toUpperCase()}</div>'" />
+                <img src="assets/founders/praveen-singh.jpg" alt="Praveen Singh" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid #4A1228;flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'user-avatar-mini\\\' style=\\\'width:28px;height:28px;border-radius:50%;background:var(--tuhh-brand);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;\\\'>${shortName.charAt(0).toUpperCase()}</div>'" />
               ` : `
-                <div class="user-avatar-mini" style="width:28px;height:28px;border-radius:50%;background:var(--crm-primary);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;">${shortName.charAt(0).toUpperCase()}</div>
+                <div class="user-avatar-mini" style="width:28px;height:28px;border-radius:50%;background:var(--tuhh-brand);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;">${shortName.charAt(0).toUpperCase()}</div>
               `}
               <div style="display:flex;flex-direction:column;line-height:1.15;text-align:left;">
-                <span class="user-name-mini" style="font-size:12px;font-weight:700;color:#0F172A;">${escapeHtml(shortName)}</span>
-                <span class="user-role-mini" style="font-size:9.5px;color:#64748B;font-weight:700;text-transform:uppercase;letter-spacing:0.3px;">${escapeHtml(displayBadge || SESSION.role || 'Admin')}</span>
+                <span class="user-name-mini" style="font-size:12px;font-weight:700;color:#111827;">${escapeHtml(shortName)}</span>
+                <span class="user-role-mini" style="font-size:9.5px;color:#6B7280;font-weight:700;text-transform:uppercase;letter-spacing:0.3px;">${escapeHtml(displayBadge || SESSION.role || 'Admin')}</span>
               </div>
-              <span class="avatar-caret" style="font-size:11px;color:#94A3B8;margin-left:2px;"><i class="ti ti-chevron-down"></i></span>
+              <span class="avatar-caret" style="font-size:11px;color:#9CA3AF;margin-left:2px;"><i class="ti ti-chevron-down"></i></span>
             </div>
 
-            <!-- Caretaker Direct 1-Click GPS Check-In + Logout Button in Topbar -->
             ${SESSION.role === 'caretaker' ? `
-              <button type="button" class="btn-sm" onclick="if(window.shareMyCurrentLocation) shareMyCurrentLocation({silent:false, label:'Caretaker Topbar GPS'}).then(r=>{if(r && window.showToast) showToast('📍 Location updated on Admin Map','success');});" style="display:inline-flex;align-items:center;gap:5px;background:#FFFBEB;color:#3A071E;border:1.5px solid #FDE68A;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;" title="Share current location with Admin">
+              <button type="button" class="btn-sm" onclick="if(window.shareMyCurrentLocation) shareMyCurrentLocation({silent:false, label:'Caretaker Topbar GPS'}).then(r=>{if(r && window.showToast) showToast('📍 Location updated on Admin Map','success');});" style="display:inline-flex;align-items:center;gap:5px;background:#FFFBEB;color:#4A1228;border:1px solid #FDE68A;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;" title="Share current location with Admin">
                 <i class="ti ti-map-pin" style="font-size:14px;"></i> Share GPS
               </button>
-              <button type="button" class="btn-sm" onclick="if(confirm('Aap sure hain logout karna chahte hain?')) logout();" style="display:inline-flex;align-items:center;gap:6px;background:#FEF2F2;color:#DC2626;border:1.5px solid #FECACA;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:0 2px 4px rgba(220,38,38,0.12);" title="Sign out from this device">
+              <button type="button" class="btn-sm" onclick="if(confirm('Aap sure hain logout karna chahte hain?')) logout();" style="display:inline-flex;align-items:center;gap:6px;background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;" title="Sign out from this device">
                 <i class="ti ti-logout" style="font-size:14px;"></i> <span>Logout</span>
               </button>
             ` : ''}
@@ -2547,11 +2563,37 @@ function renderShell(content, activePage = 'dashboard') {
       botNavFull.innerHTML = `
         <button type="button" class="pwa-nav-item active" data-page="calendar" onclick="navigate('calendar')">
           <span class="pwa-nav-icon"><i class="ti ti-calendar"></i></span>
-          <span class="pwa-nav-label">Calendar (View Only)</span>
+          <span class="pwa-nav-label">Calendar</span>
         </button>
         <button type="button" class="pwa-nav-item" onclick="if(confirm('Logout karein?')) logout();">
           <span class="pwa-nav-icon"><i class="ti ti-logout"></i></span>
           <span class="pwa-nav-label">Logout</span>
+        </button>
+      `;
+    } else {
+      const fourthTab = isPureOwner
+        ? `<button type="button" class="pwa-nav-item" data-page="analytics" onclick="navigate('analytics')"><span class="pwa-nav-icon"><i class="ti ti-chart-bar"></i></span><span class="pwa-nav-label">Finances</span></button>`
+        : ((isBookingStaff || isViewer || isCheckinMgr || isCheckin)
+            ? `<button type="button" class="pwa-nav-item" data-page="calendar" onclick="navigate('calendar')"><span class="pwa-nav-icon"><i class="ti ti-calendar"></i></span><span class="pwa-nav-label">Calendar</span></button>`
+            : `<button type="button" class="pwa-nav-item" data-page="expenses" onclick="navigate('expenses')"><span class="pwa-nav-icon"><i class="ti ti-receipt-2"></i></span><span class="pwa-nav-label">Expenses</span></button>`);
+      botNavFull.innerHTML = `
+        <button type="button" class="pwa-nav-item" data-page="dashboard" onclick="navigate('dashboard')">
+          <span class="pwa-nav-icon"><i class="ti ti-layout-dashboard"></i></span>
+          <span class="pwa-nav-label">Today</span>
+        </button>
+        <button type="button" class="pwa-nav-item" data-page="bookings" onclick="navigate('bookings')">
+          <span class="pwa-nav-icon"><i class="ti ti-calendar-check"></i></span>
+          <span class="pwa-nav-label">Bookings</span>
+          <span id="pwa-approvals-badge" style="display:none;" class="pwa-nav-badge">0</span>
+        </button>
+        <button type="button" class="pwa-nav-item" data-page="rooms" onclick="navigate('rooms')">
+          <span class="pwa-nav-icon"><i class="ti ti-building-estate"></i></span>
+          <span class="pwa-nav-label">Properties</span>
+        </button>
+        ${fourthTab}
+        <button type="button" class="pwa-nav-item" data-page="menu" onclick="navigate('menu')">
+          <span class="pwa-nav-icon"><i class="ti ti-menu-2"></i></span>
+          <span class="pwa-nav-label">Menu</span>
         </button>
       `;
     }
@@ -3071,7 +3113,6 @@ function navigate(page) {
     analytics: () => (window.renderExecutiveDashboard || window.renderAnalytics || renderAnalytics)(),
     'whatsapp-hub': () => (window.renderWhatsAppHub || renderWhatsAppHub)(),
     settings: () => (window.renderSettings || renderSettings)(),
-    investors: () => (window.renderManageInvestors || renderManageInvestors)(),
     maintenance: () => (window.renderMaintenanceLog || renderMaintenanceLog)(),
     'user-mgmt': () => (window.renderUserManagement || renderUserManagement)(),
     'reviews-followup': () => (window.renderReviewFollowupHub || renderReviewFollowupHub)(),
@@ -4574,7 +4615,7 @@ init();
 
 // ============ APP SETTINGS ============
 // ============ APP SETTINGS ============
-window._settingsActiveTab = window._settingsActiveTab || 'themes';
+window._settingsActiveTab = window._settingsActiveTab || 'brand';
 
 window.setSettingsTab = function(tabId) {
   window._settingsActiveTab = tabId;
@@ -4586,52 +4627,85 @@ window.setSettingsTab = function(tabId) {
   });
 };
 
+window.handleSettingsNotifToggle = async function(key, checked) {
+  const statusEl = document.getElementById('notifSaveSyncBadge');
+  if (statusEl) {
+    statusEl.className = 'tuhh-status-pill tuhh-status-pill--warn';
+    statusEl.textContent = 'Saving preference...';
+  }
+  try {
+    if (window.notifSettings && typeof window.notifSettings.get === 'function') {
+      const next = { ...window.notifSettings.get(), [key]: !!checked, updatedAt: new Date().toISOString() };
+      await window.notifSettings.save(next);
+      if (key === 'master' || key === 'push') {
+        const disabledAll = (next.master === false || next.push === false);
+        document.querySelectorAll('[data-notif-cat-toggle]').forEach(el => {
+          el.style.opacity = next.master === false ? '0.5' : '1';
+        });
+        if (disabledAll && window.notifSettings.syncServiceWorkerSubscription) {
+          await window.notifSettings.syncServiceWorkerSubscription(next);
+        } else if (!disabledAll && window.notifications?.syncWebPush && Notification?.permission === 'granted') {
+          window.notifications.syncWebPush(false);
+        }
+      }
+    }
+    if (statusEl) {
+      statusEl.className = 'tuhh-status-pill tuhh-status-pill--ok';
+      statusEl.textContent = window.sb ? '✓ Saved & Cloud Synced' : '✓ Saved Locally';
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.className = 'tuhh-status-pill tuhh-status-pill--danger';
+      statusEl.textContent = 'Error saving preference';
+    }
+  }
+};
+
+window.saveAllSettingsNotifsNow = async function() {
+  const cur = window.notifSettings ? window.notifSettings.get() : {};
+  await window.handleSettingsNotifToggle('master', cur.master !== false);
+  if (window.fsn) fsn.success('Preferences Synced', 'Notification preferences saved across your account.');
+};
+
 async function renderSettings() {
   renderShell(`<div class="loading">Loading settings...</div>`, 'settings');
 
-  const { data: rawSettings } = await sb.from('app_settings').select('*').order('key');
-  const settings = rawSettings || [];
+  // Non-blocking background sync from cloud so Settings opens instantaneously offline or online
+  if (window.notifSettings && typeof window.notifSettings.syncFromServer === 'function') {
+    window.notifSettings.syncFromServer().catch(() => {});
+  }
+
+  let rawSettings = [];
+  try {
+    const res = await sb.from('app_settings').select('*').order('key');
+    rawSettings = res?.data || [];
+  } catch (e) { rawSettings = []; }
+  const settings = rawSettings;
   const setMap = {};
 
-  // Auto-sanitize rogue/incorrect legacy values across BOTH settings array (Tab 4 table) AND setMap (Tab 2 form)
+  // Non-destructive normalization (no auto-writes during read)
   settings.forEach(s => {
-    if (s.key === 'brand_name' && (!s.value || s.value.toUpperCase().includes('HOME STAY') || s.value.trim().toLowerCase() === 'the unique haven')) {
-      s.value = 'The Unique Haven Homes';
-      sb.from('app_settings').update({ value: 'The Unique Haven Homes', updated_at: new Date().toISOString() }).eq('key', 'brand_name').then();
+    let val = s.value;
+    if (s.key === 'brand_name' && (!val || val.toUpperCase().includes('HOME STAY') || val.trim().toLowerCase() === 'the unique haven')) {
+      val = 'The Unique Haven Homes';
     }
-    if (s.key === 'website_url' && (!s.value || s.value.includes('theuniquehaven.com'))) {
-      s.value = 'https://uniquehavenhomesstay.com';
-      sb.from('app_settings').update({ value: 'https://uniquehavenhomesstay.com', updated_at: new Date().toISOString() }).eq('key', 'website_url').then();
+    if (s.key === 'website_url' && (!val || val.includes('theuniquehaven.com'))) {
+      val = 'https://uniquehavenhomesstay.com';
     }
-    if (s.key === 'google_review_link' && s.value && s.value.includes('YOUR_GOOGLE_ID')) {
-      s.value = '';
-      sb.from('app_settings').update({ value: '', updated_at: new Date().toISOString() }).eq('key', 'google_review_link').then();
+    if (s.key === 'google_review_link' && val && val.includes('YOUR_GOOGLE_ID')) {
+      val = '';
     }
-    if (s.key === 'checkin_time' && (s.value === '2:00 PM' || !s.value)) {
-      s.value = '1:00 PM';
-      sb.from('app_settings').update({ value: '1:00 PM', updated_at: new Date().toISOString() }).eq('key', 'checkin_time').then();
+    if (s.key === 'checkin_time' && (val === '2:00 PM' || !val)) {
+      val = '1:00 PM';
     }
-    if (s.key === 'checkout_time' && !s.value) {
-      s.value = '11:00 AM';
-      sb.from('app_settings').update({ value: '11:00 AM', updated_at: new Date().toISOString() }).eq('key', 'checkout_time').then();
+    if (s.key === 'checkout_time' && !val) {
+      val = '11:00 AM';
     }
-    if (s.key === 'registered_office_map_link' && (!s.value || s.value.includes('Radhikapuri') || !s.value.includes('26.897965'))) {
-      s.value = 'https://www.google.com/maps?q=26.897965,81.010463';
-      sb.from('app_settings').update({ value: 'https://www.google.com/maps?q=26.897965,81.010463', updated_at: new Date().toISOString() }).eq('key', 'registered_office_map_link').then();
+    if (s.key === 'registered_office_map_link' && (!val || val.includes('Radhikapuri') || !val.includes('26.897965'))) {
+      val = 'https://www.google.com/maps?q=26.897965,81.010463';
     }
-    setMap[s.key] = s.value;
+    setMap[s.key] = val;
   });
-
-  if (!settings.find(s => s.key === 'manager_phone')) {
-    const entry = { key: 'manager_phone', value: '9194109911', description: 'Manager (Mr. Praveen Singh)' };
-    settings.push(entry);
-    sb.from('app_settings').upsert({ ...entry, updated_at: new Date().toISOString() }, { onConflict: 'key' }).then();
-  }
-  if (!settings.find(s => s.key === 'registered_office_map_link')) {
-    const entry = { key: 'registered_office_map_link', value: 'https://www.google.com/maps?q=26.897965,81.010463', description: 'Registered Office Exact Google Maps Pin' };
-    settings.push(entry);
-    sb.from('app_settings').upsert({ ...entry, updated_at: new Date().toISOString() }, { onConflict: 'key' }).then();
-  }
 
   if (!setMap['brand_name']) setMap['brand_name'] = 'The Unique Haven Homes';
   if (!setMap['website_url']) setMap['website_url'] = 'https://uniquehavenhomesstay.com';
@@ -4642,37 +4716,40 @@ async function renderSettings() {
   if (!setMap['checkout_time']) setMap['checkout_time'] = '11:00 AM';
   if (!setMap['registered_office_map_link']) setMap['registered_office_map_link'] = 'https://www.google.com/maps?q=26.897965,81.010463';
 
-  const activeTab = window._settingsActiveTab || 'themes';
-  const currentTheme = window.themeManager?.get() || 'light';
+  const activeTab = window._settingsActiveTab || 'brand';
+  const permState = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
+  const permPill = permState === 'granted'
+    ? '<span class="tuhh-status-pill tuhh-status-pill--ok">● Browser Push Allowed</span>'
+    : (permState === 'denied'
+        ? '<span class="tuhh-status-pill tuhh-status-pill--danger">✕ Blocked in Browser Settings</span>'
+        : (permState === 'default'
+            ? '<span class="tuhh-status-pill tuhh-status-pill--warn">○ Permission Not Enabled</span>'
+            : '<span class="tuhh-status-pill tuhh-status-pill--warn">Browser Unsupported</span>'));
+  const curPrefs = (window.notifSettings && typeof window.notifSettings.get === 'function')
+    ? window.notifSettings.get()
+    : { master: true, push: true, inApp: true, booking: true, payment: true, checkin: true, checkout: true, task: true, hr: true, maintenance: true, whatsapp: true, system: true, sound: true, vibrate: true };
+  const roleCategories = (window.notifSettings && typeof window.notifSettings.getCategoriesForRole === 'function')
+    ? window.notifSettings.getCategoriesForRole(SESSION.role)
+    : [
+        { key: 'booking', label: 'Bookings & Website Approvals', desc: 'New stays, website booking requests & cancellations' },
+        { key: 'payment', label: 'Payments & Settlements', desc: 'Direct UPI receipts, advance collections & dues' },
+        { key: 'checkin', label: 'Guest Check-ins', desc: 'Live check-in confirmations & arrival updates' },
+        { key: 'checkout', label: 'Guest Check-outs', desc: 'Departure alerts & housekeeping turnover signals' },
+        { key: 'task', label: 'Tasks & Housekeeping', desc: 'Assigned property tasks, cleaning & room turnovers' },
+        { key: 'hr', label: 'Staff Attendance & HR', desc: 'Shift attendance, advances, petrol & payroll alerts' },
+        { key: 'maintenance', label: 'Property Maintenance', desc: 'Repair tickets, AC/plumbing issues & vendor assignments' },
+        { key: 'whatsapp', label: 'WhatsApp Leads & Messages', desc: 'Incoming WhatsApp inquiries, calls & concierge escalations' },
+        { key: 'system', label: 'System & Overdue Reminders', desc: 'Payment reminders, iCal sync alerts & shift handovers' }
+      ];
 
-  // 1. Themes Tab Grid
-  const themeCardsHTML = window.THEMES_LIST.map(t => {
-    const isActive = t.id === currentTheme;
-    return `
-      <div class="theme-card ${isActive ? 'active' : ''}" data-theme-id="${t.id}" data-theme-tag="${t.tag}" onclick="window.themeManager.set('${t.id}')">
-        <div class="theme-preview-box" style="background:${t.bg};">
-          <div class="theme-preview-sidebar" style="background:${t.sidebar};border-right:1px solid rgba(255,255,255,0.08);"></div>
-          <div class="theme-preview-content" style="background:${t.card};">
-            <div style="height:6px;width:60%;background:${t.accent};border-radius:3px;"></div>
-            <div style="height:4px;width:90%;background:rgba(128,128,128,0.25);border-radius:2px;"></div>
-            <div style="height:4px;width:45%;background:rgba(128,128,128,0.2);border-radius:2px;"></div>
-          </div>
-        </div>
-        <div class="theme-card-title">
-          <span>${t.icon} ${t.name}</span>
-          <span class="theme-badge">${isActive ? 'Active ✅' : t.tag}</span>
-        </div>
-        <div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4;">${t.desc}</div>
-      </div>
-    `;
-  }).join('');
+  const compactOn = typeof window.isCompactListMode === 'function' ? window.isCompactListMode() : false;
 
   renderShell(`
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div>
-          <h1 style="margin:0;font-size:24px;">⚙️ Settings & Customization</h1>
-          <div class="sub">Themes, brand info, review links, automated alerts and database settings</div>
+          <h1 style="margin:0;font-size:22px;">⚙️ Settings &amp; Workspace Preferences</h1>
+          <div class="sub">Brand identity, notification rules, display density &amp; system configuration</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
           <button class="btn-sm outline" onclick="renderSettings()">🔄 Refresh</button>
@@ -4680,40 +4757,40 @@ async function renderSettings() {
       </div>
 
       <!-- Settings Navigation Tabs -->
-      <div class="settings-nav" style="margin-top:18px;">
-        <button class="settings-tab-btn ${activeTab === 'themes' ? 'active' : ''}" data-tab="themes" onclick="setSettingsTab('themes')">
-          🎨 Themes & Appearance
-        </button>
+      <div class="settings-nav" style="margin-top:16px;">
         <button class="settings-tab-btn ${activeTab === 'brand' ? 'active' : ''}" data-tab="brand" onclick="setSettingsTab('brand')">
-          🏢 Brand & Contacts
+          🏢 Brand &amp; Contacts
         </button>
         <button class="settings-tab-btn ${activeTab === 'alerts' ? 'active' : ''}" data-tab="alerts" onclick="setSettingsTab('alerts')">
-          🔔 Alerts & Audio
+          🔔 Notifications &amp; Push
+        </button>
+        <button class="settings-tab-btn ${activeTab === 'themes' ? 'active' : ''}" data-tab="themes" onclick="setSettingsTab('themes')">
+          ✨ Display &amp; Layout
         </button>
         <button class="settings-tab-btn ${activeTab === 'all' ? 'active' : ''}" data-tab="all" onclick="setSettingsTab('all')">
-          🔧 All System Keys (${(settings||[]).length})
+          🔧 System Keys (${(settings||[]).filter(x => !String(x.key).startsWith('notif_prefs_')).length})
         </button>
         <button class="settings-tab-btn ${activeTab === 'cache' ? 'active' : ''}" data-tab="cache" onclick="setSettingsTab('cache')">
-          💾 System & Cache
+          💾 System &amp; Cache
         </button>
       </div>
     </div>
 
-    <!-- TAB 1: THEMES & APPEARANCE -->
+    <!-- TAB 1: DISPLAY & LAYOUT -->
     <div class="settings-tab-content" data-tab="themes" style="display:${activeTab === 'themes' ? 'block' : 'none'};">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <div>
-            <div class="section-title" style="margin:0;">🎨 App Theme</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:2px;">
-              Clean Light is the active theme — modern, high-contrast professional design.
-            </div>
-          </div>
-          <span style="font-size:12px;color:var(--muted);font-weight:600;">Live Preview • Auto Saved</span>
+        <div class="section-title">✨ Workspace Theme &amp; Density</div>
+        <div style="font-size:13px;color:var(--tuhh-muted);margin:6px 0 16px;line-height:1.5;">
+          TUHH Operations System B uses a unified high-contrast light surface paired with Royal Burgundy primary actions for crisp legibility across desktop and mobile.
         </div>
-
-        <div class="theme-grid">
-          ${themeCardsHTML}
+        <div class="tuhh-notif-panel-card">
+          <div class="tuhh-notif-row" onclick="const next=!window.isCompactListMode?.();window.toggleCompactListMode?.();document.getElementById('settingsCompactToggle').checked=next;">
+            <div>
+              <div class="tuhh-notif-row-title">Compact List Density</div>
+              <div class="tuhh-notif-row-desc">Reduces row height across Bookings, Properties, and Ledger tables for higher information density.</div>
+            </div>
+            <input type="checkbox" id="settingsCompactToggle" class="tuhh-switch-input" ${compactOn ? 'checked' : ''} onclick="event.stopPropagation();window.toggleCompactListMode?.();" />
+          </div>
         </div>
       </div>
     </div>
@@ -4829,34 +4906,105 @@ async function renderSettings() {
       </div>
     </div>
 
-    <!-- TAB 3: ALERTS & NOTIFICATIONS -->
+    <!-- TAB 3: ALERTS & PUSH NOTIFICATION CENTER (Phase 4 Enforced) -->
     <div class="settings-tab-content" data-tab="alerts" style="display:${activeTab === 'alerts' ? 'block' : 'none'};">
       <div class="card">
-        <div class="section-title">🔔 Alerts, Sounds & Background Sync</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px;margin-top:12px;">
-          <div style="padding:16px;background:var(--bg-tertiary);border-radius:10px;border:1px solid var(--border);">
-            <div style="font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;">
-              <span>🔔</span> Notification Preferences
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+          <div>
+            <div class="section-title" style="margin:0;">🔔 Centralized Notification Management</div>
+            <div style="font-size:12.5px;color:var(--tuhh-muted);margin-top:4px;">
+              Enforces real-time toasts, harmonic audio chimes, vibration, and background push alerts across signed-in devices.
             </div>
-            <div style="font-size:12px;color:var(--muted);margin:8px 0 14px;">
-              Configure which events trigger real-time bell badges and in-app toasts.
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            ${permPill}
+            <span id="notifSaveSyncBadge" class="tuhh-status-pill tuhh-status-pill--ok">✓ Cloud Sync Ready</span>
+          </div>
+        </div>
+
+        <!-- Master Toggle & Permission Bar -->
+        <div class="tuhh-notif-panel-card" style="background:var(--tuhh-surface-subtle);margin-bottom:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+            <label style="display:flex;align-items:center;gap:14px;cursor:pointer;flex:1;min-width:220px;">
+              <input type="checkbox" class="tuhh-switch-input" id="notifMasterSwitch" ${curPrefs.master !== false ? 'checked' : ''} onchange="window.handleSettingsNotifToggle('master', this.checked)" />
+              <div>
+                <div class="tuhh-notif-row-title">Enable All CRM Notifications</div>
+                <div class="tuhh-notif-row-desc">Master control for in-app alerts, sounds, haptics, and background Web Push.</div>
+              </div>
+            </label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-sm" style="background:var(--tuhh-brand);color:#fff;border:none;" onclick="window.notifications && window.notifications.requestPushPermission()">
+                ${permState === 'granted' ? '↻ Re-sync Device Push' : '🔔 Allow Browser Push'}
+              </button>
+              <button type="button" class="btn-sm outline" onclick="window.notifications && window.notifications.testSound('booking')">
+                🔊 Test Alert
+              </button>
+              <button type="button" class="btn-sm outline" onclick="window.notifications && window.notifications.testBgPush()">
+                📲 Test Background Push
+              </button>
             </div>
-            <button class="btn-sm" onclick="if(window.notifSettings){window.notifSettings.openSettings();}">
-              ⚙️ Open Notification Config
-            </button>
+          </div>
+          ${permState === 'denied' ? `
+            <div style="margin-top:12px;padding:10px 12px;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;font-size:12px;color:#991B1B;line-height:1.45;">
+              <strong>Browser Notifications Blocked:</strong> Chrome / Safari cannot show system push notifications until you click the Lock / Site Settings icon in your address bar and change <em>Notifications → Allow</em>, then reload.
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="tuhh-notif-center-grid">
+          <!-- Delivery Channels & Feedback -->
+          <div class="tuhh-notif-panel-card">
+            <h3>Delivery Channels &amp; Feedback</h3>
+            <div style="font-size:12px;color:var(--tuhh-muted);margin-bottom:8px;">Control how alerts reach this browser and mobile PWA.</div>
+            <label class="tuhh-notif-row">
+              <div>
+                <div class="tuhh-notif-row-title">In-App Toasts &amp; Bell Feed</div>
+                <div class="tuhh-notif-row-desc">Floating alerts and unread badge while CRM is open</div>
+              </div>
+              <input type="checkbox" class="tuhh-switch-input" ${curPrefs.inApp !== false ? 'checked' : ''} onchange="window.handleSettingsNotifToggle('inApp', this.checked)" />
+            </label>
+            <label class="tuhh-notif-row">
+              <div>
+                <div class="tuhh-notif-row-title">Background Web Push</div>
+                <div class="tuhh-notif-row-desc">System alerts when app or tab is minimized or closed</div>
+              </div>
+              <input type="checkbox" class="tuhh-switch-input" ${curPrefs.push !== false ? 'checked' : ''} onchange="window.handleSettingsNotifToggle('push', this.checked)" />
+            </label>
+            <label class="tuhh-notif-row">
+              <div>
+                <div class="tuhh-notif-row-title">Harmonic Alert Sound</div>
+                <div class="tuhh-notif-row-desc">Chime tones for bookings, payments &amp; arrivals</div>
+              </div>
+              <input type="checkbox" class="tuhh-switch-input" ${curPrefs.sound !== false ? 'checked' : ''} onchange="window.handleSettingsNotifToggle('sound', this.checked)" />
+            </label>
+            <label class="tuhh-notif-row">
+              <div>
+                <div class="tuhh-notif-row-title">Mobile Vibration</div>
+                <div class="tuhh-notif-row-desc">Haptic feedback pulse on supported phones</div>
+              </div>
+              <input type="checkbox" class="tuhh-switch-input" ${curPrefs.vibrate !== false ? 'checked' : ''} onchange="window.handleSettingsNotifToggle('vibrate', this.checked)" />
+            </label>
           </div>
 
-          <div style="padding:16px;background:var(--bg-tertiary);border-radius:10px;border:1px solid var(--border);">
-            <div style="font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;">
-              <span>⏰</span> Reminders & Overdue Badges
-            </div>
-            <div style="font-size:12px;color:var(--muted);margin:8px 0 14px;">
-              Auto checks for overdue collections & pending room tasks every 60 seconds.
-            </div>
-            <button class="btn-sm outline" onclick="if(window.loadPendingRemindersBadge) window.loadPendingRemindersBadge(); fsn.info('Reminders Checked', 'Bell badge updated');">
-              🔄 Check Reminders Now
-            </button>
+          <!-- Category-Level Controls (Role-Scoped) -->
+          <div class="tuhh-notif-panel-card" data-notif-cat-toggle style="opacity:${curPrefs.master === false ? '0.55' : '1'};">
+            <h3>Notification Categories (${escapeHtml(String(SESSION.role || '').toUpperCase())})</h3>
+            <div style="font-size:12px;color:var(--tuhh-muted);margin-bottom:8px;">Enable or mute specific operational event types.</div>
+            ${roleCategories.map(cat => `
+              <label class="tuhh-notif-row">
+                <div>
+                  <div class="tuhh-notif-row-title">${escapeHtml(cat.label)}</div>
+                  <div class="tuhh-notif-row-desc">${escapeHtml(cat.desc)}</div>
+                </div>
+                <input type="checkbox" class="tuhh-switch-input" ${curPrefs[cat.key] !== false ? 'checked' : ''} onchange="window.handleSettingsNotifToggle('${cat.key}', this.checked)" />
+              </label>
+            `).join('')}
           </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--tuhh-border);">
+          <div style="font-size:12px;color:var(--tuhh-muted);">Changes auto-save immediately to local storage, Service Worker cache, and your Supabase user settings key.</div>
+          <button type="button" class="btn-sm" style="background:var(--tuhh-brand);color:#fff;border:none;" onclick="window.saveAllSettingsNotifsNow()">💾 Save &amp; Sync Across Devices</button>
         </div>
       </div>
     </div>
@@ -4877,7 +5025,7 @@ async function renderSettings() {
             <th style="width:100px;text-align:center;">Action</th>
           </tr></thead>
           <tbody id="settingsTableBody">
-            ${(settings || []).map(s => `
+            ${(settings || []).filter(s => !String(s.key).startsWith('notif_prefs_')).map(s => `
               <tr class="setting-row" data-key="${s.key.toLowerCase()}">
                 <td><strong style="color:var(--text);">${s.key}</strong></td>
                 <td>
@@ -7442,21 +7590,26 @@ function renderAppMenu() {
     'manager': 'Manager'
   })[SESSION.role] || SESSION.role || 'Host & Administrator';
 
+  const isPureOwner = SESSION.role === 'owner';
+  const isAdminRole = SESSION.role === 'admin' || SESSION.role === 'developer';
+  const canSeeOpsFinance = isAdminRole || isPureOwner || SESSION.role === 'manager' || SESSION.role === 'moderator';
+  const canSeeTeam = !isPureOwner && SESSION.role !== 'viewer' && SESSION.role !== 'subowner';
+
   const notifCount = window._pendingCount || 0;
-  const totalProps = (window._globalRoomsList || []).length || 18;
+  const totalProps = (window._globalRoomsList || []).length || 21;
 
   const html = `
     <div class="tuhh-menu-wrap">
       <!-- Profile Header Card -->
       <div class="tuhh-profile-card" onclick="window.openPreferences && window.openPreferences()">
         ${(shortName.toLowerCase().includes('praveen') || (SESSION.email || '').toLowerCase().includes('praveen')) ? `
-          <img src="assets/founders/praveen-singh.jpg" alt="${escapeHtml(shortName)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2.5px solid #3A071E;box-shadow:0 3px 10px rgba(58,7,30,0.35);flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'tuhh-avatar-circle\\\'>${initial}</div>'" />
+          <img src="assets/founders/praveen-singh.jpg" alt="${escapeHtml(shortName)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #4A1228;flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'tuhh-avatar-circle\\\'>${initial}</div>'" />
         ` : `
           <div class="tuhh-avatar-circle">${initial}</div>
         `}
         <div class="tuhh-profile-info">
           <div class="tuhh-profile-name">${escapeHtml(shortName)}</div>
-          <div class="tuhh-profile-role"><span>●</span> ${roleLabel} · Account &amp; Settings</div>
+          <div class="tuhh-profile-role"><span>●</span> ${roleLabel} · Account &amp; Preferences</div>
         </div>
         <i class="ti ti-chevron-right tuhh-chevron"></i>
       </div>
@@ -7472,8 +7625,16 @@ function renderAppMenu() {
       <div class="tuhh-menu-section">
         <div class="tuhh-section-header">HOSPITALITY OPERATIONS</div>
         <div class="tuhh-menu-group">
+          <div class="tuhh-menu-row" onclick="navigate('dashboard')">
+            <div class="tuhh-icon-box" style="background:#FAF2F5;color:#4A1228;"><i class="ti ti-layout-dashboard"></i></div>
+            <div class="tuhh-row-content">
+              <div class="tuhh-row-title">Today · Operations Hub</div>
+            </div>
+            <i class="ti ti-chevron-right tuhh-chevron"></i>
+          </div>
+
           <div class="tuhh-menu-row" onclick="navigate('bookings')">
-            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#3A071E;"><i class="ti ti-calendar-check"></i></div>
+            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#B45309;"><i class="ti ti-calendar-check"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Bookings &amp; Reservations</div>
             </div>
@@ -7481,7 +7642,7 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('calendar')">
-            <div class="tuhh-icon-box" style="background:#F0FDF4;color:#16A34A;"><i class="ti ti-calendar"></i></div>
+            <div class="tuhh-icon-box" style="background:#ECFDF5;color:#15803D;"><i class="ti ti-calendar"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Calendar &amp; Availability</div>
             </div>
@@ -7489,23 +7650,26 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('rooms')">
-            <div class="tuhh-icon-box" style="background:#FDF4FF;color:#A855F7;"><i class="ti ti-building"></i></div>
+            <div class="tuhh-icon-box" style="background:#FDF4FF;color:#9333EA;"><i class="ti ti-building"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Properties &amp; Units (${totalProps})</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
-          <div class="tuhh-menu-row" onclick="navigate('whatsapp-hub')">
-            <div class="tuhh-icon-box" style="background:#ECFDF5;color:#059669;"><i class="ti ti-brand-whatsapp"></i></div>
-            <div class="tuhh-row-content">
-              <div class="tuhh-row-title">WhatsApp Communications</div>
+          ${!isPureOwner ? `
+            <div class="tuhh-menu-row" onclick="navigate('whatsapp-hub')">
+              <div class="tuhh-icon-box" style="background:#ECFDF5;color:#059669;"><i class="ti ti-brand-whatsapp"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">WhatsApp Communications</div>
+              </div>
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
             </div>
-            <i class="ti ti-chevron-right tuhh-chevron"></i>
-          </div>
+          ` : ''}
         </div>
       </div>
 
+      ${canSeeOpsFinance ? `
       <!-- SECTION 2: FINANCE, CLAIMS & AUDIT -->
       <div class="tuhh-menu-section">
         <div class="tuhh-section-header">FINANCE, CLAIMS &amp; AUDIT</div>
@@ -7519,7 +7683,7 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('investors')">
-            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#D97706;"><i class="ti ti-chart-pie"></i></div>
+            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#B45309;"><i class="ti ti-chart-pie"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Investor Reports &amp; P&amp;L</div>
             </div>
@@ -7527,20 +7691,22 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('expenses')">
-            <div class="tuhh-icon-box" style="background:#FFF1F2;color:#E11D48;"><i class="ti ti-receipt-2"></i></div>
+            <div class="tuhh-icon-box" style="background:#FFF1F2;color:#BE123C;"><i class="ti ti-receipt-2"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Company Expenses &amp; Outflows</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
-          <div class="tuhh-menu-row" onclick="navigate('laundry')">
-            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#3A071E;"><i class="ti ti-wash-machine"></i></div>
-            <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Laundry &amp; Linen Tracker</div>
+          ${!isPureOwner ? `
+            <div class="tuhh-menu-row" onclick="navigate('laundry')">
+              <div class="tuhh-icon-box" style="background:#FAF2F5;color:#4A1228;"><i class="ti ti-wash-machine"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">Laundry &amp; Linen Tracker</div>
+              </div>
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
             </div>
-            <i class="ti ti-chevron-right tuhh-chevron"></i>
-          </div>
+          ` : ''}
 
           <div class="tuhh-menu-row" onclick="navigate('ca-audit')">
             <div class="tuhh-icon-box" style="background:#F8FAFC;color:#475569;"><i class="ti ti-briefcase"></i></div>
@@ -7550,8 +7716,9 @@ function renderAppMenu() {
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
         </div>
-      </div>
+      </div>` : ''}
 
+      ${canSeeTeam ? `
       <!-- SECTION 3: TEAM & FIELD OPERATIONS -->
       <div class="tuhh-menu-section">
         <div class="tuhh-section-header">TEAM &amp; FIELD OPERATIONS</div>
@@ -7559,25 +7726,25 @@ function renderAppMenu() {
           <div class="tuhh-menu-row" onclick="navigate('directory-manager')">
             <div class="tuhh-icon-box" style="background:#FEF3C7;color:#D97706;"><i class="ti ti-edit"></i></div>
             <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Directory Manager 👑</div>
+              <div class="tuhh-row-title">Directory Manager</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
           <div class="tuhh-menu-row" onclick="window.open('staff.html','_blank')">
-            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#3A071E;"><i class="ti ti-users"></i></div>
+            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#4A1228;"><i class="ti ti-users"></i></div>
             <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Staff &amp; Caretaker Directory 📱</div>
+              <div class="tuhh-row-title">Staff &amp; Caretaker Directory</div>
             </div>
-            <i class="ti ti-external-link tuhh-chevron" style="font-size:15px;color:#3A071E;"></i>
+            <i class="ti ti-external-link tuhh-chevron" style="font-size:15px;color:#4A1228;"></i>
           </div>
 
           <div class="tuhh-menu-row" onclick="window.open('vendors.html','_blank')">
-            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#D97706;"><i class="ti ti-tools"></i></div>
+            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#B45309;"><i class="ti ti-tools"></i></div>
             <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Emergency Vendors &amp; Maintenance 🔧</div>
+              <div class="tuhh-row-title">Emergency Vendors &amp; Maintenance</div>
             </div>
-            <i class="ti ti-external-link tuhh-chevron" style="font-size:15px;color:#D97706;"></i>
+            <i class="ti ti-external-link tuhh-chevron" style="font-size:15px;color:#B45309;"></i>
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('attendance')">
@@ -7604,7 +7771,7 @@ function renderAppMenu() {
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
         </div>
-      </div>
+      </div>` : ''}
 
       <!-- SECTION 4: SUPPORT & SYSTEM -->
       <div class="tuhh-menu-section">
@@ -7616,34 +7783,54 @@ function renderAppMenu() {
               <div class="tuhh-row-title">Compact List View</div>
               <div class="tuhh-row-sub">Tighter spacing for tables &amp; booking rows</div>
             </div>
-            <span style="font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;background:${window.isCompactListMode && window.isCompactListMode() ? '#0F172A' : '#E2E8F0'};color:${window.isCompactListMode && window.isCompactListMode() ? '#fff' : '#475569'};">
+            <span style="font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;background:${window.isCompactListMode && window.isCompactListMode() ? '#4A1228' : '#E2E8F0'};color:${window.isCompactListMode && window.isCompactListMode() ? '#fff' : '#475569'};">
               ${window.isCompactListMode && window.isCompactListMode() ? 'ON' : 'OFF'}
             </span>
           </div>
 
-          <div class="tuhh-menu-row" onclick="navigate('help')">
-            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#3A071E;"><i class="ti ti-help-circle"></i></div>
-            <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Help Center &amp; Operating Guide</div>
+          ${!isPureOwner ? `
+            <div class="tuhh-menu-row" onclick="navigate('help')">
+              <div class="tuhh-icon-box" style="background:#FAF2F5;color:#4A1228;"><i class="ti ti-help-circle"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">Help Center &amp; Operating Guide</div>
+              </div>
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
             </div>
-            <i class="ti ti-chevron-right tuhh-chevron"></i>
-          </div>
+          ` : ''}
 
           <div class="tuhh-menu-row" onclick="window.notifications && window.notifications.openPanel()">
-            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#F59E0B;"><i class="ti ti-bell"></i></div>
+            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#D97706;"><i class="ti ti-bell"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Notifications &amp; Alerts ${notifCount > 0 ? `<span class="homeyhuts-badge-pill">${notifCount}</span>` : ''}</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
-          <div class="tuhh-menu-row" onclick="navigate('user-mgmt')">
-            <div class="tuhh-icon-box" style="background:#F8FAFC;color:#475569;"><i class="ti ti-users"></i></div>
+          <div class="tuhh-menu-row" onclick="${isAdminRole ? "window._settingsActiveTab='alerts';navigate('settings');" : "window.notifSettings && window.notifSettings.openSettings();"}">
+            <div class="tuhh-icon-box" style="background:#FAF2F5;color:#4A1228;"><i class="ti ti-bell-cog"></i></div>
             <div class="tuhh-row-content">
-              <div class="tuhh-row-title">User Management &amp; Permissions</div>
+              <div class="tuhh-row-title">Notification Preferences &amp; Push</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
+
+          ${isAdminRole ? `
+            <div class="tuhh-menu-row" onclick="navigate('user-mgmt')">
+              <div class="tuhh-icon-box" style="background:#F8FAFC;color:#475569;"><i class="ti ti-users"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">User Management &amp; Permissions</div>
+              </div>
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
+            </div>
+
+            <div class="tuhh-menu-row" onclick="navigate('settings')">
+              <div class="tuhh-icon-box" style="background:#F8FAFC;color:#475569;"><i class="ti ti-settings"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">Global Settings &amp; Brand</div>
+              </div>
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
+            </div>
+          ` : ''}
 
           <div class="tuhh-menu-row" onclick="if(typeof closeMoreDrawer==='function')closeMoreDrawer();window.BiometricAuth?.openSettingsModal?.();">
             <div class="tuhh-icon-box" style="background:#FFFBEB;color:#92400E;"><i class="ti ti-fingerprint"></i></div>

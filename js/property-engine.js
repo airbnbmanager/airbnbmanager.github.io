@@ -2842,7 +2842,7 @@ _Please confirm room allotment and issue official GST Tax Invoice. Thank you!_`;
             <span class="luxe-loader-text">Loading Luxe View...</span>
           </div>
           <button type="button" class="luxe-modal-nav-btn prev" onclick="window.luxeEngine && window.luxeEngine.prevPhoto()" aria-label="Previous Photo">‹</button>
-          <img id="luxe-modal-img" class="luxe-modal-view-img" src="" alt="Gallery View"/>
+          <img id="luxe-modal-img" class="luxe-modal-view-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Gallery View"/>
           <button type="button" class="luxe-modal-nav-btn next" onclick="window.luxeEngine && window.luxeEngine.nextPhoto()" aria-label="Next Photo">›</button>
         </div>
         <div id="luxe-modal-ribbon" class="luxe-modal-ribbon"></div>

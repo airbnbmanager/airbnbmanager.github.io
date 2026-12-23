@@ -2438,15 +2438,29 @@ async function saveTask() {
   const eid = document.getElementById('tEmp').value;
   const desc = document.getElementById('tDesc').value.trim();
   if (!eid || !desc) { document.getElementById('tErr').innerHTML = '<div class="error">Employee & task required</div>'; return; }
+  const taskRoom = document.getElementById('tRoom').value || null;
+  const taskType = document.getElementById('tType').value;
   await sb.from('employee_tasks').insert({
     emp_id: eid,
-    room_id: document.getElementById('tRoom').value || null,
-    task_type: document.getElementById('tType').value,
+    room_id: taskRoom,
+    task_type: taskType,
     task_description: desc,
     assigned_date: document.getElementById('tDate').value || null,
     status: document.getElementById('tSt').value,
     priority: document.getElementById('tPriority')?.value || 'Normal',
   });
+  try {
+    window.notifications?.sendEventPush?.({
+      title: `🧰 New Task Assigned${taskRoom ? ': ' + taskRoom : ''}`,
+      body: `${taskType ? taskType + ' • ' : ''}${desc}`,
+      category: 'task',
+      roomId: taskRoom,
+      targetEmpIds: [eid],
+      page: 'tasks',
+      entityType: 'task',
+      tag: `task-${eid}-${Date.now()}`
+    });
+  } catch (e) {}
   renderEmployeeTasks();
 }
 
@@ -2606,6 +2620,17 @@ async function markAtt(eid, st, dateStr) {
   const { data: ex } = await sb.from('attendance_log').select('id').eq('emp_id', eid).eq('att_date', attDate).single();
   if (ex) await sb.from('attendance_log').update({ status: st }).eq('id', ex.id);
   else await sb.from('attendance_log').insert({ emp_id: eid, att_date: attDate, status: st });
+  try {
+    window.notifications?.sendEventPush?.({
+      title: `🪪 Staff Attendance: ${st}`,
+      body: `${eid} marked ${st} (${attDate})`,
+      category: 'hr',
+      targetEmpIds: [eid],
+      page: 'employees',
+      entityType: 'hr',
+      tag: `att-${eid}-${attDate}-${st}`
+    });
+  } catch (e) {}
   renderAttendance(attDate);
 }
 
@@ -3576,6 +3601,19 @@ async function saveAdv() {
       mode: document.getElementById('aMode')?.value || 'Cash'
     });
   }
+  try {
+    const empSelect = document.getElementById('aEmp');
+    const empLabel = empSelect?.options?.[empSelect.selectedIndex]?.text || eid;
+    window.notifications?.sendEventPush?.({
+      title: `🧾 Staff Advance: ₹${Number(amt || 0).toLocaleString('en-IN')}`,
+      body: `${empLabel}${reasonText ? ' • ' + reasonText : ''}`,
+      category: 'hr',
+      targetEmpIds: [eid],
+      page: 'employees',
+      entityType: 'hr',
+      tag: `adv-${eid}-${Math.round(amt || 0)}-${dateVal}`
+    });
+  } catch (e) {}
   if (window.notifyDataChanged) window.notifyDataChanged();
   renderAdvanceTracker();
 }
