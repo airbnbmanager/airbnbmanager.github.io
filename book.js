@@ -352,6 +352,20 @@ function init() {
     }
   }
 
+  // Prefill Guest Name, Phone, Email if coming from WhatsApp Concierge / Bot Booking Link
+  const nameParam = params.get('name');
+  const phoneParam = params.get('phone');
+  const emailParam = params.get('email');
+  if (nameParam && document.getElementById('guestName') && !document.getElementById('guestName').value) {
+    document.getElementById('guestName').value = nameParam;
+  }
+  if (phoneParam && document.getElementById('guestPhone') && !document.getElementById('guestPhone').value) {
+    document.getElementById('guestPhone').value = phoneParam.replace(/\D/g, '').slice(-10);
+  }
+  if (emailParam && document.getElementById('guestEmail') && !document.getElementById('guestEmail').value) {
+    document.getElementById('guestEmail').value = emailParam;
+  }
+
   if (!window._bookCalMouseUpBound) {
     window._bookCalMouseUpBound = true;
     window.addEventListener('mouseup', onBookCalMouseUp);

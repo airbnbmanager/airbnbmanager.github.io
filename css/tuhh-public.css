@@ -2005,3 +2005,290 @@ body.tuhh-portal-page .company-legal-title {
     flex: 1 1 120px !important;
   }
 }
+
+/* ─── TUHH WhatsApp Concierge Pre-Chat & Booking Lead Widget ─── */
+.tuhh-wac-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(24, 9, 14, 0.42);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--pub-ease);
+}
+
+.tuhh-wac-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tuhh-wac-card {
+  width: 100%;
+  max-width: 400px;
+  background: #FAF6F0;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(58, 7, 30, 0.14);
+  box-shadow: 0 28px 64px rgba(17, 6, 10, 0.34);
+  font-family: var(--pub-font-body, 'Plus Jakarta Sans', system-ui, sans-serif);
+  transform: translateY(16px);
+  transition: transform 0.22s var(--pub-ease);
+  max-height: calc(100dvh - 36px);
+  display: flex;
+  flex-direction: column;
+}
+
+.tuhh-wac-overlay.open .tuhh-wac-card {
+  transform: translateY(0);
+}
+
+.tuhh-wac-head {
+  position: relative;
+  background: linear-gradient(140deg, #4A1228 0%, #240412 100%);
+  color: #FFFDF9;
+  padding: 18px 20px 22px;
+}
+
+.tuhh-wac-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 34px;
+}
+
+.tuhh-wac-avatar {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 4px;
+}
+
+.tuhh-wac-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.tuhh-wac-online-dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #22C55E;
+  border: 2px solid #3A071E;
+}
+
+.tuhh-wac-brand-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.tuhh-wac-brand-sub {
+  font-size: 11.5px;
+  color: rgba(255, 248, 242, 0.78);
+  margin-top: 2px;
+}
+
+.tuhh-wac-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tuhh-wac-greet {
+  margin-top: 14px;
+  font-family: var(--pub-font-display, Georgia, serif);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tuhh-wac-greet-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(255, 248, 242, 0.82);
+}
+
+.tuhh-wac-body {
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+}
+
+.tuhh-wac-form-card,
+.tuhh-wac-done {
+  background: #FFFFFF;
+  border: 1px solid #EAE1D7;
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 6px 18px rgba(42, 16, 26, 0.05);
+}
+
+.tuhh-wac-field {
+  margin-bottom: 10px;
+}
+
+.tuhh-wac-lbl {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #5C4F4A;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tuhh-wac-card input,
+.tuhh-wac-card select {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid #DDD4CA;
+  background: #FFFDFB;
+  color: #1C1413;
+  font-size: 13.5px;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tuhh-wac-card input:focus,
+.tuhh-wac-card select:focus {
+  outline: none;
+  border-color: #4A1228;
+  box-shadow: 0 0 0 3px rgba(74, 18, 40, 0.10);
+}
+
+.tuhh-wac-phone-row {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.tuhh-wac-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tuhh-wac-err {
+  color: #B91C1C;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 16px;
+  margin-bottom: 6px;
+}
+
+.tuhh-wac-submit {
+  width: 100%;
+  min-height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: #3A071E;
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 10px 14px;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.tuhh-wac-submit:hover {
+  background: #52102C;
+}
+
+.tuhh-wac-submit:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.tuhh-wac-done {
+  text-align: center;
+  padding: 18px 16px;
+}
+
+.tuhh-wac-done-icon { font-size: 28px; }
+.tuhh-wac-done-title { font-size: 16px; font-weight: 800; color: #1C1413; margin-top: 6px; }
+.tuhh-wac-done-sub { font-size: 12.5px; color: #5C4F4A; margin-top: 4px; line-height: 1.45; }
+
+.tuhh-wac-book-alt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1.5px solid #3A071E;
+  color: #3A071E;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.tuhh-wac-reset-link {
+  background: none;
+  border: none;
+  color: #6E615B;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 10px;
+  cursor: pointer;
+}
+
+.tuhh-wac-foot {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 11.5px;
+  color: #6E615B;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tuhh-wac-foot a {
+  color: #16A34A;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (max-width: 540px) {
+  .tuhh-wac-overlay {
+    padding: 0;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .tuhh-wac-card {
+    max-width: 100%;
+    border-radius: 20px 20px 0 0;
+    max-height: 92dvh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}

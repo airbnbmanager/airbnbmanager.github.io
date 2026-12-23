@@ -3318,6 +3318,7 @@ Functional Rules:
    - Quote ONLY the exact ₹/night rate shown for each room below. NEVER quote older rates or invent any "15-20% discount".
    - If a guest asks for a discount ("discount milega kya", "kam kar do", "less kar do"), reply warmly explaining rates are already direct (no Airbnb extra fees) AND ALWAYS share Owner Mr. Firoz Khan's direct number (+91 82996 00709) so they can speak with Mr. Firoz Khan directly for any discount request.
    - If they need further owner assistance, you may also mention Mr. Shahanshah (+91 94500 55554).
+   - BOOKING PROGRESSION: When a guest wants to proceed for booking / confirm a stay (and property/dates are available), provide BOTH the pre-filled Direct Website Booking link (https://uniquehavenhomesstay.com/book.html?property=<roomId>) so their request enters CRM Approvals immediately, AND offer instant token payment via QR (+91 82996 00709).
 7. FUNNEL FLOW:
    - New greeting: warmly welcome and ask what they are looking for (Luxury Flats, Private Villas, or 1BHK near Lulu Mall) with clean starting rates.
    - Ask preferred area (Gomti Nagar vs Lulu Mall / Medanta / Ekana), share 3-4 AVAILABLE options with rates, offer PDF photos or date check / site visit.
@@ -4196,6 +4197,21 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
           funnelMeta: { pendingIntent: 'reel_choose_property', leadStage: 'browsing' }
         };
       }
+    }
+    const wantsProceedBook = !lower.includes('visit') && /\b(proceed\s*(?:for|to|with)?\s*book|book\s*(?:karna|karni|kar\s*do|confirm)|confirm\s*book|finalize\s*book|lock\s*(?:this|kar)|reserve\s*kar|how\s*to\s*book|kaise\s*book)\b/i.test(lower);
+    if (wantsProceedBook && visitProp) {
+      const bp = new URLSearchParams();
+      bp.set('property', visitProp.roomId);
+      if (reqV?.checkIn) bp.set('checkin', reqV.checkIn);
+      if (reqV?.checkOut) bp.set('checkout', reqV.checkOut);
+      if (chat?.lastGuestsCount) bp.set('guests', String(chat.lastGuestsCount));
+      const directBookLink = `https://uniquehavenhomesstay.com/book.html?${bp.toString()}`;
+      return {
+        reply: `${haanjiOpen} ${visitProp.name} (${visitProp.roomId}) booking proceed karne ke liye aapke paas 2 easy options hain:\n\n1. *Online Direct Booking Form (30 sec):*\n${directBookLink}\n(Form submit karte hi hamare CRM me aapki request aa jayegi aur bina Airbnb extra fee ke direct rate confirm ho jayega.)\n\n2. *WhatsApp Token Advance:* Agar abhi confirm karna hai toh *"QR bhejo"* likh dein ya Mr. Firoz Khan (+91 82996 00709) se baat kar lein.`,
+        action: 'none',
+        roomId: visitProp.roomId,
+        funnelMeta: { pendingIntent: 'reel_choose_property', pendingDate: reqV?.label || extractedDate || null, leadStage: 'visit_or_booking_requested' }
+      };
     }
     if (extractedDate && extractedTime && visitProp) {
       return {
@@ -7482,23 +7498,31 @@ app.post('/api/leads/share-group', async (req, res) => {
 
 app.post('/api/leads/website-inquiry', async (req, res) => {
   try {
-    const { name, phone, roomId, propertyName, checkIn, checkOut, guests, notes, bookingId } = req.body || {};
+    const { name, phone, countryCode, fullPhone, email, roomId, propertyName, checkIn, checkOut, guests, notes, bookingId } = req.body || {};
     const digits = String(phone || '').replace(/\D/g, '').slice(-10);
-    if (!digits || digits.length < 10) {
-      return res.status(400).json({ ok: false, error: 'Valid 10-digit phone is required' });
+    if (!digits || digits.length < 7) {
+      return res.status(400).json({ ok: false, error: 'Valid phone number is required' });
     }
+    const ccDigits = String(countryCode || '91').replace(/\D/g, '') || '91';
+    const e164Phone = String(fullPhone || `+${ccDigits}${digits}`);
     const ciShort = checkIn ? fmtShortDate(checkIn) : '';
     const coShort = checkOut ? fmtShortDate(checkOut) : '';
     const dateRange = (ciShort && coShort) ? `${ciShort} - ${coShort}` : (ciShort || checkIn || '');
+    const cleanName = String(name || '').trim() || undefined;
+    const msgSummary = bookingId
+      ? `Website Booking Req ${bookingId}${notes ? ' · ' + notes : ''}`
+      : (notes || `Website WhatsApp Booking${email ? ' · ' + email : ''}`);
     const lead = upsertWhatsAppLead(digits, {
-      name: String(name || '').trim() || undefined,
+      name: cleanName,
+      fullPhone: e164Phone,
+      email: email ? String(email).trim() : undefined,
       roomId: roomId || undefined,
       propertyName: propertyName || undefined,
       requestedDate: dateRange || undefined,
       guestsCount: guests ? parseInt(guests, 10) || undefined : undefined,
       stage: 'visit_or_booking_requested',
       source: 'Website Direct',
-      lastMessage: bookingId ? `Website Booking Req ${bookingId}${notes ? ' · ' + notes : ''}` : (notes || 'Website Direct Request')
+      lastMessage: msgSummary
     });
     const out = await maybeShareLeadToFollowupGroup(lead, {
       userText: lead.lastMessage,
@@ -7506,6 +7530,16 @@ app.post('/api/leads/website-inquiry', async (req, res) => {
       force: true,
       forceNewHeader: true
     });
+    sendBackgroundWebPush({
+      title: `💬 New Website WhatsApp Booking Lead`,
+      body: `${cleanName || digits} (${e164Phone}) • ${propertyName || roomId || 'Needs property help'}${dateRange ? ' · ' + dateRange : ''}`,
+      category: 'whatsapp',
+      roomId: roomId || null,
+      page: 'whatsapp-hub',
+      entityId: digits,
+      entityType: 'whatsapp',
+      tag: `web-wa-${digits}`
+    }).catch(() => {});
     res.json({ ok: true, lead, shared: out });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
