@@ -624,7 +624,7 @@
         Incorporated under Companies Act, 2013 (Ministry of Corporate Affairs)
       </div>
       <div class="office-actions">
-        <a id="officeMapBtn" href="https://www.google.com/maps?q=26.897965,81.010463" target="_blank" class="office-link-btn">
+        <a id="officeMapBtn" href="https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9" target="_blank" class="office-link-btn">
           <span>🗺️</span> Google Maps Location
         </a>
         <a href="https://uniquehavenhomesstay.com" target="_blank" class="office-link-btn">
@@ -673,7 +673,7 @@
       }
 
       // Exact Google Maps Pin for Registered Office (Radhikapuri, Indira Nagar Takrohi, Lucknow)
-      const exactOfficeMapURL = 'https://www.google.com/maps?q=26.897965,81.010463';
+      const exactOfficeMapURL = 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9';
       const defaultGoogleSearch = exactOfficeMapURL;
       googleReviewURL = defaultGoogleSearch;
       let registeredOfficeMapURL = exactOfficeMapURL;
@@ -692,7 +692,7 @@
             if (s.key === 'airbnb_review_link' && s.value && s.value.trim()) {
               airbnbReviewURL = s.value.trim();
             }
-            if (s.key === 'registered_office_map_link' && s.value && s.value.trim()) {
+            if (s.key === 'registered_office_map_link' && s.value && s.value.trim() && !s.value.includes('26.897965')) {
               registeredOfficeMapURL = s.value.trim();
             }
           });

@@ -9420,7 +9420,8 @@ async function buildCheckoutReviewPlan(targetDate) {
     const propName = rm.nickname || rm.property_name || stProp.name || b.room_id || 'The Unique Haven Homes';
     const guestFirst = String(b.guest_name || 'Guest').trim().split(/\s+/)[0] || 'Guest';
     const portalUrl = `https://uniquehavenhomesstay.com/review.html?b=${encodeURIComponent(b.booking_id || '')}&guest=${encodeURIComponent(guestFirst)}&prop=${encodeURIComponent(propName)}`;
-    const directGoogleLine = links.googleReviewUrl ? `\n\n🌟 *Direct Google Review:* ${links.googleReviewUrl}` : '';
+    const directGoogleUrl = links.googleReviewUrl || 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9';
+    const directGoogleLine = `\n\n🌟 *Direct Google Review / Maps Profile:* ${directGoogleUrl}`;
 
     const message =
       `Namaste ${guestFirst} ji! 🙏\n\n` +

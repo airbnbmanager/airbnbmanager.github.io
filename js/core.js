@@ -4916,8 +4916,8 @@ async function renderSettings() {
     if (s.key === 'checkout_time' && !val) {
       val = '11:00 AM';
     }
-    if (s.key === 'registered_office_map_link' && (!val || val.includes('Radhikapuri') || !val.includes('26.897965'))) {
-      val = 'https://www.google.com/maps?q=26.897965,81.010463';
+    if (s.key === 'registered_office_map_link' && (!val || val.includes('26.897965'))) {
+      val = 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9';
     }
     setMap[s.key] = val;
   });
@@ -4929,7 +4929,7 @@ async function renderSettings() {
   if (!setMap['manager_phone']) setMap['manager_phone'] = '9194109911';
   if (!setMap['checkin_time']) setMap['checkin_time'] = '1:00 PM';
   if (!setMap['checkout_time']) setMap['checkout_time'] = '11:00 AM';
-  if (!setMap['registered_office_map_link']) setMap['registered_office_map_link'] = 'https://www.google.com/maps?q=26.897965,81.010463';
+  if (!setMap['registered_office_map_link']) setMap['registered_office_map_link'] = 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9';
 
   const activeTab = window._settingsActiveTab || 'brand';
   const permState = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
@@ -5062,16 +5062,19 @@ async function renderSettings() {
 
         <!-- Registered Company Profile & Address Card -->
         <div style="background:var(--bg-tertiary);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
             <div style="font-weight:800;font-size:13px;color:var(--text);display:flex;align-items:center;gap:6px;">
-              <span>🏛️</span> Registered Corporate Profile (Govt. of India)
+              <span>🏛️</span> Registered Corporate Profile &amp; Verified Google Listing
             </div>
-            <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:#10B981;color:#fff;">Verified ROC</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:#10B981;color:#fff;">Verified ROC</span>
+              <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:#1A73E8;color:#fff;">Google Verified ✓</span>
+            </div>
           </div>
           <div style="font-size:12px;color:var(--text);font-weight:700;">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</div>
-          <div style="font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.4;">
-            <strong>CIN:</strong> U55101UP2026PTC244637 &bull; <strong>ROC:</strong> Kanpur<br>
-            <strong>Registered Office:</strong> P NO 39 &amp; 40 RADHIKAPURI, INDIRA NAGAR TAKROHI, Lucknow, UP - 226016
+          <div style="font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.45;">
+            <strong>CIN:</strong> U55101UP2026PTC244637 &bull; <strong>ROC:</strong> Kanpur &bull; <strong>GMB Shop Code:</strong> 09686472802751271859<br>
+            <strong>Registered Office:</strong> Plot No. 39 &amp; 40, Radhikapuri Colony, Takrohi, Indira Nagar, Lucknow, UP - 226016
           </div>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
             <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px;" onclick="if(window.openTUHHBrandKitModal) window.openTUHHBrandKitModal('logos');">
@@ -5080,14 +5083,14 @@ async function renderSettings() {
             <a href="review.html" target="_blank" class="btn-sm" style="background:#F59E0B;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-weight:700;">
               ⭐ Open Public Review Portal
             </a>
-            <button type="button" class="btn-sm outline" onclick="navigator.clipboard.writeText('https://uniquehavenhomesstay.com/review.html');if(window.fsn)fsn.success('Copied!','Review portal link copied');">
-              📋 Copy Review Link
-            </button>
-            <a href="https://business.google.com/create" target="_blank" class="btn-sm outline" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
-              📍 Setup Google Business Profile
+            <a href="https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9" target="_blank" rel="noopener" class="btn-sm" style="background:#1A73E8;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-weight:700;">
+              📍 Verified Google Maps
+            </a>
+            <a href="https://business.google.com/locations" target="_blank" rel="noopener" class="btn-sm outline" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+              🏢 Manage Google Business
             </a>
             <button type="button" class="btn-sm" style="background:#D97706;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:5px;" onclick="if(window.openTUHHBrandKitModal) window.openTUHHBrandKitModal('gmb');">
-              🪧 Print GMB Door Board &amp; Review QR Standee
+              📋 GMB Profile Copy-Paste &amp; QR Standee
             </button>
           </div>
         </div>
@@ -5100,19 +5103,19 @@ async function renderSettings() {
 
         <div class="form-group" style="margin-top:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-            <label style="margin:0;">📍 Registered Office Exact Google Maps Pin</label>
+            <label style="margin:0;">📍 Verified Google Business Profile Maps Link</label>
             <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;padding:3px 10px;font-size:11px;font-weight:700;" onclick="captureCurrentLocationForOffice()">
               📍 Capture My GPS Location
             </button>
           </div>
-          <input type="text" id="brand_registered_office_map_link" value="${(setMap['registered_office_map_link'] || 'https://www.google.com/maps?q=26.897965,81.010463').replace(/"/g, '&quot;')}" placeholder="https://www.google.com/maps?q=26.897965,81.010463" />
-          <small style="color:var(--muted);">Jab aap Radhikapuri Takrohi address par hon, tab "Capture My GPS Location" par click karein ya Google Maps se pin link paste karein.</small>
+          <input type="text" id="brand_registered_office_map_link" value="${(setMap['registered_office_map_link'] || 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9').replace(/"/g, '&quot;')}" placeholder="https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9" />
+          <small style="color:var(--muted);">Verified GMB Place Link (CID: 11905148606067043906 · Plot 39 &amp; 40 Radhikapuri Takrohi, Lucknow).</small>
         </div>
 
         <div class="form-group">
           <label>🌟 Google Business Review Short Link</label>
-          <input type="text" id="brand_google_review_link" value="${(setMap['google_review_link'] || '').replace(/"/g, '&quot;')}" placeholder="https://g.page/r/.../review or https://search.google.com/local/writereview?placeid=..." />
-          <small style="color:var(--muted);">Auto sent in checkout WhatsApp messages & plugged into the Review Portal. (If empty, portal links to Google Maps address search).</small>
+          <input type="text" id="brand_google_review_link" value="${(setMap['google_review_link'] || '').replace(/"/g, '&quot;')}" placeholder="https://g.page/r/.../review (paste from Ask for reviews)" />
+          <small style="color:var(--muted);">Paste your <code>https://g.page/r/.../review</code> link from Google Business Profile → Ask for reviews. Defaults to your verified Maps listing if blank.</small>
         </div>
 
         <button onclick="saveBrandSettingsGroup()" class="green-btn" style="padding:12px 24px;font-weight:700;margin-top:12px;">
@@ -5310,7 +5313,7 @@ window.saveBrandSettingsGroup = async function() {
       el.value = value;
     }
     if (key === 'registered_office_map_link' && !value) {
-      value = 'https://www.google.com/maps?q=26.897965,81.010463';
+      value = 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9';
       el.value = value;
     }
     const { error } = await sb.from('app_settings').upsert({

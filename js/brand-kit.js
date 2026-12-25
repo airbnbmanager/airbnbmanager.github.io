@@ -398,26 +398,31 @@
             const revPortalUrl = 'https://uniquehavenhomesstay.com/review.html';
             const revQrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=10&color=140B04&bgcolor=FFFFFF&data=' + encodeURIComponent(revPortalUrl);
             const gmbFields = [
-              { label: 'Business Name (Exact MCA Name)', val: 'The Unique Haven Homes Private Limited' },
+              { label: 'Business Name (Verified ✓)', val: 'The Unique Haven Homes Private Limited' },
               { label: 'Primary Category', val: 'Holiday apartment rental' },
-              { label: 'Additional Categories', val: 'Serviced accommodation, Villa, Corporate office' },
-              { label: 'Registered Address (Pin: 26.897965, 81.010463)', val: 'Plot No. 39 & 40, Radhikapuri Colony, Takrohi, Indira Nagar, Lucknow, Uttar Pradesh 226016' },
-              { label: 'Official Support Phone', val: '+91 91941 09911' },
-              { label: 'Secondary Phone', val: '+91 94500 55554' },
+              { label: 'Additional Categories', val: 'Serviced accommodation, Villa, Holiday home' },
+              { label: 'Registered Address (Pin: 26.897803, 81.01098)', val: 'Plot No. 39 & 40, Radhikapuri Colony, Shivaji Puram, Takrohi, Indira Nagar, Lucknow, Uttar Pradesh 226016' },
+              { label: 'Primary Phone', val: '+91 94500 55554' },
+              { label: 'Secondary Phone', val: '+91 82996 00709' },
               { label: 'Website URL', val: 'https://uniquehavenhomesstay.com' },
-              { label: 'Email', val: 'hello@uniquehavenhomes.com' },
+              { label: 'Verified Google Maps Link', val: 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9' },
               { label: 'Business Hours', val: 'Open 24 hours (Monday - Sunday)' },
-              { label: 'GMB 750-Char Description', val: 'The Unique Haven Homes Private Limited offers curated luxury 3BHK serviced apartments, private villas, penthouses & 1BHK studios across Lucknow (Gomti Nagar, Indira Nagar, Shaheed Path near Lulu Mall & Medanta Hospital). Verified gated homes with high-speed Wi-Fi, modular kitchens, daily housekeeping, dedicated parking & 24x7 caretaker support — ideal for families, corporate travelers & NRIs. Direct zero-fee bookings at uniquehavenhomesstay.com.' }
+              { label: 'Hotel Details (Check-in / Check-out)', val: 'Check-in: 3:00 PM | Check-out: 11:00 AM' },
+              { label: 'Services & Areas Served', val: 'Luxury 3BHK & 4BHK Serviced Apartments | Private Luxury Villas & Family Stays (Up to 10 BHK) | Corporate & NRI Long-Stay Suites | 1BHK Boutique Studio Near Lulu Mall · Service Areas: Gomti Nagar, Lulu Mall, Phoenix Palassio Mall, Omaxe City, Indira Nagar (Lucknow)' },
+              { label: 'GMB 750-Char SEO Description', val: 'The Unique Haven Homes Private Limited offers curated luxury 1BHK boutique studios, 3BHK & 4BHK serviced apartments, private villas & estates up to 10BHK across Lucknow (Gomti Nagar, Lulu Mall, Phoenix Palassio Mall, Omaxe City & Indira Nagar). Verified gated homes with high-speed Wi-Fi, modular kitchens, daily housekeeping, dedicated parking & 24x7 caretaker support — ideal for families, corporate travelers & NRIs. Book direct with zero portal fees at uniquehavenhomesstay.com.' }
             ];
             return `
             <div style="display:grid;gap:18px;">
               <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:16px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
                   <div>
-                    <div style="font-weight:800;font-size:15px;color:#3A071E;">📍 Google Business Profile (GMB) — Copy-Paste Setup &amp; Video Shoot Guide</div>
-                    <div style="font-size:12px;color:#6B5C50;">Ghar pahunch kar video record karne se pehle ye fields <a href="https://business.google.com/create" target="_blank" style="color:#3A071E;font-weight:700;">business.google.com/create</a> par paste karein aur neeche diya Door Board print lagayein.</div>
+                    <div style="font-weight:800;font-size:15px;color:#3A071E;">✅ Google Business Profile (Verified · Shop Code: 09686472802751271859)</div>
+                    <div style="font-size:12px;color:#6B5C50;">Profile verified! Complete any remaining fields below inside <a href="https://business.google.com/locations" target="_blank" style="color:#3A071E;font-weight:700;">Google Business Manager</a> and paste your <b>Ask for reviews</b> link into CRM Settings.</div>
                   </div>
-                  <a href="https://business.google.com/create" target="_blank" style="text-decoration:none;padding:9px 14px;border-radius:10px;background:#1A73E8;color:#fff;font-weight:700;font-size:12px;">🚀 Open Google Business Setup</a>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <a href="https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9" target="_blank" style="text-decoration:none;padding:9px 14px;border-radius:10px;background:#059669;color:#fff;font-weight:700;font-size:12px;">📍 View Live Maps Pin</a>
+                    <a href="https://business.google.com/locations" target="_blank" style="text-decoration:none;padding:9px 14px;border-radius:10px;background:#1A73E8;color:#fff;font-weight:700;font-size:12px;">⚙️ Manage Google Business</a>
+                  </div>
                 </div>
 
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:14px;">

@@ -239,7 +239,7 @@ async function buildMessageData(bkId) {
     investors,
     websiteURL: config.website_url || BRAND_URL,
     companyReviewPortal: `https://uniquehavenhomesstay.com/review.html?b=${encodeURIComponent(bkId)}&guest=${encodeURIComponent(bk.guest_name || 'Guest')}&prop=${encodeURIComponent(room.nickname || room.property_name || roomId)}`,
-    googleReview: (config.google_review_url && !config.google_review_url.includes('YOUR_GOOGLE_ID')) ? config.google_review_url : (appGoogleReview || `https://uniquehavenhomesstay.com/review.html?b=${encodeURIComponent(bkId)}&guest=${encodeURIComponent(bk.guest_name || 'Guest')}&prop=${encodeURIComponent(room.nickname || room.property_name || roomId)}`),
+    googleReview: (config.google_review_url && !config.google_review_url.includes('YOUR_GOOGLE_ID')) ? config.google_review_url : (appGoogleReview || `https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9`),
     airbnbReview: config.airbnb_host_url || appAirbnbReview || '',
     airbnbReviewLink: bk.airbnb_confirmation_code
       ? `https://www.airbnb.com/reviews/write?reservationId=${bk.airbnb_confirmation_code}`
