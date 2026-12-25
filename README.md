@@ -4,11 +4,14 @@
   <p><strong>Enterprise Hospitality Operations, Property Management & Guest CRM System</strong></p>
   <p>
     <a href="https://uniquehavenhomesstay.com"><img src="https://img.shields.io/badge/Live_Portal-uniquehavenhomesstay.com-blue?style=flat-square&logo=googlechrome" alt="Live Portal" /></a>
+    <a href="https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9"><img src="https://img.shields.io/badge/Google_Business-Verified-10b981?style=flat-square&logo=googlemaps" alt="Google Business Verified" /></a>
     <a href="https://github.com/airbnbmanager/airbnbmanager.github.io/releases/latest"><img src="https://img.shields.io/badge/Android_App-v1.0.0_TWA-green?style=flat-square&logo=android" alt="Android App" /></a>
     <img src="https://img.shields.io/badge/Platform-PWA_%7C_Android-black?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/CIN-U55101UP2026PTC244637-amber?style=flat-square" alt="CIN" />
   </p>
 </div>
+
+> **🪟 Resuming from Windows Laptop?** See [**WINDOWS_HANDOFF.md**](WINDOWS_HANDOFF.md) for the exact `git pull` steps, ready AI prompt, Google Business Profile (GMB) completion values, photo paths, and CRM review link setup (`v663`).
 
 ---
 
@@ -23,7 +26,7 @@ Built with a mobile-first Progressive Web Application (PWA) architecture and pac
 ## ✨ Core Features
 
 ### 📅 1. Multi-Calendar & OTA Synchronization
-- **Real-Time Airbnb iCal Sync**: Bidirectional automated synchronization of reservations, blockings, and guest schedules across 19 premium apartments.
+- **Real-Time Airbnb iCal Sync**: Bidirectional automated synchronization of reservations, blockings, and guest schedules across 21 luxury properties (1BHK studios up to 10BHK villas).
 - **Smart Booking Engine**: Direct booking creation, nightly price calculators, advance deposit management, and seasonal rate cards.
 - **Digital Guest Check-In**: Instant WhatsApp registration, check-in details, Wi-Fi credentials, and keycode delivery.
 
@@ -74,7 +77,8 @@ The Unique Haven Homes CRM is available as an installable full-screen Android ap
 **The Unique Haven Homes Private Limited**  
 - **CIN**: `U55101UP2026PTC244637`  
 - **GSTIN**: `09AAMCT8448C1ZX`  
-- **Registered Office**: Blossom Skyline, Vikalp Khand, Gomti Nagar, Lucknow, Uttar Pradesh, 226010  
+- **Registered Office**: Plot No. 39 & 40, Radhikapuri Colony, Shivaji Puram, Takrohi, Indira Nagar, Lucknow, Uttar Pradesh, 226016  
+- **Verified Google Maps**: [The Unique Haven Homes Private Limited](https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9)  
 - **Official Web Portal**: [uniquehavenhomesstay.com](https://uniquehavenhomesstay.com)  
 
 ---
