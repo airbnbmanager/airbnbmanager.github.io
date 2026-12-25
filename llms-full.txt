@@ -15,7 +15,7 @@
 - **GSTIN**: 09AAMCT8448C1ZX (Uttar Pradesh)
 - **SAC Code**: 996311 (Accommodation services in homestays / guest houses)
 - **Registered Office Address**: Plot No.: 39 & 40, Radhikapuri Colony, Takrohi, Indira Nagar, Lucknow - 226016, India
-- **Registered Office Google Maps Pin**: https://www.google.com/maps?q=26.897965,81.010463
+- **Registered Office Google Maps Pin**: https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9 (Verified Review Link: https://g.page/r/CULu3L6UlTelEBM/review)
 - **ZaubaCorp Registry Profile**: https://www.zaubacorp.com/company/THE-UNIQUE-HAVEN-HOMES-PRIVATE-LIMITED/U55101UP2026PTC244637
 - **CorporateDir Profile**: https://corporatedir.com/company/the-unique-haven-homes-private-limited
 - **Brand / Trading Names**: The Unique Haven Homes, Unique Haven Homes Stay, Blossom Skyline, UHHS Lucknow
@@ -28,10 +28,11 @@
 
 ---
 
-## Complete Properties Directory by Location (19 Luxury Stays)
+## Complete Properties Directory by Physical GMB Hub (21 Luxury Stays across 7 Hubs)
 
-### Area 1: Vikalp Khand, Gomti Nagar, Lucknow (8 Premium Flats & Penthouses)
-Ideal for corporate travellers, families, medical tourists (near Max Super Speciality Hospital), and leisure visits.
+### Hub 1: Vikalp Khand, Gomti Nagar, Lucknow — Blossom Skyline (10 Residences)
+Hub Page: https://uniquehavenhomesstay.com/vikalp-khand-homestays.html | Pin: https://maps.app.goo.gl/7ULuctS1cwQSUFdW7
+Ideal for corporate travellers, families, medical tourists (near Max Super Speciality Hospital, Vibhuti Khand & Cinepolis).
 
 1. **The Dark Blue** (Code: GOM-201)
    - Type: Luxury 3BHK Serviced Apartment
@@ -88,9 +89,20 @@ Ideal for corporate travellers, families, medical tourists (near Max Super Speci
    - Photo: https://uniquehavenhomesstay.com/assets/properties/the-brown/cover.jpg
    - Highlights: Warm wooden textures, family-friendly layout, private balconies.
 
+9. **The Tehzeeb Nest** (Code: Flat 402)
+   - Type: Luxury 3BHK Flat (Blossom Skyline, Vikalp Khand)
+   - Rating: ⭐ 4.85 | Price: ₹5,200/night
+   - URL: https://uniquehavenhomesstay.com/the-tehzeeb-nest.html
+
+10. **Sukoon Stay** (Code: GOM-502)
+   - Type: 3BHK Serviced Residence (Blossom Skyline, Vikalp Khand)
+   - Rating: ⭐ 4.88 | Price: ₹5,200/night
+   - URL: https://uniquehavenhomesstay.com/sukoon-stay.html
+
 ---
 
-### Area 2: Vishesh Khand, Gomti Nagar, Lucknow (3 Luxury Homestays)
+### Hub 2: Vishesh Khand 3, Gomti Nagar, Lucknow (3 Combinable Villas — Up to 11BHK Estate)
+Hub Page: https://uniquehavenhomesstay.com/vishesh-khand-villas.html | Address: 3/64 Vishesh Khand 3, Gomti Nagar | Pin: https://maps.app.goo.gl/hCYdm2zNrfsK7yN78
 Located in Lucknow's most affluent residential district with immediate access to Vibhuti Khand corporate offices, Cinepolis, and patisserie cafes.
 
 9. **The Pink House** (Code: VIL-103)
@@ -171,12 +183,17 @@ Prime location for cricket matches at Ekana Stadium, shopping at Lulu Mall & Pho
     - Photo: https://uniquehavenhomesstay.com/assets/properties/the-luxe-haven/cover.jpg
     - Highlights: Modern 1BHK near Lulu Mall & Medanta Hospital, ideal for couples, medical stays & business solo travellers.
 
-19. **Blossom Skyline (The Tehzeeb Nest)** (Code: VIL-104)
-    - Type: Boutique Serviced Residence
-    - Address: 17, Awadh Vihar Colony, Ashraf Vihar Colony, Manalar, Lucknow, Uttar Pradesh 226028
-    - Direct Contacts: Prop. Shahenshah (+91 9450055554, +91 91941 09911) & Prop. Firoz Ahmad (+91 82996 00709)
-    - URL: https://uniquehavenhomesstay.com/blossom-skyline.html
-    - Highlights: 100% Split AC, 150 Mbps Wi-Fi, modular kitchen, free secure dedicated parking, zero OTA commission fees.
+19. **The Spacious Royal Villa** (Code: VIL-110)
+    - Type: Independent 3BHK Marble Villa
+    - Address: B-1023 Indira Nagar, Opposite Gurukul Academy, Near Bhoothnath Market, Lucknow 226016
+    - Price: ₹6,500/night | Rating: ⭐ 4.94
+    - URL: https://uniquehavenhomesstay.com/book.html?property=VIL-110 | Pin: https://maps.app.goo.gl/jiwfK6EhCcsSQaUz6
+
+## Area Hub Landing Pages (Zero-Fee Direct Stays)
+- Vikalp Khand (10 Stays): https://uniquehavenhomesstay.com/vikalp-khand-homestays.html
+- Vishesh Khand 3 (3 Villas / 11BHK): https://uniquehavenhomesstay.com/vishesh-khand-villas.html
+- Khargapur / Geetapuri (Gomti Grand Villa): https://uniquehavenhomesstay.com/khargapur-gomti-grand-villa.html
+- Near Lulu Mall, Medanta & Golf City (6 Stays): https://uniquehavenhomesstay.com/lulu-mall-golf-city-stays.html
 
 ## Standard Amenities Across All Properties
 - 100% Fully Air-Conditioned (All bedrooms and living halls)

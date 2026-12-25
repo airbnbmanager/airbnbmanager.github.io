@@ -3,7 +3,7 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://uniquehavenhomesstay.com/</loc>
-    <lastmod>2026-11-02</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
@@ -53,13 +53,75 @@
   </url>
   <url>
     <loc>https://uniquehavenhomesstay.com/properties.html</loc>
-    <lastmod>2026-10-07</lastmod>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.98</priority>
+  </url>
+  <url>
+    <loc>https://uniquehavenhomesstay.com/vikalp-khand-homestays.html</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.96</priority>
+    <image:image>
+      <image:loc>https://uniquehavenhomesstay.com/assets/properties/starlight-blue/cover.jpg</image:loc>
+      <image:title>10 Serviced Apartments &amp; Penthouse in Vikalp Khand, Gomti Nagar Lucknow (Blossom Skyline)</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://uniquehavenhomesstay.com/vishesh-khand-villas.html</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.96</priority>
+    <image:image>
+      <image:loc>https://uniquehavenhomesstay.com/assets/properties/the-pink-house/cover.jpg</image:loc>
+      <image:title>Vishesh Khand 3 Gomti Nagar Private Villas up to 11BHK (3/64 Vishesh Khand 3)</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://uniquehavenhomesstay.com/khargapur-gomti-grand-villa.html</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.96</priority>
+    <image:image>
+      <image:loc>https://uniquehavenhomesstay.com/assets/properties/gomti-grand-villa/cover.jpg</image:loc>
+      <image:title>Gomti Grand Villa in Khargapur &amp; Geetapuri, Gomti Nagar Extension Lucknow</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://uniquehavenhomesstay.com/lulu-mall-golf-city-stays.html</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.96</priority>
+    <image:image>
+      <image:loc>https://uniquehavenhomesstay.com/assets/properties/the-luxe-haven/cover.jpg</image:loc>
+      <image:title>1BHK Suites &amp; Villas Near Lulu Mall, Medanta Hospital, Sushant Golf City &amp; Omaxe City Lucknow</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://uniquehavenhomesstay.com/book.html</loc>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
   </url>
   <url>
+    <loc>https://uniquehavenhomesstay.com/sukoon-stay.html</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+    <image:image>
+      <image:loc>https://uniquehavenhomesstay.com/assets/properties/sukoon-stay/cover.jpg</image:loc>
+      <image:title>Sukoon Stay - 3BHK Flat 502 Blossom Skyline, Vikalp Khand, Gomti Nagar</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://uniquehavenhomesstay.com/llms.txt</loc>
-    <lastmod>2026-10-07</lastmod>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://uniquehavenhomesstay.com/llms-full.txt</loc>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>

@@ -409,8 +409,73 @@
               { label: 'Verified Google Review Short Link', val: 'https://g.page/r/CULu3L6UlTelEBM/review' },
               { label: 'Business Hours', val: 'Open 24 hours (Monday - Sunday)' },
               { label: 'Hotel Details (Check-in / Check-out)', val: 'Check-in: 3:00 PM | Check-out: 11:00 AM' },
-              { label: 'Services & Areas Served', val: 'Luxury 3BHK & 4BHK Serviced Apartments | Private Luxury Villas & Family Stays (Up to 10 BHK) | Corporate & NRI Long-Stay Suites | 1BHK Boutique Studio Near Lulu Mall · Service Areas: Gomti Nagar, Lulu Mall, Phoenix Palassio Mall, Omaxe City, Indira Nagar (Lucknow)' },
-              { label: 'GMB 750-Char SEO Description', val: 'The Unique Haven Homes Private Limited offers curated luxury 1BHK boutique studios, 3BHK & 4BHK serviced apartments, private villas & estates up to 10BHK across Lucknow (Gomti Nagar, Lulu Mall, Phoenix Palassio Mall, Omaxe City & Indira Nagar). Verified gated homes with high-speed Wi-Fi, modular kitchens, daily housekeeping, dedicated parking & 24x7 caretaker support — ideal for families, corporate travelers & NRIs. Book direct with zero portal fees at uniquehavenhomesstay.com.' }
+              { label: 'Services & Areas Served', val: 'Luxury 3BHK & 4BHK Serviced Apartments | Private Luxury Villas & Family Stays (Up to 10 BHK) | Corporate & NRI Long-Stay Suites | 1BHK Boutique Studio Near Lulu Mall · Service Areas: Vikalp Khand, Vishesh Khand, Vibhuti Khand, Khargapur, Gomti Nagar Extension, Gomti Nagar, Sushant Golf City, Lulu Mall, Phoenix Palassio Mall, Omaxe City, Indira Nagar, Chinhat (Lucknow)' },
+              { label: 'GMB 750-Char SEO Description', val: 'The Unique Haven Homes Private Limited offers curated luxury 1BHK boutique studios, 3BHK & 4BHK serviced apartments, private villas & estates up to 10BHK across Lucknow (Vikalp Khand, Vishesh Khand, Khargapur, Gomti Nagar, Lulu Mall, Phoenix Palassio Mall, Omaxe City & Indira Nagar). Verified gated homes with high-speed Wi-Fi, modular kitchens, daily housekeeping, dedicated parking & 24x7 caretaker support — ideal for families, corporate travelers & NRIs. Direct zero-fee bookings at uniquehavenhomesstay.com.' }
+            ];
+            const gmbClusters = [
+              {
+                hub: 'Hub 1 · Vikalp Khand, Gomti Nagar (10 Flats -> 1 GMB Profile)',
+                gmbName: 'The Unique Haven Homes - Blossom Skyline Vikalp Khand',
+                units: 'Flat 101 RedRose Palace, Flat 102 Black Beauty, Flat 201 The Dark Blue, Flat 202 The Brown, Flat 301 The Light Green, Flat 302 The Unique, Flat 401 The Nawabi Stay, Flat 402 The Tehzeeb Nest, Flat 501 Starlight Blue Penthouse, Flat 502 Sukoon Stay',
+                address: 'Blossom Skyline, [Plot/Building No. Needed], Vikalp Khand, Gomti Nagar / Chinhat, Lucknow 226010',
+                mapPin: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
+                hubUrl: 'https://uniquehavenhomesstay.com/vikalp-khand-homestays.html',
+                desc: '10 company-managed 3BHK luxury serviced apartments & Starlight Blue Penthouse inside Blossom Skyline, Vikalp Khand, Gomti Nagar, Lucknow near Max Hospital & Vibhuti Khand. Modular kitchens, 100 Mbps Wi-Fi, lift, reserved parking & 24x7 caretaker.'
+              },
+              {
+                hub: 'Hub 2 · Vishesh Khand 3, Gomti Nagar (3 Villa Floors -> 1 GMB Profile)',
+                gmbName: 'The Unique Haven Homes - Vishesh Khand Villa Gomti Nagar',
+                units: 'The Yellow House (Ground 3BHK), The Green House (1st Floor 3BHK), The Pink House (2nd & 3rd Floor 5BHK Duplex) — combinable as 11BHK Villa Estate',
+                address: '3/64 Vishesh Khand 3, Gomti Nagar, Lucknow 226010',
+                mapPin: 'https://maps.app.goo.gl/hCYdm2zNrfsK7yN78',
+                hubUrl: 'https://uniquehavenhomesstay.com/vishesh-khand-villas.html',
+                desc: 'Independent 3BHK & 5BHK private villa suites (or full 11BHK family estate) at 3/64 Vishesh Khand 3, Gomti Nagar, Lucknow. Close to Vibhuti Khand corporate offices, Cinepolis & Patrakarpuram.'
+              },
+              {
+                hub: 'Hub 3 · Khargapur / Geetapuri, Gomti Nagar Extension (1 Standalone Villa)',
+                gmbName: 'Gomti Grand Villa by The Unique Haven Homes',
+                units: 'VIL-101 Gomti Grand Villa (4BHK-6BHK Independent Estate)',
+                address: '[Villa/Plot No. Needed], Geetapuri Colony, Khargapur, Gomti Nagar Extension, Lucknow 226010',
+                mapPin: 'https://maps.app.goo.gl/aX1bimVPmSDapdk67',
+                hubUrl: 'https://uniquehavenhomesstay.com/khargapur-gomti-grand-villa.html',
+                desc: 'Rated 4.97★ private courtyard villa in Khargapur / Geetapuri Colony, Gomti Nagar Extension, Lucknow — 6 min to Phoenix Palassio Mall, Ekana Stadium & HCL IT City.'
+              },
+              {
+                hub: 'Hub 4 · Madhav Kunj Near Lulu Mall & Medanta (4 Properties -> 1 GMB Profile)',
+                gmbName: 'The Unique Haven Homes - Madhav Kunj Near Lulu Mall',
+                units: 'The Luxe Haven (1BHK Studio), The Velvet House (1st Floor 3BHK), Green Forest (2nd Floor 3BHK), Pink Paradise (3rd Floor 3BHK)',
+                address: '[Building/Plot No. Needed], Madhav Kunj, Friends Colony, Roberts Lines (Near Lulu Mall & Medanta), Lucknow 226030',
+                mapPin: 'https://maps.app.goo.gl/Fd3KmnT9PLYrRtTX9',
+                hubUrl: 'https://uniquehavenhomesstay.com/lulu-mall-golf-city-stays.html',
+                desc: 'Luxury 1BHK executive studios and 3BHK villa floors 3 minutes from Lulu Mall & Medanta Hospital, Lucknow. Ideal for medical visits, corporates & families.'
+              },
+              {
+                hub: 'Hub 5 · Celebrity Garden, Sushant Golf City Sector B (1 Standalone Suite)',
+                gmbName: 'Celebrity Garden Villa by The Unique Haven Homes',
+                units: 'LUL-402 Celebrity Garden (4BHK Villa & Lawn)',
+                address: 'Celebrity Garden, [Villa/Flat No. Needed], Sushant Golf City Sector B, Behind Lulu Mall & Ekana Stadium, Lucknow 226030',
+                mapPin: 'https://maps.app.goo.gl/Sev89di4cKGBuR289',
+                hubUrl: 'https://uniquehavenhomesstay.com/celebrity-garden.html',
+                desc: 'Celebration villa with expansive private garden lawn behind Lulu Mall, Medanta Hospital & Ekana Cricket Stadium in Sushant Golf City, Lucknow.'
+              },
+              {
+                hub: 'Hub 6 · Royal White House, Omaxe City Shaheed Path (1 Standalone Estate)',
+                gmbName: 'Royal White House by The Unique Haven Homes',
+                units: 'VIL-102 Royal White House (10BHK / 6BR Presidential Estate)',
+                address: '[Villa/Plot No. Needed], Omaxe City, Near Lulu Mall & Shaheed Path, Lucknow 226025',
+                mapPin: 'https://maps.app.goo.gl/oHSaUjbBXr5Qaxc47',
+                hubUrl: 'https://uniquehavenhomesstay.com/royal-white-house.html',
+                desc: 'Flagship palatial white villa in Omaxe City on Shaheed Path — private lawn for up to 18 guests, 10 min from CCS Airport & Lulu Mall.'
+              },
+              {
+                hub: 'Hub 7 · Indira Nagar / Bhoothnath Market (1 Standalone Villa)',
+                gmbName: 'The Spacious Royal Villa by The Unique Haven Homes',
+                units: 'VIL-110 The Spacious Royal Villa (3BHK Independent Marble Villa)',
+                address: 'B-1023 Indira Nagar, Opposite Gurukul Academy, Near Bhoothnath Market, Lucknow 226016',
+                mapPin: 'https://maps.app.goo.gl/jiwfK6EhCcsSQaUz6',
+                hubUrl: 'https://uniquehavenhomesstay.com/book.html?property=VIL-110',
+                desc: 'Independent marble villa at B-1023 Indira Nagar opposite Gurukul Academy, walking distance to Bhoothnath Metro & Market, Lucknow.'
+              }
             ];
             return `
             <div style="display:grid;gap:18px;">
@@ -444,6 +509,32 @@
                   <div><b>1. Bahar Street &amp; House No. (0–15 sec):</b> Ghar ke bahar road/gali dikhate hue Plot No. 39 &amp; 40 ya Gate Board dikhayein.</div>
                   <div><b>2. Permanent Signage / Door Nameplate (15–30 sec):</b> Neeche wala <b>Official Door Signage Board</b> print karke main gate/door par lagayein aur clear zoom karein.</div>
                   <div><b>3. Keys Unlock + Office Desk + Proof (30–60 sec):</b> Taala/door khol kar andar aayein, desk par printed <b>TUHH Visiting Card, Letterhead, MCA Certificate (CIN: U55101UP2026PTC244637) ya Electricity Bill</b> aur guest keys/laptop CRM dikhayein.</div>
+                </div>
+              </div>
+
+              <div style="background:#fff;border:1px solid #EAE2D7;border-radius:16px;padding:16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+                  <div>
+                    <div style="font-weight:800;font-size:15px;color:#3A071E;">📍 7 Duplicate-Safe GMB Hub Profiles (Covering All 21 Stays)</div>
+                    <div style="font-size:12px;color:#6B5C50;">Google bans multiple GMBs at the same address — group flats in the same building (e.g. 10 Vikalp Khand flats) into <b>1 GMB Hub</b> and verify each hub with its exact street number + printed signboard.</div>
+                  </div>
+                  <a href="https://business.google.com/create" target="_blank" style="text-decoration:none;padding:8px 13px;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12px;">+ Add Hub Location in GMB</a>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:12px;">
+                  ${gmbClusters.map(c => `
+                    <div style="background:#FAF7F2;border:1px solid #E5D7C3;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;">
+                      <div style="font-size:11px;font-weight:800;color:#8C6218;text-transform:uppercase;">${c.hub}</div>
+                      <div style="font-size:13px;font-weight:800;color:#140B04;">${c.gmbName}</div>
+                      <div style="font-size:11.5px;color:#3E3229;line-height:1.45;"><b>Properties:</b> ${c.units}</div>
+                      <div style="font-size:11.5px;color:#5C4D42;line-height:1.45;"><b>Address:</b> ${c.address}</div>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px;">
+                        <button type="button" class="bk-copy-field" data-val="${c.gmbName.replace(/"/g, '&quot;')}" style="border:1px solid #D9CCBD;background:#fff;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">📋 Name</button>
+                        <button type="button" class="bk-copy-field" data-val="${c.desc.replace(/"/g, '&quot;')}" style="border:1px solid #D9CCBD;background:#fff;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">📋 Description</button>
+                        <button type="button" class="bk-copy-field" data-val="${c.hubUrl}" style="border:1px solid #D9CCBD;background:#fff;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">📋 URL</button>
+                        <a href="${c.mapPin}" target="_blank" style="text-decoration:none;border:1px solid #D9CCBD;background:#fff;color:#059669;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;">Map Pin ↗</a>
+                      </div>
+                    </div>
+                  `).join('')}
                 </div>
               </div>
 

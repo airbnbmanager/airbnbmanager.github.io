@@ -49,6 +49,11 @@
   --crm-text-heading: #111827;
   --crm-text-primary: #1F2937;
   --crm-text-secondary: #6B7280;
+
+  /* Emil Kowalski Design Engineering Motion & Craft Tokens */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 html, body {
@@ -63,8 +68,36 @@ html, body {
 .hh-kpi-main-val,
 .cal-rate,
 .stat-val,
-.hh-gantt-bar {
+.hh-gantt-bar,
+.table-wrap td,
+.notif-badge,
+.notif-bell-badge {
   font-variant-numeric: tabular-nums;
+}
+
+/* Tactile Press & Hairline Micro-Interactions (Emil Kowalski Craft Standards) */
+button:not(:disabled),
+.btn-sm,
+.topbar-new-booking-btn,
+.topbar-icon-btn,
+.hub-subnav-tab,
+.settings-tab-btn,
+.hh-cal-toggle-btn,
+.notif-action-chip,
+#pwa-bottom-nav .pwa-nav-item,
+.sidebar-nav a {
+  transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+button:not(:disabled):active,
+.btn-sm:active,
+.topbar-new-booking-btn:active,
+.topbar-icon-btn:active,
+.hub-subnav-tab:active,
+.settings-tab-btn:active,
+.hh-cal-toggle-btn:active,
+.notif-action-chip:active,
+#pwa-bottom-nav .pwa-nav-item:active {
+  transform: scale(0.97) !important;
 }
 
 /* ── Focus & Form Accessibility ── */
@@ -489,7 +522,7 @@ textarea:focus {
   background: transparent !important;
   border: 1px solid transparent !important;
   white-space: nowrap !important;
-  transition: all 0.14s ease !important;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms var(--ease-out) !important;
 }
 .hub-subnav-tab:hover {
   background: var(--tuhh-surface-subtle) !important;
@@ -650,7 +683,7 @@ textarea:focus {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.14s ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 .crm-info-btn:hover .crm-info-circle,
 .crm-info-btn:focus-visible .crm-info-circle {
@@ -670,11 +703,12 @@ textarea:focus {
   font-weight: 500;
   line-height: 1.45;
   border-radius: 8px;
-  box-shadow: var(--tuhh-shadow-md);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), var(--tuhh-shadow-md);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-2px);
-  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+  transform-origin: top right;
+  transform: translateY(-4px) scale(0.95);
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), visibility 150ms;
   pointer-events: none;
   z-index: 400;
   text-align: left;
@@ -684,7 +718,7 @@ textarea:focus {
   .crm-info-btn:focus-visible + .crm-info-tip {
     opacity: 1;
     visibility: visible;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 @media (max-width: 767px) {
@@ -1017,5 +1051,47 @@ textarea:focus {
     width: auto !important;
     max-width: calc(100vw - 20px) !important;
     z-index: 9500 !important;
+  }
+}
+
+/* Sonner-Inspired Calm Toast Physics, Origin-Aware Modals & Mobile Drawers */
+#notifToastContainer .notif-toast {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.04), 0 12px 32px -4px rgba(15, 23, 42, 0.12) !important;
+  transform: translateY(16px) scale(0.96) !important;
+  opacity: 0;
+  transition: transform 360ms var(--ease-drawer), opacity 240ms var(--ease-out), box-shadow 180ms ease !important;
+}
+#notifToastContainer .notif-toast.show {
+  transform: translateY(0) scale(1) !important;
+  opacity: 1 !important;
+}
+#notifToastContainer .notif-toast.dismissing {
+  transform: translateY(12px) scale(0.96) !important;
+  opacity: 0 !important;
+  transition: transform 200ms var(--ease-out), opacity 180ms ease !important;
+}
+
+.modal-box {
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 24px 48px -12px rgba(15, 23, 42, 0.18) !important;
+  animation: crmModalEnter 210ms var(--ease-out) both;
+}
+@keyframes crmModalEnter {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 1199px) {
+  .sidebar.mobile-drawer-open {
+    transition: transform 360ms var(--ease-drawer) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
