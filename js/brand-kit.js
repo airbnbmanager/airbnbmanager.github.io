@@ -406,6 +406,7 @@
               { label: 'Secondary Phone', val: '+91 82996 00709' },
               { label: 'Website URL', val: 'https://uniquehavenhomesstay.com' },
               { label: 'Verified Google Maps Link', val: 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9' },
+              { label: 'Verified Google Review Short Link', val: 'https://g.page/r/CULu3L6UlTelEBM/review' },
               { label: 'Business Hours', val: 'Open 24 hours (Monday - Sunday)' },
               { label: 'Hotel Details (Check-in / Check-out)', val: 'Check-in: 3:00 PM | Check-out: 11:00 AM' },
               { label: 'Services & Areas Served', val: 'Luxury 3BHK & 4BHK Serviced Apartments | Private Luxury Villas & Family Stays (Up to 10 BHK) | Corporate & NRI Long-Stay Suites | 1BHK Boutique Studio Near Lulu Mall · Service Areas: Gomti Nagar, Lulu Mall, Phoenix Palassio Mall, Omaxe City, Indira Nagar (Lucknow)' },
@@ -417,10 +418,11 @@
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
                   <div>
                     <div style="font-weight:800;font-size:15px;color:#3A071E;">✅ Google Business Profile (Verified · Shop Code: 09686472802751271859)</div>
-                    <div style="font-size:12px;color:#6B5C50;">Profile verified! Complete any remaining fields below inside <a href="https://business.google.com/locations" target="_blank" style="color:#3A071E;font-weight:700;">Google Business Manager</a> and paste your <b>Ask for reviews</b> link into CRM Settings.</div>
+                    <div style="font-size:12px;color:#6B5C50;">Profile verified! Complete any remaining fields below inside <a href="https://business.google.com/locations" target="_blank" style="color:#3A071E;font-weight:700;">Google Business Manager</a> and use your verified <b>Ask for reviews</b> link below.</div>
                   </div>
                   <div style="display:flex;gap:8px;flex-wrap:wrap;">
                     <a href="https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9" target="_blank" style="text-decoration:none;padding:9px 14px;border-radius:10px;background:#059669;color:#fff;font-weight:700;font-size:12px;">📍 View Live Maps Pin</a>
+                    <a href="https://g.page/r/CULu3L6UlTelEBM/review" target="_blank" style="text-decoration:none;padding:9px 14px;border-radius:10px;background:#D97706;color:#fff;font-weight:700;font-size:12px;">⭐ Google Review Link</a>
                     <a href="https://business.google.com/locations" target="_blank" style="text-decoration:none;padding:9px 14px;border-radius:10px;background:#1A73E8;color:#fff;font-weight:700;font-size:12px;">⚙️ Manage Google Business</a>
                   </div>
                 </div>

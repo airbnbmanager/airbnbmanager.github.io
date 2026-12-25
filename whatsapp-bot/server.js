@@ -10,6 +10,7 @@ const qrcode = require('qrcode-terminal');
 const QRCodeNode = require('qrcode');
 const pino = require('pino');
 const fs = require('fs');
+const https = require('https');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
@@ -75,7 +76,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v659';
+const BOT_VERSION = 'v664';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -5488,6 +5489,21 @@ function savePushSubscriptions(list) {
   } catch (e) { console.warn('Could not persist push subscriptions:', e.message); }
 }
 
+// Force IPv4 & disable keepAlive for Web Push so Apple APNs / FCM never hit IPv6 ENETUNREACH AggregateErrors
+const _webPushAgent = new https.Agent({ keepAlive: false, family: 4 });
+
+function formatWebPushError(err) {
+  if (!err) return 'Unknown error';
+  const status = err.statusCode ? `HTTP ${err.statusCode}` : '';
+  const code = err.code || err.name || '';
+  const msg = String(err.message || '').trim();
+  const subErrs = Array.isArray(err.errors) && err.errors.length
+    ? err.errors.map(e => [e.code, e.address, e.message].filter(Boolean).join(':')).slice(0, 3).join('; ')
+    : '';
+  const body = err.body ? String(err.body).replace(/\s+/g, ' ').slice(0, 120) : '';
+  return [status, code, msg, subErrs, body].filter(Boolean).join(' | ') || String(err);
+}
+
 async function sendBackgroundWebPush(payload = {}) {
   const keys = ensureVapidKeys();
   if (!webpush || !keys) return { sent: 0, skipped: 0, total: 0, reason: 'webpush_unavailable' };
@@ -5541,7 +5557,7 @@ async function sendBackgroundWebPush(payload = {}) {
     });
 
     try {
-      await webpush.sendNotification(item.subscription, bodyStr, { TTL: 3600 });
+      await webpush.sendNotification(item.subscription, bodyStr, { TTL: 3600, timeout: 12000, agent: _webPushAgent });
       keep.push(item);
       sentCount++;
     } catch (err) {
@@ -5550,7 +5566,7 @@ async function sendBackgroundWebPush(payload = {}) {
         console.log('🧹 Pruning expired Web Push subscription:', item.subscription.endpoint.slice(0, 48));
       } else {
         keep.push(item);
-        console.warn('Web Push send error:', err.message);
+        console.warn('Web Push send error:', formatWebPushError(err), '| endpoint:', item.subscription.endpoint.slice(0, 42));
       }
     }
   }
@@ -9420,7 +9436,7 @@ async function buildCheckoutReviewPlan(targetDate) {
     const propName = rm.nickname || rm.property_name || stProp.name || b.room_id || 'The Unique Haven Homes';
     const guestFirst = String(b.guest_name || 'Guest').trim().split(/\s+/)[0] || 'Guest';
     const portalUrl = `https://uniquehavenhomesstay.com/review.html?b=${encodeURIComponent(b.booking_id || '')}&guest=${encodeURIComponent(guestFirst)}&prop=${encodeURIComponent(propName)}`;
-    const directGoogleUrl = links.googleReviewUrl || 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9';
+    const directGoogleUrl = links.googleReviewUrl || 'https://g.page/r/CULu3L6UlTelEBM/review';
     const directGoogleLine = `\n\n🌟 *Direct Google Review / Maps Profile:* ${directGoogleUrl}`;
 
     const message =

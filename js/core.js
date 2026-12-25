@@ -4930,6 +4930,7 @@ async function renderSettings() {
   if (!setMap['checkin_time']) setMap['checkin_time'] = '1:00 PM';
   if (!setMap['checkout_time']) setMap['checkout_time'] = '11:00 AM';
   if (!setMap['registered_office_map_link']) setMap['registered_office_map_link'] = 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9';
+  if (!setMap['google_review_link']) setMap['google_review_link'] = 'https://g.page/r/CULu3L6UlTelEBM/review';
 
   const activeTab = window._settingsActiveTab || 'brand';
   const permState = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
@@ -5114,8 +5115,8 @@ async function renderSettings() {
 
         <div class="form-group">
           <label>🌟 Google Business Review Short Link</label>
-          <input type="text" id="brand_google_review_link" value="${(setMap['google_review_link'] || '').replace(/"/g, '&quot;')}" placeholder="https://g.page/r/.../review (paste from Ask for reviews)" />
-          <small style="color:var(--muted);">Paste your <code>https://g.page/r/.../review</code> link from Google Business Profile → Ask for reviews. Defaults to your verified Maps listing if blank.</small>
+          <input type="text" id="brand_google_review_link" value="${(setMap['google_review_link'] || 'https://g.page/r/CULu3L6UlTelEBM/review').replace(/"/g, '&quot;')}" placeholder="https://g.page/r/CULu3L6UlTelEBM/review" />
+          <small style="color:var(--muted);">Verified Google Business Profile Ask for reviews link (defaults to <code>https://g.page/r/CULu3L6UlTelEBM/review</code>).</small>
         </div>
 
         <button onclick="saveBrandSettingsGroup()" class="green-btn" style="padding:12px 24px;font-weight:700;margin-top:12px;">
@@ -5304,6 +5305,9 @@ window.filterSettingsTable = function() {
 window.saveBrandSettingsGroup = async function() {
   const keys = ['brand_name', 'website_url', 'owner_phone_1', 'owner_phone_2', 'manager_phone', 'checkin_time', 'checkout_time', 'airbnb_review_link', 'google_review_link', 'registered_office_map_link'];
   let savedCount = 0;
+  const failedKeys = [];
+  let lastErrorMsg = '';
+  const nowIso = new Date().toISOString();
   for (const key of keys) {
     const el = document.getElementById('brand_' + key);
     if (!el) continue;
@@ -5316,13 +5320,40 @@ window.saveBrandSettingsGroup = async function() {
       value = 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9';
       el.value = value;
     }
-    const { error } = await sb.from('app_settings').upsert({
-      key, value, updated_at: new Date().toISOString()
+    if (key === 'google_review_link' && !value) {
+      value = 'https://g.page/r/CULu3L6UlTelEBM/review';
+      el.value = value;
+    }
+    let { error } = await sb.from('app_settings').upsert({
+      key, value, updated_at: nowIso
     }, { onConflict: 'key' });
-    if (!error) savedCount++;
+    // Fallback to UPDATE when PostgREST upsert INSERT check fails under strict RLS
+    if (error) {
+      const upd = await sb.from('app_settings')
+        .update({ value, updated_at: nowIso })
+        .eq('key', key)
+        .select('key');
+      if (!upd.error && Array.isArray(upd.data) && upd.data.length > 0) {
+        error = null;
+      } else if (upd.error) {
+        error = upd.error;
+      }
+    }
+    if (!error) {
+      savedCount++;
+    } else {
+      failedKeys.push(key);
+      lastErrorMsg = error.message || String(error.code || 'Permission denied');
+    }
   }
   window._appSettings = null;
-  fsn.success('Brand Details Saved', `✅ Updated ${savedCount} settings successfully!`);
+  if (failedKeys.length === 0) {
+    fsn.success('Brand Details Saved', `✅ Updated ${savedCount} settings successfully!`);
+  } else if (savedCount > 0) {
+    fsn.error('Partial Save (RLS Policy)', `Updated ${savedCount} keys; blocked on ${failedKeys.join(', ')}: ${lastErrorMsg}`);
+  } else {
+    fsn.error('Save Blocked by Supabase RLS', `Could not write app_settings (${lastErrorMsg}). Run sql/fix-app-settings-rls.sql in Supabase SQL Editor.`);
+  }
 };
 
 window.captureCurrentLocationForOffice = function() {

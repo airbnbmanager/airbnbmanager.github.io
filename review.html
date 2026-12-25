@@ -674,8 +674,8 @@
 
       // Exact Google Maps Pin for Registered Office (Radhikapuri, Indira Nagar Takrohi, Lucknow)
       const exactOfficeMapURL = 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9';
-      const defaultGoogleSearch = exactOfficeMapURL;
-      googleReviewURL = defaultGoogleSearch;
+      const defaultGoogleReview = 'https://g.page/r/CULu3L6UlTelEBM/review';
+      googleReviewURL = defaultGoogleReview;
       let registeredOfficeMapURL = exactOfficeMapURL;
 
       // Fetch live review link from Supabase app_settings & company_config
@@ -698,7 +698,7 @@
           });
 
           // 2. Check company_config fallback
-          if (!googleReviewURL || googleReviewURL === defaultGoogleSearch) {
+          if (!googleReviewURL || googleReviewURL === defaultGoogleReview) {
             const { data: cfg } = await sb.from('company_config').select('google_review_url, airbnb_host_url').eq('id', 1).single();
             if (cfg?.google_review_url && !cfg.google_review_url.includes('YOUR_GOOGLE_ID')) googleReviewURL = cfg.google_review_url;
             if (!airbnbReviewURL && cfg?.airbnb_host_url) airbnbReviewURL = cfg.airbnb_host_url;
