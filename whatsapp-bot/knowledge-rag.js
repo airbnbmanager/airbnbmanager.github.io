@@ -15,43 +15,43 @@ const MAP_CLUSTERS = {
     map: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
     lat: 26.8627632,
     lng: 81.0385423,
-    address: 'Blossom Skyline, Vikalp Khand, Gomti Nagar / Chinhat, Lucknow'
+    address: 'Blossom Skyline, Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010 (0.9 km Kathauta Lake, 1.0 km Malhaur Station, 1.7 km Amity Univ, 2.0 km Max Hospital)'
   },
   MADHAV_KUNJ_LULU: {
     map: 'https://maps.app.goo.gl/Fd3KmnT9PLYrRtTX9',
     lat: 26.7928403,
     lng: 80.9878532,
-    address: 'Madhav Kunj, Friends Colony, Roberts Lines (Near Lulu Mall & Medanta), Lucknow'
+    address: 'Madhav Kunj, D-137, Friends Colony, Roberts Lines, Lucknow 226002 (1.0 km Lulu Mall, 1.7 km Medanta Hospital, 3.0 km Phoenix Palassio)'
   },
   CELEBRITY_GARDEN: {
     map: 'https://maps.app.goo.gl/Sev89di4cKGBuR289',
     lat: 26.7831001,
     lng: 80.9961014,
-    address: 'Celebrity Garden, Golf City Sector B, Behind Lulu Mall / Medanta / Ekana, Lucknow'
+    address: 'Celebrity Garden, Sector C, Bagiamau, Sushant Golf City, Lucknow 226030 (0.4 km Lulu Mall, 1.2 km Medanta Hospital, 3.7 km Ekana Stadium)'
   },
   GOMTI_GRAND: {
     map: 'https://maps.app.goo.gl/aX1bimVPmSDapdk67',
     lat: 26.83711,
     lng: 81.01734,
-    address: 'Gomti Grand Villa, Geetapuri Colony, Near Lulu & Palassio Mall, Lucknow'
+    address: 'Gomti Grand Villa, Geetapuri Colony, Khargapur, Gomti Nagar Extension, Lucknow 226010 (1.5 km Sahara Hospital, 2.7 km Ekana Stadium, 3.2 km Phoenix Palassio)'
   },
   ROYAL_WHITE: {
     map: 'https://maps.app.goo.gl/oHSaUjbBXr5Qaxc47',
     lat: 26.7595558,
     lng: 80.9230652,
-    address: 'Royal White House, Omaxe City, Near Lulu Mall & Shaheed Path, Lucknow'
+    address: 'Royal White House, Omaxe City, Shaheed Path, Lucknow 226025 (1.0 km BBAU University, 1.8 km SGPGI Hospital, 3.0 km CCS Airport)'
   },
   VISHESH_KHAND_3: {
     map: 'https://maps.app.goo.gl/hCYdm2zNrfsK7yN78',
     lat: 26.8646526,
     lng: 81.0167618,
-    address: '3/64 Vishesh Khand 3, Gomti Nagar, Lucknow'
+    address: '3/64 Vishesh Khand 3, Gomti Nagar, Lucknow 226010 (0.6 km Rishi & Divine Heart Hospital, 0.7 km Cinepolis / Vibhuti Khand, 1.7 km Max/Sahara Hospital, 2.2 km Gomti Nagar Stn)'
   },
   INDIRA_NAGAR: {
     map: 'https://maps.app.goo.gl/jiwfK6EhCcsSQaUz6',
-    lat: 26.8742,
-    lng: 80.9968,
-    address: 'B-1023 Indira Nagar Opposite Gurukul Academy, Near Bhoothnath Market, Lucknow 226016'
+    lat: 26.876662,
+    lng: 80.9820504,
+    address: 'B-1023 Indira Nagar Opposite Gurukul Academy, Near Bhoothnath Market & Metro (0.5 km), Shekhar Hospital (0.4 km), Lucknow 226016'
   }
 };
 
@@ -326,7 +326,7 @@ const STATIC_PROPERTIES = [
     beds: 5,
     baths: 4,
     floor: 'Full Independent Estate Villa',
-    area: 'Geetapuri Colony near Lulu & Palassio Mall',
+    area: 'Geetapuri Colony, Khargapur, Gomti Nagar Extension (Near Sahara Hospital & Ekana)',
     cluster: 'lulu',
     rent: 9200,
     maxGuests: 10,
@@ -334,9 +334,9 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Aniket (Visheshkhand)', phone: '9214246820' },
     ...MAP_CLUSTERS.GOMTI_GRAND,
     pdfFile: 'VIL-101.pdf',
-    pdfTitle: 'Gomti Grand Villa - 4 BHK 5 Beds Villa (TUHH).pdf',
-    features: 'Gated 4BHK private bungalow (4 AC bedrooms, 5 beds: 4 King + 1 Extra Bed, 4 attached baths), private parking for 3 cars, large living hall',
-    aliases: ['gomti grand', 'grand villa', 'vil-101', 'vil 101']
+    pdfTitle: 'Gomti Grand Villa - 4 BHK 5 Beds Villa (Khargapur, Gomti Nagar Ext.).pdf',
+    features: 'Gated 4BHK private bungalow in Khargapur (4 AC bedrooms, 5 beds: 4 King + 1 Extra Bed, 4 attached baths), 1.5 km Sahara Hospital, 2.7 km Ekana Stadium, 3.2 km Phoenix Palassio Mall, 3-car parking',
+    aliases: ['gomti grand', 'grand villa', 'khargapur', 'geetapuri', 'ekana', 'palassio', 'vil-101', 'vil 101']
   },
   {
     roomId: 'VIL-102',
@@ -346,7 +346,7 @@ const STATIC_PROPERTIES = [
     beds: 6,
     baths: 6,
     floor: 'Full Independent Estate Villa',
-    area: 'Omaxe City near Lulu Mall & Airport Flyover',
+    area: 'Omaxe City, Shaheed Path (1.0 km BBAU, 1.8 km SGPGI, 3.0 km CCS Airport)',
     cluster: 'lulu',
     rent: 13800,
     maxGuests: 18,
@@ -354,9 +354,9 @@ const STATIC_PROPERTIES = [
     caretaker: { name: 'Kanchan', phone: '7398004157 / 7307298408' },
     ...MAP_CLUSTERS.ROYAL_WHITE,
     pdfFile: 'VIL-102.pdf',
-    pdfTitle: 'Royal White House - 6 BHK Royal Villa (Shaheed Path, Near Lulu Mall).pdf',
-    features: 'Flagship palatial 6BHK villa (6 AC bedrooms, attached baths), grand classical facade, accommodates up to 18 guests',
-    aliases: ['royal white', 'white house', 'royal villa', 'omaxe', 'vil-102', 'vil 102']
+    pdfTitle: 'Royal White House - 6 BHK Royal Villa (Omaxe City, Near SGPGI & Airport).pdf',
+    features: 'Flagship palatial 6BHK villa (6 AC bedrooms, attached baths), private lawn up to 18 guests, 1.0 km BBAU University, 1.8 km SGPGI Hospital, 3.0 km CCS Airport',
+    aliases: ['royal white', 'white house', 'royal villa', 'omaxe', 'sgpgi', 'pgi', 'bbau', 'airport', 'vil-102', 'vil 102']
   },
   {
     roomId: 'LUL-101',
@@ -511,8 +511,8 @@ const GLOBAL_FAQS = [
   },
   {
     topic: 'Locations & Distance',
-    keywords: ['location', 'distance', 'lulu', 'medanta', 'ekana', 'airport', 'charbagh', 'station', 'kaha', 'address', 'map', 'pin', 'indira', 'bhoothnath', 'bhootnath'],
-    answer: 'We have 21 properties across three prime Lucknow hubs: (1) Gomti Nagar (Vikalp Khand / Vishesh Khand 3 — near Max Hospital, Cinepolis, Indira Gandhi Pratishthan), (2) Indira Nagar (B-1023 near Bhoothnath Market & Gurukul Academy: The Spacious Royal Villa VIL-110), and (3) Near Lulu Mall / Medanta / Ekana Stadium (Golf City & Shaheed Path).'
+    keywords: ['location', 'distance', 'lulu', 'medanta', 'ekana', 'airport', 'charbagh', 'station', 'kaha', 'address', 'map', 'pin', 'indira', 'bhoothnath', 'bhootnath', 'sgpgi', 'pgi', 'bbau', 'amity', 'malhaur', 'sahara', 'palassio'],
+    answer: 'We manage 21 stays across 7 verified Lucknow hubs: (1) Vikalp Khand / Blossom Skyline (0.9 km Kathauta Lake, 1.0 km Malhaur Stn, 1.7 km Amity Univ, 2.0 km Max Hospital), (2) 3/64 Vishesh Khand 3 (0.6 km Rishi/Divine Heart, 0.7 km Cinepolis/Vibhuti Khand, 1.7 km Max/Sahara), (3) Khargapur Gomti Grand Villa (1.5 km Sahara Hospital, 2.7 km Ekana Stadium, 3.2 km Phoenix Palassio), (4) Madhav Kunj D-137 Roberts Lines (1.0 km Lulu Mall, 1.7 km Medanta), (5) Celebrity Garden Sector C Bagiamau (0.4 km Lulu Mall, 1.2 km Medanta), (6) Royal White House Omaxe City (1.0 km BBAU, 1.8 km SGPGI, 3.0 km CCS Airport), and (7) B-1023 Indira Nagar (Opp. Gurukul Academy, 0.5 km Bhootnath Metro & Market).'
   }
 ];
 

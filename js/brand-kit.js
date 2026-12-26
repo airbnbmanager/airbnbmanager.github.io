@@ -414,22 +414,22 @@
             ];
             const gmbClusters = [
               {
-                hub: 'Hub 1 · Vikalp Khand, Gomti Nagar (10 Flats -> 1 GMB Profile)',
+                hub: 'Hub 1 · Vikalp Khand, Gomti Nagar (10 Flats & Penthouse -> 1 GMB Profile)',
                 gmbName: 'The Unique Haven Homes - Blossom Skyline Vikalp Khand',
                 units: 'Flat 101 RedRose Palace, Flat 102 Black Beauty, Flat 201 The Dark Blue, Flat 202 The Brown, Flat 301 The Light Green, Flat 302 The Unique, Flat 401 The Nawabi Stay, Flat 402 The Tehzeeb Nest, Flat 501 Starlight Blue Penthouse, Flat 502 Sukoon Stay',
-                address: 'Blossom Skyline, [Plot/Building No. Needed], Vikalp Khand, Gomti Nagar / Chinhat, Lucknow 226010',
+                address: 'Blossom Skyline, [Plot/Building No. Needed], Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010',
                 mapPin: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
                 hubUrl: 'https://uniquehavenhomesstay.com/vikalp-khand-homestays.html',
-                desc: '10 company-managed 3BHK luxury serviced apartments & Starlight Blue Penthouse inside Blossom Skyline, Vikalp Khand, Gomti Nagar, Lucknow near Max Hospital & Vibhuti Khand. Modular kitchens, 100 Mbps Wi-Fi, lift, reserved parking & 24x7 caretaker.'
+                desc: '10 company-managed 3BHK luxury serviced apartments & Starlight Blue Penthouse inside Blossom Skyline, Vikalp Khand, Gomti Nagar, Lucknow — 0.9 km Kathauta Lake, 1.0 km Malhaur Station, 1.7 km Amity University & 2.0 km Max Hospital.'
               },
               {
-                hub: 'Hub 2 · Vishesh Khand 3, Gomti Nagar (3 Villa Floors -> 1 GMB Profile)',
+                hub: 'Hub 2 · Vishesh Khand 3, Gomti Nagar (3 Villa Floors -> 1 GMB Profile · READY)',
                 gmbName: 'The Unique Haven Homes - Vishesh Khand Villa Gomti Nagar',
                 units: 'The Yellow House (Ground 3BHK), The Green House (1st Floor 3BHK), The Pink House (2nd & 3rd Floor 5BHK Duplex) — combinable as 11BHK Villa Estate',
                 address: '3/64 Vishesh Khand 3, Gomti Nagar, Lucknow 226010',
                 mapPin: 'https://maps.app.goo.gl/hCYdm2zNrfsK7yN78',
                 hubUrl: 'https://uniquehavenhomesstay.com/vishesh-khand-villas.html',
-                desc: 'Independent 3BHK & 5BHK private villa suites (or full 11BHK family estate) at 3/64 Vishesh Khand 3, Gomti Nagar, Lucknow. Close to Vibhuti Khand corporate offices, Cinepolis & Patrakarpuram.'
+                desc: 'Independent 3BHK & 5BHK private villa suites (or full 11BHK family estate) at 3/64 Vishesh Khand 3, Gomti Nagar, Lucknow — 0.6 km Rishi & Divine Heart Hospital, 0.7 km Cinepolis / Vibhuti Khand & 1.7 km Max/Sahara Hospital.'
               },
               {
                 hub: 'Hub 3 · Khargapur / Geetapuri, Gomti Nagar Extension (1 Standalone Villa)',
@@ -438,43 +438,43 @@
                 address: '[Villa/Plot No. Needed], Geetapuri Colony, Khargapur, Gomti Nagar Extension, Lucknow 226010',
                 mapPin: 'https://maps.app.goo.gl/aX1bimVPmSDapdk67',
                 hubUrl: 'https://uniquehavenhomesstay.com/khargapur-gomti-grand-villa.html',
-                desc: 'Rated 4.97★ private courtyard villa in Khargapur / Geetapuri Colony, Gomti Nagar Extension, Lucknow — 6 min to Phoenix Palassio Mall, Ekana Stadium & HCL IT City.'
+                desc: 'Rated 4.97★ private courtyard villa in Khargapur / Geetapuri Colony, Gomti Nagar Extension, Lucknow — 1.5 km Sahara Hospital, 2.7 km Ekana Cricket Stadium & 3.2 km Phoenix Palassio Mall.'
               },
               {
-                hub: 'Hub 4 · Madhav Kunj Near Lulu Mall & Medanta (4 Properties -> 1 GMB Profile)',
+                hub: 'Hub 4 · Madhav Kunj Near Lulu Mall & Medanta (4 Properties -> 1 GMB Profile · READY)',
                 gmbName: 'The Unique Haven Homes - Madhav Kunj Near Lulu Mall',
                 units: 'The Luxe Haven (1BHK Studio), The Velvet House (1st Floor 3BHK), Green Forest (2nd Floor 3BHK), Pink Paradise (3rd Floor 3BHK)',
-                address: '[Building/Plot No. Needed], Madhav Kunj, Friends Colony, Roberts Lines (Near Lulu Mall & Medanta), Lucknow 226030',
+                address: 'Madhav Kunj, D-137, Friends Colony, Roberts Lines (Near Lulu Mall & Medanta), Lucknow 226002',
                 mapPin: 'https://maps.app.goo.gl/Fd3KmnT9PLYrRtTX9',
                 hubUrl: 'https://uniquehavenhomesstay.com/lulu-mall-golf-city-stays.html',
-                desc: 'Luxury 1BHK executive studios and 3BHK villa floors 3 minutes from Lulu Mall & Medanta Hospital, Lucknow. Ideal for medical visits, corporates & families.'
+                desc: 'Luxury 1BHK executive studio and 3BHK villa floors at D-137 Madhav Kunj, Friends Colony, Roberts Lines, Lucknow — 1.0 km (3 min) from Lulu Mall & 1.7 km (5 min) from Medanta Hospital.'
               },
               {
-                hub: 'Hub 5 · Celebrity Garden, Sushant Golf City Sector B (1 Standalone Suite)',
+                hub: 'Hub 5 · Celebrity Garden, Bagiamau / Sushant Golf City (1 Standalone Suite)',
                 gmbName: 'Celebrity Garden Villa by The Unique Haven Homes',
                 units: 'LUL-402 Celebrity Garden (4BHK Villa & Lawn)',
-                address: 'Celebrity Garden, [Villa/Flat No. Needed], Sushant Golf City Sector B, Behind Lulu Mall & Ekana Stadium, Lucknow 226030',
+                address: 'Celebrity Garden, [Flat/Villa No. Needed], Sector C, Bagiamau, Sushant Golf City (Behind Lulu Mall), Lucknow 226030',
                 mapPin: 'https://maps.app.goo.gl/Sev89di4cKGBuR289',
                 hubUrl: 'https://uniquehavenhomesstay.com/celebrity-garden.html',
-                desc: 'Celebration villa with expansive private garden lawn behind Lulu Mall, Medanta Hospital & Ekana Cricket Stadium in Sushant Golf City, Lucknow.'
+                desc: 'Celebration villa with private garden lawn at Bagiamau, Sushant Golf City, Lucknow — 0.4 km (2 min) from Lulu Mall, 1.2 km from Medanta Hospital & 3.7 km from Ekana Cricket Stadium.'
               },
               {
                 hub: 'Hub 6 · Royal White House, Omaxe City Shaheed Path (1 Standalone Estate)',
                 gmbName: 'Royal White House by The Unique Haven Homes',
                 units: 'VIL-102 Royal White House (10BHK / 6BR Presidential Estate)',
-                address: '[Villa/Plot No. Needed], Omaxe City, Near Lulu Mall & Shaheed Path, Lucknow 226025',
+                address: '[Villa/Plot No. Needed], Omaxe City, Near BBAU, SGPGI & Shaheed Path, Lucknow 226025',
                 mapPin: 'https://maps.app.goo.gl/oHSaUjbBXr5Qaxc47',
                 hubUrl: 'https://uniquehavenhomesstay.com/royal-white-house.html',
-                desc: 'Flagship palatial white villa in Omaxe City on Shaheed Path — private lawn for up to 18 guests, 10 min from CCS Airport & Lulu Mall.'
+                desc: 'Flagship palatial white villa in Omaxe City on Shaheed Path — private lawn for up to 18 guests, 1.0 km from BBAU University, 1.8 km from SGPGI Hospital & 3.0 km from CCS Airport.'
               },
               {
-                hub: 'Hub 7 · Indira Nagar / Bhoothnath Market (1 Standalone Villa)',
+                hub: 'Hub 7 · Indira Nagar / Bhoothnath Market (1 Standalone Villa · READY)',
                 gmbName: 'The Spacious Royal Villa by The Unique Haven Homes',
                 units: 'VIL-110 The Spacious Royal Villa (3BHK Independent Marble Villa)',
                 address: 'B-1023 Indira Nagar, Opposite Gurukul Academy, Near Bhoothnath Market, Lucknow 226016',
                 mapPin: 'https://maps.app.goo.gl/jiwfK6EhCcsSQaUz6',
                 hubUrl: 'https://uniquehavenhomesstay.com/book.html?property=VIL-110',
-                desc: 'Independent marble villa at B-1023 Indira Nagar opposite Gurukul Academy, walking distance to Bhoothnath Metro & Market, Lucknow.'
+                desc: 'Independent marble villa at B-1023 Indira Nagar opposite Gurukul Academy — 0.4 km Shekhar Hospital & 0.5 km Bhootnath Metro & Market, Lucknow.'
               }
             ];
             return `

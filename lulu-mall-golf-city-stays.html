@@ -47,10 +47,10 @@
       "hasMap": "https://maps.app.goo.gl/Fd3KmnT9PLYrRtTX9",
       "address": {
         "@type": "PostalAddress",
-        "streetAddress": "Madhav Kunj & Sushant Golf City Corridor, Shaheed Path Near Lulu Mall & Medanta",
+        "streetAddress": "Madhav Kunj, D-137, Friends Colony, Roberts Lines & Sushant Golf City Sector C, Lucknow",
         "addressLocality": "Lucknow",
         "addressRegion": "Uttar Pradesh",
-        "postalCode": "226030",
+        "postalCode": "226002",
         "addressCountry": "IN"
       },
       "geo": { "@type": "GeoCoordinates", "latitude": 26.7928403, "longitude": 80.9878532 }
@@ -100,7 +100,7 @@
         <span class="pub-eyebrow">✦ Lulu Mall · Medanta Hospital · Golf City · Omaxe City</span>
         <h1 class="pub-hero-h1" style="font-size:clamp(2rem,4vw,3.15rem);max-width:860px;">Luxury Villas &amp; Suites Near <em>Lulu Mall &amp; Sushant Golf City</em></h1>
         <p class="pub-hero-lead" style="max-width:65ch;">
-          Minutes from Medanta Hospital, Lulu Mall, Ekana Cricket Stadium &amp; CCS Airport along Shaheed Path. Choose from sleek 1BHK suites (from ₹2,650/nt), combinable 3BHK floors at Madhav Kunj, Celebrity Garden in Golf City Sector B, or the flagship Royal White House estate in Omaxe City.
+          Stay at <strong>Madhav Kunj, D-137, Friends Colony, Roberts Lines</strong> (1.0 km Lulu Mall · 1.7 km Medanta Hospital), <strong>Celebrity Garden Sector C Bagiamau</strong> (0.4 km Lulu Mall), or <strong>Royal White House Omaxe City</strong> (1.0 km BBAU · 1.8 km SGPGI Hospital · 3.0 km CCS Airport).
         </p>
       </div>
     </div>
@@ -123,12 +123,12 @@
   <script>
     (function(){
       var ITEMS = [
-        { id:'LUL-101', name:'The Luxe Haven', area:'Madhav Kunj · 3 min to Lulu & Medanta', type:'1BHK Executive Studio', guests:3, price:2650, rating:'4.95', img:'assets/properties/the-luxe-haven/cover.jpg', url:'the-luxe-haven.html' },
-        { id:'VIL-107', name:'The Velvet House', area:'Madhav Kunj · 1st Floor', type:'Luxury 3BHK Suite', guests:12, price:5200, rating:'4.93', img:'assets/properties/the-velvet-house/cover.jpg', url:'the-velvet-house.html' },
-        { id:'VIL-106', name:'Green Forest', area:'Madhav Kunj · 2nd Floor', type:'3BHK Forest View', guests:10, price:5200, rating:'4.94', img:'assets/properties/green-forest/cover.jpg', url:'green-forest.html' },
-        { id:'VIL-108', name:'Pink Paradise', area:'Madhav Kunj · 3rd Floor', type:'Boutique 3BHK Suite', guests:12, price:5200, rating:'4.91', img:'assets/properties/pink-paradise/cover.jpg', url:'pink-paradise.html' },
-        { id:'LUL-402', name:'Celebrity Garden', area:'Sushant Golf City Sector B', type:'4BHK Villa & Lawn', guests:12, price:11500, rating:'4.94', img:'assets/properties/celebrity-garden/cover.jpg', url:'celebrity-garden.html' },
-        { id:'VIL-102', name:'Royal White House', area:'Omaxe City · Shaheed Path', type:'10BHK Presidential Estate', guests:18, price:13800, rating:'4.95', img:'assets/properties/royal-white-house/cover.jpg', url:'royal-white-house.html' }
+        { id:'LUL-101', name:'The Luxe Haven', area:'Madhav Kunj D-137 · 1.0 km Lulu', type:'1BHK Executive Studio', guests:3, price:2650, rating:'4.95', img:'assets/properties/the-luxe-haven/cover.jpg', url:'the-luxe-haven.html' },
+        { id:'VIL-107', name:'The Velvet House', area:'Madhav Kunj D-137 · 1st Floor', type:'Luxury 3BHK Suite', guests:12, price:5200, rating:'4.93', img:'assets/properties/the-velvet-house/cover.jpg', url:'the-velvet-house.html' },
+        { id:'VIL-106', name:'Green Forest', area:'Madhav Kunj D-137 · 2nd Floor', type:'3BHK Forest View', guests:10, price:5200, rating:'4.94', img:'assets/properties/green-forest/cover.jpg', url:'green-forest.html' },
+        { id:'VIL-108', name:'Pink Paradise', area:'Madhav Kunj D-137 · 3rd Floor', type:'Boutique 3BHK Suite', guests:12, price:5200, rating:'4.91', img:'assets/properties/pink-paradise/cover.jpg', url:'pink-paradise.html' },
+        { id:'LUL-402', name:'Celebrity Garden', area:'Bagiamau Sector C · 0.4 km Lulu', type:'4BHK Villa & Lawn', guests:12, price:11500, rating:'4.94', img:'assets/properties/celebrity-garden/cover.jpg', url:'celebrity-garden.html' },
+        { id:'VIL-102', name:'Royal White House', area:'Omaxe City · Near SGPGI & BBAU', type:'10BHK Presidential Estate', guests:18, price:13800, rating:'4.95', img:'assets/properties/royal-white-house/cover.jpg', url:'royal-white-house.html' }
       ];
       document.getElementById('luluGrid').innerHTML = ITEMS.map(function(p){
         return '<article class="pub-prop-card"><a class="pub-prop-media" href="'+p.url+'"><img src="'+p.img+'" alt="'+p.name+' Near Lulu Mall Lucknow" loading="lazy"/><span class="pub-prop-loc-pill">'+p.area+'</span><span class="pub-prop-rate-pill">★ '+p.rating+'</span></a><div class="pub-prop-body"><div class="pub-prop-top-row"><span class="pub-prop-eyebrow">'+p.type+'</span><span class="pub-prop-guests">Up to '+p.guests+' guests</span></div><h3 class="pub-prop-title"><a href="'+p.url+'">'+p.name+'</a></h3><div class="pub-prop-footer"><div class="pub-prop-price pub-tabular">₹'+p.price.toLocaleString('en-IN')+' <span>/ night</span></div><a class="pub-prop-action" href="book.html?property='+encodeURIComponent(p.id)+'">Reserve →</a></div></div></article>';

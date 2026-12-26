@@ -26,7 +26,7 @@
       category: 'flat',
       area: 'lulu',
       area_name: 'Near Lulu Mall & Medanta',
-      address: 'Near Lulu Mall & Medanta Hospital, Golf City, Lucknow',
+      address: 'Ground Floor, Madhav Kunj, D-137, Friends Colony, Roberts Lines, Near Lulu Mall & Medanta, Lucknow 226002',
       rating: 4.95,
       reviews: 14,
       max_guests: 3,
@@ -38,7 +38,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1798067011361845302/original/230e0bec-09da-4aa3-bdeb-952ffaf16a95.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/Fd3KmnT9PLYrRtTX9',
-      map_embed: 'https://www.google.com/maps?q=Lulu+Mall+Golf+City+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.7928403,80.9878532&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1798067011361845302/original/230e0bec-09da-4aa3-bdeb-952ffaf16a95.jpeg",
@@ -116,7 +116,7 @@
 ]
       },
       amenities: ['AC in Bedroom & Hall', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', 'Dedicated Parking', '24/7 Host Concierge'],
-      landmarks: [{ name: 'Lulu Mall', time: '3 min' }, { name: 'Medanta Hospital', time: '5 min' }, { name: 'Ekana Stadium', time: '7 min' }, { name: 'Lucknow Airport', time: '15 min' }],
+      landmarks: [{ name: 'Golf City & Leisure Park', time: '0.8 km · 3 min' }, { name: 'Lulu Mall Lucknow', time: '1.0 km · 3 min' }, { name: 'Medanta Hospital Lucknow', time: '1.7 km · 5 min' }, { name: 'Phoenix Palassio Mall', time: '3.0 km · 7 min' }, { name: 'BRSABV Ekana Cricket Stadium', time: '3.5 km · 8 min' }, { name: 'Utrahtia Railway Junction', time: '3.5 km · 8 min' }, { name: 'Lucknow CCS Airport', time: '15 min' }],
       description: 'Chic, modern 1BHK apartment right next to Lulu Mall and Medanta Hospital. Perfect for solo travellers, couples, or medical and corporate visits.'
     },
 
@@ -128,7 +128,7 @@
       category: 'flat',
       area: 'vikalp',
       area_name: 'Vikalp Khand, Gomti Nagar',
-      address: 'Flat 201, 2nd Floor, Vikalp Khand, Gomti Nagar, Chinhat, Lucknow',
+      address: 'Flat 201, 2nd Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010',
       rating: 4.93,
       reviews: 46,
       max_guests: 10,
@@ -140,7 +140,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1655969170448425308/original/3a24b7e0-b326-4061-8762-5b19ca4aa009.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: 'https://www.youtube.com/embed/dQw4w9WgXcQ', // customizable
       map_link: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
-      map_embed: 'https://www.google.com/maps?q=Vikalp+Khand+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8627632,81.0385423&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1655969170448425308/original/b7c18bba-6858-4a28-9b7c-e3e4b82bf286.jpeg",
@@ -254,13 +254,7 @@
         ]
       },
       amenities: ['AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', 'Designated Parking', '24/7 Host Concierge', 'Power Backup', 'Smart TV with OTT', 'Balcony View'],
-      landmarks: [
-        { name: 'Max Super Specialty Hospital', time: '5 min' },
-        { name: 'Chinhat Tiraha', time: '2 min' },
-        { name: 'Lulu Mall', time: '15 min' },
-        { name: 'Ekana Cricket Stadium', time: '15 min' },
-        { name: 'Lucknow Airport (CCS)', time: '25 min' }
-      ],
+      landmarks: [{ name: 'Kathauta Lake', time: '0.9 km · 3 min' }, { name: 'Malhaur Railway Station', time: '1.0 km · 3 min' }, { name: 'Divine Heart & Sanjivini Hospital', time: '1.5 km · 5 min' }, { name: 'Amity University Lucknow', time: '1.7 km · 5 min' }, { name: 'Max Super Speciality Hospital', time: '2.0 km · 6 min' }, { name: 'Cinepolis / Vibhuti Khand', time: '2.8 km · 8 min' }, { name: 'Gomti Nagar Railway Station', time: '4.1 km · 10 min' }],
       description: 'A serene, blue-accented luxury 3BHK flat in prime Vikalp Khand, Gomti Nagar. Complete with spacious air-conditioned bedrooms, modular kitchen, smart entertainment, and 24/7 dedicated host concierge.'
     },
 
@@ -272,7 +266,7 @@
       category: 'flat',
       area: 'vikalp',
       area_name: 'Vikalp Khand, Gomti Nagar',
-      address: 'Flat 302, 3rd Floor, Vikalp Khand, Gomti Nagar, Lucknow',
+      address: 'Flat 302, 3rd Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010',
       rating: 4.92,
       reviews: 39,
       max_guests: 10,
@@ -284,7 +278,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1679190202218939181/original/e7e05026-ef33-4d97-bc0c-67d6511ec019.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
-      map_embed: 'https://www.google.com/maps?q=Vikalp+Khand+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8627632,81.0385423&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1679190202218939181/original/b24326d2-da74-4ede-a819-03c13711978c.jpeg",
@@ -414,11 +408,7 @@
         ]
       },
       amenities: ['AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', 'Designated Parking', '24/7 Host Concierge', 'Power Backup', 'Smart TV'],
-      landmarks: [
-        { name: 'Max Hospital', time: '5 min' },
-        { name: 'Lulu Mall', time: '15 min' },
-        { name: 'Ekana Stadium', time: '15 min' }
-      ],
+      landmarks: [{ name: 'Kathauta Lake', time: '0.9 km · 3 min' }, { name: 'Malhaur Railway Station', time: '1.0 km · 3 min' }, { name: 'Divine Heart & Sanjivini Hospital', time: '1.5 km · 5 min' }, { name: 'Amity University Lucknow', time: '1.7 km · 5 min' }, { name: 'Max Super Speciality Hospital', time: '2.0 km · 6 min' }, { name: 'Cinepolis / Vibhuti Khand', time: '2.8 km · 8 min' }, { name: 'Gomti Nagar Railway Station', time: '4.1 km · 10 min' }],
       description: 'Signature luxury flat with curated golden and velvet aesthetics, private balcony overlooking green foliage, and complete home comforts.'
     },
 
@@ -430,7 +420,7 @@
       category: 'flat',
       area: 'vikalp',
       area_name: 'Vikalp Khand, Gomti Nagar',
-      address: 'Flat 102, 1st Floor, Vikalp Khand, Gomti Nagar, Lucknow',
+      address: 'Flat 102, 1st Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010',
       rating: 4.92,
       reviews: 38,
       max_guests: 10,
@@ -442,7 +432,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1676840617430941240/original/326ef6d2-fcf2-4f91-816a-324b20f17c90.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
-      map_embed: 'https://www.google.com/maps?q=Vikalp+Khand+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8627632,81.0385423&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1676840617430941240/original/40a7542e-49e3-4795-9c52-722ece22d507.jpeg",
@@ -536,7 +526,7 @@
         ]
       },
       amenities: ['AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', 'Designated Parking', '24/7 Host Concierge', 'Power Backup'],
-      landmarks: [{ name: 'Max Hospital', time: '5 min' }, { name: 'Lulu Mall', time: '15 min' }],
+      landmarks: [{ name: 'Kathauta Lake', time: '0.9 km · 3 min' }, { name: 'Malhaur Railway Station', time: '1.0 km · 3 min' }, { name: 'Divine Heart & Sanjivini Hospital', time: '1.5 km · 5 min' }, { name: 'Amity University Lucknow', time: '1.7 km · 5 min' }, { name: 'Max Super Speciality Hospital', time: '2.0 km · 6 min' }, { name: 'Cinepolis / Vibhuti Khand', time: '2.8 km · 8 min' }, { name: 'Gomti Nagar Railway Station', time: '4.1 km · 10 min' }],
       description: 'Bold modern interiors with monochrome touches, spacious rooms, and peaceful residential ambience in Gomti Nagar.'
     },
 
@@ -548,7 +538,7 @@
       category: 'flat',
       area: 'vikalp',
       area_name: 'Vikalp Khand, Gomti Nagar',
-      address: 'Flat 101, 1st Floor, Vikalp Khand, Gomti Nagar, Lucknow',
+      address: 'Flat 101, 1st Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010',
       rating: 4.90,
       reviews: 41,
       max_guests: 10,
@@ -560,7 +550,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1654261872286835347/original/01091d14-4426-434f-813d-879e7644601a.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
-      map_embed: 'https://www.google.com/maps?q=Vikalp+Khand+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8627632,81.0385423&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1654261872286835347/original/c1c97684-85a2-4cfd-91ad-a4b9bde801e2.jpeg",
@@ -700,7 +690,7 @@
         ]
       },
       amenities: ['AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', 'Designated Parking', '24/7 Host Concierge', 'Power Backup'],
-      landmarks: [{ name: 'Max Hospital', time: '5 min' }, { name: 'Lulu Mall', time: '15 min' }],
+      landmarks: [{ name: 'Kathauta Lake', time: '0.9 km · 3 min' }, { name: 'Malhaur Railway Station', time: '1.0 km · 3 min' }, { name: 'Divine Heart & Sanjivini Hospital', time: '1.5 km · 5 min' }, { name: 'Amity University Lucknow', time: '1.7 km · 5 min' }, { name: 'Max Super Speciality Hospital', time: '2.0 km · 6 min' }, { name: 'Cinepolis / Vibhuti Khand', time: '2.8 km · 8 min' }, { name: 'Gomti Nagar Railway Station', time: '4.1 km · 10 min' }],
       description: 'Elegantly furnished 3BHK flat featuring rosewood tones, warm ambient lighting, and welcoming family atmosphere.'
     },
 
@@ -712,7 +702,7 @@
       category: 'flat',
       area: 'vikalp',
       area_name: 'Vikalp Khand, Gomti Nagar',
-      address: 'Flat 202, 2nd Floor, Vikalp Khand, Gomti Nagar, Lucknow',
+      address: 'Flat 202, 2nd Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010',
       rating: 4.89,
       reviews: 34,
       max_guests: 10,
@@ -724,7 +714,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1660898784168880636/original/607ac848-e36e-467b-b476-36d273fff7a3.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
-      map_embed: 'https://www.google.com/maps?q=Vikalp+Khand+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8627632,81.0385423&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1660898784168880636/original/34ae28d7-de47-4692-be5c-2cdd24191f8f.jpeg",
@@ -868,7 +858,7 @@
         ]
       },
       amenities: ['AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', 'Designated Parking', '24/7 Host Concierge'],
-      landmarks: [{ name: 'Max Hospital', time: '5 min' }, { name: 'Lulu Mall', time: '15 min' }],
+      landmarks: [{ name: 'Kathauta Lake', time: '0.9 km · 3 min' }, { name: 'Malhaur Railway Station', time: '1.0 km · 3 min' }, { name: 'Divine Heart & Sanjivini Hospital', time: '1.5 km · 5 min' }, { name: 'Amity University Lucknow', time: '1.7 km · 5 min' }, { name: 'Max Super Speciality Hospital', time: '2.0 km · 6 min' }, { name: 'Cinepolis / Vibhuti Khand', time: '2.8 km · 8 min' }, { name: 'Gomti Nagar Railway Station', time: '4.1 km · 10 min' }],
       description: 'Earthy brown decor, serene bedrooms with plush mattresses, and hassle-free self check-in assistance.'
     },
 
@@ -880,7 +870,7 @@
       category: 'flat',
       area: 'vikalp',
       area_name: 'Vikalp Khand, Gomti Nagar',
-      address: 'Flat 301, 3rd Floor, Vikalp Khand, Gomti Nagar, Lucknow',
+      address: 'Flat 301, 3rd Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010',
       rating: 4.89,
       reviews: 27,
       max_guests: 10,
@@ -892,7 +882,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1679155811558485410/original/449695a8-7535-445c-8d6d-c2d521b559cb.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
-      map_embed: 'https://www.google.com/maps?q=Vikalp+Khand+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8627632,81.0385423&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1679155811558485410/original/fdd3f5b8-bc23-4f63-af9b-c211e2bd56db.jpeg",
@@ -1027,7 +1017,7 @@
         ]
       },
       amenities: ['AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', 'Designated Parking', '24/7 Host Concierge'],
-      landmarks: [{ name: 'Max Hospital', time: '5 min' }, { name: 'Lulu Mall', time: '15 min' }],
+      landmarks: [{ name: 'Kathauta Lake', time: '0.9 km · 3 min' }, { name: 'Malhaur Railway Station', time: '1.0 km · 3 min' }, { name: 'Divine Heart & Sanjivini Hospital', time: '1.5 km · 5 min' }, { name: 'Amity University Lucknow', time: '1.7 km · 5 min' }, { name: 'Max Super Speciality Hospital', time: '2.0 km · 6 min' }, { name: 'Cinepolis / Vibhuti Khand', time: '2.8 km · 8 min' }, { name: 'Gomti Nagar Railway Station', time: '4.1 km · 10 min' }],
       description: 'Fresh light green pastel accents, airy open balconies, and quiet surroundings for peaceful workcations or family visits.'
     },
 
@@ -1039,7 +1029,7 @@
       category: 'flat',
       area: 'vikalp',
       area_name: 'Vikalp Khand, Gomti Nagar',
-      address: 'Flat 401, 4th Floor, Vikalp Khand, Gomti Nagar, Lucknow',
+      address: 'Flat 401, 4th Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010',
       rating: 4.96,
       reviews: 48,
       max_guests: 10,
@@ -1051,7 +1041,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1723434530455939144/original/8dfc31d8-eaf8-4e6f-b904-479c7470e41b.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
-      map_embed: 'https://www.google.com/maps?q=Vikalp+Khand+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8627632,81.0385423&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1723434530455939144/original/19d0bbce-0c98-492e-952b-c10553d393cb.jpeg",
@@ -1119,7 +1109,7 @@
         ]
       },
       amenities: ['AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', 'Designated Parking', '24/7 Host Concierge', 'Elevator', 'Power Backup'],
-      landmarks: [{ name: 'Max Hospital', time: '5 min' }, { name: 'Lulu Mall', time: '15 min' }],
+      landmarks: [{ name: 'Kathauta Lake', time: '0.9 km · 3 min' }, { name: 'Malhaur Railway Station', time: '1.0 km · 3 min' }, { name: 'Divine Heart & Sanjivini Hospital', time: '1.5 km · 5 min' }, { name: 'Amity University Lucknow', time: '1.7 km · 5 min' }, { name: 'Max Super Speciality Hospital', time: '2.0 km · 6 min' }, { name: 'Cinepolis / Vibhuti Khand', time: '2.8 km · 8 min' }, { name: 'Gomti Nagar Railway Station', time: '4.1 km · 10 min' }],
       description: 'Awadhi royal hospitality infused with modern luxury conveniences. Elevator access and panoramic skyline views.'
     },
 
@@ -1131,7 +1121,7 @@
       category: 'penthouse',
       area: 'vikalp',
       area_name: 'Vikalp Khand, Gomti Nagar',
-      address: 'Penthouse 501, 5th Floor, Vikalp Khand, Gomti Nagar, Lucknow',
+      address: 'Penthouse 501, 5th Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010',
       rating: 4.91,
       reviews: 29,
       max_guests: 10,
@@ -1143,7 +1133,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1718385679817913835/original/8b8fa9c5-732e-464f-8542-b4f122bae158.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
-      map_embed: 'https://www.google.com/maps?q=Vikalp+Khand+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8627632,81.0385423&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1718385679817913835/original/ba78dacc-e830-43e4-814b-9b61f69aa30f.jpeg",
@@ -1267,7 +1257,7 @@
         ]
       },
       amenities: ['Private Rooftop Terrace', 'AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', 'Designated Parking', '24/7 Host Concierge'],
-      landmarks: [{ name: 'Max Hospital', time: '5 min' }, { name: 'Lulu Mall', time: '15 min' }],
+      landmarks: [{ name: 'Kathauta Lake', time: '0.9 km · 3 min' }, { name: 'Malhaur Railway Station', time: '1.0 km · 3 min' }, { name: 'Divine Heart & Sanjivini Hospital', time: '1.5 km · 5 min' }, { name: 'Amity University Lucknow', time: '1.7 km · 5 min' }, { name: 'Max Super Speciality Hospital', time: '2.0 km · 6 min' }, { name: 'Cinepolis / Vibhuti Khand', time: '2.8 km · 8 min' }, { name: 'Gomti Nagar Railway Station', time: '4.1 km · 10 min' }],
       description: 'Exclusive top-floor penthouse featuring a private open-air terrace, night skyline views of Lucknow, and lavish lounge furnishings.'
     },
 
@@ -1279,7 +1269,7 @@
       category: 'villa',
       area: 'vishesh',
       area_name: 'Vishesh Khand 3, Gomti Nagar',
-      address: 'Ground Floor, 3/64 Vishesh Khand 3, Gomti Nagar, Lucknow',
+      address: 'Ground Floor, 3/64 Vishesh Khand 3, Gomti Nagar, Lucknow 226010',
       rating: 4.87,
       reviews: 39,
       max_guests: 10,
@@ -1291,7 +1281,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1592729918855637425/original/f9826cd1-b559-468f-bc68-754a745af7a2.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/hCYdm2zNrfsK7yN78',
-      map_embed: 'https://www.google.com/maps?q=Vishesh+Khand+3+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8646526,81.0167618&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1592729918855637425/original/b7b73c4b-426f-449e-9425-69512952e4f0.jpeg",
@@ -1451,7 +1441,7 @@
         ]
       },
       amenities: ['Private Lawn / Garden', 'AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', 'Private Parking', '24/7 Host Concierge'],
-      landmarks: [{ name: 'Gomti Nagar Railway Station', time: '8 min' }, { name: 'Phoenix Palassio', time: '12 min' }],
+      landmarks: [{ name: 'Rishi & Divine Heart Hospital', time: '0.6 km · 2 min' }, { name: 'Cinepolis / Vibhuti Khand Hub', time: '0.7 km · 2 min' }, { name: 'Kathauta Lake & Patrakarpuram', time: '1.4 km · 4 min' }, { name: 'Max & Sahara Hospital', time: '1.7 km · 5 min' }, { name: 'Gomti Nagar Railway Station', time: '2.2 km · 6 min' }, { name: 'Indira Nagar Metro Station', time: '2.7 km · 7 min' }, { name: 'Lohia Park & Golf / Mall Route', time: '3.2 km · 9 min' }],
       description: 'Charming standalone 3BHK villa with sunlit lawn, quiet upscale neighborhood, and direct garden access.'
     },
 
@@ -1463,7 +1453,7 @@
       category: 'villa',
       area: 'vishesh',
       area_name: 'Vishesh Khand 3, Gomti Nagar',
-      address: '1st Floor, 3/64 Vishesh Khand 3, Gomti Nagar, Lucknow',
+      address: '1st Floor, 3/64 Vishesh Khand 3, Gomti Nagar, Lucknow 226010',
       rating: 4.87,
       reviews: 31,
       max_guests: 10,
@@ -1475,7 +1465,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1593461780265937816/original/8c02a328-fdc2-487f-bba7-2acc4abb3a76.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/hCYdm2zNrfsK7yN78',
-      map_embed: 'https://www.google.com/maps?q=Vishesh+Khand+3+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8646526,81.0167618&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1593461780265937816/original/d3b5c132-d78c-4f77-bbf8-9a732284c534.jpeg",
@@ -1633,7 +1623,7 @@
         ]
       },
       amenities: ['Green Garden', 'AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', 'Private Parking', '24/7 Host Concierge'],
-      landmarks: [{ name: 'Gomti Nagar Railway Station', time: '8 min' }, { name: 'Phoenix Palassio', time: '12 min' }],
+      landmarks: [{ name: 'Rishi & Divine Heart Hospital', time: '0.6 km · 2 min' }, { name: 'Cinepolis / Vibhuti Khand Hub', time: '0.7 km · 2 min' }, { name: 'Kathauta Lake & Patrakarpuram', time: '1.4 km · 4 min' }, { name: 'Max & Sahara Hospital', time: '1.7 km · 5 min' }, { name: 'Gomti Nagar Railway Station', time: '2.2 km · 6 min' }, { name: 'Indira Nagar Metro Station', time: '2.7 km · 7 min' }, { name: 'Lohia Park & Golf / Mall Route', time: '3.2 km · 9 min' }],
       description: 'Lush greenery and serene tranquility right in the heart of Vishesh Khand. Ideal for long-term stays and private family events.'
     },
 
@@ -1645,7 +1635,7 @@
       category: 'villa',
       area: 'vishesh',
       area_name: 'Vishesh Khand 3, Gomti Nagar',
-      address: '2nd & 3rd Floor, 3/64 Vishesh Khand 3, Gomti Nagar, Lucknow',
+      address: '2nd & 3rd Floor, 3/64 Vishesh Khand 3, Gomti Nagar, Lucknow 226010',
       rating: 4.88,
       reviews: 33,
       max_guests: 15,
@@ -1657,7 +1647,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1592729438969718723/original/d23c4f29-1df9-4eac-adbe-c5b2c4b293b2.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/hCYdm2zNrfsK7yN78',
-      map_embed: 'https://www.google.com/maps?q=Vishesh+Khand+3+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8646526,81.0167618&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1592729438969718723/original/09bcdb15-c559-42a5-885e-2c50cfb23729.jpeg",
@@ -1889,7 +1879,7 @@
         ]
       },
       amenities: ['5 Master Bedrooms', 'Large Living Hall', 'Private Courtyard', 'AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Geyser Hot Water', '24/7 Host Concierge'],
-      landmarks: [{ name: 'Gomti Nagar Station', time: '8 min' }, { name: 'Lulu Mall', time: '14 min' }],
+      landmarks: [{ name: 'Rishi & Divine Heart Hospital', time: '0.6 km · 2 min' }, { name: 'Cinepolis / Vibhuti Khand Hub', time: '0.7 km · 2 min' }, { name: 'Kathauta Lake & Patrakarpuram', time: '1.4 km · 4 min' }, { name: 'Max & Sahara Hospital', time: '1.7 km · 5 min' }, { name: 'Gomti Nagar Railway Station', time: '2.2 km · 6 min' }, { name: 'Indira Nagar Metro Station', time: '2.7 km · 7 min' }, { name: 'Lohia Park & Golf / Mall Route', time: '3.2 km · 9 min' }],
       description: 'Expansive 5-bedroom luxury estate built for wedding families, delegates, and VIP group gatherings with expansive halls.'
     },
 
@@ -1901,7 +1891,7 @@
       category: 'villa',
       area: 'shaheed',
       area_name: 'Geetapuri Colony, Near Lulu Mall',
-      address: 'Villa One, Geetapuri Colony, Near Lulu & Palassio Mall, Lucknow',
+      address: 'Villa One, Geetapuri Colony, Khargapur, Gomti Nagar Extension, Lucknow 226010',
       rating: 4.95,
       reviews: 52,
       max_guests: 14,
@@ -2089,8 +2079,8 @@
         ]
       },
       amenities: ['Near Lulu & Palassio', '4 Master Bedrooms', 'Spacious Parking', 'AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', '24/7 Host Concierge'],
-      landmarks: [{ name: 'Lulu Mall', time: '4 min' }, { name: 'Phoenix Palassio', time: '5 min' }, { name: 'Ekana Stadium', time: '6 min' }],
-      description: 'Prime 4BHK villa located seconds away from Lulu Mall & Shaheed Path expressway. Ultimate luxury for shopping & match weekends.'
+      landmarks: [{ name: 'Sahara Hospital & Max Wing', time: '1.5 km · 5 min' }, { name: 'National Homoeopathy College', time: '1.6 km · 5 min' }, { name: 'Gomti Nagar Railway Station', time: '2.5 km · 7 min' }, { name: 'BRSABV Ekana Cricket Stadium', time: '2.7 km · 7 min' }, { name: 'Janeshwar Mishra Park', time: '3.1 km · 8 min' }, { name: 'Phoenix Palassio Mall', time: '3.2 km · 8 min' }, { name: 'Lulu Mall & Medanta (Shaheed Path)', time: '12 min' }],
+      description: 'Gated 4BHK private bungalow in Khargapur, Gomti Nagar Extension — 5 min from Sahara Hospital, 7 min from Ekana Cricket Stadium & Phoenix Palassio Mall, with private 3-car parking and spacious courtyard.'
     },
 
     'VIL-102': {
@@ -2101,7 +2091,7 @@
       category: 'villa',
       area: 'shaheed',
       area_name: 'Near Lulu Mall & Airport',
-      address: 'Omaxe City / Shaheed Path, Lucknow',
+      address: 'Omaxe City, Near BBAU, SGPGI & Shaheed Path, Lucknow 226025',
       rating: 4.94,
       reviews: 36,
       max_guests: 18,
@@ -2113,7 +2103,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1718315215180636685/original/337e80df-7720-48c6-8066-95390e6dcabd.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/oHSaUjbBXr5Qaxc47',
-      map_embed: 'https://www.google.com/maps?q=Shaheed+Path+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.7595558,80.9230652&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1718315215180636685/original/b0aaece7-bd13-44a2-a040-1af26e035314.jpeg",
@@ -2361,8 +2351,8 @@
         ]
       },
       amenities: ['White Marble Architecture', 'AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Private Parking', '24/7 Host Concierge'],
-      landmarks: [{ name: 'Lulu Mall', time: '6 min' }, { name: 'Lucknow Airport', time: '18 min' }],
-      description: 'Immaculate white-marble villa with modern classical interiors, opulent living areas, and direct airport highway connectivity.'
+      landmarks: [{ name: 'Babasaheb Bhimrao Ambedkar Univ. (BBAU)', time: '1.0 km · 3 min' }, { name: 'SGPGI Hospital Lucknow', time: '1.8 km · 5 min' }, { name: 'Lucknow CCS International Airport', time: '3.0 km · 8 min' }, { name: 'Transport Nagar Metro Station', time: '4.5 km · 10 min' }, { name: 'Phoenix United Mall', time: '5.1 km · 12 min' }, { name: 'Lulu Mall & Medanta (Shaheed Path)', time: '12 min' }],
+      description: 'Immaculate white-marble 6BR estate villa in Omaxe City — 3 min from BBAU University, 5 min from SGPGI Hospital, 8 min from Lucknow CCS Airport, with direct Shaheed Path access to Lulu Mall.'
     },
 
     'LUL-402': {
@@ -2373,7 +2363,7 @@
       category: 'flat',
       area: 'shaheed',
       area_name: 'Near Lulu Mall, Shaheed Path',
-      address: 'Celebrity Greens, Sushant Golf City, Near Lulu Mall, Lucknow',
+      address: 'Celebrity Garden, Sector C, Bagiamau, Sushant Golf City (0.4 km from Lulu Mall), Lucknow 226030',
       rating: 4.88,
       reviews: 45,
       max_guests: 12,
@@ -2385,7 +2375,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1606514664948608755/original/2af43354-2ddd-4517-bc22-eabe3918c757.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/Sev89di4cKGBuR289',
-      map_embed: 'https://www.google.com/maps?q=Sushant+Golf+City+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.7831001,80.9961014&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1606514664948608755/original/2af43354-2ddd-4517-bc22-eabe3918c757.jpeg",
@@ -2571,7 +2561,7 @@
         ]
       },
       amenities: ['Gated Society Security', 'Swimming Pool & Clubhouse View', 'AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Dedicated Parking'],
-      landmarks: [{ name: 'Lulu Mall', time: '5 min' }, { name: 'Medanta Hospital', time: '6 min' }, { name: 'Ekana Stadium', time: '8 min' }],
+      landmarks: [{ name: 'Botanical Garden & Golf City Park', time: '0.3 km · 1 min' }, { name: 'Lulu Mall Lucknow', time: '0.4 km · 2 min' }, { name: 'Medanta Hospital Lucknow', time: '1.2 km · 4 min' }, { name: 'Utrahtia Railway Junction', time: '3.1 km · 7 min' }, { name: 'Phoenix Palassio Mall', time: '3.3 km · 8 min' }, { name: 'BRSABV Ekana Cricket Stadium', time: '3.7 km · 9 min' }, { name: 'Lucknow CCS Airport', time: '15 min' }],
       description: 'Resort-style gated highrise apartment overlooking manicured gardens, with full access to secure complex amenities.'
     },
 
@@ -2583,7 +2573,7 @@
       category: 'villa',
       area: 'shaheed',
       area_name: 'Near Lulu Mall & Medanta',
-      address: 'Madhav Kunj, Shaheed Path, Near Medanta Hospital & Lulu Mall, Lucknow',
+      address: '1st Floor, Madhav Kunj, D-137, Friends Colony, Roberts Lines (Near Lulu Mall & Medanta), Lucknow 226002',
       rating: 4.91,
       reviews: 35,
       max_guests: 8,
@@ -2595,7 +2585,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1727830063287100082/original/5b61ab54-ed1d-4610-90b7-91a9ae4390a3.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/Fd3KmnT9PLYrRtTX9',
-      map_embed: 'https://www.google.com/maps?q=Medanta+Hospital+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.7928403,80.9878532&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1727830063287100082/original/e3213846-072d-45fb-9c3b-4d01825ed1d6.jpeg",
@@ -2725,7 +2715,7 @@
         ]
       },
       amenities: ['Velvet Luxury Furniture', 'AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Private Parking', '24/7 Host Concierge'],
-      landmarks: [{ name: 'Medanta Hospital', time: '4 min' }, { name: 'Lulu Mall', time: '7 min' }],
+      landmarks: [{ name: 'Golf City & Leisure Park', time: '0.8 km · 3 min' }, { name: 'Lulu Mall Lucknow', time: '1.0 km · 3 min' }, { name: 'Medanta Hospital Lucknow', time: '1.7 km · 5 min' }, { name: 'Phoenix Palassio Mall', time: '3.0 km · 7 min' }, { name: 'BRSABV Ekana Cricket Stadium', time: '3.5 km · 8 min' }, { name: 'Utrahtia Railway Junction', time: '3.5 km · 8 min' }, { name: 'Lucknow CCS Airport', time: '15 min' }],
       description: 'Plush velvet textures, custom ambient lighting, and bespoke interior finishes crafted for guests seeking refined opulence.'
     },
 
@@ -2737,7 +2727,7 @@
       category: 'villa',
       area: 'lulu',
       area_name: 'Near Lulu Mall, Ansal & Ekana',
-      address: 'Ansal Golf City / Shaheed Path, Near Lulu Mall, Lucknow',
+      address: '2nd Floor, Madhav Kunj, D-137, Friends Colony, Roberts Lines (Near Lulu Mall & Medanta), Lucknow 226002',
       rating: 4.90,
       reviews: 28,
       max_guests: 8,
@@ -2749,7 +2739,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1739254108962193705/original/835271f3-f1dc-45e9-a9d7-c6f725fdaa0d.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/Fd3KmnT9PLYrRtTX9',
-      map_embed: 'https://www.google.com/maps?q=Ansal+Golf+City+Lulu+Mall+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.7928403,80.9878532&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1739254108962193705/original/ca222e0a-c45b-498d-ad12-d498cad8f27c.jpeg",
@@ -2885,7 +2875,7 @@
         ]
       },
       amenities: ['Forest/Garden Facing', 'AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Private Parking'],
-      landmarks: [{ name: 'Chinhat Lake', time: '5 min' }, { name: 'Max Hospital', time: '8 min' }],
+      landmarks: [{ name: 'Golf City & Leisure Park', time: '0.8 km · 3 min' }, { name: 'Lulu Mall Lucknow', time: '1.0 km · 3 min' }, { name: 'Medanta Hospital Lucknow', time: '1.7 km · 5 min' }, { name: 'Phoenix Palassio Mall', time: '3.0 km · 7 min' }, { name: 'BRSABV Ekana Cricket Stadium', time: '3.5 km · 8 min' }, { name: 'Utrahtia Railway Junction', time: '3.5 km · 8 min' }, { name: 'Lucknow CCS Airport', time: '15 min' }],
       description: 'Surrounded by tranquil greenery, a peaceful boutique villa designed for quiet relaxation and family downtime.'
     },
 
@@ -2897,7 +2887,7 @@
       category: 'villa',
       area: 'lulu',
       area_name: 'Near Lulu Mall & Medanta',
-      address: 'Near Medanta Hospital, Shaheed Path, Near Lulu Mall, Lucknow',
+      address: '3rd Floor, Madhav Kunj, D-137, Friends Colony, Roberts Lines (Near Lulu Mall & Medanta), Lucknow 226002',
       rating: 4.91,
       reviews: 26,
       max_guests: 10,
@@ -2909,7 +2899,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1756799939825259443/original/cf33ca9f-2804-443e-a37c-9518c596c502.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/Fd3KmnT9PLYrRtTX9',
-      map_embed: 'https://www.google.com/maps?q=Medanta+Hospital+Lulu+Mall+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.7928403,80.9878532&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1756799939825259443/original/7cb934c8-1e83-4e07-b6a9-d0ba8ca10dd5.jpeg",
@@ -3025,7 +3015,7 @@
         ]
       },
       amenities: ['Aesthetic Pastel Decor', 'AC in all Rooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Private Parking', '24/7 Host Concierge'],
-      landmarks: [{ name: 'Gomti Nagar Station', time: '8 min' }, { name: 'Lulu Mall', time: '14 min' }],
+      landmarks: [{ name: 'Golf City & Leisure Park', time: '0.8 km · 3 min' }, { name: 'Lulu Mall Lucknow', time: '1.0 km · 3 min' }, { name: 'Medanta Hospital Lucknow', time: '1.7 km · 5 min' }, { name: 'Phoenix Palassio Mall', time: '3.0 km · 7 min' }, { name: 'BRSABV Ekana Cricket Stadium', time: '3.5 km · 8 min' }, { name: 'Utrahtia Railway Junction', time: '3.5 km · 8 min' }, { name: 'Lucknow CCS Airport', time: '15 min' }],
       description: 'Photogenic luxury villa with chic pastel accents, spacious indoor living, and dedicated host support.'
     },
 
@@ -3037,7 +3027,7 @@
       category: 'flat',
       area: 'vikalp',
       area_name: 'Vikalp Khand, Gomti Nagar',
-      address: 'Flat 402, 4th Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar, Lucknow',
+      address: 'Flat 402, 4th Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010',
       rating: 4.88,
       reviews: 12,
       max_guests: 10,
@@ -3049,7 +3039,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1814548211970648885/original/58465c71-9bc8-49a9-8ab9-51c98f663392.png?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
-      map_embed: 'https://www.google.com/maps?q=Vikalp+Khand+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8627632,81.0385423&output=embed',
       photos: {
         bedrooms: [
           "https://a0.muscache.com/im/pictures/hosting/Hosting-1814548211970648885/original/c6301c16-2a05-4a48-b90f-7d70e12fe26b.jpeg",
@@ -3143,7 +3133,7 @@
 ]
       },
       amenities: ['AC in all 3 Bedrooms', 'High-Speed Wi-Fi', 'Modular Kitchen with Utensils', 'Balcony with Skyline View', 'Geyser Hot Water', 'Elevator Access', 'Dedicated Car Parking', '24/7 Host Concierge', 'Power Backup'],
-      landmarks: [{ name: 'Blossom Skyline', time: 'On-site' }, { name: 'Max Hospital', time: '5 min' }, { name: 'Lulu Mall & Shaheed Path', time: '14 min' }],
+      landmarks: [{ name: 'Kathauta Lake', time: '0.9 km · 3 min' }, { name: 'Malhaur Railway Station', time: '1.0 km · 3 min' }, { name: 'Divine Heart & Sanjivini Hospital', time: '1.5 km · 5 min' }, { name: 'Amity University Lucknow', time: '1.7 km · 5 min' }, { name: 'Max Super Speciality Hospital', time: '2.0 km · 6 min' }, { name: 'Cinepolis / Vibhuti Khand', time: '2.8 km · 8 min' }, { name: 'Gomti Nagar Railway Station', time: '4.1 km · 10 min' }],
       description: 'Luxe 3BHK serviced residence at Blossom Skyline, Gomti Nagar. Features royal Tehzeeb decor, modern amenities, elevator, high-speed WiFi and direct hospitality by Superhosts Firoz & Shahanshah.'
     },
 
@@ -3155,7 +3145,7 @@
       category: 'flat',
       area: 'vikalp',
       area_name: 'Vikalp Khand, Gomti Nagar',
-      address: 'Flat 502, 5th Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar, Lucknow',
+      address: 'Flat 502, 5th Floor, Blossom Skyline, Vikalp Khand, Gomti Nagar / Malhaur, Lucknow 226010',
       rating: 4.88,
       reviews: 8,
       max_guests: 10,
@@ -3167,7 +3157,7 @@
       cover_image: 'https://a0.muscache.com/im/pictures/hosting/Hosting-1753628051023751271/original/faa49950-297e-4f8f-a0bb-77d588076736.jpeg?im_w=720&width=720&quality=70&auto=webp',
       video_url: '',
       map_link: 'https://maps.app.goo.gl/7ULuctS1cwQSUFdW7',
-      map_embed: 'https://www.google.com/maps?q=Vikalp+Khand+Gomti+Nagar+Lucknow&output=embed',
+      map_embed: 'https://www.google.com/maps?q=26.8627632,81.0385423&output=embed',
       photos: {
         bedrooms: [
 
@@ -3285,7 +3275,7 @@
         ]
       },
       amenities: ['AC in all 3 Bedrooms', 'High-Speed Wi-Fi', 'Modular Kitchen with Utensils', 'Balcony with Skyline View', 'Geyser Hot Water', 'Elevator Access', 'Dedicated Car Parking', '24/7 Host Concierge', 'Power Backup'],
-      landmarks: [{ name: 'Blossom Skyline', time: 'On-site' }, { name: 'Max Hospital', time: '5 min' }, { name: 'Lulu Mall & Shaheed Path', time: '14 min' }],
+      landmarks: [{ name: 'Kathauta Lake', time: '0.9 km · 3 min' }, { name: 'Malhaur Railway Station', time: '1.0 km · 3 min' }, { name: 'Divine Heart & Sanjivini Hospital', time: '1.5 km · 5 min' }, { name: 'Amity University Lucknow', time: '1.7 km · 5 min' }, { name: 'Max Super Speciality Hospital', time: '2.0 km · 6 min' }, { name: 'Cinepolis / Vibhuti Khand', time: '2.8 km · 8 min' }, { name: 'Gomti Nagar Railway Station', time: '4.1 km · 10 min' }],
       description: 'Luxe 3BHK serviced residence at Blossom Skyline, Gomti Nagar. Features serene Sukoon Stay decor, panoramic 5th floor views, elevator access, high-speed WiFi, and direct hospitality by Superhosts Firoz & Shahanshah.'
     },
     'VIL-110': {
@@ -3296,7 +3286,7 @@
       category: 'villa',
       area: 'gomti',
       area_name: 'B-1023 Indira Nagar (Opp. Gurukul Academy)',
-      address: 'B-1023 Indira Nagar Opposite Gurukul Academy, Bhoothnath Market, Lucknow 226016',
+      address: 'B-1023 Indira Nagar Opposite Gurukul Academy, Near Bhoothnath Market, Lucknow 226016',
       base_price: 6500,
       airbnb_price: 7670,
       max_guests: 10,
@@ -3306,6 +3296,7 @@
       rating: 4.95,
       reviews: 18,
       map_link: 'https://maps.app.goo.gl/jiwfK6EhCcsSQaUz6',
+      map_embed: 'https://www.google.com/maps?q=26.876662,80.9820504&output=embed',
       cover_image: 'assets/properties/spacious-royal-villa/01_cover.jpg',
       photos: {
         all: [
@@ -3367,7 +3358,7 @@
         ]
       },
       amenities: ['3 Air-Conditioned Bedrooms', 'High-Speed Wi-Fi', 'Modular Kitchen', 'Private Lawn & Gate', '3 Attached Bathrooms', 'Dedicated Car Parking', '24/7 Caretaker Support', 'Power Backup'],
-      landmarks: [{ name: 'Bhoothnath Market & Metro', time: '2 min' }, { name: 'Gurukul Academy', time: 'Opposite' }, { name: 'Gomti Nagar', time: '8 min' }],
+      landmarks: [{ name: 'Gurukul Academy', time: '0.1 km · Opposite' }, { name: 'Shekhar & Shalimar Hospitals', time: '0.4 km · 2 min' }, { name: 'Bhootnath Market & Metro', time: '0.5 km · 2 min' }, { name: 'Indira Nagar & Lekhraj Metro', time: '1.0 km · 3 min' }, { name: 'Swami Vivekananda Park', time: '1.1 km · 4 min' }, { name: 'Dr. Ram Manohar Lohia Park', time: '2.5 km · 7 min' }, { name: 'Gomti Nagar Railway Station', time: '3.1 km · 9 min' }],
       description: 'The Spacious Royal Villa is an expansive 3BHK independent villa located in prime B-Block, Indira Nagar near Bhoothnath Market. Features regal colonial facade, landscaped lawn, airy bedrooms, 3 bathrooms, and dedicated parking.'
     }
   };
@@ -3391,6 +3382,11 @@
       const base = BASELINE_PROPERTIES[id];
       const cust = custom[id] || {};
       const prop = Object.assign({}, base, cust);
+      if (!cust._locRev || cust._locRev !== 'v666') {
+        if (base.address) prop.address = base.address;
+        if (base.map_embed) prop.map_embed = base.map_embed;
+        if (base.landmarks) prop.landmarks = base.landmarks;
+      }
 
       // Strictly ensure real Airbnb photos & clean local sets from baseline are preserved (override stale muscache links on VIL-110)
       const custPhotoStr = JSON.stringify(cust.photos || '');
@@ -3448,7 +3444,7 @@
     } catch (e) {}
 
     const existing = getShowcaseProperty(id) || {};
-    const updated = Object.assign({}, existing, data, { updatedAt: new Date().toISOString() });
+    const updated = Object.assign({}, existing, data, { _locRev: 'v666', updatedAt: new Date().toISOString() });
     custom[id] = updated;
 
     try {
