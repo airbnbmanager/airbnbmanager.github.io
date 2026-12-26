@@ -295,14 +295,15 @@
     var bookName = document.getElementById('guestName')?.value?.trim();
     var bookPhone = document.getElementById('guestPhone')?.value?.trim();
     var bookEmail = document.getElementById('guestEmail')?.value?.trim();
+    var authSess = window.TUHHGuestAuth && typeof window.TUHHGuestAuth.getSession === 'function' ? window.TUHHGuestAuth.getSession() : null;
     var bookCi = document.getElementById('checkIn')?.value;
     var bookCo = document.getElementById('checkOut')?.value;
     var bookGuests = document.getElementById('numGuests')?.value;
 
-    nameEl.value = opts.name || bookName || draft.name || '';
+    nameEl.value = opts.name || bookName || (authSess && authSess.name !== 'Unique Haven Guest' ? authSess.name : '') || draft.name || '';
     if (opts.cc || draft.cc) ccEl.value = opts.cc || draft.cc;
-    phoneEl.value = opts.phone || bookPhone || draft.phone || '';
-    emailEl.value = opts.email || bookEmail || draft.email || '';
+    phoneEl.value = opts.phone || bookPhone || (authSess && authSess.phone10) || draft.phone || '';
+    emailEl.value = opts.email || bookEmail || (authSess && authSess.email) || draft.email || '';
 
     var detectedRoom = opts.roomId || detectPropertyFromPage() || '';
     if (detectedRoom) propEl.value = detectedRoom;
@@ -320,6 +321,35 @@
     wrap.setAttribute('aria-hidden', 'false');
     setTimeout(function () { (nameEl.value ? phoneEl : nameEl).focus(); }, 60);
   };
+
+  function ensureGuestAuthAcrossPublicPages() {
+    if (window.TUHHGuestAuth) return;
+    if (!document.querySelector('.pub-nav-pill')) return;
+    var loadScript = function (src, onload) {
+      if (document.querySelector('script[src^="' + src.split('?')[0] + '"]')) {
+        if (onload) onload();
+        return;
+      }
+      var s = document.createElement('script');
+      s.src = src;
+      s.defer = true;
+      if (onload) s.onload = onload;
+      document.body.appendChild(s);
+    };
+    if (!window.TuhhSmsService) {
+      loadScript('js/sms-service.js?v=671', function () {
+        loadScript('js/guest-auth.js?v=671');
+      });
+    } else {
+      loadScript('js/guest-auth.js?v=671');
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ensureGuestAuthAcrossPublicPages);
+  } else {
+    ensureGuestAuthAcrossPublicPages();
+  }
 
   document.addEventListener('click', function (e) {
     var link = e.target && e.target.closest ? e.target.closest('a.pub-wa-float, a.pub-dock-wa, a[href*="wa.me/919194109911"]') : null;

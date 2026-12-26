@@ -11449,13 +11449,166 @@ async function buildStaySupportGroupsPlan(targetDate = null, cfg = {}) {
   };
 }
 
+async function completeStaySupportGroupSetup(record, item, participantsInfo, opts = {}) {
+  if (connectionStatus !== 'connected' || !sock || !sock.user?.id) {
+    return { ok: false, reason: 'whatsapp_disconnected' };
+  }
+  const groupId = record?.groupId;
+  if (!groupId) return { ok: false, reason: 'missing_group_id' };
+
+  const store = loadStaySupportGroupsStore();
+  const guestJid = formatJid(item.guestPhone || record.guestPhone);
+
+  await humanPaceDelay(1200, 2000);
+  const desc =
+    `The Unique Haven Homes · Stay Support Group\n` +
+    `Guest: ${item.guestName} | Property: ${item.propDisplay}\n` +
+    `Stay: ${fmtShortDate(item.checkIn)} to ${fmtShortDate(item.checkOut)}\n` +
+    `Wi-Fi: ${item.wifiSsid || 'Property Wi-Fi'} | Password: ${item.wifiPassword || 'Airbnb.in1'}\n` +
+    `Booking ID: ${(item.bookingIds || []).join(', ')}\n` +
+    `Caretaker: ${participantsInfo.caretakerDisplay}\n` +
+    `Team: +91 ${participantsInfo.praveen10} | +91 ${participantsInfo.shahan10} | +91 ${participantsInfo.firoz10}`;
+  await sock.groupUpdateDescription(groupId, desc).catch(() => {});
+
+  if (participantsInfo.ownerMgrJids.length) {
+    await sock.groupParticipantsUpdate(groupId, participantsInfo.ownerMgrJids, 'promote').catch(() => {});
+  }
+
+  let inviteLink = record.inviteLink || '';
+  if (!record.guestAddedDirectly) {
+    await humanPaceDelay(1400, 2200);
+    try {
+      const addRes = await sock.groupParticipantsUpdate(groupId, [guestJid], 'add');
+      const st = String(addRes?.[0]?.status || '');
+      if (!addRes || !addRes.length || st === '200' || st === '409') {
+        record.guestAddedDirectly = true;
+      }
+    } catch (addErr) {
+      console.warn(`⚠️ Direct guest add blocked for ${item.guestPhone} in ${groupId}:`, addErr.message);
+    }
+    if (!record.guestAddedDirectly && !inviteLink) {
+      try {
+        const code = await sock.groupInviteCode(groupId);
+        if (code) inviteLink = `https://chat.whatsapp.com/${code}`;
+        record.inviteLink = inviteLink || null;
+      } catch {}
+    }
+  }
+
+  const welcomeText = buildStayGroupWelcomeText(item, participantsInfo);
+  if (!record.welcomeMsgId) {
+    await humanPaceDelay(1000, 1500);
+    const sentGrp = await sock.sendMessage(groupId, { text: welcomeText });
+    rememberSentMessage(sentGrp);
+    record.welcomeMsgId = sentGrp?.key?.id || null;
+    if (record.welcomeMsgId) {
+      recordAuditLog({
+        id: record.welcomeMsgId,
+        to: groupId,
+        isGroup: true,
+        text: welcomeText,
+        type: 'stay_support_group_created',
+        bookingId: item.bookingIds?.[0] || null,
+        guestName: item.guestName,
+        propertyName: item.propDisplay,
+        status: 'sent',
+        gateway: `Auto Stay Support Group (${opts.triggerSource || 'auto_11am_ist'})`
+      });
+    }
+  }
+
+  if (!record.guestAddedDirectly && !record.dmInviteSent && inviteLink) {
+    try {
+      await humanPaceDelay(1200, 1800);
+      const guestFirst = String(item.guestName || 'Guest').trim().split(/\s+/)[0] || 'Guest';
+      const dmText =
+        `Namaste *${guestFirst} ji*, *${item.propDisplay}* (${fmtShortDate(item.checkIn)} – ${fmtShortDate(item.checkOut)}) ke liye aapka Support Group ready hai.\n\n` +
+        `Join karne ke liye link open karein:\n${inviteLink}\n\n` +
+        `Kisi bhi help ke liye please isi group me message karein. Wi-Fi Password: *${item.wifiPassword || 'Airbnb.in1'}*`;
+      const sentDm = await sock.sendMessage(guestJid, { text: dmText });
+      rememberSentMessage(sentDm);
+      record.dmInviteSent = true;
+      appendOutgoingToChatStore(item.guestPhone, item.guestName, sentDm?.key?.id, dmText);
+    } catch (dmErr) {
+      console.warn(`⚠️ Group invite DM failed for ${item.guestPhone}:`, dmErr.message);
+    }
+  }
+
+  store.groups[record.stayKey] = record;
+  store.byGroupJid[groupId] = record.stayKey;
+  delete store.attempted[record.stayKey];
+  saveStaySupportGroupsStore(store);
+
+  console.log(`👥 [Stay Group Ready] ${record.subject} (${groupId}) | Guest=${item.guestPhone} | DirectAdd=${record.guestAddedDirectly} | DmInvite=${record.dmInviteSent} | Welcome=${Boolean(record.welcomeMsgId)}`);
+  return { ok: true, created: opts.isNewCreation === true, repaired: opts.isNewCreation !== true, ...record };
+}
+
+async function repairIncompleteStaySupportGroups(cfg = {}, { stayKeys = null, limit = 5, triggerSource = 'auto_repair' } = {}) {
+  if (connectionStatus !== 'connected' || !sock || !sock.user?.id) {
+    return { ok: false, reason: 'whatsapp_disconnected' };
+  }
+  const store = loadStaySupportGroupsStore();
+  const hotelToday = getHotelISTParts(11).dateStr;
+  const keyFilter = Array.isArray(stayKeys) && stayKeys.length ? new Set(stayKeys.map(String)) : null;
+
+  const targets = Object.values(store.groups || {}).filter(g => {
+    if (!g?.groupId || !g.stayKey) return false;
+    if (keyFilter && !keyFilter.has(g.stayKey)) return false;
+    if (g.checkOut && String(g.checkOut).slice(0, 10) < hotelToday) return false;
+    return !g.welcomeMsgId || (!g.guestAddedDirectly && !g.dmInviteSent);
+  }).slice(0, Math.max(1, Number(limit || 5)));
+
+  if (!targets.length) return { ok: true, repairedCount: 0, results: [] };
+
+  const roomsRaw = await fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone,wifi_ssid,wifi_password`).catch(() => []);
+  const roomMap = {};
+  (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+
+  const results = [];
+  for (let i = 0; i < targets.length; i++) {
+    const rec = targets[i];
+    if (i > 0) await humanPaceDelay(2500, 4000);
+    const primaryRoom = roomMap[rec.roomIds?.[0]] || {};
+    const wifiSsid = String(rec.wifiSsid || primaryRoom.wifi_ssid || '').trim();
+    const wifiPassword = String(rec.wifiPassword || primaryRoom.wifi_password || 'Airbnb.in1').trim() || 'Airbnb.in1';
+    rec.wifiSsid = wifiSsid;
+    rec.wifiPassword = wifiPassword;
+
+    const item = {
+      stayKey: rec.stayKey,
+      guestPhone: rec.guestPhone,
+      guestName: rec.guestName,
+      checkIn: rec.checkIn,
+      checkOut: rec.checkOut,
+      bookingIds: rec.bookingIds || [],
+      roomIds: rec.roomIds || [],
+      propDisplay: rec.propDisplay || buildDailyPropDisplay(primaryRoom, rec.roomIds?.[0]),
+      wifiSsid,
+      wifiPassword
+    };
+    const participantsInfo = resolveStayParticipantsForRooms(item.roomIds, roomMap, item.guestPhone, cfg);
+    rec.caretakerDisplay = participantsInfo.caretakerDisplay;
+    rec.staffPhones10 = participantsInfo.staffPhones10;
+    const out = await completeStaySupportGroupSetup(rec, item, participantsInfo, { triggerSource, isNewCreation: false });
+    results.push(out);
+  }
+  return { ok: true, repairedCount: results.filter(r => r?.ok).length, results };
+}
+
 async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {}) {
   if (_stayGroupCreationMutex) return { ok: false, reason: 'mutex_busy' };
   if (connectionStatus !== 'connected' || !sock || !sock.user?.id) return { ok: false, reason: 'whatsapp_disconnected' };
 
   const store = loadStaySupportGroupsStore();
-  if (store.groups?.[item.stayKey]?.groupId) {
-    return { ok: true, alreadyCreated: true, groupId: store.groups[item.stayKey].groupId };
+  const existingRec = store.groups?.[item.stayKey];
+  if (existingRec?.groupId) {
+    if (!existingRec.welcomeMsgId || (!existingRec.guestAddedDirectly && !existingRec.dmInviteSent)) {
+      const participantsInfo = resolveStayParticipantsForRooms(item.roomIds, roomMap, item.guestPhone, cfg);
+      existingRec.wifiSsid = existingRec.wifiSsid || item.wifiSsid || '';
+      existingRec.wifiPassword = existingRec.wifiPassword || item.wifiPassword || 'Airbnb.in1';
+      return await completeStaySupportGroupSetup(existingRec, item, participantsInfo, { ...opts, isNewCreation: false });
+    }
+    return { ok: true, alreadyCreated: true, groupId: existingRec.groupId };
   }
 
   if (!opts.force) {
@@ -11541,82 +11694,7 @@ async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {})
     delete store.attempted[item.stayKey];
     saveStaySupportGroupsStore(store);
 
-    await humanPaceDelay(1400, 2200);
-    const desc =
-      `The Unique Haven Homes · Stay Support Group\n` +
-      `Guest: ${item.guestName} | Property: ${item.propDisplay}\n` +
-      `Stay: ${fmtShortDate(item.checkIn)} to ${fmtShortDate(item.checkOut)}\n` +
-      `Wi-Fi: ${item.wifiSsid || 'Property Wi-Fi'} | Password: ${item.wifiPassword || 'Airbnb.in1'}\n` +
-      `Booking ID: ${item.bookingIds.join(', ')}\n` +
-      `Caretaker: ${participantsInfo.caretakerDisplay}\n` +
-      `Team: +91 ${participantsInfo.praveen10} | +91 ${participantsInfo.shahan10} | +91 ${participantsInfo.firoz10}`;
-    await sock.groupUpdateDescription(groupId, desc).catch(() => {});
-
-    if (participantsInfo.ownerMgrJids.length) {
-      await sock.groupParticipantsUpdate(groupId, participantsInfo.ownerMgrJids, 'promote').catch(() => {});
-    }
-
-    await humanPaceDelay(1800, 2800);
-    let inviteLink = '';
-    try {
-      const addRes = await sock.groupParticipantsUpdate(groupId, [guestJid], 'add');
-      const st = String(addRes?.[0]?.status || '');
-      if (!addRes || !addRes.length || st === '200' || st === '409') {
-        record.guestAddedDirectly = true;
-      }
-    } catch (addErr) {
-      console.warn(`⚠️ Direct guest add blocked for ${item.guestPhone} in ${groupId}:`, addErr.message);
-    }
-
-    if (!record.guestAddedDirectly) {
-      try {
-        const code = await sock.groupInviteCode(groupId);
-        if (code) inviteLink = `https://chat.whatsapp.com/${code}`;
-        record.inviteLink = inviteLink || null;
-      } catch {}
-    }
-
-    await humanPaceDelay(1000, 1600);
-    const welcomeText = buildStayGroupWelcomeText(item, participantsInfo);
-    const sentGrp = await sock.sendMessage(groupId, { text: welcomeText });
-    rememberSentMessage(sentGrp);
-    record.welcomeMsgId = sentGrp?.key?.id || null;
-
-    if (!record.guestAddedDirectly && inviteLink) {
-      try {
-        await humanPaceDelay(1200, 2000);
-        const guestFirst = String(item.guestName || 'Guest').trim().split(/\s+/)[0] || 'Guest';
-        const dmText =
-          `Namaste *${guestFirst} ji*, *${item.propDisplay}* (${fmtShortDate(item.checkIn)} – ${fmtShortDate(item.checkOut)}) ke liye aapka Support Group ready hai.\n\n` +
-          `Join karne ke liye link open karein:\n${inviteLink}\n\n` +
-          `Kisi bhi help ke liye please isi group me message karein. Wi-Fi Password: *${item.wifiPassword || 'Airbnb.in1'}*`;
-        const sentDm = await sock.sendMessage(guestJid, { text: dmText });
-        rememberSentMessage(sentDm);
-        record.dmInviteSent = true;
-        appendOutgoingToChatStore(item.guestPhone, item.guestName, sentDm?.key?.id, dmText);
-      } catch (dmErr) {
-        console.warn(`⚠️ Group invite DM failed for ${item.guestPhone}:`, dmErr.message);
-      }
-    }
-
-    store.groups[item.stayKey] = record;
-    saveStaySupportGroupsStore(store);
-
-    recordAuditLog({
-      id: record.welcomeMsgId,
-      to: groupId,
-      isGroup: true,
-      text: welcomeText,
-      type: 'stay_support_group_created',
-      bookingId: item.bookingIds[0] || null,
-      guestName: item.guestName,
-      propertyName: item.propDisplay,
-      status: 'sent',
-      gateway: `Auto Stay Support Group (${opts.triggerSource || 'auto_11am_ist'})`
-    });
-
-    console.log(`👥 [Stay Group Created] ${record.subject} (${groupId}) | Guest=${item.guestPhone} | DirectAdd=${record.guestAddedDirectly} | DmInvite=${record.dmInviteSent}`);
-    return { ok: true, created: true, ...record };
+    return await completeStaySupportGroupSetup(record, item, participantsInfo, { ...opts, isNewCreation: true });
   } catch (err) {
     console.warn(`⚠️ [Stay Group] Create failed for ${item.stayKey}:`, err.message);
     const freshStore = loadStaySupportGroupsStore();
@@ -11727,6 +11805,7 @@ async function runStaySupportGroupsTick(cfg = {}, { force = false, triggerSource
     const plan = await buildStaySupportGroupsPlan(ist.dateStr, cfg);
     const readyItems = (plan.items || []).filter(x => x.eligibleNow);
     if (!readyItems.length) {
+      await repairIncompleteStaySupportGroups(cfg, { limit: 1, triggerSource }).catch(() => {});
       return { ok: true, created: 0, waiting11Am: plan.waiting11AmCount, missingPhone: plan.missingPhoneCount };
     }
 
@@ -12557,6 +12636,18 @@ app.get('/api/stay-support-groups/preview', async (req, res) => {
     const cfg = loadPersistentConfig() || {};
     const plan = await buildStaySupportGroupsPlan(req.query?.date || null, cfg);
     res.json(plan);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/stay-support-groups/repair', async (req, res) => {
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const stayKeys = Array.isArray(req.body?.stayKeys) ? req.body.stayKeys : null;
+    const limit = Number(req.body?.limit || 10);
+    const out = await repairIncompleteStaySupportGroups(cfg, { stayKeys, limit, triggerSource: 'manual_repair' });
+    res.status(out?.ok ? 200 : (out?.reason === 'whatsapp_disconnected' ? 503 : 400)).json(out);
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
