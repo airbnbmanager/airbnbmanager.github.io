@@ -7110,7 +7110,12 @@ app.post('/api/config', (req, res) => {
       const nextParsed = parseTimeToHHMM(incoming[sc.field], sc.defH, sc.defM);
       if (prevStr !== nextParsed.str && nextParsed.totalMin >= curMin) {
         updateDailyLedger(l => {
-          if (l[sc.day] && sc.flag !== 'checkoutReviewsReset') delete l[sc.day][sc.flag];
+          if (!l[sc.day]) return;
+          if (sc.flag === 'checkout10AmRemindersReset') {
+            delete l[sc.day].checkout10AmReminders;
+          } else if (sc.flag !== 'checkoutReviewsReset') {
+            delete l[sc.day][sc.flag];
+          }
         });
       }
     }
@@ -10046,6 +10051,114 @@ async function runDailyCheckoutReviewDispatch({ force = false, triggerSource = '
   }
 }
 
+async function build10AmCheckoutReminderPlan(targetDate) {
+  const ist = getISTParts();
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
+  const dateLabel = fmtShortDate(dateStr);
+
+  const [checkoutsRaw, roomsRaw] = await Promise.all([
+    fetchSupabaseJson(`guest_register?select=*&check_out=eq.${dateStr}`),
+    fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name`)
+  ]);
+
+  const roomMap = {};
+  (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+
+  const items = [];
+  for (const b of (checkoutsRaw || [])) {
+    if (!isValidDispatchBooking(b)) continue;
+    if (String(b.check_out || '').slice(0, 10) !== dateStr) continue;
+    const phone = resolveBookingContactDigits(b);
+    const stayGrp = findActiveStayGroupForBookingOrPhone([b.booking_id], phone, b.check_in);
+    if (!phone && !stayGrp?.groupId) continue;
+
+    const rm = roomMap[b.room_id] || {};
+    const stProp = STATIC_PROPERTIES.find(p => p.roomId === b.room_id) || {};
+    const propName = rm.nickname || rm.property_name || stProp.name || b.room_id || 'The Unique Haven Homes';
+    const guestFirst = String(b.guest_name || 'Guest').trim().split(/\s+/)[0] || 'Guest';
+    const wherePhrase = stayGrp?.groupId ? 'isi group me bata dein' : 'isi chat par bata dein';
+
+    const message =
+      `Namaste *${guestFirst} ji*,\n\n` +
+      `Aapka *${propName}* ka checkout aaj subah *11:00 AM* par hai.\n\n` +
+      `Agar aap apna stay aage extend karna chahte hain, toh kripya *${wherePhrase}* — hum availability check karke payment QR share kar denge.\n\n` +
+      `Checkout me kisi bhi help ke liye please isi ${stayGrp?.groupId ? 'group' : 'chat'} me message karein.`;
+
+    items.push({
+      booking_id: b.booking_id,
+      room_id: b.room_id,
+      phone: phone || null,
+      groupId: stayGrp?.groupId || null,
+      dedupeKey: stayGrp?.groupId || b.booking_id,
+      guest_name: b.guest_name || guestFirst,
+      property: propName,
+      message
+    });
+  }
+
+  return { dateStr, dateLabel, count: items.length, items };
+}
+
+let _isRunning10AmCheckoutReminders = false;
+async function runDaily10AmCheckoutReminderDispatch({ force = false, triggerSource = 'auto_10am_ist' } = {}) {
+  if (_isRunning10AmCheckoutReminders) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock || !sock.user?.id) return { ok: false, reason: 'whatsapp_disconnected' };
+  const cfg = loadPersistentConfig() || {};
+  if (!force && cfg.auto_send_enabled === false) return { ok: false, reason: 'master_automation_paused' };
+  if (!force && cfg.send_10am_checkout_reminder === false) return { ok: false, reason: 'checkout_10am_disabled' };
+
+  const ist = getISTParts();
+  _isRunning10AmCheckoutReminders = true;
+  try {
+    const plan = await build10AmCheckoutReminderPlan(ist.dateStr);
+    if (plan.count === 0) return { ok: true, dateStr: plan.dateStr, sent: 0, skipped: 0, reason: 'no_checkouts_today' };
+
+    const ledger = loadDailyLedger();
+    const alreadySent = new Set(Array.isArray(ledger[ist.dateStr]?.checkout10AmReminders) ? ledger[ist.dateStr].checkout10AmReminders : []);
+    const sentGroupKeysThisRun = new Set();
+    let sentCount = 0;
+    let skippedCount = 0;
+
+    for (const item of plan.items) {
+      if (!force && (alreadySent.has(item.booking_id) || (item.groupId && sentGroupKeysThisRun.has(item.groupId)))) {
+        skippedCount++;
+        continue;
+      }
+      alreadySent.add(item.booking_id);
+      if (item.groupId) sentGroupKeysThisRun.add(item.groupId);
+      updateDailyLedger(l => {
+        if (!l[ist.dateStr]) l[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
+        l[ist.dateStr].checkout10AmReminders = Array.from(alreadySent);
+      });
+      try {
+        const isGrpDest = Boolean(item.groupId);
+        const jid = item.groupId || formatJid(item.phone);
+        const sent = await sock.sendMessage(jid, { text: item.message });
+        rememberSentMessage(sent);
+        sentCount++;
+        recordAuditLog({
+          id: sent?.key?.id,
+          to: isGrpDest ? item.groupId : item.phone,
+          isGroup: isGrpDest,
+          text: item.message,
+          type: 'checkout_10am_reminder',
+          bookingId: item.booking_id,
+          guestName: item.guest_name,
+          propertyName: item.property,
+          status: 'sent',
+          gateway: isGrpDest ? `Stay Group · 10 AM Checkout Reminder (${triggerSource})` : `10 AM Checkout Reminder (${triggerSource})`
+        });
+        await humanPaceDelay(1800, 3200);
+      } catch (e) {
+        console.warn(`⚠️ 10 AM checkout reminder failed for ${item.booking_id}:`, e.message);
+      }
+    }
+    return { ok: true, dateStr: plan.dateStr, sent: sentCount, skipped: skippedCount };
+  } finally {
+    _isRunning10AmCheckoutReminders = false;
+  }
+}
+
 async function build8PmPendingPayIdPlan(targetDate, cfg) {
   const ist = getHotelISTParts();
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
@@ -11782,6 +11895,11 @@ async function runDailySchedulerTick() {
       await runDailyCheckoutListDispatch({ force: false, triggerSource: 'auto_930am_ist' });
     }
 
+    // 0b-1.5) 10:00 AM Checkout Reminder + Stay Extension & Firoz QR Prompt (inside Guest Stay Group / DM fallback)
+    if (isWithinDailyScheduleWindow(ist, cfg.checkout_10am_reminder_time, 10, 0, 70) && cfg.send_10am_checkout_reminder !== false) {
+      await runDaily10AmCheckoutReminderDispatch({ force: false, triggerSource: 'auto_10am_ist' });
+    }
+
     // 0b-2) Post-Checkout Thank-You & 5-Star Google Review Link to Checked-out Guests (default 11:15 IST)
     if (isWithinDailyScheduleWindow(ist, cfg.checkout_review_time, 11, 15, 75) && cfg.send_checkout_review !== false) {
       await runDailyCheckoutReviewDispatch({ force: false, triggerSource: 'auto_1115am_ist' });
@@ -12373,6 +12491,21 @@ app.get('/api/preview-checkout-reviews', async (req, res) => {
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
+});
+
+app.get('/api/preview-10am-checkout-reminders', async (req, res) => {
+  try {
+    const plan = await build10AmCheckoutReminderPlan(req.query?.date);
+    res.json({ ok: true, ...plan });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/run-10am-checkout-reminders', async (req, res) => {
+  const force = req.body?.force !== false;
+  const result = await runDaily10AmCheckoutReminderDispatch({ force, triggerSource: 'manual_trigger' });
+  res.json(result);
 });
 
 app.post('/api/run-checkout-reviews', async (req, res) => {
