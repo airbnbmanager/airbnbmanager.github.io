@@ -82,12 +82,13 @@ BEGIN
     WHERE airbnb_confirmation_code = p_confirmation_code
     LIMIT 1;
 
-    -- If not found, check by room_id and check_in
+    -- If not found, check active (non-cancelled) booking by room_id and check_in
     IF v_existing_id IS NULL AND p_room_id IS NOT NULL AND p_check_in IS NOT NULL THEN
         SELECT booking_id INTO v_existing_id
         FROM public.guest_register
         WHERE room_id = p_room_id 
           AND check_in = p_check_in
+          AND COALESCE(is_cancelled, FALSE) = FALSE
           AND (booking_mode = 'Online-Airbnb' OR synced_from_ical IS TRUE)
         LIMIT 1;
     END IF;
@@ -112,9 +113,9 @@ BEGIN
                 ELSE phone
             END,
             booking_mode = 'Online-Airbnb',
-            booked_by = 'Gmail Sync',
+            booked_by = COALESCE(NULLIF(booked_by, 'iCal Sync'), 'Gmail Sync'),
             verification_status = 'verified',
-            notes = COALESCE(p_notes, notes)
+            notes = CASE WHEN notes IS NULL OR notes ILIKE '%Pending payout confirmation%' THEN COALESCE(p_notes, notes) ELSE notes END
         WHERE booking_id = v_existing_id;
 
         RETURN jsonb_build_object('status', 'enriched', 'booking_id', v_existing_id);
@@ -217,6 +218,7 @@ BEGIN
         FROM public.guest_register
         WHERE room_id = p_room_id
           AND check_in = p_check_in
+          AND COALESCE(is_cancelled, FALSE) = FALSE
           AND (booking_mode = 'Online-Airbnb' OR synced_from_ical IS TRUE)
         LIMIT 1;
         v_found := FOUND;
@@ -266,7 +268,7 @@ BEGIN
             booking_mode = 'Online-Airbnb',
             booked_by = COALESCE(NULLIF(booked_by, 'iCal Sync'), p_booked_by, 'Gmail Sync'),
             verification_status = 'verified',
-            notes = COALESCE(p_notes, notes)
+            notes = CASE WHEN p_force_amount OR notes IS NULL OR notes ILIKE '%Pending payout confirmation%' THEN COALESCE(p_notes, notes) ELSE notes END
         WHERE booking_id = v_existing.booking_id;
 
         RETURN jsonb_build_object('status', 'enriched', 'booking_id', v_existing.booking_id);
@@ -332,19 +334,22 @@ BEGIN
         cancellation_reason = COALESCE(NULLIF(TRIM(p_reason), ''), 'Cancelled on Airbnb'),
         cancelled_at = COALESCE(cancelled_at, p_cancelled_at, NOW()),
         total_amount = CASE
-            WHEN p_retention_amount IS NOT NULL AND p_retention_amount >= 0 THEN p_retention_amount
+            WHEN p_retention_amount IS NOT NULL AND p_retention_amount > 0 THEN p_retention_amount
+            WHEN payment_status = 'Paid' AND COALESCE(airbnb_net_payout, total_amount, 0) > 0 THEN COALESCE(airbnb_net_payout, total_amount)
             ELSE 0
         END,
         per_day_rate = CASE
             WHEN p_retention_amount IS NOT NULL AND p_retention_amount > 0 THEN per_day_rate
+            WHEN payment_status = 'Paid' AND COALESCE(airbnb_net_payout, total_amount, 0) > 0 THEN per_day_rate
             ELSE 0
         END,
         payment_status = CASE
             WHEN COALESCE(p_retention_amount, 0) > 0 THEN 'Paid'
+            WHEN payment_status = 'Paid' AND COALESCE(airbnb_net_payout, total_amount, 0) > 0 THEN 'Paid'
             ELSE 'Cancelled'
         END,
         notes = TRIM(BOTH ' ' FROM COALESCE(notes, '') || ' [' || COALESCE(NULLIF(TRIM(p_reason), ''), 'Cancelled on Airbnb') || ']')
-    WHERE (airbnb_confirmation_code = p_confirmation_code OR booking_id = ('BK_ABNB_' || p_confirmation_code))
+    WHERE (airbnb_confirmation_code = p_confirmation_code OR (booking_id = ('BK_ABNB_' || p_confirmation_code) AND airbnb_confirmation_code IS NULL))
       AND COALESCE(is_cancelled, FALSE) = FALSE
     RETURNING booking_id INTO v_updated_id;
 
