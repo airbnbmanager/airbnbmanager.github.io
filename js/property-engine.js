@@ -3449,7 +3449,7 @@ Direct Booking & Photo Album: ${shareUrl}`;
             query = query.eq('guest_name', nm);
           }
 
-          const { data, error } = await query.order('created_at', { ascending: false });
+          const { data, error } = await query.order('check_in', { ascending: false });
 
           if (!error && data && data.length > 0) {
             const local = this.getMyBookings();
