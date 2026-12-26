@@ -217,7 +217,7 @@ window.ICAL_SYNC = {
 
       // Fetch ALL active bookings for this room in DB (not just online channels)
       const { data: existing } = await sb.from('guest_register')
-        .select('booking_id, ical_uid, airbnb_confirmation_code, check_in, check_out, booking_mode, is_cancelled, guest_name, total_amount, synced_from_ical, booked_by')
+        .select('booking_id, ical_uid, airbnb_confirmation_code, check_in, check_out, check_in_time, phone, notes, booking_mode, is_cancelled, guest_name, total_amount, synced_from_ical, booked_by')
         .eq('room_id', room.room_id)
         .neq('is_cancelled', true);
       
@@ -290,11 +290,14 @@ window.ICAL_SYNC = {
 
         // SAFETY: If booking already exists (e.g. from Gmail Sync), DO NOT overwrite authentic guest details!
         const { data: existingBooking } = await sb.from('guest_register')
-          .select('booking_id, guest_name, guests, booked_by')
+          .select('booking_id, guest_name, guests, booked_by, phone')
           .eq('booking_id', bookingId)
           .maybeSingle();
 
         if (existingBooking) {
+          if (event.phoneEnd && !existingBooking.phone) {
+            await sb.from('guest_register').update({ phone: `+91 XXXXX ${event.phoneEnd}` }).eq('booking_id', existingBooking.booking_id);
+          }
           result.skipped++;
           continue;
         }
@@ -340,25 +343,29 @@ window.ICAL_SYNC = {
       }
 
       // B2. Auto-cancel future OTA/Airbnb bookings that were cancelled on the OTA (disappeared from fresh iCal feed)
-      // Strictly scoped to current date -> future upcoming bookings (check_in >= todayIso)
+      // Strictly scoped to check_in >= todayIso where guest has NOT checked in yet (works for both iCal & Gmail Sync bookings!)
       const todayIso = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
       const validEventUids = new Set(realEvents.map(e => e.uid).filter(Boolean));
       const validEventCodes = new Set(realEvents.map(e => e.confirmationCode).filter(Boolean));
       const toCancelDisappeared = realBookings.filter(b => {
         if (!b.check_in || b.check_in < todayIso) return false;
+        if (b.check_in_time) return false; // Already checked in on premises
         const isFromThisChannel = (b.booking_mode === bookingMode) ||
-          (channelName === 'Airbnb' && (String(b.booking_id || '').startsWith('BK_ABNB_') || String(b.booking_id || '').startsWith('BK_SYNC_')));
-        if (!isFromThisChannel || b.synced_from_ical !== true) return false;
+          (channelName === 'Airbnb' && (String(b.booking_id || '').startsWith('BK_ABNB_') || String(b.booking_id || '').startsWith('BK_SYNC_') || !!b.airbnb_confirmation_code));
+        if (!isFromThisChannel) return false;
         if (b.ical_uid && validEventUids.has(b.ical_uid)) return false;
         if (b.airbnb_confirmation_code && validEventCodes.has(b.airbnb_confirmation_code)) return false;
         // Fallback: check if any real event covers the exact same dates
         const sameDatesInFeed = realEvents.some(ev => ev.checkIn === b.check_in && ev.checkOut === b.check_out);
         return !sameDatesInFeed;
       });
+      const nowCancelIso = new Date().toISOString();
       for (const gone of toCancelDisappeared) {
         const nextNote = ((gone.notes || '').trim() + ` [Auto-cancelled: removed from ${channelName} iCal on ${todayIso}]`).trim();
         await sb.from('guest_register').update({
           is_cancelled: true,
+          cancelled_at: nowCancelIso,
+          cancellation_reason: `Cancelled on ${channelName} (removed from live iCal feed)`,
           notes: nextNote
         }).eq('booking_id', gone.booking_id);
         gone.is_cancelled = true;

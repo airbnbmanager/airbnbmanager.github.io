@@ -76,7 +76,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v664';
+const BOT_VERSION = 'v667';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -8244,6 +8244,9 @@ async function runNewBookingWatcherTick() {
     }
 
     // Detect external booking deletions / cancellations in upcoming window
+    const cfg = loadPersistentConfig() || {};
+    const bookingGroupId = cfg.booking_group_id || '120363425834560086@g.us';
+    const hotelToday = getHotelISTParts().dateStr;
     if (global._tuhhUpcomingSnapshot instanceof Map) {
       for (const [oldId, oldRow] of global._tuhhUpcomingSnapshot.entries()) {
         const stillThere = upcomingMap.get(oldId);
@@ -8261,6 +8264,50 @@ async function runNewBookingWatcherTick() {
             entityType: 'booking',
             tag: `del-${oldId}`
           }).catch(() => {});
+
+          const cancelTargetRow = stillThere || oldRow;
+          const isCurrentOrFuture = String(cancelTargetRow.check_out || cancelTargetRow.check_in || '') >= hotelToday;
+          const shouldAlertGroup = isCurrentOrFuture
+            && cfg.auto_send_enabled !== false
+            && cfg.send_booking_group !== false
+            && !isBookingEventAlreadyDispatched(oldId, 'cancelledSent')
+            && (isBookingEventAlreadyDispatched(oldId, 'groupSent')
+              || String(oldRow.booking_mode || '').includes('Airbnb')
+              || String(oldId).startsWith('BK_ABNB_'));
+
+          if (shouldAlertGroup) {
+            try {
+              const roomRows = cancelTargetRow.room_id
+                ? await fetchSupabaseJson(`rooms?select=*&room_id=eq.${encodeURIComponent(cancelTargetRow.room_id)}&limit=1`).catch(() => [])
+                : [];
+              const roomObj = Array.isArray(roomRows) && roomRows[0] ? roomRows[0] : null;
+              const cancelTxt = buildVpsBookingCancelledGroupAlertText(cancelTargetRow, roomObj);
+              const sentCancel = await sock.sendMessage(formatJid(bookingGroupId), { text: cancelTxt });
+              rememberSentMessage(sentCancel);
+              markBookingEventDispatched(oldId, 'cancelledSent');
+              recordAuditLog({
+                id: sentCancel?.key?.id,
+                to: bookingGroupId,
+                isGroup: true,
+                text: cancelTxt,
+                type: 'booking_cancelled_group',
+                bookingId: oldId,
+                guestName: cancelTargetRow.guest_name || 'Guest',
+                propertyName: roomObj?.nickname || cancelTargetRow.room_id,
+                status: 'sent',
+                gateway: `External Cancellation Sync (${getHostLabel()})`
+              });
+              console.log(`❌ [Booking Watcher] Sent Group Cancellation Alert for ${oldId} (${cancelTargetRow.guest_name})`);
+            } catch (cancelErr) {
+              console.warn(`⚠️ Cancel group alert error for ${oldId}:`, cancelErr.message);
+            }
+          }
+
+          updateDailyLedger(l => {
+            if (Array.isArray(l._pendingVehicleQueue)) {
+              l._pendingVehicleQueue = l._pendingVehicleQueue.filter(x => x && x.booking_id !== oldId);
+            }
+          });
         }
       }
     }
@@ -8276,7 +8323,6 @@ async function runNewBookingWatcherTick() {
       }
     }
 
-    const cfg = loadPersistentConfig() || {};
     let storeDirty = false;
     const now = Date.now();
 
@@ -8306,7 +8352,11 @@ async function runNewBookingWatcherTick() {
       }
       const phoneDigits = resolveBookingContactDigits(b);
       if (Number(b.total_amount || 0) === 0 && !phoneDigits) {
-        if (!knownSet.has(bid)) { knownSet.add(bid); storeDirty = true; }
+        // Keep current/future un-enriched bookings out of knownSet so they dispatch once amount or unmasked phone arrives
+        if (String(b.check_in || '') < hotelToday && !knownSet.has(bid)) {
+          knownSet.add(bid);
+          storeDirty = true;
+        }
         continue;
       }
       if (b.synced_from_ical === true && !phoneDigits && /not available|reserved|blocked/i.test(String(b.guest_name || ''))) {
@@ -8370,6 +8420,180 @@ async function fetchSupabaseJson(relUrl) {
   }
   return await res.json();
 }
+
+async function mutateSupabaseJson(relUrl, method = 'PATCH', payloadObj = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${relUrl}`, {
+    method,
+    headers: {
+      apikey: SUPABASE_KEY,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation'
+    },
+    body: JSON.stringify(payloadObj)
+  });
+  if (!res.ok) {
+    throw new Error(`Supabase ${method} ${res.status}: ${await res.text()}`);
+  }
+  return await res.json().catch(() => []);
+}
+
+function parseAirbnbIcalEventsVps(icalText) {
+  if (!icalText || !icalText.includes('BEGIN:VCALENDAR')) return [];
+  const unfolded = icalText.replace(/\r?\n[ \t]/g, '');
+  const blocks = unfolded.split('BEGIN:VEVENT').slice(1);
+  const fmt = d => (d && d.length >= 8) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : null;
+
+  return blocks.map(ev => {
+    const startRaw = ev.match(/DTSTART[^:]*:(\d{8})/)?.[1];
+    const endRaw = ev.match(/DTEND[^:]*:(\d{8})/)?.[1];
+    const summary = ev.match(/SUMMARY:([^\r\n]+)/)?.[1]?.trim() || 'Reserved';
+    const uid = ev.match(/UID:([^\r\n]+)/)?.[1]?.trim() || '';
+    const checkIn = fmt(startRaw);
+    const checkOut = fmt(endRaw);
+    const codeMatch = ev.match(/\b(HM[A-Z0-9]{8,12})\b/);
+    const confirmationCode = codeMatch ? codeMatch[1] : null;
+    const phoneMatch = ev.match(/Phone Number[^:]*:\s*(\d{4})/i);
+    const phoneEnd = phoneMatch ? phoneMatch[1] : null;
+    const sLow = summary.toLowerCase();
+    const isBlocked = sLow.includes('not available') || sLow.includes('unavailable') || sLow.includes('blocked') || (!confirmationCode && sLow === 'reserved');
+    return { checkIn, checkOut, summary, uid, confirmationCode, phoneEnd, isBlocked };
+  }).filter(e => e.checkIn && e.checkOut && e.uid);
+}
+
+let _isRunningAirbnbIcalBg = false;
+async function runAirbnbIcalBackgroundSync() {
+  if (_isRunningAirbnbIcalBg || !SUPABASE_URL || !SUPABASE_KEY) return { ok: false, skipped: true };
+  _isRunningAirbnbIcalBg = true;
+  const stats = { roomsScanned: 0, created: 0, phoneEnriched: 0, cancelled: 0, errors: [] };
+  try {
+    const hotelToday = getHotelISTParts().dateStr;
+    const [rooms, activeBookings] = await Promise.all([
+      fetchSupabaseJson('rooms?select=room_id,unit_no,nickname,airbnb_ical_url&airbnb_ical_url=not.is.null').catch(() => []),
+      fetchSupabaseJson('guest_register?select=booking_id,room_id,guest_name,phone,check_in,check_out,check_in_time,total_amount,booking_mode,is_cancelled,ical_uid,airbnb_confirmation_code,booked_by,synced_from_ical,notes&is_cancelled=neq.true&order=check_in.desc&limit=500').catch(() => [])
+    ]);
+    if (!Array.isArray(rooms) || rooms.length === 0) return { ok: true, ...stats };
+
+    for (const room of rooms) {
+      const icalUrl = String(room.airbnb_ical_url || '').trim();
+      if (!icalUrl.startsWith('http')) continue;
+      stats.roomsScanned++;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 12000);
+        const resp = await fetch(icalUrl, {
+          signal: ctrl.signal,
+          headers: { 'User-Agent': 'TUHH-Calendar-Sync/1.0', Accept: 'text/calendar,text/plain,*/*' }
+        }).finally(() => clearTimeout(timer));
+        if (!resp.ok) {
+          stats.errors.push(`${room.room_id}: HTTP ${resp.status}`);
+          continue;
+        }
+        const icalText = await resp.text();
+        if (!icalText.includes('BEGIN:VCALENDAR')) continue;
+
+        const events = parseAirbnbIcalEventsVps(icalText);
+        const realEvents = events.filter(e => !e.isBlocked && e.confirmationCode);
+        const roomBookings = (Array.isArray(activeBookings) ? activeBookings : []).filter(b =>
+          b.room_id === room.room_id && !b.is_cancelled && !String(b.booking_id || '').startsWith('BLK_')
+        );
+
+        // 1. Upsert newly confirmed real Airbnb bookings / enrich missing masked last-4 phone
+        for (const ev of realEvents) {
+          if (ev.checkOut < hotelToday) continue;
+          const byCode = roomBookings.find(b =>
+            b.airbnb_confirmation_code === ev.confirmationCode || b.booking_id === `BK_ABNB_${ev.confirmationCode}`
+          );
+          if (byCode) {
+            const patch = {};
+            if (ev.phoneEnd && !byCode.phone) patch.phone = `+91 XXXXX ${ev.phoneEnd}`;
+            if (!byCode.airbnb_confirmation_code) patch.airbnb_confirmation_code = ev.confirmationCode;
+            if (!byCode.ical_uid && ev.uid) patch.ical_uid = ev.uid;
+            if (Object.keys(patch).length > 0) {
+              await mutateSupabaseJson(`guest_register?booking_id=eq.${encodeURIComponent(byCode.booking_id)}`, 'PATCH', patch).catch(() => {});
+              if (patch.phone) stats.phoneEnriched++;
+            }
+            continue;
+          }
+          const overlap = roomBookings.some(b => b.check_in === ev.checkIn && b.check_out === ev.checkOut);
+          if (overlap) continue;
+
+          const newId = `BK_ABNB_${ev.confirmationCode}`;
+          await mutateSupabaseJson('guest_register', 'POST', [{
+            booking_id: newId,
+            room_id: room.room_id,
+            source_room_id: room.room_id,
+            guest_name: `🏨 Airbnb (${ev.confirmationCode})`,
+            check_in: ev.checkIn,
+            check_out: ev.checkOut,
+            check_in_time: '14:00',
+            check_out_time: '11:00',
+            checkout_confirmed: true,
+            total_amount: 0,
+            per_day_rate: 0,
+            booking_mode: 'Online-Airbnb',
+            payment_status: 'Pending CSV Payout',
+            verification_status: 'verified',
+            guests: null,
+            ical_uid: ev.uid,
+            airbnb_confirmation_code: ev.confirmationCode,
+            phone: ev.phoneEnd ? `+91 XXXXX ${ev.phoneEnd}` : null,
+            synced_from_ical: true,
+            booked_by: 'VPS iCal Sync',
+            notes: `Airbnb reservation auto-synced 24x7. Code: ${ev.confirmationCode}.`
+          }]).then(() => { stats.created++; }).catch(() => {});
+        }
+
+        // 2. Auto-cancel upcoming un-checked-in Airbnb bookings removed from live iCal (Gmail Sync OR iCal Sync)
+        const validCodes = new Set(realEvents.map(e => e.confirmationCode).filter(Boolean));
+        const validUids = new Set(realEvents.map(e => e.uid).filter(Boolean));
+        const goneBookings = roomBookings.filter(b => {
+          if (!b.check_in || b.check_in < hotelToday) return false;
+          if (b.check_in_time && b.check_in_time !== '14:00' && b.check_in <= hotelToday) return false;
+          const isAirbnb = b.booking_mode === 'Online-Airbnb'
+            && (String(b.booking_id || '').startsWith('BK_ABNB_') || String(b.booking_id || '').startsWith('BK_SYNC_') || !!b.airbnb_confirmation_code);
+          if (!isAirbnb) return false;
+          if (b.ical_uid && validUids.has(b.ical_uid)) return false;
+          if (b.airbnb_confirmation_code && validCodes.has(b.airbnb_confirmation_code)) return false;
+          if (realEvents.some(ev => ev.checkIn === b.checkIn && ev.checkOut === b.checkOut)) return false;
+          return true;
+        });
+
+        for (const gone of goneBookings) {
+          const nextNote = ((gone.notes || '').trim() + ` [Auto-cancelled 24x7: removed from Airbnb iCal on ${hotelToday}]`).trim();
+          await mutateSupabaseJson(`guest_register?booking_id=eq.${encodeURIComponent(gone.booking_id)}`, 'PATCH', {
+            is_cancelled: true,
+            cancelled_at: new Date().toISOString(),
+            cancellation_reason: 'Cancelled on Airbnb (removed from live iCal feed)',
+            total_amount: 0,
+            per_day_rate: 0,
+            payment_status: 'Cancelled',
+            notes: nextNote
+          }).then(() => {
+            stats.cancelled++;
+            console.log(`🧹 [VPS iCal] Auto-cancelled ${gone.booking_id} (${gone.guest_name}, ${gone.room_id} ${gone.check_in}→${gone.check_out})`);
+          }).catch(() => {});
+        }
+      } catch (roomErr) {
+        stats.errors.push(`${room.room_id}: ${roomErr.message}`);
+      }
+    }
+    if (stats.created > 0 || stats.cancelled > 0 || stats.phoneEnriched > 0) {
+      console.log(`📅 [VPS iCal Sync] Scanned=${stats.roomsScanned} | Created=${stats.created} | Phones=${stats.phoneEnriched} | Cancelled=${stats.cancelled}`);
+    }
+    return { ok: true, ...stats };
+  } finally {
+    _isRunningAirbnbIcalBg = false;
+  }
+}
+
+app.post('/api/airbnb-ical-sync', async (req, res) => {
+  try {
+    const out = await runAirbnbIcalBackgroundSync();
+    res.json(out);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
 function isValidDispatchBooking(b) {
   if (!b) return false;
@@ -11448,6 +11672,14 @@ if (process.env.SKIP_WA_CONNECT !== '1') {
   setInterval(() => {
     runCrmEventsPushWatcherTick().catch(e => console.warn('CRM push watcher notice:', e.message));
   }, 35 * 1000);
+
+  // 24/7 Airbnb iCal Poller (catches new bookings, masked last-4 phone & cancellations every 15 min)
+  setTimeout(() => {
+    runAirbnbIcalBackgroundSync().catch(e => console.warn('Airbnb iCal boot sync warning:', e.message));
+  }, 60 * 1000);
+  setInterval(() => {
+    runAirbnbIcalBackgroundSync().catch(e => console.warn('Airbnb iCal periodic sync warning:', e.message));
+  }, 15 * 60 * 1000);
 
   // Auto-check GitHub for new whatsapp-bot updates every 15 minutes (active on Linux VPS/Pi)
   setTimeout(() => {

@@ -97,6 +97,13 @@
     return Math.round(e * 100) / 100;
   }
 
+  function isMaskedPhone(phone) {
+    if (!phone) return true;
+    const s = String(phone).trim();
+    if (!s || /x{3,}/i.test(s)) return true;
+    return s.replace(/\D/g, '').length < 10;
+  }
+
   // ─── Robust check for generic / temporary placeholder names ───
   function isGenericName(name) {
     if (!name) return true;
@@ -160,6 +167,7 @@
     if (l.includes('royal white') || l.includes('vil-102') || l.includes('villa (two)')) return 'VIL-102';
     if (l.includes('dark blue') || l.includes('gom-201') || l.includes('flat201')) return 'GOM-201';
     if (l.includes('redrose') || l.includes('gom-101') || l.includes('flat101')) return 'GOM-101';
+    if (l.includes('spacious') || l.includes('indira nagar') || l.includes('bhoothnath') || l.includes('gurukul') || l.includes('vil-110')) return 'VIL-110';
     if (l.includes('luxe haven') || l.includes('lul-101') || l.includes('1bhk') || l.includes('1798067011361845302')) return 'LUL-101';
     return null;
   };
@@ -208,7 +216,7 @@
     SYNC.rooms = rooms || [];
 
     const { data: existing } = await sb.from('guest_register')
-      .select('booking_id, airbnb_confirmation_code, guest_name, check_in, check_out, total_amount, room_id, booking_mode, payment_status, is_cancelled, rooms(unit_no, nickname)')
+      .select('booking_id, airbnb_confirmation_code, guest_name, phone, check_in, check_out, total_amount, room_id, booking_mode, payment_status, is_cancelled, rooms(unit_no, nickname)')
       .order('check_in', { ascending: false })
       .limit(2000);
 
@@ -317,10 +325,10 @@
               📖 How to export official Payouts CSV from Airbnb (Click to view)
             </summary>
             <div style="margin-top:10px;padding-top:10px;border-top:1px solid #E2E8F0;font-size:12.5px;color:#475569;line-height:1.8;">
-              <div>1. Go to <a href="https://www.airbnb.co.in/hosting/earnings" target="_blank" style="color:#059669;font-weight:800;text-decoration:underline;">Airbnb Hosting ➔ Earnings ↗</a></div>
-              <div>2. Scroll to <strong>"Completed payouts"</strong> or <strong>"Paid out"</strong>.</div>
-              <div>3. Select date range (e.g. July 2026 to current) and click <strong>"Export CSV"</strong>.</div>
-              <div>4. Upload the downloaded CSV here. The system cross-references all reservation amounts and reconciles your CRM ledger in 1 second!</div>
+              <div>1. Go to <a href="https://www.airbnb.co.in/earnings" target="_blank" style="color:#059669;font-weight:800;text-decoration:underline;">Airbnb Hosting ➔ Earnings ↗</a> (switch <strong>View as co-host</strong> if needed).</div>
+              <div>2. Click <strong>"Upcoming"</strong> → <strong>"Export CSV"</strong> (gives <strong>FULL unmasked Mobile No, Adults+Children+Infants, Nights &amp; Exact Payout</strong> before check-in!), or open <strong>"Paid"</strong> → <strong>"Export CSV"</strong> for settled payouts &amp; paid cancellations.</div>
+              <div>3. Note: Zero-payout cancellations appear in <a href="https://www.airbnb.co.in/hosting/messages?inbox_type=hosting&trip_stages=CANCELED_RESERVATIONS" target="_blank" style="color:#DC2626;font-weight:700;text-decoration:underline;">Airbnb Messages ➔ Cancelled ↗</a> — AND our 24×7 iCal + Gmail Sync catches them automatically!</div>
+              <div>4. Upload any downloaded Airbnb CSV here (or click <strong>"Send by email"</strong> in Airbnb so Gmail Sync ingests it automatically!).</div>
             </div>
           </details>
 
@@ -371,9 +379,8 @@
             📖 How to export Reservations CSV from Airbnb (Click to view)
           </summary>
           <div style="margin-top:10px;padding-top:10px;border-top:1px solid #E2E8F0;font-size:12.5px;color:#475569;line-height:1.8;">
-            <div>1. Go to <a href="https://www.airbnb.co.in/hosting/reservations/all" target="_blank" style="color:#3A071E;font-weight:800;text-decoration:underline;">Airbnb Reservations ➔ All ↗</a></div>
-            <div>2. Click <strong>"Export" / "Download CSV"</strong> at the top right.</div>
-            <div>3. Upload the downloaded CSV here to automatically identify new bookings and sync property assignments!</div>
+            <div>1. Airbnb moved CSV exports into <a href="https://www.airbnb.co.in/earnings" target="_blank" style="color:#3A071E;font-weight:800;text-decoration:underline;">Airbnb Earnings ➔ Upcoming / Paid ↗</a>.</div>
+            <div>2. Click <strong>"Upcoming" → "Export CSV"</strong> to get <strong>FULL mobile numbers, guest counts, nights &amp; exact upcoming payouts</strong>, then drop the file here!</div>
           </div>
         </details>
 
@@ -433,19 +440,26 @@
     }
 
     const reservationsByCode = {};
+    let hasUpcomingRows = false;
+    let hasPaidOutValues = false;
 
     if (isNewTransactionCSV) {
-      // 1. Group all line items (Reservation, Host-Remitted Tax, Tax Withholding, Resolutions) by confirmation code
+      // 1. Group all line items (Reservation, Host-Remitted Tax, Tax Withholding, Resolutions, Cancellation Fee) by confirmation code
       const codeAgg = {};
       rows.forEach(r => {
         const type = (r['Type'] || '').trim();
         const code = (r['Confirmation Code'] || r['Confirmation code'] || '').trim();
         if (!code || type === 'Payout') return;
 
+        if ((r['Paid out'] || r['Paid Out'] || '').trim()) hasPaidOutValues = true;
+        const bStatusLower = (r['Booking status'] || r['Booking Status'] || '').toLowerCase();
+        if (bStatusLower.includes('confirmed') || bStatusLower.includes('currently hosting')) hasUpcomingRows = true;
+
         if (!codeAgg[code]) {
           codeAgg[code] = {
             netAmountSum: 0,
             reservationRow: null,
+            anyRow: r,
             hostRemittedTax: 0,
             taxWithheld: 0,
             resolutions: 0
@@ -463,21 +477,23 @@
           codeAgg[code].hostRemittedTax += amt;
         } else if (typeLower.includes('tax withholding') || typeLower.includes('withheld') || typeLower.includes('tds')) {
           codeAgg[code].taxWithheld += Math.abs(amt);
-        } else if (typeLower.includes('resolution')) {
+        } else if (typeLower.includes('resolution') || typeLower.includes('cancellation')) {
           codeAgg[code].resolutions += amt;
         }
       });
 
-      // 2. Build structured reservation objects
+      // 2. Build structured reservation objects (including Cancelled by guest / Cancelled rows!)
       Object.keys(codeAgg).forEach(code => {
         const agg = codeAgg[code];
-        const r = agg.reservationRow;
-        if (!r) return;
+        const r = agg.reservationRow || agg.anyRow;
+        if (!r || (!r['Start date'] && !r['Start Date'])) return;
 
         const sDate = r['Start date'] || r['Start Date'];
         const eDate = r['End date'] || r['End Date'];
         const guest = (r['Guest'] || r['Guest name'] || 'Airbnb Guest').trim();
         const listing = (r['Listing'] || r['Property'] || '').trim();
+        const bookingStatus = (r['Booking status'] || r['Booking Status'] || 'Confirmed').trim();
+        const isCancelledRow = bookingStatus.toLowerCase().includes('cancel');
 
         const nights = parseInt(r['Nights'] || '1', 10) || 1;
         const { checkIn, checkOut } = parseDatePair(sDate, eDate, nights);
@@ -488,23 +504,25 @@
 
         const adults = parseInt(r['Adults'] || r['# of adults'] || '1', 10) || 1;
         const children = parseInt(r['Children'] || r['# of children'] || '0', 10) || 0;
-        const totalGuests = Math.max(adults + children, 1);
+        const infants = parseInt(r['Infants'] || r['# of infants'] || '0', 10) || 0;
+        const totalGuests = Math.max(adults + children + infants, 1);
 
         const gross = parseFloat((r['Gross earnings'] || r['Gross Earnings'] || '0').replace(/,/g, '')) || 0;
         const resAmount = parseFloat((r['Amount'] || '0').replace(/,/g, '')) || 0;
         const paidOutCol = parseFloat((r['Paid out'] || r['Paid Out'] || '0').replace(/,/g, '')) || 0;
-        const hostFeeCol = parseFloat((r['Host Fee'] || r['Host fee'] || r['Service Fee'] || r['Service fee'] || '0').replace(/,/g, '')) || 0;
+        const hostFeeCol = parseFloat((r['Host Fee'] || r['Host fee'] || r['Service fee'] || r['Service Fee'] || '0').replace(/,/g, '')) || 0;
         const cleaningFeeCol = parseFloat((r['Cleaning fee'] || r['Cleaning Fee'] || '0').replace(/,/g, '')) || 0;
         const calculatedHostFee = Math.abs(hostFeeCol) > 0 ? Math.abs(hostFeeCol) : (gross > resAmount ? Math.round((gross - resAmount) * 100) / 100 : 0);
 
         // Net host payout ("You Earn"): Exact algebraic sum of all line items for this confirmation code
         // (Reservation Amount + Host-Remitted Tax - TDS / Tax Withheld + Resolutions)
         let finalYouEarn = Math.round(agg.netAmountSum * 100) / 100;
-        if (finalYouEarn <= 0) {
+        if (!isCancelledRow && finalYouEarn <= 0) {
           if (resAmount > 0) finalYouEarn = resAmount;
           else if (paidOutCol > 0) finalYouEarn = paidOutCol;
           else if (gross > 0) finalYouEarn = calculatedHostFee > 0 ? (gross - calculatedHostFee) : gross;
         }
+        if (isCancelledRow && finalYouEarn < 0) finalYouEarn = 0;
 
         const matchedRoomId = SYNC.getRoomIdByListing(listing);
 
@@ -518,6 +536,7 @@
             booking_date: bookingDate,
             nights: nights,
             guests: totalGuests,
+            guest_breakdown: `${adults}A${children ? ' + ' + children + 'C' : ''}${infants ? ' + ' + infants + 'I' : ''}`,
             matched_room_id: matchedRoomId,
             listing_name: listing,
             gross: gross > 0 ? gross : (resAmount + calculatedHostFee),
@@ -527,7 +546,8 @@
             tax_withheld: agg.taxWithheld,
             host_remitted_tax: agg.hostRemittedTax,
             you_earn: Math.round(finalYouEarn * 100) / 100,
-            status: 'Confirmed',
+            status: bookingStatus,
+            is_cancelled: isCancelledRow,
             raw: r
           };
         }
@@ -535,10 +555,12 @@
     } else {
       // Standard Reservations CSV
       rows.forEach(r => {
-        const status = (r['Status'] || r['Type'] || '').trim();
+        const status = (r['Status'] || r['Booking status'] || r['Type'] || '').trim();
         const code = (r['Confirmation code'] || r['Confirmation Code'] || r['Code'] || '').trim();
+        if (!code) return;
 
-        if (status.toLowerCase().includes('cancelled') || !code) return;
+        const isCancelledRow = status.toLowerCase().includes('cancel');
+        if (!isCancelledRow && (status.toLowerCase().includes('confirmed') || status.toLowerCase().includes('hosting'))) hasUpcomingRows = true;
 
         const sDate = r['Start date'] || r['Start Date'] || r['Check-in'] || r['Check in'];
         const eDate = r['End date'] || r['End Date'] || r['Check-out'] || r['Check out'];
@@ -550,10 +572,11 @@
         const { checkIn, checkOut } = parseDatePair(sDate, eDate, nights);
 
         const rawEarn = r['Earnings'] || r['Paid out'] || r['Paid Out'] || r['Net Earnings'] || r['Amount'] || r['Total Payout'] || '0';
-        const cleanEarn = parseFloat(String(rawEarn).replace(/[^0-9\.]/g, '')) || 0;
+        const cleanEarn = isCancelledRow ? 0 : (parseFloat(String(rawEarn).replace(/[^0-9\.]/g, '')) || 0);
 
-        const adults = parseInt(r['# of adults'] || '1', 10) || 1;
-        const children = parseInt(r['# of children'] || '0', 10) || 0;
+        const adults = parseInt(r['# of adults'] || r['Adults'] || '1', 10) || 1;
+        const children = parseInt(r['# of children'] || r['Children'] || '0', 10) || 0;
+        const infants = parseInt(r['# of infants'] || r['Infants'] || '0', 10) || 0;
 
         const matchedRoomId = SYNC.getRoomIdByListing(listing);
 
@@ -561,11 +584,12 @@
           reservationsByCode[code] = {
             confirmation_code: code,
             guest_name: guest || 'Airbnb Guest',
-            phone: phone && phone.length > 5 ? phone : null,
+            phone: phone && phone.length >= 7 ? phone.replace(/\s+/g, ' ') : null,
             check_in: checkIn,
             check_out: checkOut,
             nights: nights,
-            guests: adults + children,
+            guests: Math.max(adults + children + infants, 1),
+            guest_breakdown: `${adults}A${children ? ' + ' + children + 'C' : ''}${infants ? ' + ' + infants + 'I' : ''}`,
             matched_room_id: matchedRoomId,
             listing_name: listing,
             gross: cleanEarn,
@@ -573,7 +597,8 @@
             host_fee: 0,
             tax_withheld: 0,
             you_earn: Math.round(cleanEarn * 100) / 100,
-            status: status,
+            status: status || 'Confirmed',
+            is_cancelled: isCancelledRow,
             raw: r
           };
         }
@@ -585,7 +610,7 @@
     // ─── Fast In-Memory Batch Matching & Auto-Enrichment ───
     // 1 single bulk query instead of 200 sequential network requests!
     const { data: dbRecords } = await sb.from('guest_register')
-      .select('booking_id, airbnb_confirmation_code, guest_name, phone, total_amount, room_id, check_in, check_out, booking_mode, payment_status, is_cancelled, per_day_rate, guests')
+      .select('booking_id, airbnb_confirmation_code, guest_name, phone, total_amount, room_id, check_in, check_out, check_in_time, booking_mode, payment_status, is_cancelled, per_day_rate, guests, notes')
       .order('check_in', { ascending: false });
 
     const codeMap = {};
@@ -603,9 +628,25 @@
     SYNC.existingByCode = codeMap;
     SYNC.existingByGuest = dbRecords || [];
 
-    // Identify which online Airbnb records need auto-enrichment
+    // Detect active future Airbnb CRM bookings missing from an Upcoming Earnings CSV (potential zero-payout cancellations)
+    const todayIst = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+    const isLikelyFullUpcomingCsv = hasUpcomingRows && !hasPaidOutValues && Object.keys(reservationsByCode).length >= 3;
+    SYNC.missingFromUpcoming = [];
+    if (isLikelyFullUpcomingCsv) {
+      SYNC.missingFromUpcoming = (dbRecords || []).filter(b => {
+        if (b.is_cancelled || b.check_in_time) return false;
+        if (!b.check_in || b.check_in < todayIst) return false;
+        if (b.booking_mode !== 'Online-Airbnb') return false;
+        if (!b.airbnb_confirmation_code && !String(b.booking_id || '').startsWith('BK_ABNB_')) return false;
+        const c = (b.airbnb_confirmation_code || String(b.booking_id || '').replace(/^BK_ABNB_/, '')).trim();
+        return c && !reservationsByCode[c];
+      });
+    }
+
+    // Identify which online Airbnb active records need auto-enrichment (never auto-mark cancelled bookings Paid!)
     const updateTasks = [];
     SYNC.allReservations.forEach(r => {
+      if (r.is_cancelled) return;
       if (!r.check_in || !r.matched_room_id) return;
 
       let matchedDb = codeMap[r.confirmation_code];
@@ -622,16 +663,17 @@
         }
       }
 
-      if (matchedDb) {
+      if (matchedDb && !matchedDb.is_cancelled) {
         const isTempName = isGenericName(matchedDb.guest_name);
         const hasAuthenticCsvName = r.guest_name && !isGenericName(r.guest_name);
         const isTempAmount = !matchedDb.total_amount || matchedDb.total_amount <= 0;
-        const missingPhone = !matchedDb.phone && r.phone;
+        const needsPhoneUpgrade = isMaskedPhone(matchedDb.phone) && r.phone && !isMaskedPhone(r.phone);
+        const needsGuests = r.guests > (matchedDb.guests || 0);
         const needsPaid = matchedDb.payment_status !== 'Paid';
         const amountMismatch = Math.abs((matchedDb.total_amount || 0) - r.you_earn) > 0.5 && r.you_earn > 0;
 
-        if ((isTempName && hasAuthenticCsvName) || isTempAmount || missingPhone || needsPaid || amountMismatch) {
-          updateTasks.push({ r, matchedDb, isTempName, hasAuthenticCsvName, missingPhone });
+        if ((isTempName && hasAuthenticCsvName) || isTempAmount || needsPhoneUpgrade || needsGuests || needsPaid || amountMismatch) {
+          updateTasks.push({ r, matchedDb, isTempName, hasAuthenticCsvName, needsPhoneUpgrade });
         }
       }
     });
@@ -642,18 +684,18 @@
       const batchSize = 12;
       for (let i = 0; i < updateTasks.length; i += batchSize) {
         const batch = updateTasks.slice(i, i + batchSize);
-        await Promise.all(batch.map(async ({ r, matchedDb, isTempName, hasAuthenticCsvName, missingPhone }) => {
+        await Promise.all(batch.map(async ({ r, matchedDb, isTempName, hasAuthenticCsvName, needsPhoneUpgrade }) => {
           const finalName = (isTempName && hasAuthenticCsvName) ? r.guest_name : matchedDb.guest_name;
           const updates = {
             guest_name: finalName,
-            phone: (missingPhone && r.phone) ? r.phone : matchedDb.phone,
+            phone: needsPhoneUpgrade ? r.phone : (matchedDb.phone || r.phone || null),
             total_amount: r.you_earn > 0 ? r.you_earn : matchedDb.total_amount,
             per_day_rate: r.nights > 0 ? Math.round((r.you_earn / r.nights) * 100) / 100 : (matchedDb.per_day_rate || 0),
-            guests: r.guests || 1,
+            guests: Math.max(r.guests || 1, matchedDb.guests || 1),
             booking_mode: 'Online-Airbnb',
             payment_status: 'Paid',
             airbnb_confirmation_code: r.confirmation_code || matchedDb.airbnb_confirmation_code,
-            notes: 'CSV Auto-Enriched: Exact Net Payout'
+            notes: `CSV Auto-Enriched (${r.status || 'Confirmed'} · ${r.nights}n · ${r.guest_breakdown || (r.guests + ' guests')})`
           };
           if (r.gross) updates.gross_amount = r.gross;
           if (r.host_fee) {
@@ -725,6 +767,13 @@
         });
       }
 
+      if (r.is_cancelled) {
+        if (dbBk && !dbBk.is_cancelled) {
+          return { ...r, matchStatus: 'cancelled_active', issues: [{ field: 'cancellation', label: 'Cancelled on Airbnb', csv: r.status || 'Cancelled', db: 'Active' }], dbBk };
+        }
+        return { ...r, matchStatus: 'cancelled_synced', issues: [], dbBk };
+      }
+
       if (!dbBk) {
         return { ...r, matchStatus: 'new', issues: [] };
       }
@@ -751,6 +800,64 @@
     });
   }
 
+  // ─── Cancel Booking Handler (from CSV Status or Missing-Upcoming detector) ───
+  window.instantCancelBooking = async function(code, btn) {
+    const r = SYNC.reservations.find(x => x.confirmation_code === code);
+    if (!r || !r.dbBk) return;
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Cancelling...'; }
+    const cancelAmt = r.you_earn > 0 ? r.you_earn : 0;
+    const { error } = await sb.from('guest_register').update({
+      is_cancelled: true,
+      cancelled_at: new Date().toISOString(),
+      cancellation_reason: `Cancelled on Airbnb (${r.status || 'CSV'})`,
+      total_amount: cancelAmt,
+      per_day_rate: 0,
+      payment_status: cancelAmt > 0 ? 'Paid' : 'Cancelled',
+      notes: `${r.dbBk.notes ? r.dbBk.notes + ' · ' : ''}[Cancelled via Airbnb CSV: ${r.status || 'Cancelled'}]`
+    }).eq('booking_id', r.dbBk.booking_id);
+    if (error) {
+      if (btn) { btn.disabled = false; btn.textContent = '🧹 Cancel'; }
+      alert('Cancel failed: ' + error.message);
+      return;
+    }
+    r.dbBk.is_cancelled = true;
+    r.matchStatus = 'cancelled_synced';
+    if (window.fsn?.success) fsn.success('Cancelled', `✅ Marked ${r.guest_name} (${code}) as Cancelled.`);
+    if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
+    renderPreview();
+  };
+
+  window.cancelBookingById = async function(bookingId, btn) {
+    if (!bookingId) return;
+    if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+    const { error } = await sb.from('guest_register').update({
+      is_cancelled: true,
+      cancelled_at: new Date().toISOString(),
+      cancellation_reason: 'Cancelled on Airbnb (absent from Upcoming CSV)',
+      total_amount: 0,
+      per_day_rate: 0,
+      payment_status: 'Cancelled'
+    }).eq('booking_id', bookingId);
+    if (error) {
+      if (btn) { btn.disabled = false; btn.textContent = '🧹 Cancel'; }
+      alert('Cancel failed: ' + error.message);
+      return;
+    }
+    SYNC.missingFromUpcoming = (SYNC.missingFromUpcoming || []).filter(b => b.booking_id !== bookingId);
+    if (window.fsn?.success) fsn.success('Cancelled', `✅ Marked booking ${bookingId} Cancelled.`);
+    if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
+    renderPreview();
+  };
+
+  window.cancelAllDetectedAirbnb = async function() {
+    const items = (SYNC.reservations || []).filter(r => r.matchStatus === 'cancelled_active');
+    if (!items.length) return;
+    if (!confirm(`Mark ${items.length} Airbnb-cancelled reservation(s) as Cancelled in CRM?`)) return;
+    for (const r of items) {
+      await window.instantCancelBooking(r.confirmation_code, null);
+    }
+  };
+
   // ─── Render Preview & Interactive Verification Dashboard ───
   function renderPreview() {
     const container = document.getElementById('airbnbSyncPreview');
@@ -764,13 +871,16 @@
     const all = SYNC.reservations;
     const newBookings = all.filter(r => r.matchStatus === 'new');
     const conflicts = all.filter(r => r.matchStatus === 'conflict');
+    const cancelledActive = all.filter(r => r.matchStatus === 'cancelled_active');
+    const cancelledSynced = all.filter(r => r.matchStatus === 'cancelled_synced');
     const matched = all.filter(r => r.matchStatus === 'match');
 
-    // Totals
-    const totalGross = SYNC.allReservations.reduce((s, r) => s + (r.gross || r.amount || 0), 0);
-    const totalHostFee = SYNC.allReservations.reduce((s, r) => s + (r.host_fee || 0), 0);
-    const totalTds = SYNC.allReservations.reduce((s, r) => s + (r.tax_withheld || 0), 0);
-    const totalNetPayout = SYNC.allReservations.reduce((s, r) => s + (r.you_earn || 0), 0);
+    // Totals (exclude cancelled zero rows safely)
+    const activeAll = SYNC.allReservations.filter(r => !r.is_cancelled || r.you_earn > 0);
+    const totalGross = activeAll.reduce((s, r) => s + (r.gross || r.amount || 0), 0);
+    const totalHostFee = activeAll.reduce((s, r) => s + (r.host_fee || 0), 0);
+    const totalTds = activeAll.reduce((s, r) => s + (r.tax_withheld || 0), 0);
+    const totalNetPayout = activeAll.reduce((s, r) => s + (r.you_earn || 0), 0);
 
     // Apply active filter and search query
     let filteredList = all;
@@ -778,6 +888,8 @@
       filteredList = conflicts;
     } else if (SYNC.activeFilter === 'missing') {
       filteredList = newBookings;
+    } else if (SYNC.activeFilter === 'cancelled') {
+      filteredList = all.filter(r => r.is_cancelled || r.matchStatus === 'cancelled_active');
     } else if (SYNC.activeFilter === 'synced') {
       filteredList = matched;
     }
@@ -787,6 +899,7 @@
       filteredList = filteredList.filter(r =>
         (r.confirmation_code && r.confirmation_code.toLowerCase().includes(q)) ||
         (r.guest_name && r.guest_name.toLowerCase().includes(q)) ||
+        (r.phone && r.phone.toLowerCase().includes(q)) ||
         (r.listing_name && r.listing_name.toLowerCase().includes(q)) ||
         (r.matched_room_id && r.matched_room_id.toLowerCase().includes(q))
       );
@@ -796,15 +909,35 @@
       `<option value="${rm.room_id}"${rm.room_id === selected ? ' selected' : ''}>${rm.unit_no || ''} — ${(rm.nickname || rm.property_name || '').substring(0, 30)}</option>`
     ).join('');
 
+    const missingUpcomingHtml = (SYNC.missingFromUpcoming && SYNC.missingFromUpcoming.length > 0) ? `
+      <div style="background:#FEF2F2;border:1.5px solid #FECACA;border-radius:12px;padding:14px 16px;margin-bottom:16px;">
+        <div style="font-weight:800;color:#991B1B;font-size:13.5px;margin-bottom:6px;">🚨 Possible Cancelled Reservations (Active in CRM, Absent from Airbnb Upcoming CSV)</div>
+        <div style="font-size:12px;color:#7F1D1D;margin-bottom:10px;">Airbnb hides zero-payout cancelled bookings from Upcoming CSVs. Verify &amp; cancel any below that were cancelled by the guest:</div>
+        <div style="display:grid;gap:8px;">
+          ${SYNC.missingFromUpcoming.map(b => `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#fff;border:1px solid #FCA5A5;border-radius:8px;padding:8px 12px;font-size:12px;">
+              <div><strong>${b.guest_name || 'Guest'}</strong> · <code>${b.airbnb_confirmation_code || b.booking_id}</code> · ${b.room_id} · ${fmtDate(b.check_in)} → ${fmtDate(b.check_out)}</div>
+              <button onclick="cancelBookingById('${b.booking_id}', this)" style="background:#DC2626;color:#fff;border:none;border-radius:6px;padding:5px 11px;font-size:11.5px;font-weight:700;cursor:pointer;">🧹 Mark Cancelled</button>
+            </div>
+          `).join('')}
+        </div>
+      </div>` : '';
+
     container.innerHTML = `
+      ${missingUpcomingHtml}
       <!-- Financial Audit KPI Header -->
       <div style="background:#0F172A;border-radius:14px;padding:20px;color:#fff;margin-bottom:16px;box-shadow:0 8px 24px rgba(15,23,42,0.15);">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;">
           <div>
-            <div style="font-size:11px;font-weight:800;color:#FDE68A;letter-spacing:1px;text-transform:uppercase;">Financial Reconciliation</div>
+            <div style="font-size:11px;font-weight:800;color:#FDE68A;letter-spacing:1px;text-transform:uppercase;">Financial &amp; Guest Contact Reconciliation</div>
             <div style="font-size:20px;font-weight:800;letter-spacing:-0.5px;">Airbnb Bank Settlements Audit</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${cancelledActive.length > 0 ? `
+              <button onclick="cancelAllDetectedAirbnb()" style="background:#DC2626;color:#fff;padding:9px 16px;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;">
+                🧹 Cancel ${cancelledActive.length} Cancelled
+              </button>
+            ` : ''}
             ${conflicts.length > 0 ? `
               <button onclick="fixAllConflicts()" id="fixAllBtn" style="background:#059669;color:#fff;padding:9px 18px;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(5,150,105,0.4);">
                 ⚡ Reconcile All ${conflicts.length} Mismatches
@@ -862,25 +995,28 @@
           <button onclick="setSyncFilter('missing')" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${newBookings.length>0?'#FDE68A':'#CBD5E1'};background:${SYNC.activeFilter==='missing'?'#3A071E':(newBookings.length>0?'#FFFBEB':'#F8FAFC')};color:${SYNC.activeFilter==='missing'?'#fff':(newBookings.length>0?'#3A071E':'#475569')};">
             🆕 Missing (${newBookings.length})
           </button>
+          <button onclick="setSyncFilter('cancelled')" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${cancelledActive.length>0?'#FCA5A5':'#CBD5E1'};background:${SYNC.activeFilter==='cancelled'?'#DC2626':(cancelledActive.length>0?'#FEF2F2':'#F8FAFC')};color:${SYNC.activeFilter==='cancelled'?'#fff':(cancelledActive.length>0?'#991B1B':'#475569')};">
+            ❌ Cancelled (${cancelledActive.length + cancelledSynced.length})
+          </button>
           <button onclick="setSyncFilter('synced')" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${matched.length>0?'#A7F3D0':'#CBD5E1'};background:${SYNC.activeFilter==='synced'?'#059669':(matched.length>0?'#ECFDF5':'#F8FAFC')};color:${SYNC.activeFilter==='synced'?'#fff':(matched.length>0?'#065F46':'#475569')};">
             ✅ In Sync (${matched.length})
           </button>
         </div>
 
         <div style="min-width:260px;flex:1;max-width:360px;">
-          <input type="text" placeholder="🔍 Search guest, code (HM...), or villa..." value="${SYNC.searchQuery || ''}" oninput="filterAirbnbSyncTable(this.value)" style="width:100%;padding:8px 12px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px;outline:none;" />
+          <input type="text" placeholder="🔍 Search guest, phone, code (HM...), or villa..." value="${SYNC.searchQuery || ''}" oninput="filterAirbnbSyncTable(this.value)" style="width:100%;padding:8px 12px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px;outline:none;" />
         </div>
       </div>
 
       <!-- Main Reconciliation Table -->
       <div class="card" style="padding:0;overflow:hidden;border:1px solid #E2E8F0;border-radius:12px;">
         <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
-          <table style="width:100%;min-width:840px;border-collapse:collapse;font-size:12.5px;text-align:left;">
+          <table style="width:100%;min-width:860px;border-collapse:collapse;font-size:12.5px;text-align:left;">
             <thead>
               <tr style="background:#F8FAFC;border-bottom:2px solid #E2E8F0;color:#475569;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">
                 <th style="padding:10px 14px;">Status</th>
-                <th style="padding:10px 14px;">Code & Guest</th>
-                <th style="padding:10px 14px;">Stay & Property</th>
+                <th style="padding:10px 14px;">Code, Guest &amp; Phone</th>
+                <th style="padding:10px 14px;">Stay, Guests &amp; Property</th>
                 <th style="padding:10px 14px;text-align:right;">Gross (₹)</th>
                 <th style="padding:10px 14px;text-align:right;">Fee (15.5%)</th>
                 <th style="padding:10px 14px;text-align:right;color:#059669;">Net Payout (You Earn)</th>
@@ -899,13 +1035,23 @@
               ` : filteredList.map(r => {
                 const dbAmt = r.dbBk ? Number(r.dbBk.total_amount || 0) : null;
                 const diff = dbAmt !== null ? Math.round((r.you_earn - dbAmt) * 100) / 100 : null;
-                const isMatch = dbAmt !== null && Math.abs(diff) <= 0.5;
-                const isMissing = !r.dbBk;
+                const isMatch = dbAmt !== null && Math.abs(diff) <= 0.5 && r.matchStatus === 'match';
+                const isMissing = !r.dbBk && !r.is_cancelled;
+                const isCancelledActive = r.matchStatus === 'cancelled_active';
+                const isCancelledSynced = r.matchStatus === 'cancelled_synced';
 
                 return `
-                  <tr style="border-bottom:1px solid #F1F5F9;background:${!isMatch && !isMissing ? '#FFFBEB' : (isMissing ? '#F8FAFC' : '#FFFFFF')};transition:background 0.2s;" id="sync-row-${r.confirmation_code}">
+                  <tr style="border-bottom:1px solid #F1F5F9;background:${isCancelledActive ? '#FEF2F2' : (!isMatch && !isMissing && !isCancelledSynced ? '#FFFBEB' : (isMissing ? '#F8FAFC' : '#FFFFFF'))};transition:background 0.2s;" id="sync-row-${r.confirmation_code}">
                     <td style="padding:10px 14px;vertical-align:middle;">
-                      ${isMissing ? `
+                      ${isCancelledActive ? `
+                        <span style="background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;display:inline-block;">
+                          ❌ Cancelled (CRM Active)
+                        </span>
+                      ` : isCancelledSynced ? `
+                        <span style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;display:inline-block;">
+                          ✖️ Cancelled Synced
+                        </span>
+                      ` : isMissing ? `
                         <span style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;display:inline-block;">
                           🆕 Missing
                         </span>
@@ -918,6 +1064,7 @@
                           ⚠️ Mismatch
                         </span>
                       `)}
+                      ${r.status && r.status !== 'Confirmed' ? `<div style="font-size:10px;color:#64748B;margin-top:3px;">${r.status}</div>` : ''}
                     </td>
                     <td style="padding:10px 14px;vertical-align:middle;">
                       <div style="font-weight:700;color:#0F172A;font-size:13px;">${r.guest_name}</div>
@@ -925,11 +1072,11 @@
                         <code style="background:#F1F5F9;padding:1px 6px;border-radius:4px;font-size:11px;color:#334155;font-weight:600;">${r.confirmation_code}</code>
                         <button onclick="copyCode(this, '${r.confirmation_code}')" style="background:none;border:none;cursor:pointer;font-size:11px;color:#64748B;padding:0 2px;" title="Copy Code">📋</button>
                       </div>
-                      ${r.phone ? `<div style="font-size:11px;color:#64748B;margin-top:1px;">📞 ${r.phone}</div>` : ''}
+                      ${r.phone ? `<div style="font-size:11px;color:#047857;font-weight:700;margin-top:2px;">📞 ${r.phone}</div>` : ''}
                     </td>
                     <td style="padding:10px 14px;vertical-align:middle;">
                       <div style="font-weight:600;color:#334155;font-size:12px;">
-                        ${fmtDate(r.check_in)} → ${fmtDate(r.check_out)} <span style="background:#E2E8F0;color:#475569;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700;">${r.nights}n</span>
+                        ${fmtDate(r.check_in)} → ${fmtDate(r.check_out)} <span style="background:#E2E8F0;color:#475569;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700;">${r.nights}n</span> <span style="background:#EEF2FF;color:#3730A3;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700;">${r.guests || 1}g</span>
                       </div>
                       ${isMissing ? `
                         <div style="margin-top:4px;">
@@ -959,7 +1106,13 @@
                       ${diff !== null ? (isMatch ? '₹0.00' : (diff > 0 ? `+₹${fmtDec(diff)}` : `-₹${fmtDec(Math.abs(diff))}`)) : '—'}
                     </td>
                     <td style="padding:10px 14px;text-align:center;vertical-align:middle;white-space:nowrap;">
-                      ${isMissing ? `
+                      ${isCancelledActive ? `
+                        <button onclick="instantCancelBooking('${r.confirmation_code}', this)" style="background:#DC2626;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:11.5px;font-weight:700;cursor:pointer;">
+                          🧹 Cancel in CRM
+                        </button>
+                      ` : isCancelledSynced ? `
+                        <span style="color:#64748B;font-weight:700;font-size:12px;">✖️ Cancelled</span>
+                      ` : isMissing ? `
                         <button onclick="instantAddBooking('${r.confirmation_code}', this)" style="background:#3A071E;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 1px 4px rgba(37,99,235,0.2);">
                           ➕ Add to CRM
                         </button>
@@ -1009,7 +1162,7 @@
     let existingOnline = null;
     if (code) {
       const { data } = await sb.from('guest_register')
-        .select('booking_id, guest_name, total_amount, payment_status, airbnb_confirmation_code')
+        .select('booking_id, guest_name, phone, total_amount, payment_status, airbnb_confirmation_code')
         .eq('airbnb_confirmation_code', code)
         .maybeSingle();
       existingOnline = data;
@@ -1017,7 +1170,7 @@
     if (!existingOnline) {
       // Check for any active online reservation overlapping on the same room
       const { data: overlappingOnline } = await sb.from('guest_register')
-        .select('booking_id, guest_name, total_amount, payment_status, airbnb_confirmation_code, check_in, check_out')
+        .select('booking_id, guest_name, phone, total_amount, payment_status, airbnb_confirmation_code, check_in, check_out')
         .eq('room_id', roomId)
         .eq('is_cancelled', false)
         .lt('check_in', r.check_out)
@@ -1032,9 +1185,10 @@
     if (existingOnline) {
       bookingId = existingOnline.booking_id;
       const finalName = (!isGenericName(r.guest_name)) ? r.guest_name : (existingOnline.guest_name || r.guest_name);
+      const bestPhone = !isMaskedPhone(r.phone) ? r.phone : (!isMaskedPhone(existingOnline.phone) ? existingOnline.phone : (existingOnline.phone || r.phone || null));
       const { error } = await sb.from('guest_register').update({
         guest_name: finalName,
-        phone: r.phone || null,
+        phone: bestPhone,
         total_amount: r.you_earn,
         per_day_rate: r.nights > 0 ? Math.round((r.you_earn / r.nights) * 100) / 100 : r.you_earn,
         gross_amount: r.gross || r.amount,
@@ -1337,7 +1491,7 @@
       let existingOnline = null;
       if (r.confirmation_code) {
         const { data } = await sb.from('guest_register')
-          .select('booking_id, guest_name, total_amount, payment_status, airbnb_confirmation_code')
+          .select('booking_id, guest_name, phone, total_amount, payment_status, airbnb_confirmation_code')
           .eq('airbnb_confirmation_code', r.confirmation_code)
           .maybeSingle();
         existingOnline = data;
@@ -1345,7 +1499,7 @@
       if (!existingOnline) {
         // Check for any active online reservation overlapping on the same room
         const { data: overlappingOnline } = await sb.from('guest_register')
-          .select('booking_id, guest_name, total_amount, payment_status, airbnb_confirmation_code, check_in, check_out')
+          .select('booking_id, guest_name, phone, total_amount, payment_status, airbnb_confirmation_code, check_in, check_out')
           .eq('room_id', roomId)
           .eq('is_cancelled', false)
           .lt('check_in', r.check_out)
@@ -1362,9 +1516,10 @@
       if (existingOnline) {
         bookingId = existingOnline.booking_id;
         const finalName = (!isGenericName(r.guest_name)) ? r.guest_name : (existingOnline.guest_name || r.guest_name);
+        const bestPhone = !isMaskedPhone(r.phone) ? r.phone : (!isMaskedPhone(existingOnline.phone) ? existingOnline.phone : (existingOnline.phone || r.phone || null));
         const { error } = await sb.from('guest_register').update({
           guest_name: finalName,
-          phone: r.phone || null,
+          phone: bestPhone,
           total_amount: r.you_earn,
           per_day_rate: r.nights > 0 ? Math.round((r.you_earn / r.nights) * 100) / 100 : r.you_earn,
           gross_amount: r.gross || r.amount,

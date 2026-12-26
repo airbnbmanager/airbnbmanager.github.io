@@ -1240,7 +1240,7 @@ async function showGuestLedger(guestName, bookingId, phone, airbnbCode, initialF
                   <td><strong>${unitTitle}</strong></td>
                   <td style="text-align:center;"><span class="channel-badge ${isAirbnb ? 'channel-airbnb' : 'channel-direct'}" style="font-size:10px;">${isAirbnb ? 'Airbnb' : 'Direct'}</span></td>
                   <td style="text-align:center;color:#475569;">${nights}N</td>
-                  <td style="text-align:right;font-weight:600;${isExcluded ? 'text-decoration:line-through;color:#94A3B8;' : ''}">${isPendingCsv ? '<span class="badge yellow" style="font-size:10px;">⏳ Pending CSV</span>' : '₹' + (b.total_amount || 0).toLocaleString('en-IN')}</td>
+                  <td style="text-align:right;font-weight:600;${isExcluded ? 'text-decoration:line-through;color:#94A3B8;' : ''}">${isPendingCsv ? ((b.total_amount || 0) > 0 ? `₹${(b.total_amount || 0).toLocaleString('en-IN')} <span class="badge yellow" style="font-size:9px;">⏳ Verify CSV</span>` : '<span class="badge yellow" style="font-size:10px;">⏳ Pending CSV</span>') : '₹' + (b.total_amount || 0).toLocaleString('en-IN')}</td>
                   <td style="text-align:right;color:#059669;font-weight:600;${isExcluded ? 'text-decoration:line-through;' : ''}">${isPendingCsv ? '-' : '₹' + pd.toLocaleString('en-IN')}</td>
                   <td style="text-align:right;font-weight:700;">
                     ${isPendingCsv ? '-' : (isExcluded
@@ -1650,7 +1650,7 @@ async function printGuestLedger(guestName, phone, passedBookings, passedPayments
           ₹${Number(ratePerDay).toLocaleString('en-IN')}
         </td>
         <td style="padding:5px 8px;text-align:right;font-weight:700;color:#0F172A;font-size:11px;white-space:nowrap;">
-          ${isPendingCsv ? '<span style="color:#D97706;font-size:10px;">Pending</span>' : '₹' + Number(b.total_amount || 0).toLocaleString('en-IN')}
+          ${isPendingCsv ? ((b.total_amount || 0) > 0 ? `₹${Number(b.total_amount || 0).toLocaleString('en-IN')} <span style="color:#D97706;font-size:9.5px;">(Est.)</span>` : '<span style="color:#D97706;font-size:10px;">Pending</span>') : '₹' + Number(b.total_amount || 0).toLocaleString('en-IN')}
         </td>
         <td style="padding:5px 8px;text-align:right;font-weight:700;white-space:nowrap;font-size:11px;color:${pd > 0 ? '#059669' : '#94A3B8'};">
           ${isPendingCsv ? '-' : (pd > 0 ? '₹' + Number(pd).toLocaleString('en-IN') : '₹0')}
@@ -2952,7 +2952,7 @@ async function renderManageBookings() {
           <td>${isOpenEnded && dailyRate > 0
             ? `<strong>₹${dynamicTotal.toLocaleString('en-IN')}</strong><br><small style="color:var(--muted);font-size:10px;">₹${dailyRate}/d · ${elapsedDays}d</small>`
             : ((b.booking_mode === 'Online-Airbnb' || b.airbnb_confirmation_code) && (b.total_amount === 0 || b.payment_status === 'Pending CSV Payout')
-                ? `<span class="badge yellow" style="font-size:10.5px;font-weight:700;display:inline-block;padding:2px 7px;">⏳ Pending CSV</span>`
+                ? ((b.total_amount || 0) > 0 ? `<strong>₹${(b.total_amount || 0).toLocaleString('en-IN')}</strong><br><span class="badge yellow" style="font-size:9.5px;font-weight:700;display:inline-block;padding:1px 6px;">⏳ Email / Verify CSV</span>` : `<span class="badge yellow" style="font-size:10.5px;font-weight:700;display:inline-block;padding:2px 7px;">⏳ Pending CSV</span>`)
                 : `<strong>₹${(b.total_amount || 0).toLocaleString('en-IN')}</strong>`)}</td>
           <td style="color:var(--green);">${((b.booking_mode === 'Online-Airbnb' || b.airbnb_confirmation_code) && (b.total_amount === 0 || b.payment_status === 'Pending CSV Payout')) ? '<span style="color:#94A3B8;">—</span>' : '₹' + pd.toLocaleString('en-IN')}</td>
           <td>${((b.booking_mode === 'Online-Airbnb' || b.airbnb_confirmation_code) && (b.total_amount === 0 || b.payment_status === 'Pending CSV Payout')) ? '<span style="color:#94A3B8;">—</span>' : (bal > 0.99 && !window.isGuestDuesVisible?.() ? '<span style="color:#94A3B8;font-size:11px;">Hidden</span>' : `<strong class="${bal > 0.99 ? 'metric-value warn' : ''}">₹${Math.abs(bal) < 1 ? '0' : bal.toLocaleString('en-IN')}</strong>`)}</td>
