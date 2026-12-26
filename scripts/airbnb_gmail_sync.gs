@@ -554,6 +554,7 @@ function getExistingAirbnbBookingsMap() {
 
 function extractDatesFromText(cleanSearchText, emailDate) {
   let checkIn = null, checkOut = null;
+  let explicitYear = false;
   const currentYear = emailDate ? emailDate.getFullYear() : new Date().getFullYear();
 
   const mCin = cleanSearchText.match(/Check-?in[:\s]+(?:[A-Za-z]{3},?\s*)?(?:(\d{1,2})\s+)?([A-Za-z]{3})[a-z]*(?:\s+(\d{1,2}))?(?:,?\s*(\d{4}))?/i);
@@ -561,6 +562,7 @@ function extractDatesFromText(cleanSearchText, emailDate) {
   if (mCin && mCout) {
     const d1 = mCin[1] || mCin[3], d2 = mCout[1] || mCout[3];
     if (d1 && d2) {
+      if (mCin[4] || mCout[4]) explicitYear = true;
       checkIn = formatYMD(mCin[4] || currentYear, mCin[2], d1);
       checkOut = formatYMD(mCout[4] || mCin[4] || currentYear, mCout[2], d2);
     }
@@ -569,6 +571,7 @@ function extractDatesFromText(cleanSearchText, emailDate) {
   if (!checkIn || !checkOut) {
     const mFull = cleanSearchText.match(/(?:[A-Za-z]{3},?\s*)?([A-Za-z]{3})[a-z]*\s*(\d{1,2})(?:,?\s*(\d{4}))?\s*[-/to]+\s*(?:[A-Za-z]{3},?\s*)?([A-Za-z]{3})[a-z]*\s*(\d{1,2})(?:,?\s*(\d{4}))?/i);
     if (mFull) {
+      if (mFull[3] || mFull[6]) explicitYear = true;
       const y1 = mFull[3] || currentYear, y2 = mFull[6] || mFull[3] || currentYear;
       checkIn = formatYMD(y1, mFull[1], mFull[2]);
       checkOut = formatYMD(y2, mFull[4], mFull[5]);
@@ -578,6 +581,7 @@ function extractDatesFromText(cleanSearchText, emailDate) {
   if (!checkIn || !checkOut) {
     const mSame = cleanSearchText.match(/\b([A-Za-z]{3})[a-z]*\s*(\d{1,2})\s*[-/to]+\s*(\d{1,2})(?:,?\s*(\d{4}))?\b/i);
     if (mSame) {
+      if (mSame[4]) explicitYear = true;
       const y = mSame[4] || currentYear;
       checkIn = formatYMD(y, mSame[1], mSame[2]);
       checkOut = formatYMD(y, mSame[1], mSame[3]);
@@ -587,6 +591,7 @@ function extractDatesFromText(cleanSearchText, emailDate) {
   if (!checkIn || !checkOut) {
     const mDayFirst = cleanSearchText.match(/\b(\d{1,2})\s*[-/to]+\s*(\d{1,2})\s+([A-Za-z]{3})[a-z]*(?:,?\s*(\d{4}))?\b/i);
     if (mDayFirst) {
+      if (mDayFirst[4]) explicitYear = true;
       const y = mDayFirst[4] || currentYear;
       checkIn = formatYMD(y, mDayFirst[3], mDayFirst[1]);
       checkOut = formatYMD(y, mDayFirst[3], mDayFirst[2]);
@@ -596,6 +601,7 @@ function extractDatesFromText(cleanSearchText, emailDate) {
   if (!checkIn || !checkOut) {
     const mArr = cleanSearchText.match(/arrives\s+(?:(\d{1,2})\s+)?([A-Za-z]{3})[a-z]*(?:\s+(\d{1,2}))?(?:,?\s*(\d{4}))?/i);
     if (mArr && (mArr[1] || mArr[3])) {
+      if (mArr[4]) explicitYear = true;
       const d = mArr[1] || mArr[3];
       const yr = parseInt(mArr[4] || currentYear, 10);
       const mIdx = MONTH_MAP[mArr[2].toLowerCase().slice(0, 3)];
@@ -605,6 +611,16 @@ function extractDatesFromText(cleanSearchText, emailDate) {
       const dt = new Date(yr, mIdx - 1, parseInt(d, 10));
       dt.setDate(dt.getDate() + nights);
       checkOut = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+  }
+
+  // Handle Dec -> Jan/Feb rollover when year was omitted in email
+  if (!explicitYear && checkIn && checkOut && emailDate) {
+    const cinDate = new Date(`${checkIn}T00:00:00Z`);
+    const cutoff = new Date(emailDate.getTime() - 30 * 86400000);
+    if (!isNaN(cinDate) && cinDate < cutoff) {
+      checkIn = `${parseInt(checkIn.slice(0, 4), 10) + 1}${checkIn.slice(4)}`;
+      checkOut = `${parseInt(checkOut.slice(0, 4), 10) + 1}${checkOut.slice(4)}`;
     }
   }
   return { checkIn, checkOut };
