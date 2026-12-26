@@ -10753,7 +10753,7 @@ function formatStayGroupPropTitle(room, roomId) {
   if (unit && /^(FLAT\s*\d+|101|110)$/i.test(unit) && !raw.toLowerCase().includes(unit.toLowerCase())) {
     raw = `${raw} ${unit}`;
   }
-  return raw.slice(0, 26).trim();
+  return raw.slice(0, 38).trim();
 }
 
 function buildStayGroupSubject(propTitles, guestName, checkIn) {
