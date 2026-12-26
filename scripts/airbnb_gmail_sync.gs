@@ -139,16 +139,18 @@ function syncAirbnbReservations() {
     const csvStats = syncAirbnbCsvAttachments(existingMap, processedMsgIds);
 
     // 2. Dedicated Cancellation Scanner (searches ALL cancellation emails regardless of prior thread label!)
-    const cancelledCount = syncAirbnbCancellations(existingMap, processedMsgIds);
+    const cancelResult = syncAirbnbCancellations(existingMap, processedMsgIds);
+    const cancelledCount = cancelResult.count;
+    const cancelledCodes = cancelResult.codes;
 
     // 3. Dedicated Date / Guest Alteration Scanner
-    const alteredCount = syncAirbnbAlterations(existingMap, processedMsgIds);
+    const alteredCount = syncAirbnbAlterations(existingMap, processedMsgIds, cancelledCodes);
 
     // 4. Enrich any existing bookings missing Name / Guests / Nights / Amount / Phone
-    const enrichedCount = enrichMissingExistingBookings(existingMap);
+    const enrichedCount = enrichMissingExistingBookings(existingMap, cancelledCodes);
 
     // 5. General discovery of new confirmations (with message-level deduplication)
-    const createdCount = syncAirbnbConfirmations(existingMap, processedMsgIds);
+    const createdCount = syncAirbnbConfirmations(existingMap, processedMsgIds, cancelledCodes);
 
     saveProcessedMsgSet(processedMsgIds);
     Logger.log(`✅ V9 SYNC DONE | CSV Upserts: ${csvStats.upserted} | CSV Cancels: ${csvStats.cancelled} | Email Cancels: ${cancelledCount} | Alters: ${alteredCount} | Enriched: ${enrichedCount} | New: ${createdCount}`);
@@ -173,22 +175,28 @@ function syncAirbnbReservations() {
  */
 function syncAirbnbCancellations(existingMap, processedMsgIds) {
   const cancelLabel = getOrCreateLabel(CONFIG.CANCEL_LABEL);
-  const query = 'from:airbnb.com ("Reservation canceled" OR "Reservation cancelled" OR "Booking cancelled" OR "Booking canceled" OR "cancelled this reservation" OR "canceled this reservation") newer_than:45d';
-  const threads = GmailApp.search(query, 0, 40);
+  const query = 'from:airbnb.com (subject:"Canceled:" OR subject:"Cancelled:" OR "Reservation canceled" OR "Reservation cancelled" OR "Booking cancelled" OR "Booking canceled" OR "had to cancel reservation" OR "cancelled this reservation" OR "canceled this reservation") newer_than:45d';
+  const threads = GmailApp.search(query, 0, 50);
   let count = 0;
+  const cancelledCodes = new Set();
 
   for (const thread of threads) {
+    const firstSubj = thread.getFirstMessageSubject() || '';
+    const subjCodeMatch = firstSubj.match(/\b(HM[A-Z0-9]{8,12})\b/i);
+    if (subjCodeMatch && /cancel/i.test(firstSubj)) {
+      cancelledCodes.add(subjCodeMatch[1].toUpperCase());
+    }
+
     const messages = thread.getMessages();
     let threadDirty = false;
     for (const msg of messages) {
       const msgId = msg.getId();
-      if (processedMsgIds.has(`CAN_${msgId}`)) continue;
       const subj = msg.getSubject() || '';
       const body = msg.getPlainBody() || '';
       const combined = `${subj}\n${body}`;
       const lower = combined.toLowerCase();
 
-      if (!/(?:reservation|booking)\s+cancel+ed|cancel+ed\s+this\s+reservation/i.test(lower)) continue;
+      if (!/(?:reservation|booking)\s+cancel+ed|cancel+ed:\s*(?:reservation|booking)|(?:had\s+to|has)\s+cancel\s+(?:the\s+)?reservation|cancel+ed\s+this\s+reservation/i.test(lower)) continue;
 
       const codeMatch = combined.match(/\b(HM[A-Z0-9]{8,12})\b/i);
       let code = codeMatch ? codeMatch[1].toUpperCase() : null;
@@ -206,6 +214,12 @@ function syncAirbnbCancellations(existingMap, processedMsgIds) {
       }
 
       if (code) {
+        cancelledCodes.add(code);
+      }
+
+      if (processedMsgIds.has(`CAN_${msgId}`)) continue;
+
+      if (code) {
         const who = /host\s+cancel|you\s+cancel/i.test(lower) ? 'Cancelled on Airbnb by host' : 'Cancelled on Airbnb by guest (Gmail V9)';
         const ok = handleCancellation(code, who, msg.getDate(), null, existingMap);
         if (ok) count++;
@@ -217,13 +231,13 @@ function syncAirbnbCancellations(existingMap, processedMsgIds) {
       thread.addLabel(cancelLabel);
     }
   }
-  return count;
+  return { count, codes: cancelledCodes };
 }
 
 /**
  * ✏️ DEDICATED ALTERATION / MODIFICATION SCANNER
  */
-function syncAirbnbAlterations(existingMap, processedMsgIds) {
+function syncAirbnbAlterations(existingMap, processedMsgIds, cancelledCodes) {
   const alterLabel = getOrCreateLabel(CONFIG.ALTER_LABEL);
   const query = 'from:airbnb.com ("Reservation altered" OR "reservation has changed" OR "Alteration confirmed" OR "Trip change" OR "dates changed") newer_than:45d';
   const threads = GmailApp.search(query, 0, 30);
@@ -236,12 +250,14 @@ function syncAirbnbAlterations(existingMap, processedMsgIds) {
       const msgId = msg.getId();
       if (processedMsgIds.has(`ALT_${msgId}`)) continue;
       const combined = `${msg.getSubject() || ''}\n${msg.getPlainBody() || ''}`;
-      const bk = parseAirbnbEmail(msg.getSubject(), combined, msg.getDate(), null);
+      const bk = parseAirbnbEmail(msg.getSubject(), combined, msg.getDate(), null, true);
       if (bk && bk.confirmationCode && bk.checkIn && bk.checkOut) {
-        const existing = existingMap[bk.confirmationCode];
-        if (existing && !existing.is_cancelled) {
-          upsertRichBooking(existing.booking_id, bk, false, 'Gmail Sync (Altered)', existing);
-          count++;
+        if (!cancelledCodes || !cancelledCodes.has(bk.confirmationCode)) {
+          const existing = existingMap[bk.confirmationCode];
+          if (existing && !existing.is_cancelled) {
+            upsertRichBooking(existing.booking_id, bk, false, 'Gmail Sync (Altered)', existing, true);
+            count++;
+          }
         }
         changed = true;
       }
@@ -410,41 +426,66 @@ function parseCsvDate(str) {
 /**
  * 🎯 STEP 4: Enrich any existing bookings missing Name / Guests / Masked Phone / ₹0 Amount
  */
-function enrichMissingExistingBookings(existingMap) {
+function enrichMissingExistingBookings(existingMap, cancelledCodes) {
   let enrichedCount = 0;
   const needsEnrichment = Object.values(existingMap).filter(b => {
     if (b.is_cancelled) return false;
+    const code = b.airbnb_confirmation_code;
+    if (!code) return false;
+    if (cancelledCodes && cancelledCodes.has(String(code).toUpperCase())) return false;
     const isGeneric = !b.guest_name || b.guest_name.includes('Airbnb') || b.guest_name.includes('Guest') || b.guest_name.startsWith('🏨') || b.guest_name.length <= 2 || /^Send\s+/i.test(b.guest_name);
     const isMissingGuests = !b.guests;
     const isMissingAmt = !b.total_amount || Number(b.total_amount) <= 0;
-    const isMissingPhone = isMaskedOrEmptyPhone(b.phone);
-    return (isGeneric || isMissingGuests || isMissingAmt || isMissingPhone) && b.airbnb_confirmation_code;
+    const hasNoPhoneAtAll = !b.phone || String(b.phone).trim() === '';
+    return isGeneric || isMissingGuests || isMissingAmt || hasNoPhoneAtAll;
   });
 
   for (const b of needsEnrichment.slice(0, 35)) {
     const code = b.airbnb_confirmation_code;
     try {
-      const threads = GmailApp.search(`from:airbnb.com ${code}`, 0, 2);
+      const threads = GmailApp.search(`from:airbnb.com ${code}`, 0, 6);
       if (threads && threads.length > 0) {
-        let combinedText = '';
-        let latestSubject = '';
+        let confirmSubject = '';
+        let confirmText = '';
+        let otherText = '';
+        let fallbackSubject = '';
         let latestDate = new Date();
+        let confirmDate = null;
+        let isCancelledThread = false;
+        let cancelDate = null;
+
         for (const t of threads) {
           for (const m of t.getMessages()) {
-            latestSubject = m.getSubject() || latestSubject;
-            combinedText += latestSubject + '\n' + m.getPlainBody() + '\n';
+            const ms = m.getSubject() || '';
+            const mb = m.getPlainBody() || '';
+            const chunk = `${ms}\n${mb}\n`;
+            if (/(?:reservation|booking)\s+cancel+ed|cancel+ed:\s*(?:reservation|booking)|(?:had\s+to|has)\s+cancel\s+(?:the\s+)?reservation|cancel+ed\s+this\s+reservation/i.test(chunk)) {
+              isCancelledThread = true;
+              cancelDate = m.getDate();
+            }
+            if (/Reservation confirmed|Booking confirmed/i.test(ms)) {
+              if (!confirmSubject) confirmSubject = ms;
+              if (!confirmDate) confirmDate = m.getDate();
+              confirmText += chunk;
+            } else {
+              fallbackSubject = fallbackSubject || ms;
+              otherText += chunk;
+            }
             latestDate = m.getDate();
           }
         }
 
-        // Catch cancellation inside that same thread!
-        if (/(?:reservation|booking)\s+cancel+ed|cancel+ed\s+this\s+reservation/i.test(combinedText)) {
-          handleCancellation(code, 'Cancelled on Airbnb (thread check)', latestDate, null, existingMap);
+        // Catch cancellation inside matching threads!
+        if (isCancelledThread) {
+          handleCancellation(code, 'Cancelled on Airbnb (thread check)', cancelDate || latestDate, null, existingMap);
+          if (cancelledCodes) cancelledCodes.add(String(code).toUpperCase());
           continue;
         }
 
-        const parsed = parseAirbnbEmail(latestSubject, combinedText, latestDate, b);
-        if (parsed && upsertRichBooking(b.booking_id, parsed, false, 'Gmail Sync', b)) {
+        const primarySubject = confirmSubject || fallbackSubject;
+        const combinedText = confirmText + '\n' + otherText;
+        const parsed = parseAirbnbEmail(primarySubject, combinedText, confirmDate || latestDate, b, false);
+        if (parsed && upsertRichBooking(b.booking_id, parsed, false, 'Gmail Sync', b, !!parsed.allowDateFix)) {
           enrichedCount++;
           b.guest_name = parsed.guestName || b.guest_name;
           b.guests = parsed.guests || b.guests;
@@ -461,9 +502,9 @@ function enrichMissingExistingBookings(existingMap) {
 /**
  * 📩 STEP 5: General confirmation discovery (Message-ID safe)
  */
-function syncAirbnbConfirmations(existingMap, processedMsgIds) {
+function syncAirbnbConfirmations(existingMap, processedMsgIds, cancelledCodes) {
   const label = getOrCreateLabel(CONFIG.PROCESSED_LABEL);
-  const threads = GmailApp.search('from:airbnb.com ("Reservation confirmed" OR "Booking confirmed" OR "confirmation code" OR "arrives") newer_than:30d', 0, 45);
+  const threads = GmailApp.search('from:airbnb.com ("Reservation confirmed" OR "Booking confirmed" OR "Reservation reminder:" OR "confirmation code") newer_than:30d', 0, 50);
   let createdCount = 0;
 
   for (const thread of threads) {
@@ -475,33 +516,54 @@ function syncAirbnbConfirmations(existingMap, processedMsgIds) {
       const msgId = msg.getId();
       if (processedMsgIds.has(`CNF_${msgId}`)) continue;
 
-      const msgSubj = msg.getSubject() || threadSubject;
+      const msgSubj = msg.getSubject() || threadSubject || '';
       const msgBody = msg.getPlainBody() || '';
       const combined = `${msgSubj}\n${msgBody}`;
       const lower = combined.toLowerCase();
 
-      if (/(?:reservation|booking)\s+cancel+ed|cancel+ed\s+this\s+reservation/i.test(lower)) {
+      // Never treat pure Inquiry / Special Offer threads as confirmed bookings
+      if (/^(?:re:\s*)?(?:inquiry|pre-approval|special offer)/i.test(msgSubj) && !lower.includes('reservation confirmed') && !lower.includes('booking confirmed')) {
+        processedMsgIds.add(`CNF_${msgId}`);
+        continue;
+      }
+
+      if (/(?:reservation|booking)\s+cancel+ed|cancel+ed:\s*(?:reservation|booking)|(?:had\s+to|has)\s+cancel\s+(?:the\s+)?reservation|cancel+ed\s+this\s+reservation/i.test(lower)) {
         const cm = combined.match(/\b(HM[A-Z0-9]{8,12})\b/i);
-        if (cm) handleCancellation(cm[1].toUpperCase(), 'Cancelled on Airbnb (Gmail V9)', msg.getDate(), null, existingMap);
+        if (cm) {
+          const cCode = cm[1].toUpperCase();
+          if (cancelledCodes) cancelledCodes.add(cCode);
+          handleCancellation(cCode, 'Cancelled on Airbnb (Gmail V9)', msg.getDate(), null, existingMap);
+        }
         processedMsgIds.add(`CNF_${msgId}`);
         anyNewProcessed = true;
         continue;
       }
 
-      if (lower.includes('reservation confirmed') || lower.includes('booking confirmed') || lower.includes('confirmation code') || lower.includes('arrives')) {
-        const bk = parseAirbnbEmail(msgSubj, combined, msg.getDate(), null);
+      if (lower.includes('reservation confirmed') || lower.includes('booking confirmed') || lower.includes('confirmation code') || lower.includes('reservation reminder:')) {
+        const bk = parseAirbnbEmail(msgSubj, combined, msg.getDate(), null, false);
         if (bk && bk.confirmationCode) {
           const code = bk.confirmationCode;
+          if (cancelledCodes && cancelledCodes.has(code)) {
+            handleCancellation(code, 'Already cancelled on Airbnb (Gmail V9 guard)', msg.getDate(), null, existingMap);
+            processedMsgIds.add(`CNF_${msgId}`);
+            anyNewProcessed = true;
+            continue;
+          }
           const existing = existingMap[code];
+          if (existing && existing.is_cancelled) {
+            processedMsgIds.add(`CNF_${msgId}`);
+            anyNewProcessed = true;
+            continue;
+          }
           if (!existing) {
             if (bk.roomId && bk.checkIn && bk.checkOut) {
-              if (upsertRichBooking(`BK_ABNB_${code}`, bk, false, 'Gmail Sync', null)) {
+              if (upsertRichBooking(`BK_ABNB_${code}`, bk, false, 'Gmail Sync', null, false)) {
                 createdCount++;
                 existingMap[code] = { booking_id: `BK_ABNB_${code}`, airbnb_confirmation_code: code, room_id: bk.roomId, check_in: bk.checkIn, check_out: bk.checkOut, guest_name: bk.guestName, guests: bk.guests, phone: bk.phone, total_amount: bk.totalAmount };
               }
             }
           } else {
-            upsertRichBooking(existing.booking_id, bk, false, 'Gmail Sync', existing);
+            upsertRichBooking(existing.booking_id, bk, false, 'Gmail Sync', existing, !!bk.allowDateFix);
           }
         }
       }
@@ -521,8 +583,8 @@ function syncAirbnbConfirmations(existingMap, processedMsgIds) {
 function getExistingAirbnbBookingsMap() {
   const map = {};
   try {
-    // 1. Direct REST query first (returns phone + payment_status + all columns cleanly)
-    const url = `${CONFIG.SUPABASE_URL}/rest/v1/guest_register?check_in=gte.2025-01-01&or=(booking_mode.eq.Online-Airbnb,airbnb_confirmation_code.not.is.null)&select=booking_id,airbnb_confirmation_code,guest_name,guests,phone,total_amount,payment_status,booked_by,is_cancelled,room_id,check_in,check_out`;
+    // 1. Direct REST query first (returns phone + payment_status + all columns cleanly, newest first)
+    const url = `${CONFIG.SUPABASE_URL}/rest/v1/guest_register?check_in=gte.2025-01-01&or=(booking_mode.eq.Online-Airbnb,airbnb_confirmation_code.not.is.null)&select=booking_id,airbnb_confirmation_code,guest_name,guests,phone,total_amount,payment_status,booked_by,is_cancelled,room_id,check_in,check_out,notes&order=check_in.desc&limit=1000`;
     const resp = UrlFetchApp.fetch(url, { method: 'get', headers: getHeaders(), muteHttpExceptions: true });
     if (resp.getResponseCode() >= 200 && resp.getResponseCode() < 300) {
       const data = JSON.parse(resp.getContentText() || '[]');
@@ -629,7 +691,7 @@ function extractDatesFromText(cleanSearchText, emailDate) {
 /**
  * 📧 PARSE AIRBNB EMAIL (Name, Guests, Nights, Dates, Phone / Door Code, Provisional Payout)
  */
-function parseAirbnbEmail(subject, textContent, emailDate, existingBooking) {
+function parseAirbnbEmail(subject, textContent, emailDate, existingBooking, allowDateUpdate) {
   try {
     const cleanSearchText = textContent
       .replace(/[\u200B-\u200D\uFEFF\u00A0\u2009]/g, ' ')
@@ -641,16 +703,24 @@ function parseAirbnbEmail(subject, textContent, emailDate, existingBooking) {
 
     const matchedRoomId = (existingBooking && existingBooking.room_id) || matchRoomIdFromText(cleanSearchText);
 
+    const parsedDates = extractDatesFromText(cleanSearchText, emailDate);
     let checkIn = existingBooking ? existingBooking.check_in : null;
     let checkOut = existingBooking ? existingBooking.check_out : null;
-    if (!checkIn || !checkOut) {
-      const ds = extractDatesFromText(cleanSearchText, emailDate);
-      checkIn = checkIn || ds.checkIn;
-      checkOut = checkOut || ds.checkOut;
+    let allowDateFix = !!allowDateUpdate;
+
+    // Auto-fix old Dec->Jan/Feb past-year rollover bug (e.g. 2026-02-18 when email was Nov/Dec 2026 for 2027-02-18)
+    if (existingBooking && parsedDates.checkIn && parsedDates.checkOut && existingBooking.check_in && parsedDates.checkIn !== existingBooking.check_in) {
+      if (allowDateUpdate || (parsedDates.checkIn.slice(4) === existingBooking.check_in.slice(4) && parseInt(parsedDates.checkIn.slice(0, 4), 10) > parseInt(existingBooking.check_in.slice(0, 4), 10))) {
+        checkIn = parsedDates.checkIn;
+        checkOut = parsedDates.checkOut;
+        allowDateFix = true;
+      }
     }
+    checkIn = checkIn || parsedDates.checkIn;
+    checkOut = checkOut || parsedDates.checkOut;
     const nights = calcNights(checkIn, checkOut);
 
-    // Guest Name
+    // Guest Name (Confirmation subject -> body -> Guest: label -> Reminder fallback)
     let guestName = null;
     if (subject) {
       const subjMatch = subject.match(/(?:Reservation|Booking)\s+(?:confirmed|altered)\s*[-–:]\s*([A-Za-z\s.'’]+?)(?:\s+arrives|\s+booked|\s+is|\s+-|\s+–|$)/i);
@@ -664,9 +734,13 @@ function parseAirbnbEmail(subject, textContent, emailDate, existingBooking) {
       const gLbl = cleanSearchText.match(/Guest(?:\s*name)?[:\s]+([A-Za-z\s.'’]+?)(?:\n|$)/i);
       if (gLbl && gLbl[1].trim().length > 1) guestName = gLbl[1].trim();
     }
+    if (!guestName || guestName.toLowerCase() === 'airbnb guest') {
+      const remSubj = (subject || cleanSearchText).match(/Reservation\s+reminder\s*:\s*([A-Za-z\s.'’]+?)\s+is\s+coming\s+soon/i);
+      if (remSubj && remSubj[1].trim().length > 1) guestName = remSubj[1].trim();
+    }
     if (guestName) {
       guestName = guestName.replace(/^(Send|Message|Contact|Guest)\s+/i, '').trim();
-      if (/^(Send|Message|Contact|cancels?|cancelled|booking|reservation|guest|airbnb|paid)$/i.test(guestName)) guestName = null;
+      if (/^(Send|Message|Contact|cancels?|cancelled|canceled|booking|reservation|guest|airbnb|paid)$/i.test(guestName)) guestName = null;
     }
     if (!guestName) {
       guestName = existingBooking && existingBooking.guest_name && !existingBooking.guest_name.startsWith('🏨')
@@ -689,11 +763,12 @@ function parseAirbnbEmail(subject, textContent, emailDate, existingBooking) {
     }
     guests = Math.max(1, guests || 1);
 
-    // Provisional Host Earnings / Payout from email (CSV remains authoritative when uploaded!)
+    // Provisional Host Earnings / Payout from email — prioritize "You earn" BEFORE "Total (INR)"!
     let totalAmount = 0;
     const earnPatterns = [
-      /(?:YOU EARN|You earn|Total\s*\(INR\)|Host payout|Estimated payout|Potential earnings)[:\s]*₹?\s*([\d,]+(?:\.\d{1,2})?)/i,
-      /TOTAL\s*[:\s]*₹\s*([\d,]+(?:\.\d{1,2})?)/i
+      /(?:YOU EARN|You earn)[:\s\n\*\-]*(?:INR|₹)?\s*([\d,]+(?:\.\d{1,2})?)/i,
+      /(?:Estimated payout|Potential earnings|Net payout|Your payout)[:\s\n\*\-]*(?:INR|₹)?\s*([\d,]+(?:\.\d{1,2})?)/i,
+      /(?:Host payout|Total\s*\(INR\)|TOTAL)[:\s\n\*\-]*(?:INR|₹)\s*([\d,]+(?:\.\d{1,2})?)/i
     ];
     for (const pat of earnPatterns) {
       const em = cleanSearchText.match(pat);
@@ -706,6 +781,24 @@ function parseAirbnbEmail(subject, textContent, emailDate, existingBooking) {
       }
     }
     const perDayRate = totalAmount > 0 ? Math.round((totalAmount / nights) * 100) / 100 : 0;
+
+    // Optional email breakdown fields (Guest paid / Cleaning / Host fee)
+    let grossAmount = null, cleaningFee = null, serviceFee = null;
+    const mGross = cleanSearchText.match(/Total\s*\(INR\)[:\s\n\*\-]*₹?\s*([\d,]+(?:\.\d{1,2})?)/i);
+    if (mGross) {
+      const gv = parseFloat(mGross[1].replace(/,/g, ''));
+      if (gv >= 500 && gv < 1000000) grossAmount = Math.round(gv * 100) / 100;
+    }
+    const mClean = cleanSearchText.match(/Cleaning fee[:\s\n\*\-]*₹?\s*([\d,]+(?:\.\d{1,2})?)/i);
+    if (mClean) {
+      const cv = parseFloat(mClean[1].replace(/,/g, ''));
+      if (cv > 0 && cv < 50000) cleaningFee = Math.round(cv * 100) / 100;
+    }
+    const mFee = cleanSearchText.match(/Host service fee(?:\s*\([^)]*\))?[:\s\n\*\-]*-?\s*₹?\s*([\d,]+(?:\.\d{1,2})?)/i);
+    if (mFee) {
+      const fv = parseFloat(mFee[1].replace(/,/g, ''));
+      if (fv > 0 && fv < 100000) serviceFee = Math.round(fv * 100) / 100;
+    }
 
     // Phone / Door Code
     let phone = null;
@@ -723,10 +816,14 @@ function parseAirbnbEmail(subject, textContent, emailDate, existingBooking) {
       roomId: matchedRoomId,
       checkIn,
       checkOut,
+      allowDateFix,
       nights,
       guests,
       totalAmount,
       perDayRate,
+      grossAmount,
+      cleaningFee,
+      serviceFee,
       paymentStatus: 'Pending CSV Payout',
       phone,
       notes: `Synced from Gmail Airbnb Confirmation | Code: ${confirmationCode} | Nights: ${nights} | Guests: ${guests}`
@@ -738,14 +835,55 @@ function parseAirbnbEmail(subject, textContent, emailDate, existingBooking) {
 }
 
 /**
- * 💾 Unified Upsert (Rich RPC -> Legacy RPC + Safe REST Patch)
+ * 💾 Unified Upsert (Tier 1 Rich RPC -> Tier 2 Legacy RPC + REST Patch -> Tier 3 Direct REST)
  */
-function upsertRichBooking(bookingId, bk, forceAmount, bookedByLabel, existingRow) {
-  const safePhoneForLegacy = (!existingRow || isMaskedOrEmptyPhone(existingRow.phone) || (bk.phone && !isMaskedOrEmptyPhone(bk.phone)))
-    ? (bk.phone || null)
-    : existingRow.phone;
+function upsertRichBooking(bookingId, bk, forceAmount, bookedByLabel, existingRow, allowDateUpdate) {
+  const safePhone = (!existingRow || isMaskedOrEmptyPhone(existingRow.phone))
+    ? (bk.phone || (existingRow ? existingRow.phone : null))
+    : ((!isMaskedOrEmptyPhone(bk.phone)) ? bk.phone : existingRow.phone);
 
-  // 1. Try Rich V9 RPC
+  const patchTargetId = (existingRow && existingRow.booking_id) || bookingId;
+
+  function buildRestPatch(target) {
+    const p = {};
+    const curName = (target && target.guest_name) || '';
+    const isCurGeneric = !curName || curName.includes('Airbnb') || curName.includes('Guest') || curName.startsWith('🏨') || curName.length <= 2 || /^Send\s+/i.test(curName);
+    if (isCurGeneric && bk.guestName && !bk.guestName.includes('Airbnb') && bk.guestName.length > 1) {
+      p.guest_name = bk.guestName;
+    }
+    if (bk.guests && (!target || !target.guests || bk.guests > Number(target.guests))) {
+      p.guests = bk.guests;
+    }
+    if (bk.confirmationCode && (!target || !target.airbnb_confirmation_code)) {
+      p.airbnb_confirmation_code = bk.confirmationCode;
+    }
+    if (allowDateUpdate && bk.checkIn && bk.checkOut) {
+      p.check_in = bk.checkIn;
+      p.check_out = bk.checkOut;
+    }
+    if (bk.phone) {
+      const curPhone = target && target.phone;
+      if (!curPhone || (!isMaskedOrEmptyPhone(bk.phone) && isMaskedOrEmptyPhone(curPhone))) {
+        p.phone = bk.phone;
+      }
+    }
+    if ((bk.totalAmount || 0) > 0 && (forceAmount || !target || Number(target.total_amount || 0) <= 0)) {
+      p.total_amount = bk.totalAmount;
+      p.per_day_rate = bk.perDayRate || 0;
+      p.airbnb_net_payout = bk.totalAmount;
+      if (forceAmount && bk.paymentStatus) p.payment_status = bk.paymentStatus;
+    }
+    if (bk.grossAmount) p.gross_amount = bk.grossAmount;
+    if (bk.serviceFee) { p.airbnb_service_fee = bk.serviceFee; p.platform_fee = bk.serviceFee; }
+    if (bk.cleaningFee) p.airbnb_cleaning_fee = bk.cleaningFee;
+    if (bk.taxWithheld) p.airbnb_tax_withheld = bk.taxWithheld;
+    if (bk.bookingDate) p.airbnb_booking_date = bk.bookingDate;
+    if (forceAmount && bk.notes) p.notes = bk.notes;
+    else if (bk.notes && (!target || !target.notes || String(target.notes).includes('Pending payout confirmation'))) p.notes = bk.notes;
+    return p;
+  }
+
+  // Tier 1: Rich V9 RPC
   try {
     const rpcResp = UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/sync_airbnb_rich_from_gmail`, {
       method: 'post',
@@ -758,7 +896,7 @@ function upsertRichBooking(bookingId, bk, forceAmount, bookedByLabel, existingRo
         p_check_in: bk.checkIn,
         p_check_out: bk.checkOut,
         p_guests: bk.guests || 1,
-        p_phone: bk.phone || null,
+        p_phone: safePhone || null,
         p_total_amount: bk.totalAmount || 0,
         p_per_day_rate: bk.perDayRate || 0,
         p_gross_amount: bk.grossAmount || null,
@@ -774,11 +912,16 @@ function upsertRichBooking(bookingId, bk, forceAmount, bookedByLabel, existingRo
       muteHttpExceptions: true
     });
     if (rpcResp.getResponseCode() >= 200 && rpcResp.getResponseCode() < 300) {
+      if (allowDateUpdate && bk.checkIn && bk.checkOut) {
+        UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/rest/v1/guest_register?booking_id=eq.${encodeURIComponent(patchTargetId)}`, {
+          method: 'patch', headers: getHeaders(), payload: JSON.stringify({ check_in: bk.checkIn, check_out: bk.checkOut }), muteHttpExceptions: true
+        });
+      }
       return true;
     }
   } catch (e1) {}
 
-  // 2. Fallback to Legacy V8 RPC + direct REST PATCH (uses safe Anon RLS policy)
+  // Tier 2: Legacy V8 RPC + REST PATCH enrichment
   try {
     const legResp = UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/sync_airbnb_from_gmail`, {
       method: 'post',
@@ -791,36 +934,79 @@ function upsertRichBooking(bookingId, bk, forceAmount, bookedByLabel, existingRo
         p_check_in: bk.checkIn,
         p_check_out: bk.checkOut,
         p_guests: bk.guests || 1,
-        p_phone: safePhoneForLegacy,
+        p_phone: safePhone,
         p_notes: bk.notes || null
       }),
       muteHttpExceptions: true
     });
     if (legResp.getResponseCode() >= 200 && legResp.getResponseCode() < 300) {
-      const targetId = (existingRow && existingRow.booking_id) || bookingId;
-      const patchObj = {};
-      if (safePhoneForLegacy && (!existingRow || isMaskedOrEmptyPhone(existingRow.phone)) && !isMaskedOrEmptyPhone(safePhoneForLegacy)) {
-        patchObj.phone = safePhoneForLegacy;
-      }
-      if ((bk.totalAmount || 0) > 0 && (forceAmount || !existingRow || Number(existingRow.total_amount || 0) <= 0)) {
-        patchObj.total_amount = bk.totalAmount;
-        patchObj.per_day_rate = bk.perDayRate || 0;
-        patchObj.airbnb_net_payout = bk.totalAmount;
-        if (forceAmount && bk.paymentStatus) patchObj.payment_status = bk.paymentStatus;
-      }
-      if (bk.grossAmount) patchObj.gross_amount = bk.grossAmount;
-      if (bk.serviceFee) { patchObj.airbnb_service_fee = bk.serviceFee; patchObj.platform_fee = bk.serviceFee; }
-      if (bk.cleaningFee) patchObj.airbnb_cleaning_fee = bk.cleaningFee;
-      if (bk.taxWithheld) patchObj.airbnb_tax_withheld = bk.taxWithheld;
-      if (bk.bookingDate) patchObj.airbnb_booking_date = bk.bookingDate;
+      let rpcParsed = {};
+      try { rpcParsed = JSON.parse(legResp.getContentText() || '{}'); } catch (pe) {}
+      const resolvedId = rpcParsed.booking_id || patchTargetId;
+      const patchObj = buildRestPatch(existingRow);
       if (Object.keys(patchObj).length > 0) {
-        UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/rest/v1/guest_register?booking_id=eq.${encodeURIComponent(targetId)}`, {
+        UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/rest/v1/guest_register?booking_id=eq.${encodeURIComponent(resolvedId)}`, {
           method: 'patch', headers: getHeaders(), payload: JSON.stringify(patchObj), muteHttpExceptions: true
         });
       }
       return true;
     }
   } catch (e2) {}
+
+  // Tier 3: Pure Direct REST PATCH / POST Fallback (100% RLS-safe without RPCs)
+  try {
+    let targetRow = existingRow;
+    if (!targetRow) {
+      const q = `${CONFIG.SUPABASE_URL}/rest/v1/guest_register?select=booking_id,guest_name,guests,phone,total_amount,payment_status,airbnb_confirmation_code,notes&or=(airbnb_confirmation_code.eq.${encodeURIComponent(bk.confirmationCode)},booking_id.eq.${encodeURIComponent(bookingId)})&limit=1`;
+      const gResp = UrlFetchApp.fetch(q, { method: 'get', headers: getHeaders(), muteHttpExceptions: true });
+      if (gResp.getResponseCode() >= 200 && gResp.getResponseCode() < 300) {
+        const arr = JSON.parse(gResp.getContentText() || '[]');
+        if (arr.length > 0) targetRow = arr[0];
+      }
+    }
+    if (targetRow && targetRow.booking_id) {
+      const patchObj = buildRestPatch(targetRow);
+      if (Object.keys(patchObj).length === 0) return true;
+      const pResp = UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/rest/v1/guest_register?booking_id=eq.${encodeURIComponent(targetRow.booking_id)}`, {
+        method: 'patch', headers: getHeaders(), payload: JSON.stringify(patchObj), muteHttpExceptions: true
+      });
+      return pResp.getResponseCode() >= 200 && pResp.getResponseCode() < 300;
+    } else if (bk.roomId && bk.checkIn && bk.checkOut) {
+      const insertObj = {
+        booking_id: bookingId,
+        guest_name: bk.guestName || 'Airbnb Guest',
+        room_id: bk.roomId,
+        booking_mode: 'Online-Airbnb',
+        check_in: bk.checkIn,
+        check_out: bk.checkOut,
+        check_in_time: '14:00',
+        check_out_time: '11:00',
+        checkout_confirmed: true,
+        guests: bk.guests || 1,
+        total_amount: bk.totalAmount || 0,
+        per_day_rate: bk.perDayRate || 0,
+        gross_amount: bk.grossAmount || null,
+        airbnb_service_fee: bk.serviceFee || 0,
+        platform_fee: bk.serviceFee || 0,
+        airbnb_cleaning_fee: bk.cleaningFee || 0,
+        airbnb_tax_withheld: bk.taxWithheld || 0,
+        airbnb_net_payout: bk.totalAmount || 0,
+        airbnb_booking_date: bk.bookingDate || null,
+        payment_status: bk.paymentStatus || 'Pending CSV Payout',
+        airbnb_confirmation_code: bk.confirmationCode,
+        phone: safePhone || null,
+        booked_by: bookedByLabel || 'Gmail Sync',
+        verification_status: 'verified',
+        notes: bk.notes || 'Synced from Gmail V9'
+      };
+      const iResp = UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/rest/v1/guest_register`, {
+        method: 'post', headers: getHeaders(), payload: JSON.stringify(insertObj), muteHttpExceptions: true
+      });
+      return iResp.getResponseCode() >= 200 && iResp.getResponseCode() < 300;
+    }
+  } catch (e3) {
+    Logger.log('Tier 3 REST fallback error: ' + e3.message);
+  }
 
   return false;
 }
@@ -859,10 +1045,13 @@ function handleCancellation(code, reason, cancelledAt, retentionAmount, existing
 
   // 2. Direct REST PATCH Fallback (uses Anon RLS policy)
   const existing = existingMap ? existingMap[cleanCode] : null;
-  if (existing && existing.is_cancelled) return false;
-
   const amt = (retentionAmount !== null && retentionAmount !== undefined && retentionAmount >= 0) ? retentionAmount : 0;
-  const patchUrl = `${CONFIG.SUPABASE_URL}/rest/v1/guest_register?or=(airbnb_confirmation_code.eq.${encodeURIComponent(cleanCode)},booking_id.eq.${encodeURIComponent('BK_ABNB_' + cleanCode)})&is_cancelled=neq.true`;
+  if (existing && existing.is_cancelled && existing.payment_status !== 'Pending CSV Payout' && amt === 0) return false;
+
+  const targetFilter = existing && existing.is_cancelled
+    ? `or=(airbnb_confirmation_code.eq.${encodeURIComponent(cleanCode)},booking_id.eq.${encodeURIComponent('BK_ABNB_' + cleanCode)})&payment_status=eq.Pending%20CSV%20Payout`
+    : `or=(airbnb_confirmation_code.eq.${encodeURIComponent(cleanCode)},booking_id.eq.${encodeURIComponent('BK_ABNB_' + cleanCode)})&is_cancelled=neq.true`;
+  const patchUrl = `${CONFIG.SUPABASE_URL}/rest/v1/guest_register?${targetFilter}`;
   const resp = UrlFetchApp.fetch(patchUrl, {
     method: 'patch',
     headers: getHeaders(),
@@ -878,7 +1067,10 @@ function handleCancellation(code, reason, cancelledAt, retentionAmount, existing
   });
   if (resp.getResponseCode() >= 200 && resp.getResponseCode() < 300) {
     Logger.log(`✅ CANCELLED (REST): ${cleanCode}`);
-    if (existing) existing.is_cancelled = true;
+    if (existing) {
+      existing.is_cancelled = true;
+      existing.payment_status = amt > 0 ? 'Paid' : 'Cancelled';
+    }
     return true;
   }
   return false;
