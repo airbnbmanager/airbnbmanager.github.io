@@ -178,19 +178,8 @@ button, input, select { font-family: inherit; }
 
 .pub-nav-link.active {
   color: var(--pub-accent);
+  background: rgba(74, 18, 40, 0.08);
   font-weight: 700;
-}
-
-.pub-nav-link.active::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 2px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--pub-accent);
-  transform: translateX(-50%);
 }
 
 .pub-btn-cta {
@@ -320,7 +309,7 @@ button, input, select { font-family: inherit; }
 /* ─── HERO SECTION (ASYMMETRIC EDITORIAL + FANNED REAL PHOTO CARDS) ─── */
 .pub-hero {
   position: relative;
-  padding: 46px 0 64px;
+  padding: 28px 0 54px;
   overflow: hidden;
   background:
     radial-gradient(620px 420px at 88% 12%, rgba(181, 136, 50, 0.12), transparent 70%),
@@ -458,7 +447,7 @@ button, input, select { font-family: inherit; }
 
 /* Elevated Capsule Search Bar */
 .pub-search-dock {
-  margin-top: 34px;
+  margin-top: 24px;
   background: var(--pub-surface);
   border: 1px solid var(--pub-border);
   border-radius: var(--pub-radius-pill);
@@ -1244,25 +1233,48 @@ button, input, select { font-family: inherit; }
 /* Floating Desktop Concierge & Mobile Bottom Action Bar */
 .pub-wa-float {
   position: fixed;
-  right: 22px;
-  bottom: 22px;
+  right: 16px;
+  bottom: 16px;
   z-index: 800;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 18px;
+  justify-content: center;
+  gap: 0;
+  width: 48px;
+  height: 48px;
+  padding: 0;
   border-radius: var(--pub-radius-pill);
   background: var(--pub-wa);
   color: #FFFFFF;
   font-size: 13.5px;
   font-weight: 700;
   text-decoration: none;
-  box-shadow: 0 12px 28px rgba(22, 163, 74, 0.30);
-  transition: transform 0.2s var(--pub-ease);
+  box-shadow: 0 10px 24px rgba(22, 163, 74, 0.30);
+  transition: width 0.22s ease, padding 0.22s ease, gap 0.22s ease, transform 0.2s var(--pub-ease);
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-.pub-wa-float:hover { transform: translateY(-2px); }
+.pub-wa-float svg { flex-shrink: 0; }
+
+.pub-wa-float span {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-width 0.22s ease, opacity 0.18s ease;
+}
+
+.pub-wa-float:hover {
+  width: auto;
+  padding: 0 18px;
+  gap: 8px;
+  transform: translateY(-2px);
+}
+
+.pub-wa-float:hover span {
+  max-width: 180px;
+  opacity: 1;
+}
 
 .pub-mobile-dock { display: none; }
 

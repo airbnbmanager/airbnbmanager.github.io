@@ -6940,6 +6940,31 @@ app.post('/api/otp/verify', async (req, res) => {
             last_stay: match.check_in || ''
           };
         }
+        if (!guest) {
+          const mgmtNames = {
+            '9194109911': 'Praveen Singh',
+            '9454470872': 'Praveen Singh',
+            '9450055554': 'Shahanshah',
+            '8299600709': 'Firoz Khan'
+          };
+          if (mgmtNames[last10]) {
+            found = true;
+            guest = { guest_name: mgmtNames[last10], phone: last10, city: 'Lucknow', country: 'India', purpose: 'business', last_stay: '' };
+          } else {
+            const empRows = await fetchSupabaseJson(`employees?select=emp_name,phone,role&phone=ilike.*${last10}&limit=3`).catch(() => []);
+            const empMatch = (Array.isArray(empRows) ? empRows : []).find(e => e?.emp_name && isPlausibleHumanName(e.emp_name));
+            if (empMatch) {
+              found = true;
+              guest = { guest_name: String(empMatch.emp_name).trim(), phone: last10, city: 'Lucknow', country: 'India', purpose: 'business', last_stay: '' };
+            } else {
+              const chatEntry = findChatEntryByPhone(last10);
+              if (chatEntry?.name && isPlausibleHumanName(chatEntry.name)) {
+                found = true;
+                guest = { guest_name: String(chatEntry.name).trim(), phone: last10, city: '', country: 'India', purpose: 'leisure', last_stay: '' };
+              }
+            }
+          }
+        }
       }
     } catch (lookupErr) {
       console.warn('⚠️ Guest lookup after OTP verify failed:', lookupErr.message);

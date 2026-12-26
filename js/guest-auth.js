@@ -43,11 +43,15 @@
   }
 
   function initialsOf(name, p10) {
-    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    const clean = String(name || '').trim();
+    if (!clean || /^unique haven guest$/i.test(clean) || /^verified guest$/i.test(clean)) {
+      return p10 ? p10.slice(-2) : 'G';
+    }
+    const parts = clean.split(/\s+/).filter(Boolean);
     if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
     if (parts.length === 1 && parts[0].length >= 2) return parts[0].slice(0, 2).toUpperCase();
     if (parts.length === 1) return parts[0][0].toUpperCase();
-    return p10 ? p10.slice(-2) : 'GU';
+    return p10 ? p10.slice(-2) : 'G';
   }
 
   function getSession() {
@@ -97,10 +101,12 @@
   function setSession(sessObj) {
     if (!sessObj) return clearSession();
     const p10 = clean10(sessObj.phone10 || sessObj.phone);
+    const rawName = String(sessObj.name || '').trim();
+    const safeName = /^unique haven guest$/i.test(rawName) ? '' : rawName;
     const next = {
       phone: p10 ? '91' + p10 : (sessObj.phone || ''),
       phone10: p10,
-      name: String(sessObj.name || 'Verified Guest').trim(),
+      name: safeName,
       city: String(sessObj.city || '').trim(),
       country: String(sessObj.country || 'India').trim(),
       purpose: String(sessObj.purpose || 'leisure').trim(),
@@ -152,7 +158,7 @@
     return setSession({
       phone: p10 ? '91' + p10 : rawP,
       phone10: p10,
-      name: name || 'Unique Haven Guest',
+      name: /^unique haven guest$/i.test(String(name || '').trim()) ? '' : String(name || '').trim(),
       city,
       country,
       purpose,
@@ -164,19 +170,36 @@
     const p10 = clean10(phone10OrFull);
     if (p10.length !== 10 || !window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) return null;
     try {
+      const headers = {
+        apikey: window.SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${window.SUPABASE_ANON_KEY}`
+      };
       const url = `${window.SUPABASE_URL}/rest/v1/guest_register?select=booking_id,guest_name,phone,notes,check_in,booking_mode&phone=ilike.*${p10}&is_cancelled=neq.true&order=check_in.desc&limit=10`;
-      const resp = await fetch(url, {
-        headers: {
-          apikey: window.SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${window.SUPABASE_ANON_KEY}`
-        }
-      });
-      if (!resp.ok) return null;
-      const rows = await resp.json();
+      const resp = await fetch(url, { headers });
+      const rows = resp.ok ? await resp.json() : [];
       const match = (Array.isArray(rows) ? rows : []).find(r =>
         r?.guest_name && !/blocked slot|🔒/i.test(r.guest_name) && !/^offline-blocked$/i.test(r.booking_mode || '')
       );
-      if (!match) return null;
+      if (!match) {
+        const mgmtNames = {
+          '9194109911': 'Praveen Singh',
+          '9454470872': 'Praveen Singh',
+          '9450055554': 'Shahanshah',
+          '8299600709': 'Firoz Khan'
+        };
+        if (mgmtNames[p10]) {
+          return { name: mgmtNames[p10], city: 'Lucknow', country: 'India', purpose: 'business', latestBookingId: '', staysCount: 0 };
+        }
+        try {
+          const eResp = await fetch(`${window.SUPABASE_URL}/rest/v1/employees?select=emp_name,phone,role&phone=ilike.*${p10}&limit=3`, { headers });
+          if (eResp.ok) {
+            const eRows = await eResp.json();
+            const emp = (Array.isArray(eRows) ? eRows : []).find(e => e?.emp_name && String(e.emp_name).trim().length >= 2);
+            if (emp) return { name: String(emp.emp_name).trim(), city: 'Lucknow', country: 'India', purpose: 'business', latestBookingId: '', staysCount: 0 };
+          }
+        } catch (_) {}
+        return null;
+      }
       const notes = String(match.notes || '');
       const locMatch = notes.match(/Guest Location:\s*([^|]+)/i)?.[1]?.trim() || '';
       let city = '';
@@ -444,6 +467,21 @@
           </div>
         </div>
 
+        <div id="tgaStepName" style="display:none;">
+          <label class="tga-label" for="tgaProfileNameInput">Complete Your Profile (First-Time Login)</label>
+          <div class="tga-input-wrap">
+            <span class="tga-prefix">👤</span>
+            <input type="text" id="tgaProfileNameInput" class="tga-input" placeholder="Enter your full name"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();window.TUHHGuestAuth._saveNameStep(false);}" />
+          </div>
+          <button type="button" class="tga-cta verify" onclick="window.TUHHGuestAuth._saveNameStep(false)">
+            ✓ Save Name &amp; Continue
+          </button>
+          <button type="button" onclick="window.TUHHGuestAuth._saveNameStep(true)" style="margin-top:8px;width:100%;background:none;border:none;color:#5A4E47;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;">
+            Skip for now
+          </button>
+        </div>
+
         <div id="tgaStatusMsg" class="tga-status"></div>
 
         <div class="tga-wa-chip">
@@ -600,12 +638,44 @@
       phone: _pendingCtx.phone,
       bookingId: _pendingCtx.isPhone ? '' : _pendingCtx.rawVal
     });
-    setStatus(`Welcome, ${sess.name}!`, 'ok');
+    if (!sess.name) {
+      const s2 = document.getElementById('tgaStepVerify');
+      const s3 = document.getElementById('tgaStepName');
+      if (s2 && s3) {
+        s2.style.display = 'none';
+        s3.style.display = 'block';
+        setStatus('Number verified! Enter your name once for your account.', 'ok');
+        setTimeout(() => document.getElementById('tgaProfileNameInput')?.focus(), 50);
+        window._tgaPendingNameCb = _onSuccessCb;
+        return;
+      }
+    }
+    setStatus(`Welcome, ${sess.name || formatDisplayPhone(sess.phone10)}!`, 'ok');
     const cb = _onSuccessCb;
     setTimeout(() => {
       closeAuthModal();
       if (typeof cb === 'function') cb(sess);
     }, 320);
+  }
+
+  function saveProfileNameStep(skip = false) {
+    const sess = getSession();
+    if (!sess) return closeAuthModal();
+    const entered = skip ? '' : String(document.getElementById('tgaProfileNameInput')?.value || '').trim();
+    const updated = entered ? setSession({ ...sess, name: entered }) : sess;
+    const cb = window._tgaPendingNameCb || _onSuccessCb;
+    window._tgaPendingNameCb = null;
+    closeAuthModal();
+    if (typeof cb === 'function') cb(updated);
+  }
+
+  function editProfileNameQuick() {
+    const sess = getSession();
+    if (!sess) return openAuthModal();
+    const nextName = window.prompt('Enter your full name for your Stay Account:', sess.name || '');
+    if (nextName && nextName.trim()) {
+      setSession({ ...sess, name: nextName.trim() });
+    }
   }
 
   function openAuthModal(opts = {}) {
@@ -623,10 +693,21 @@
     document.getElementById(MODAL_ID)?.classList.remove('open');
   }
 
+  let _healedStaleNameOnce = false;
   function mountNavWidget() {
     injectStyles();
     const pills = document.querySelectorAll('.pub-nav-pill');
     const sess = getSession();
+
+    if (sess && sess.phone10 && (!_healedStaleNameOnce) && (!sess.name || /^unique haven guest$/i.test(sess.name))) {
+      _healedStaleNameOnce = true;
+      fetchGuestProfileFromDb(sess.phone10).then(enriched => {
+        if (enriched?.name) {
+          setSession({ ...sess, name: enriched.name, city: sess.city || enriched.city || '' });
+        }
+      }).catch(() => {});
+    }
+
     pills.forEach(pill => {
       const actions = pill.lastElementChild;
       if (!actions) return;
@@ -647,8 +728,11 @@
           </button>
         `;
       } else {
-        const first = String(sess.name || 'Guest').trim().split(/\s+/)[0];
-        const init = initialsOf(sess.name, sess.phone10);
+        const cleanName = String(sess.name || '').trim();
+        const isGeneric = !cleanName || /^unique haven guest$/i.test(cleanName) || /^verified guest$/i.test(cleanName);
+        const first = isGeneric ? `Account` : cleanName.split(/\s+/)[0].slice(0, 14);
+        const displayFull = isGeneric ? `Verified Account` : cleanName;
+        const init = initialsOf(isGeneric ? '' : cleanName, sess.phone10);
         slot.innerHTML = `
           <button type="button" class="tga-user-pill" onclick="event.stopPropagation(); this.nextElementSibling.classList.toggle('open')" aria-label="Account menu">
             <span class="tga-avatar">${esc(init)}</span>
@@ -657,7 +741,10 @@
           </button>
           <div class="tga-user-menu" onclick="event.stopPropagation()">
             <div class="tga-menu-head">
-              <div class="tga-menu-name">${esc(sess.name)}</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div class="tga-menu-name">${esc(displayFull)}</div>
+                <button type="button" onclick="window.TUHHGuestAuth._editName()" style="background:none;border:none;color:#4A1228;font-size:11px;font-weight:700;cursor:pointer;padding:2px 6px;border-radius:6px;background:#FAF5EF;">${isGeneric ? '+ Add Name' : 'Edit'}</button>
+              </div>
               <div class="tga-menu-phone">✓ ${esc(formatDisplayPhone(sess.phone10))} · WhatsApp Verified</div>
             </div>
             <a class="tga-menu-item" href="guest.html">🎟️ My Bookings &amp; Stay Pass</a>
@@ -688,7 +775,9 @@
           openAuthModal();
         };
       } else {
-        const first = String(sess.name || 'Guest').trim().split(/\s+/)[0];
+        const cleanDrawerName = String(sess.name || '').trim();
+        const isGen = !cleanDrawerName || /^unique haven guest$/i.test(cleanDrawerName);
+        const first = isGen ? formatDisplayPhone(sess.phone10) : cleanDrawerName.split(/\s+/)[0];
         dBtn.href = 'guest.html';
         dBtn.onclick = null;
         dBtn.innerHTML = `Account: ${esc(first)} · My Stays <span>→</span>`;
@@ -726,6 +815,8 @@
       setStatus('');
     },
     _sendOtp: sendModalOtp,
-    _verifyOtp: verifyModalOtp
+    _verifyOtp: verifyModalOtp,
+    _saveNameStep: saveProfileNameStep,
+    _editName: editProfileNameQuick
   };
 })(window);
