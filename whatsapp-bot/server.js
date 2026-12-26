@@ -11108,6 +11108,20 @@ function findActiveStayGroupForBookingOrPhone(bookingIds = [], phone = '', check
   return null;
 }
 
+function fmtCompactStayRange(ci, co) {
+  const s = fmtShortDate(ci);
+  const e = fmtShortDate(co);
+  const sParts = String(s || '').split(' ');
+  const eParts = String(e || '').split(' ');
+  if (sParts.length === 3 && eParts.length === 3 && sParts[2] === eParts[2]) {
+    if (sParts[1] === eParts[1]) {
+      return `${sParts[0]} - ${eParts[0]}\u00A0${eParts[1]}\u00A0${eParts[2]}`;
+    }
+    return `${sParts[0]}\u00A0${sParts[1]} - ${eParts[0]}\u00A0${eParts[1]}\u00A0${eParts[2]}`;
+  }
+  return `${s} - ${e}`;
+}
+
 function buildStayGroupWelcomeText(item, participantsInfo) {
   const guestFirst = String(item.guestName || 'Guest').trim().split(/\s+/)[0] || 'Guest';
   const praveen10 = participantsInfo?.praveen10 || '9194109911';
@@ -11115,15 +11129,23 @@ function buildStayGroupWelcomeText(item, participantsInfo) {
   const firoz10 = participantsInfo?.firoz10 || '8299600709';
   const wifiNet = String(item.wifiSsid || '').trim();
   const wifiPass = String(item.wifiPassword || 'Airbnb.in1').trim() || 'Airbnb.in1';
-  const wifiLine = wifiNet
-    ? `📶 *Wi-Fi:* ${wifiNet} | *Password:* ${wifiPass}`
-    : `📶 *Wi-Fi Password:* ${wifiPass}`;
+  const stayDates = fmtCompactStayRange(item.checkIn, item.checkOut);
+  const wifiBlock = wifiNet
+    ? `*Wi-Fi:* ${wifiNet}\n*Password:* ${wifiPass}`
+    : `*Wi-Fi Password:* ${wifiPass}`;
+  const ctList = Array.isArray(participantsInfo?.caretakersOnly) && participantsInfo.caretakersOnly.length
+    ? participantsInfo.caretakersOnly.map(c => `- ${c.name} (Caretaker): +91\u00A0${c.p10}`)
+    : [`- Caretaker: ${participantsInfo?.caretakerDisplay || 'Property Desk'}`];
   return (
-    `Namaste *${guestFirst} ji*, *${item.propDisplay}* (${fmtShortDate(item.checkIn)} – ${fmtShortDate(item.checkOut)}) me aapka swagat hai!\n\n` +
-    `Stay ke dauran kisi bhi help ya issue ke liye *kripya isi group me message share karein* taaki caretaker aur team sab dekh kar turant solve kar sake.\n\n` +
-    `${wifiLine}\n` +
-    `🛎️ *Caretaker:* ${participantsInfo.caretakerDisplay}\n` +
-    `📞 *Team:* +91 ${praveen10} | +91 ${shahan10} | +91 ${firoz10}`
+    `Namaste *${guestFirst}\u00A0ji*,\n` +
+    `*${item.propDisplay}* (${stayDates}) me aapka swagat hai!\n\n` +
+    `Stay ke dauran kisi bhi help ya issue ke liye *isi group me message karein* taaki caretaker aur team sab dekh kar turant solve kar sakein.\n\n` +
+    `${wifiBlock}\n\n` +
+    `*Support Team:*\n` +
+    `${ctList.join('\n')}\n` +
+    `- Praveen Singh: +91\u00A0${praveen10}\n` +
+    `- Mr. Shahanshah: +91\u00A0${shahan10}\n` +
+    `- Mr. Firoz Khan: +91\u00A0${firoz10}`
   );
 }
 
