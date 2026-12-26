@@ -8,7 +8,7 @@
     /* Build 635 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
     (function () {
       try {
-        var TARGET = '668';
+        var TARGET = '669';
         if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
           localStorage.setItem('tuhh_synced_build', TARGET);
           var tasks = [];
@@ -105,16 +105,16 @@
   <!-- App Modules — order matters -->
   <script src="js/glassy-otp.js?v=635"></script>
   <script src="js/biometric-auth.js?v=635"></script>
-  <script src="js/core.js?v=664"></script>
+  <script src="js/core.js?v=669"></script>
   <script src="js/user-audit.js?v=626"></script>
-  <script src="js/notifications.js?v=656"></script>
+  <script src="js/notifications.js?v=669"></script>
   <script src="js/live-location.js?v=636"></script>
-  <script src="js/dashboard.js?v=655"></script>
+  <script src="js/dashboard.js?v=669"></script>
   <script src="js/daily-report.js?v=636"></script>
   <script src="js/reminders.js?v=656"></script>
   <script src="js/showcase-data.js?v=646"></script>
   <script src="js/calendar.js?v=655"></script>
-  <script src="js/bookings.js?v=667"></script>
+  <script src="js/bookings.js?v=669"></script>
   <script src="js/seasonal-pricing.js?v=492"></script>
   <script src="js/smart-bookings.js?v=656"></script>
   <script src="js/pos-terminal.js?v=626"></script>
@@ -148,11 +148,11 @@
   <script src="js/my-ledger.js?v=492"></script>
   <script src="js/employee-ledger.js?v=583"></script>
   <script src="js/analytics.js?v=492"></script>
-  <script src="js/whatsapp-hub.js?v=651"></script>
+  <script src="js/whatsapp-hub.js?v=669"></script>
   <script src="js/showcase-admin.js?v=490"></script>
   <script src="js/property-sync-engine.js?v=640"></script>
   <script src="js/review-followup.js?v=598"></script>
-  <script src="js/command-palette.js?v=626"></script>
+  <script src="js/command-palette.js?v=669"></script>
   <script src="js/help-guide.js?v=626"></script>
 
   <!-- PWA Service Worker Registration (Silent Background Updates · Auto Cache Invalidation) -->
@@ -162,7 +162,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=663').then(reg => {
+        navigator.serviceWorker.register('/sw.js?v=669').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

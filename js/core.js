@@ -453,6 +453,13 @@ window.isCurrentSessionPraveen = function() {
   return window.isDeveloperUser(SESSION.userId, SESSION.email, SESSION.displayName, SESSION.role);
 };
 
+window.canAccessWhatsAppAutomation = function() {
+  if (!window.SESSION || !window.SESSION.userId || !window.SESSION.role) return false;
+  const r = String(window.SESSION.role || '').toLowerCase().trim();
+  if (r === 'admin' || r === 'developer') return true;
+  return typeof window.isPraveenUser === 'function' ? window.isPraveenUser() : false;
+};
+
 
 
 // ═══════════════════════════════════════════════════════════
@@ -1863,6 +1870,9 @@ function renderShell(content, activePage = 'dashboard') {
   if (!show) { appEl.innerHTML = content; return; }
 
   const isAdmin = SESSION.role === 'admin' || SESSION.role === 'developer';
+  const canAccessWA = (typeof window.canAccessWhatsAppAutomation === 'function')
+    ? window.canAccessWhatsAppAutomation()
+    : (isAdmin || (typeof window.isPraveenUser === 'function' && window.isPraveenUser()));
   const isOwner = SESSION.role === 'owner' || isAdmin;
   if ((isOwner || SESSION.role === 'moderator') && !window._seededEmpTriggered && typeof window.ensureSeededEmployees === 'function') {
     window._seededEmpTriggered = true;
@@ -1951,13 +1961,13 @@ function renderShell(content, activePage = 'dashboard') {
         { id: 'advance', label: '💵 Staff Advances' }
       ]
     },
-    {
+    ...(canAccessWA ? [{
       id: 'whatsapp-hub',
       label: '📱 WhatsApp Hub',
       page: 'whatsapp-hub',
       pages: ['whatsapp-hub', 'whatsapp', 'reviews-followup'],
       tabs: []
-    },
+    }] : []),
     {
       id: 'user-mgmt',
       label: '👤 User Management',
@@ -2087,7 +2097,7 @@ function renderShell(content, activePage = 'dashboard') {
       ['analytics', 'Finances'],
       { section: 'Team & Comms' },
       ['employees', 'HRMS & Tasks'],
-      ['whatsapp-hub', 'WhatsApp Hub'],
+      ...(canAccessWA ? [['whatsapp-hub', 'WhatsApp Hub']] : []),
       { section: 'Administration' },
       ['user-mgmt', 'User Management'],
       ['help', 'Help & Guide'],
@@ -2100,7 +2110,7 @@ function renderShell(content, activePage = 'dashboard') {
       ['rooms', 'Properties'],
       { section: 'Team & Comms' },
       ['employees', 'HRMS & Tasks'],
-      ['whatsapp-hub', 'WhatsApp Hub'],
+      ...(canAccessWA ? [['whatsapp-hub', 'WhatsApp Hub']] : []),
       ['help', 'Help & Guide'],
     ];
   } else if (SESSION.role === 'caretaker') {
@@ -2114,7 +2124,7 @@ function renderShell(content, activePage = 'dashboard') {
       ['dashboard', 'Today · Operations'],
       ['bookings', 'Bookings / Calendar'],
       ['rooms', 'Properties'],
-      ['whatsapp-hub', 'WhatsApp Hub'],
+      ...(canAccessWA ? [['whatsapp-hub', 'WhatsApp Hub']] : []),
       ['help', 'Help & Guide'],
     ];
   } else if (isBookingStaff) {
@@ -2123,7 +2133,7 @@ function renderShell(content, activePage = 'dashboard') {
       ['dashboard', 'Today · Operations'],
       ['bookings', 'Bookings / Calendar'],
       ['rooms', 'Properties'],
-      ['whatsapp-hub', 'WhatsApp Hub'],
+      ...(canAccessWA ? [['whatsapp-hub', 'WhatsApp Hub']] : []),
       ['help', 'Help & Guide'],
     ];
   } else if (isViewer) {
@@ -2145,7 +2155,7 @@ function renderShell(content, activePage = 'dashboard') {
       ['analytics', 'Finances'],
       { section: 'Team & Comms' },
       ['employees', 'HRMS & Tasks'],
-      ['whatsapp-hub', 'WhatsApp Hub'],
+      ...(canAccessWA ? [['whatsapp-hub', 'WhatsApp Hub']] : []),
       ['help', 'Help & Guide'],
     ];
   }
@@ -2507,8 +2517,8 @@ function renderShell(content, activePage = 'dashboard') {
                 <span class="topbar-new-booking-icon"><i class="ti ti-plus"></i></span> <span class="topbar-new-booking-text">New Booking</span>
               </button>
 
-              ${!isPureOwner ? `
-                <!-- Compact WhatsApp Control Quick-Open -->
+              ${canAccessWA ? `
+                <!-- Compact WhatsApp Control Quick-Open (Praveen / Admin Only) -->
                 <button type="button" class="topbar-icon-btn topbar-wa-dot-btn" onclick="typeof window.openWhatsAppControlPanel === 'function' ? window.openWhatsAppControlPanel() : (window.navigate('whatsapp-hub'), setTimeout(() => window.openWhatsAppControlPanel?.(), 400))" title="WhatsApp Dispatch & Automation" aria-label="WhatsApp Panel">
                   <i class="ti ti-brand-whatsapp" style="font-size:1.15rem;"></i>
                 </button>
@@ -3164,6 +3174,16 @@ function navigate(page) {
     console.warn('[Security Guard] Blocked unauthenticated attempt to navigate to:', page);
     if (typeof renderLogin === 'function') renderLogin();
     return;
+  }
+
+  // 🔒 WHATSAPP AUTOMATION GUARD — Strictly Praveen / Admin role ONLY
+  if (['whatsapp-hub', 'whatsapp', 'reviews-followup'].includes(page)) {
+    const waAllowed = typeof window.canAccessWhatsAppAutomation === 'function' && window.canAccessWhatsAppAutomation();
+    if (!waAllowed) {
+      if (window.fsn) fsn.error('Access Restricted', 'WhatsApp Automation sirf Praveen / Admin ID ke liye hai.');
+      else alert('🔒 Access Restricted: WhatsApp Automation sirf Praveen / Admin ID ke liye hai.');
+      return;
+    }
   }
 
   // 🔒 OWNER ROLE PAGE GUARD — block restricted pages for 'owner' role
@@ -5737,7 +5757,9 @@ function initDrawerSearch() {
     });
 
     if (typeof PAGE_TITLES !== 'undefined') {
+      const waAllowed = typeof window.canAccessWhatsAppAutomation === 'function' && window.canAccessWhatsAppAutomation();
       Object.keys(PAGE_TITLES).forEach(key => {
+        if (!waAllowed && ['whatsapp-hub', 'whatsapp', 'reviews-followup'].includes(key)) return;
         if (seen.has(key)) return;
         const meta = PAGE_TITLES[key];
         const t = (meta.title || '').toLowerCase();
@@ -7930,7 +7952,7 @@ function renderAppMenu() {
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
-          ${!isPureOwner ? `
+          ${(typeof window.canAccessWhatsAppAutomation === 'function' && window.canAccessWhatsAppAutomation()) ? `
             <div class="tuhh-menu-row" onclick="navigate('whatsapp-hub')">
               <div class="tuhh-icon-box" style="background:#ECFDF5;color:#059669;"><i class="ti ti-brand-whatsapp"></i></div>
               <div class="tuhh-row-content">

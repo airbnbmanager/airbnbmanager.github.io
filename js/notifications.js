@@ -106,6 +106,12 @@
   }
 
   function isRoleNotificationAllowed(cat, cfg) {
+    const pLow = String(cfg?.page || '').toLowerCase();
+    if (cat === 'whatsapp' || ['whatsapp-hub', 'whatsapp', 'reviews-followup'].includes(pLow)) {
+      if (typeof window.canAccessWhatsAppAutomation === 'function' && !window.canAccessWhatsAppAutomation()) {
+        return false;
+      }
+    }
     const role = String(window.SESSION?.role || '').toLowerCase().trim();
     if (!role) return true;
     if (role === 'owner') {
@@ -1424,9 +1430,15 @@
   window.testNotificationSound = testNotificationSound;
   window.requestPushPermission = requestPushPermission;
 
-  // ─── Daily 11:00 PM IST Investor Report Reminder (+ Optional 12:30 PM if 1 PM pass active) ───
+  // ─── Daily Investor Report Reminder (+ Optional 12:30 PM if 1 PM pass active) — Admin/Praveen Only ───
   function checkLaptop1230Reminder() {
     try {
+      if (typeof window.canAccessWhatsAppAutomation === 'function' && !window.canAccessWhatsAppAutomation()) return;
+      let waCfg = window.WHATSAPP_HUB?.config || null;
+      if (!waCfg) {
+        try { waCfg = JSON.parse(localStorage.getItem('uhhs_wa_clean_v8') || 'null'); } catch (e) {}
+      }
+      if (waCfg && (waCfg.auto_send_enabled === false || waCfg.investor_reminder_11pm_enabled === false)) return;
       const now = new Date();
       const fmt = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Asia/Kolkata',
@@ -1439,8 +1451,10 @@
       const hr = parseInt(p.hour, 10);
       const min = parseInt(p.minute, 10);
 
-      // 11:00 PM IST Daily Investor Update Reminder
-      if (hr === 23 && min >= 0 && min <= 59) {
+      // Night Investor Update Reminder (default 23:00 or configured)
+      const [invH, invM] = String(waCfg?.investor_reminder_time || '23:00').split(':').map(n => parseInt(n, 10));
+      const invTargetH = Number.isFinite(invH) ? invH : 23;
+      if (hr === invTargetH && min >= (Number.isFinite(invM) ? invM : 0)) {
         const hotelDay = window.getHotelToday ? window.getHotelToday() : todayIST;
         const invKey = 'uh_investor_11pm_reminded_' + hotelDay;
         if (!localStorage.getItem(invKey)) {
@@ -1448,9 +1462,9 @@
           notify({
             type: 'checkin',
             icon: '⏰',
-            title: '⏰ 11:00 PM Investor Update Time!',
-            message: 'Raat ke 11:00 PM ho gaye hain — sabhi Investor & Owner groups me aaj ka Booked + Khali update share karein.',
-            sub: 'WhatsApp Hub • Daily 11:00 PM Reminder (Manual Preview)',
+            title: `⏰ ${String(invTargetH).padStart(2,'0')}:${String(Number.isFinite(invM) ? invM : 0).padStart(2,'0')} Investor Update Time!`,
+            message: 'Sabhi Investor & Owner groups me aaj ka Booked + Khali update share karein.',
+            sub: 'WhatsApp Hub • Daily Investor Reminder (Manual Preview)',
             page: 'whatsapp-hub',
             sound: 'booking',
             entityId: 'investor_11pm_' + hotelDay,
@@ -1459,8 +1473,10 @@
         }
       }
 
-      // 10:00 AM IST Next-Morning Catch-up Reminder (for late-night / midnight walk-in guests before 11 AM rollover)
-      if (hr === 10 && min >= 0 && min <= 59) {
+      // Morning Catch-up Reminder (default 10:00 or configured)
+      const [mH, mM] = String(waCfg?.investor_morning_reminder_time || '10:00').split(':').map(n => parseInt(n, 10));
+      const mTargetH = Number.isFinite(mH) ? mH : 10;
+      if (hr === mTargetH && min >= (Number.isFinite(mM) ? mM : 0)) {
         const hotelDay = window.getHotelToday ? window.getHotelToday() : todayIST;
         const inv10Key = 'uh_investor_10am_reminded_' + hotelDay;
         if (!localStorage.getItem(inv10Key)) {
@@ -1468,9 +1484,9 @@
           notify({
             type: 'checkin',
             icon: '☀️',
-            title: '☀️ 10:00 AM Morning Investor Check!',
-            message: `Subah 10:00 AM: Kal raat (11 PM ke baad) aaye kisi bhi late-night guest ka update Investor groups me share karein (${hotelDay}).`,
-            sub: 'WhatsApp Hub • Daily 10:00 AM Morning Catch-up',
+            title: `☀️ ${String(mTargetH).padStart(2,'0')}:${String(Number.isFinite(mM) ? mM : 0).padStart(2,'0')} Morning Investor Check!`,
+            message: `Kal raat aaye kisi bhi late-night guest ka update Investor groups me share karein (${hotelDay}).`,
+            sub: 'WhatsApp Hub • Daily Morning Catch-up',
             page: 'whatsapp-hub',
             sound: 'booking',
             entityId: 'investor_10am_' + hotelDay,
@@ -1480,7 +1496,7 @@
       }
 
       // Optional 12:30 PM reminder only if 1 PM auto guest pass is enabled
-      if (window.WHATSAPP_HUB?.config?.send_daily_1pm_checkin === true && hr === 12 && min >= 30 && min <= 59) {
+      if (waCfg?.send_daily_1pm_checkin === true && waCfg?.laptop_reminder_1230_enabled !== false && hr === 12 && min >= 30 && min <= 59) {
         const key = 'uh_laptop_1230_reminded_' + todayIST;
         if (!localStorage.getItem(key)) {
           localStorage.setItem(key, '1');

@@ -26,16 +26,28 @@
     // Essential Auto-Dispatches for New Bookings & Daily Schedules
     ai_auto_reply_enabled: true, // 🤖 Human-Style AI Concierge (Typing + CRM Lookup + PDFs + Maps)
     gemini_api_key: '', // Optional Gemini 2.5 Flash API Key for smart natural Hinglish replies
+    human_pause_minutes: 4, // ⏸️ Pause AI ~N mins after manual human reply
+    night_missed_call_enabled: true, // 📞 Night missed call helpline auto-reply
+    night_call_start_time: '23:00',
+    night_call_end_time: '10:00',
+    night_call_grace_sec: 150,
     send_welcome: true, // 🔑 Direct Guest Welcome & Check-in Details on new booking
+    pre_checkin_hours_before: 5, // ⏳ Hours before check-in to send Booking Data + Pre-Checkin Reminder
     send_booking_group: true, // 🛎️ 📒Booking Data Group Alert (ON by default)
     send_leads_group: true, // 🎯 Auto-Share New Leads to Follow-up Group (Praveen, Firoz & Shahanshah)
-    send_investor_booking: false, // 💼 Instant per-booking investor alert OFF (Use 11 PM schedule / Send to Investors button)
+    lead_update_cooldown_min: 10,
+    send_investor_booking: false, // 💼 Instant per-booking investor alert OFF (Use schedule / Send to Investors button)
     require_investor_preview: true, // 👁️ Preview-First Safety Lock (never auto-blasts investors without review)
-    send_daily_1pm_checkin: false, // 🕐 1:00 PM Guest Check-in Pass (OFF until explicitly enabled)
-    send_daily_6pm_vehicle: true, // 🚗 6:00 PM Daily Vehicle & Registration Collection (Guests)
-    send_daily_7pm_guest_details: true, // 🛡️ 2:00 PM Daily Caretaker & Owners Contacts (All Active Guests)
-    send_stay_support_groups: true, // 👥 Auto Caretaker + Owners + Guest Support Group (From 2026-12-27 · After 11 AM)
+    send_daily_1pm_checkin: false, // 🕐 Guest Check-in Pass Batch (OFF until explicitly enabled)
+    daily_1pm_checkin_time: '13:00',
+    send_daily_6pm_vehicle: true, // 🚗 Daily Vehicle & Registration Collection (Guests)
+    car_reg_time: '14:30',
+    car_reg_delay_min: 30,
+    send_daily_7pm_guest_details: true, // 🛡️ Daily Caretaker & Owners Contacts (All Active Guests)
+    caretaker_contacts_time: '14:00',
+    send_stay_support_groups: true, // 👥 Auto Caretaker + Owners + Praveen + Guest Support Group (From 2026-12-27 · After 11 AM)
     stay_group_start_date: '2026-12-27',
+    stay_group_after_time: '11:00',
     stay_group_after_hour: 11,
     cluster_caretakers: {
       shuaib: '8957725081',
@@ -44,17 +56,32 @@
       sarvan: '8858034382',
       kanchan: '7398004157',
       kanchan_alt: '7307298408',
+      manager_praveen: '9194109911',
       owner_firoz: '8299600709',
       owner_shahanshah: '9450055554'
     },
-    investor_reminder_11pm_enabled: true, // ⏰ Daily 11:00 PM & 10:00 AM Investor Update Reminder
-    auto_1159pm_investor_enabled: true, // 🕚 11:59 PM Auto-Send Unsent / Pending Investor Updates
-    auto_10am_investor_enabled: true, // ☀️ 10:00 AM Morning Catch-up Auto-Send for Late-Night Bookings
-    motor_reminder_3h_enabled: true, // 🚿 Every 3 Hours Hindi Motor Duty Reminder in 📒Booking Data
-    send_daily_checkout_list: true, // 🚪 Daily 9:30 AM "Aaj Checkout Hai" Flat List in 📒Booking Data
-    send_checkout_review: true, // ⭐ Daily 11:15 AM Checkout Thank-You & Google Review Link to Guests
-    pending_pay_id_8pm_enabled: true, // ⚠️ Daily 8:00 PM Pending Payment & ID Collection Alert
-    car_photo_10pm_enabled: true, // 🚗 Daily 10:00 PM Car Photo Reminder (Aniket, Shuaib & Arman)
+    investor_reminder_11pm_enabled: true, // ⏰ Daily Investor Update Reminder to Admin
+    investor_reminder_time: '23:00',
+    investor_morning_reminder_time: '10:00',
+    auto_1159pm_investor_enabled: true, // 🕚 Auto-Send Unsent / Pending Investor Updates
+    auto_10am_investor_enabled: true, // ☀️ Morning Catch-up Auto-Send for Late-Night Bookings
+    investor_auto_time: '23:59',
+    investor_morning_time: '10:00',
+    motor_reminder_3h_enabled: true, // 🚿 Periodic Hindi Motor Duty Reminder in 📒Booking Data
+    motor_interval_hours: 3,
+    motor_start_hour: 0,
+    send_daily_checkout_list: true, // 🚪 Daily "Aaj Checkout Hai" Flat List in 📒Booking Data
+    checkout_list_time: '09:30',
+    caretaker_alerts_enabled: true, // 👷 Property-Wise Caretaker Alerts (Morning / Check-in Kiosk / Night Due)
+    caretaker_morning_time: '09:00',
+    caretaker_kiosk_time: '12:30',
+    caretaker_night_time: '21:00',
+    send_checkout_review: true, // ⭐ Post-Checkout Thank-You & Google Review Link to Guests
+    checkout_review_time: '11:15',
+    pending_pay_id_8pm_enabled: true, // ⚠️ Daily Pending Payment & ID Collection Alert
+    pending_pay_id_time: '20:00',
+    car_photo_10pm_enabled: true, // 🚗 Daily Car Photo Reminder (Aniket, Shuaib & Arman)
+    car_photo_reminder_time: '22:00',
     laptop_reminder_1230_enabled: false, // OFF on 24x7 Cloud VPS
     reminder_phones: '919454470872',
     send_housekeeping_checkout: false, // OFF
@@ -308,26 +335,49 @@
     } catch (e) { return null; }
   }
 
+  function ensureWhatsAppAdminAccess(opts = {}) {
+    const allowed = typeof window.canAccessWhatsAppAutomation === 'function'
+      ? window.canAccessWhatsAppAutomation()
+      : (typeof window.isPraveenUser === 'function'
+          ? (window.isPraveenUser() || ['admin', 'developer'].includes(String(window.SESSION?.role || '').toLowerCase()))
+          : true);
+    if (allowed) return true;
+    if (opts.renderDenied) {
+      const msg = '<div class="wrap"><div class="card" style="max-width:520px;margin:32px auto;text-align:center;padding:28px;"><div style="font-size:32px;margin-bottom:8px;">🔒</div><h3 style="margin:0 0 6px;color:#0F172A;">Access Restricted</h3><p style="margin:0 0 14px;font-size:13px;color:#64748B;">WhatsApp Automation &amp; Hub sirf Praveen / Admin ID ke liye available hai.</p><button class="btn-sm" onclick="window.navigate?.(\'bookings\')" style="background:#0F172A;color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:700;cursor:pointer;">← Back to Bookings</button></div></div>';
+      if (typeof window.renderShell === 'function') window.renderShell(msg, 'bookings');
+      else {
+        const pc = document.getElementById('pageContent');
+        if (pc) pc.innerHTML = msg;
+      }
+    } else if (!opts.silent) {
+      if (window.fsn?.error) fsn.error('Access Restricted', 'WhatsApp Automation sirf Praveen / Admin ID ke liye hai.');
+      else alert('🔒 Access Restricted: WhatsApp Automation sirf Praveen / Admin ID ke liye hai.');
+    }
+    return false;
+  }
+
   function setLocalConfig(c, pushToGateway = false) {
     try {
       localStorage.setItem(WA_LOCAL_CONFIG_KEY, JSON.stringify(c));
     } catch (e) {}
     if (pushToGateway) {
-      gatewayFetch('/api/config', {
+      return gatewayFetch('/api/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(c)
-      }, { timeoutMs: 4000 }).catch(() => {});
+        body: JSON.stringify({ ...c, forceSave: true })
+      }, { timeoutMs: 6000 }).catch(() => null);
     }
+    return Promise.resolve(null);
   }
 
   async function saveCloudAndLocalConfig(c) {
     if (c && typeof c === 'object') {
       c.updated_at = new Date().toISOString();
-      c.config_client_version = 592;
+      c.config_client_version = 669;
     }
-    setLocalConfig(c, true);
-    // Realtime Cloud Persistence across all devices via Supabase app_settings
+    // 1. Push sequentially to VPS Gateway FIRST with forceSave:true (server /api/config syncs AI timers atomically without race!)
+    await setLocalConfig(c, true);
+    // 2. Realtime Cloud Persistence across all devices via Supabase app_settings
     try {
       if (window.sb) {
         await sb.from('app_settings').upsert({
@@ -339,14 +389,6 @@
     } catch (e) {
       console.warn('⚠️ Cloud sync error for whatsapp_hub_config:', e);
     }
-    // Also sync AI toggle & persistent config to active Gateway (Baileys Node Server)
-    try {
-      await gatewayFetch('/api/ai-toggle', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: c.ai_auto_reply_enabled === true })
-      }, { timeoutMs: 3500 });
-    } catch (e) {}
   }
 
   async function loadConfig() {
@@ -403,8 +445,9 @@
 
     HUB.config = merged;
 
-    // Strict preservation of explicit booleans
+    // Strict preservation of explicit booleans & customizable schedule defaults
     if (HUB.config.ai_auto_reply_enabled === undefined) HUB.config.ai_auto_reply_enabled = true;
+    if (HUB.config.night_missed_call_enabled === undefined) HUB.config.night_missed_call_enabled = true;
     if (HUB.config.auto_send_enabled === undefined) HUB.config.auto_send_enabled = true;
     if (HUB.config.send_welcome === undefined) HUB.config.send_welcome = true;
     if (HUB.config.send_booking_group === undefined) HUB.config.send_booking_group = true;
@@ -416,16 +459,36 @@
     if (HUB.config.send_stay_support_groups === undefined) HUB.config.send_stay_support_groups = true;
     if (!HUB.config.stay_group_start_date) HUB.config.stay_group_start_date = '2026-12-27';
     if (HUB.config.stay_group_after_hour === undefined) HUB.config.stay_group_after_hour = 11;
+    if (!HUB.config.stay_group_after_time) {
+      const hStr = String(Math.min(23, Math.max(0, Number(HUB.config.stay_group_after_hour ?? 11)))).padStart(2, '0');
+      HUB.config.stay_group_after_time = `${hStr}:00`;
+    }
     HUB.config.cluster_caretakers = { ...DEFAULT_WA_CONFIG.cluster_caretakers, ...(HUB.config.cluster_caretakers || {}) };
+    if (HUB.config.cluster_caretakers.manager_praveen === '9454470872') HUB.config.cluster_caretakers.manager_praveen = '9194109911';
     if (HUB.config.investor_reminder_11pm_enabled === undefined) HUB.config.investor_reminder_11pm_enabled = true;
     if (HUB.config.auto_1159pm_investor_enabled === undefined) HUB.config.auto_1159pm_investor_enabled = true;
+    if (HUB.config.auto_10am_investor_enabled === undefined) HUB.config.auto_10am_investor_enabled = true;
     if (HUB.config.motor_reminder_3h_enabled === undefined) HUB.config.motor_reminder_3h_enabled = true;
     if (HUB.config.send_daily_checkout_list === undefined) HUB.config.send_daily_checkout_list = true;
+    if (HUB.config.caretaker_alerts_enabled === undefined) HUB.config.caretaker_alerts_enabled = true;
     if (HUB.config.send_checkout_review === undefined) HUB.config.send_checkout_review = true;
     if (HUB.config.pending_pay_id_8pm_enabled === undefined) HUB.config.pending_pay_id_8pm_enabled = true;
     if (HUB.config.car_photo_10pm_enabled === undefined) HUB.config.car_photo_10pm_enabled = true;
     if (HUB.config.laptop_reminder_1230_enabled === undefined) HUB.config.laptop_reminder_1230_enabled = false;
     if (!HUB.config.reminder_phones) HUB.config.reminder_phones = '919454470872';
+    [
+      'human_pause_minutes', 'night_call_start_time', 'night_call_end_time', 'night_call_grace_sec',
+      'pre_checkin_hours_before', 'lead_update_cooldown_min',
+      'investor_auto_time', 'investor_morning_time', 'investor_reminder_time', 'investor_morning_reminder_time',
+      'car_reg_time', 'car_reg_delay_min', 'caretaker_contacts_time',
+      'motor_interval_hours', 'motor_start_hour', 'checkout_list_time',
+      'caretaker_morning_time', 'caretaker_kiosk_time', 'caretaker_night_time',
+      'checkout_review_time', 'pending_pay_id_time', 'car_photo_reminder_time', 'daily_1pm_checkin_time'
+    ].forEach(k => {
+      if (HUB.config[k] === undefined || HUB.config[k] === null || HUB.config[k] === '') {
+        HUB.config[k] = DEFAULT_WA_CONFIG[k];
+      }
+    });
     HUB.config.investor_groups = { ...DEFAULT_WA_CONFIG.investor_groups, ...(HUB.config.investor_groups || {}) };
 
     if (!HUB.config.booking_group_id) {
@@ -2491,6 +2554,7 @@ _The Unique Haven Homes_`;
   // UI RENDERING
   // ═══════════════════════════════════════════════════════════
   async function renderWhatsAppHub() {
+    if (!ensureWhatsAppAdminAccess({ renderDenied: true })) return;
     renderShell('<div class="loading">📱 Loading Communication Hub...</div>', 'whatsapp-hub');
 
     await Promise.all([loadConfig(), loadTemplates(), loadLogs(50), fetchScheduled()]);
@@ -2718,7 +2782,7 @@ _The Unique Haven Homes_`;
     `;
   }
 
-  function renderSwitchCard({ id, checked, title, subtitle }) {
+  function renderSwitchCard({ id, checked, title, subtitle, footerHtml = '' }) {
     const isChecked = !!checked;
     const bg = '#FFFFFF';
     const borderColor = isChecked ? '#CBD5E1' : '#E2E8F0';
@@ -2732,9 +2796,8 @@ _The Unique Haven Homes_`;
     return `
       <div id="card_${id}" onclick="toggleHubSwitch('${id}', event)" style="
         display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:10px;
+        flex-direction:column;
+        gap:8px;
         background:${bg};
         border:1.5px solid ${borderColor};
         border-radius:10px;
@@ -2743,49 +2806,70 @@ _The Unique Haven Homes_`;
         transition:all 0.15s ease;
         user-select:none;
       ">
-        <input type="checkbox" id="${id}" ${isChecked ? 'checked' : ''} style="display:none;" />
-        <div style="flex:1;min-width:0;">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
-            <strong style="font-size:12.5px;color:#0F172A;">${title}</strong>
-            <span id="badge_${id}" style="
-              font-size:9.5px;
-              font-weight:800;
-              padding:1px 7px;
-              border-radius:999px;
-              background:${badgeBg};
-              color:${badgeColor};
-              border:1px solid ${badgeBorder};
-            ">${badgeText}</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <input type="checkbox" id="${id}" ${isChecked ? 'checked' : ''} style="display:none;" />
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
+              <strong style="font-size:12.5px;color:#0F172A;">${title}</strong>
+              <span id="badge_${id}" style="
+                font-size:9.5px;
+                font-weight:800;
+                padding:1px 7px;
+                border-radius:999px;
+                background:${badgeBg};
+                color:${badgeColor};
+                border:1px solid ${badgeBorder};
+              ">${badgeText}</span>
+            </div>
+            ${subtitle ? `<div style="font-size:11px;color:#64748B;line-height:1.3;">${subtitle}</div>` : ''}
           </div>
-          ${subtitle ? `<div style="font-size:11px;color:#64748B;line-height:1.3;">${subtitle}</div>` : ''}
+          <div id="knob_${id}" style="
+            width:50px;
+            height:28px;
+            background:${knobBg};
+            border-radius:28px;
+            position:relative;
+            flex-shrink:0;
+            transition:background 0.2s ease;
+          ">
+            <div id="knob_thumb_${id}" style="
+              width:22px;
+              height:22px;
+              background:#FFFFFF;
+              border-radius:50%;
+              position:absolute;
+              top:3px;
+              left:${knobLeft};
+              box-shadow:0 2px 5px rgba(0,0,0,0.25);
+              transition:left 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            "></div>
+          </div>
         </div>
-        <div id="knob_${id}" style="
-          width:50px;
-          height:28px;
-          background:${knobBg};
-          border-radius:28px;
-          position:relative;
-          flex-shrink:0;
-          transition:background 0.2s ease;
-        ">
-          <div id="knob_thumb_${id}" style="
-            width:22px;
-            height:22px;
-            background:#FFFFFF;
-            border-radius:50%;
-            position:absolute;
-            top:3px;
-            left:${knobLeft};
-            box-shadow:0 2px 5px rgba(0,0,0,0.25);
-            transition:left 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-          "></div>
-        </div>
+        ${footerHtml ? `<div onclick="event.stopPropagation()" style="border-top:1px dashed #E2E8F0;padding-top:7px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;cursor:default;">${footerHtml}</div>` : ''}
       </div>
     `;
   }
 
+  window.updateHubScheduleSetting = async function(key, val, optSync = {}) {
+    if (!ensureWhatsAppAdminAccess()) return;
+    HUB.config = HUB.config || {};
+    HUB.config[key] = val;
+    if (key === 'stay_group_after_time') {
+      const m = String(val || '11:00').match(/^(\d{1,2}):(\d{2})/);
+      if (m) HUB.config.stay_group_after_hour = parseInt(m[1], 10);
+    }
+    if (optSync.mirrorKey) {
+      HUB.config[optSync.mirrorKey] = val;
+    }
+    await saveCloudAndLocalConfig(HUB.config);
+    if (window.fsn?.toast) {
+      fsn.toast(`⏰ Saved: ${optSync.label || key} → ${val}`);
+    }
+  };
+
   window.toggleHubSwitch = async function(id, event) {
-    if (event && event.target && event.target.tagName === 'INPUT') return;
+    if (!ensureWhatsAppAdminAccess()) return;
+    if (event && event.target && ['INPUT', 'SELECT', 'LABEL', 'OPTION'].includes(event.target.tagName)) return;
     const input = document.getElementById(id);
     if (!input) return;
     input.checked = !input.checked;
@@ -2819,14 +2903,18 @@ _The Unique Haven Homes_`;
       thumb.style.left = '3px';
     }
 
-    // Instantly save state to HUB.config, localStorage & Supabase Cloud so it NEVER reverts!
+    // Instantly save state to HUB.config, VPS Gateway & Supabase Cloud so it NEVER reverts!
     HUB.config = HUB.config || {};
     if (id === 'cfgAutoSend') HUB.config.auto_send_enabled = isChecked;
     else if (id === 'cfgAiAutoReply') HUB.config.ai_auto_reply_enabled = isChecked;
+    else if (id === 'cfgNightMissedCall') HUB.config.night_missed_call_enabled = isChecked;
     else if (id === 'cfgSendWelcome') HUB.config.send_welcome = isChecked;
     else if (id === 'cfgSendBookingGroup') HUB.config.send_booking_group = isChecked;
     else if (id === 'cfgSendLeadsGroup') HUB.config.send_leads_group = isChecked;
-    else if (id === 'cfgSendInvestorBooking') HUB.config.send_investor_booking = isChecked;
+    else if (id === 'cfgSendInvestorBooking') {
+      HUB.config.send_investor_booking = isChecked;
+      HUB.config.require_investor_preview = !isChecked;
+    }
     else if (id === 'cfgDaily1PmCheckin') HUB.config.send_daily_1pm_checkin = isChecked;
     else if (id === 'cfgDaily6PmVehicle') HUB.config.send_daily_6pm_vehicle = isChecked;
     else if (id === 'cfgDaily7PmGuestDetails') HUB.config.send_daily_7pm_guest_details = isChecked;
@@ -2836,7 +2924,9 @@ _The Unique Haven Homes_`;
       HUB.config.auto_1159pm_investor_enabled = isChecked;
       HUB.config.auto_10am_investor_enabled = isChecked;
     }
+    else if (id === 'cfgInvestorReminder11Pm') HUB.config.investor_reminder_11pm_enabled = isChecked;
     else if (id === 'cfgDailyCheckoutList') HUB.config.send_daily_checkout_list = isChecked;
+    else if (id === 'cfgCaretakerAlerts') HUB.config.caretaker_alerts_enabled = isChecked;
     else if (id === 'cfgCheckoutReview') HUB.config.send_checkout_review = isChecked;
     else if (id === 'cfgPendingPayId8Pm') HUB.config.pending_pay_id_8pm_enabled = isChecked;
     else if (id === 'cfgCarPhoto10Pm') HUB.config.car_photo_10pm_enabled = isChecked;
@@ -2849,20 +2939,24 @@ _The Unique Haven Homes_`;
 
     const switchNames = {
       cfgAutoSend: 'Master Automation',
-      cfgAiAutoReply: 'AI Guest Greeting',
+      cfgAiAutoReply: 'AI Auto-Reply Concierge',
+      cfgNightMissedCall: 'Night Missed Call Helpline',
       cfgSendWelcome: 'Guest Booking Pass',
       cfgSendBookingGroup: 'Booking Data Group Alert',
+      cfgSendLeadsGroup: 'Follow-up Leads Group Auto-Share',
       cfgSendInvestorBooking: 'Instant Investor Alert on Every Booking',
-      cfgDaily1PmCheckin: '1:00 PM Guest Check-in',
-      cfgDaily6PmVehicle: '6:00 PM Vehicle & Parking Request (Check-in Day Only)',
-      cfgDaily7PmGuestDetails: '2:00 PM Caretaker & Owner Details (Check-in Day Only)',
-      cfgStaySupportGroups: '11:00 AM+ Stay Support WhatsApp Groups (Guest + Caretaker + Owners)',
-      cfgMotorReminder3h: 'Every 3 Hours Motor Reminder (Booking Data)',
-      cfgAuto1159PmInvestor: '11:59 PM + 10:00 AM Auto Pending Investor Schedule',
-      cfgDailyCheckoutList: 'Daily 9:30 AM Aaj Checkout Hai List',
-      cfgPendingPayId8Pm: '8:00 PM Pending Payment & ID Alert',
-      cfgCarPhoto10Pm: '10:00 PM Car Photo Reminder (Aniket/Shuaib/Arman)',
-      cfgLaptopReminder1230: '11:00 PM Investor Reminder',
+      cfgDaily1PmCheckin: 'Daily Guest Check-in Batch',
+      cfgDaily6PmVehicle: 'Car Registration Request (Check-in Day Only)',
+      cfgDaily7PmGuestDetails: 'Caretaker & Owner Details (Check-in Day Only)',
+      cfgStaySupportGroups: 'Stay Support WhatsApp Groups (Guest + Caretaker + Praveen + Owners)',
+      cfgMotorReminder3h: 'Periodic Motor Reminder (Booking Data)',
+      cfgAuto1159PmInvestor: 'Auto Pending Investor Schedule',
+      cfgInvestorReminder11Pm: 'Admin Investor Update Reminder',
+      cfgDailyCheckoutList: 'Aaj Checkout Hai Group List',
+      cfgCaretakerAlerts: 'Property-Wise Caretaker Alerts',
+      cfgPendingPayId8Pm: 'Pending Payment & ID Alert',
+      cfgCarPhoto10Pm: 'Car Photo Reminder (Group)',
+      cfgLaptopReminder1230: 'Gateway Startup Reminder',
       cfgSendInvestor: 'Investor Monthly Reports',
       cfgSendCheckout: 'Checkout Review Message'
     };
@@ -2873,65 +2967,70 @@ _The Unique Haven Homes_`;
   };
 
   const PROPERTY_ROSTER = [
-    { key: '101-Pink Paradise', name: 'Pink Paradise Villa (101)', defaultGroup: '120363427551867491@g.us' },
-    { key: '102-Yellow House', name: 'The Yellow House (102)', defaultGroup: '120363427551867491@g.us' },
-    { key: '103-Green Forest', name: 'Green Forest View (103)', defaultGroup: '120363427551867491@g.us' },
-    { key: '104-Celebrity Garden', name: 'Celebrity Garden (104)', defaultGroup: '120363427551867491@g.us' },
-    { key: '105-Unique 3BHK', name: 'The Unique 3BHK (105)', defaultGroup: '120363427249232463@g.us' },
-    { key: '106-Light Green', name: 'The Light Green (106)', defaultGroup: '120363409825792343@g.us' },
-    { key: '107-Starlight Blue', name: 'Starlight Blue PentHouse (107)', defaultGroup: '120363411439466222@g.us' },
-    { key: '108-Black Beauty', name: 'Black Beauty (108)', defaultGroup: '120363427249232463@g.us' },
-    { key: '109-Nawabi Stay', name: 'The Nawabi Stay (109)', defaultGroup: '120363426678446574@g.us' },
-    { key: '110-Gomti Grand Villa', name: 'Gomti Grand Villa (110)', defaultGroup: '120363412244446528@g.us' },
-    { key: '111-Green House', name: 'The Green House (111)', defaultGroup: '120363427551867491@g.us' },
-    { key: '112-Pink House', name: 'The Pink House (112)', defaultGroup: '120363427551867491@g.us' },
-    { key: '113-Brown Flat', name: 'The Brown Flat (113)', defaultGroup: '120363412078246077@g.us' },
-    { key: '114-Velvet House', name: 'The Velvet House (114)', defaultGroup: '120363427551867491@g.us' },
-    { key: '115-Royal White', name: 'Royal White House (115)', defaultGroup: '120363412244446528@g.us' },
-    { key: '116-Dark Blue', name: 'The Dark Blue (116)', defaultGroup: '120363430510952329@g.us' },
-    { key: '117-RedRose Palace', name: 'RedRose Palace (117)', defaultGroup: '120363411536897935@g.us' },
-    { key: 'FLAT402-The Tehzeeb Nest', name: 'The Tehzeeb Nest (FLAT402)', defaultGroup: '120363433396490743@g.us' },
-    { key: 'GOM-502', name: 'Sukoon Stay (FLAT502)', defaultGroup: '120363433396490743@g.us' },
-    { key: '101-The Luxe Haven', name: 'The Luxe Haven (101)', defaultGroup: '120363427551867491@g.us' }
+    { key: '101-Pink Paradise', roomId: 'VIL-108', name: 'Pink Paradise Villa (3rd Floor)', defaultGroup: '120363427551867491@g.us' },
+    { key: '102-Yellow House', roomId: 'VIL-105', name: 'The Yellow House (Ground Floor)', defaultGroup: '120363427551867491@g.us' },
+    { key: '103-Green Forest', roomId: 'VIL-106', name: 'Green Forest View (2nd Floor)', defaultGroup: '120363427551867491@g.us' },
+    { key: '104-Celebrity Garden', roomId: 'LUL-402', name: 'Celebrity Garden (FLAT402)', defaultGroup: '120363427551867491@g.us' },
+    { key: '105-Unique 3BHK', roomId: 'GOM-302', name: 'The Unique 3BHK (FLAT302)', defaultGroup: '120363427249232463@g.us' },
+    { key: '106-Light Green', roomId: 'GOM-301', name: 'The Light Green (FLAT301)', defaultGroup: '120363409825792343@g.us' },
+    { key: '107-Starlight Blue', roomId: 'GOM-501', name: 'Starlight Blue PentHouse (FLAT501)', defaultGroup: '120363411439466222@g.us' },
+    { key: '108-Black Beauty', roomId: 'GOM-102', name: 'Black Beauty (FLAT102)', defaultGroup: '120363427249232463@g.us' },
+    { key: '109-Nawabi Stay', roomId: 'GOM-401', name: 'The Nawabi Stay (FLAT401)', defaultGroup: '120363426678446574@g.us' },
+    { key: '110-Gomti Grand Villa', roomId: 'VIL-101', name: 'Gomti Grand Villa (Entire Estate)', defaultGroup: '120363412244446528@g.us' },
+    { key: '111-Green House', roomId: 'VIL-104', name: 'The Green House (1st Floor)', defaultGroup: '120363427551867491@g.us' },
+    { key: '112-Pink House', roomId: 'VIL-103', name: 'The Pink House (2nd & 3rd Floor)', defaultGroup: '120363427551867491@g.us' },
+    { key: '113-Brown Flat', roomId: 'GOM-202', name: 'The Brown Flat (FLAT202)', defaultGroup: '120363412078246077@g.us' },
+    { key: '114-Velvet House', roomId: 'VIL-107', name: 'The Velvet House (1st Floor)', defaultGroup: '120363427551867491@g.us' },
+    { key: '115-Royal White', roomId: 'VIL-102', name: 'Royal White House (Presidential Estate)', defaultGroup: '120363412244446528@g.us' },
+    { key: '116-Dark Blue', roomId: 'GOM-201', name: 'The Dark Blue (FLAT201)', defaultGroup: '120363430510952329@g.us' },
+    { key: '117-RedRose Palace', roomId: 'GOM-101', name: 'RedRose Palace (FLAT101)', defaultGroup: '120363411536897935@g.us' },
+    { key: 'FLAT402-The Tehzeeb Nest', roomId: 'Flat 402', name: 'The Tehzeeb Nest (FLAT402)', defaultGroup: '120363433396490743@g.us' },
+    { key: 'GOM-502', roomId: 'GOM-502', name: 'Sukoon Stay (FLAT502)', defaultGroup: '120363433396490743@g.us' },
+    { key: '101-The Luxe Haven', roomId: 'LUL-101', name: 'The Luxe Haven (101)', defaultGroup: '120363427551867491@g.us' },
+    { key: 'VIL-110-Spacious Royal', roomId: 'VIL-110', name: 'The Spacious Royal Villa (110)', defaultGroup: '120363427551867491@g.us' }
   ];
 
-  window.togglePropGroupRoute = function(key) {
+  window.togglePropGroupRoute = async function(key) {
+    if (!ensureWhatsAppAdminAccess()) return;
     HUB.config = HUB.config || {};
     HUB.config.investor_groups = HUB.config.investor_groups || {};
-    const item = PROPERTY_ROSTER.find(p => p.key === key);
+    const item = PROPERTY_ROSTER.find(p => p.key === key || p.roomId === key);
     const defGroup = item ? item.defaultGroup : '120363427551867491@g.us';
+    const rId = item?.roomId || key;
 
-    const current = HUB.config.investor_groups[key];
-    const isCurrentlyDisabled = (current === 'disabled' || current === 'off' || current === '');
+    const current = HUB.config.investor_groups[rId] !== undefined ? HUB.config.investor_groups[rId] : HUB.config.investor_groups[key];
+    const isCurrentlyDisabled = (current === 'disabled' || current === 'off' || current === '' || current === false);
+    const nextVal = isCurrentlyDisabled ? defGroup : 'disabled';
 
-    if (isCurrentlyDisabled) {
-      // Turn ON
-      HUB.config.investor_groups[key] = defGroup;
-    } else {
-      // Turn OFF
-      HUB.config.investor_groups[key] = 'disabled';
+    HUB.config.investor_groups[key] = nextVal;
+    HUB.config.investor_groups[rId] = nextVal;
+    if (item?.name) {
+      const shortKey = item.name.split(' (')[0];
+      HUB.config.investor_groups[shortKey] = nextVal;
     }
 
-    setLocalConfig(HUB.config);
+    await saveCloudAndLocalConfig(HUB.config);
     const el = document.getElementById('hubBody');
     if (el && HUB.activeTab === 'settings') el.innerHTML = renderSettingsTab();
     if (window.fsn?.toast) {
-      fsn.toast(`${key}: Group alert is now ${isCurrentlyDisabled ? '🟢 ACTIVE' : '⚪ OFF'}`);
+      fsn.toast(`${item?.name || key}: Group alert is now ${isCurrentlyDisabled ? '🟢 ACTIVE' : '⚪ OFF'}`);
     }
   };
 
-  window.setAllPropertyAlerts = function(enable) {
+  window.setAllPropertyAlerts = async function(enable) {
+    if (!ensureWhatsAppAdminAccess()) return;
     HUB.config = HUB.config || {};
     HUB.config.investor_groups = HUB.config.investor_groups || {};
 
     PROPERTY_ROSTER.forEach(p => {
-      HUB.config.investor_groups[p.key] = enable ? p.defaultGroup : 'disabled';
-      // Also sync shorthand keys
+      const nextVal = enable ? p.defaultGroup : 'disabled';
+      HUB.config.investor_groups[p.key] = nextVal;
+      if (p.roomId) HUB.config.investor_groups[p.roomId] = nextVal;
       const shortKey = p.name.split(' (')[0];
-      HUB.config.investor_groups[shortKey] = enable ? p.defaultGroup : 'disabled';
+      HUB.config.investor_groups[shortKey] = nextVal;
     });
 
-    setLocalConfig(HUB.config);
+    await saveCloudAndLocalConfig(HUB.config);
     const el = document.getElementById('hubBody');
     if (el && HUB.activeTab === 'settings') el.innerHTML = renderSettingsTab();
     if (window.fsn?.toast) {
@@ -2939,14 +3038,16 @@ _The Unique Haven Homes_`;
     }
   };
 
-  window.updatePropGroupTarget = function(key, val) {
+  window.updatePropGroupTarget = async function(key, val) {
+    if (!ensureWhatsAppAdminAccess()) return;
     HUB.config = HUB.config || {};
     HUB.config.investor_groups = HUB.config.investor_groups || {};
+    const item = PROPERTY_ROSTER.find(p => p.key === key || p.roomId === key);
     const list = normalizeGroupTargets(val);
-    if (list.length > 1) HUB.config.investor_groups[key] = list;
-    else if (list.length === 1) HUB.config.investor_groups[key] = list[0];
-    else HUB.config.investor_groups[key] = val.trim();
-    setLocalConfig(HUB.config);
+    const stored = list.length > 1 ? list : (list.length === 1 ? list[0] : val.trim());
+    HUB.config.investor_groups[key] = stored;
+    if (item?.roomId) HUB.config.investor_groups[item.roomId] = stored;
+    await saveCloudAndLocalConfig(HUB.config);
   };
 
   function renderSettingsTab() {
@@ -2978,7 +3079,7 @@ _The Unique Haven Homes_`;
 
     const propRows = PROPERTY_ROSTER.map(p => {
       const map = c.investor_groups || {};
-      const current = map[p.key] !== undefined ? map[p.key] : (map[p.name] !== undefined ? map[p.name] : p.defaultGroup);
+      const current = map[p.roomId] !== undefined ? map[p.roomId] : (map[p.key] !== undefined ? map[p.key] : (map[p.name] !== undefined ? map[p.name] : p.defaultGroup));
       const isEnabled = (current !== 'disabled' && current !== 'off' && current !== '' && current !== false);
       const targetVal = isEnabled ? (Array.isArray(current) ? current.join(', ') : (current || p.defaultGroup)) : '';
 
@@ -2986,7 +3087,7 @@ _The Unique Haven Homes_`;
         <tr style="border-bottom:1px solid #F1F5F9;transition:background 0.15s ease;">
           <td style="padding:10px 12px;">
             <div style="font-weight:700;color:#0F172A;font-size:12.5px;">${escapeHtml(p.name)}</div>
-            <div style="font-size:11px;color:#94A3B8;font-family:monospace;">${escapeHtml(p.key)}</div>
+            <div style="font-size:11px;color:#94A3B8;font-family:monospace;">${escapeHtml(p.roomId || p.key)}</div>
           </td>
           <td style="padding:10px 12px;white-space:nowrap;">
             <button type="button" onclick="togglePropGroupRoute('${p.key}')" style="
@@ -3016,11 +3117,14 @@ _The Unique Haven Homes_`;
       `;
     }).join('');
 
+    const tInpStyle = 'padding:3px 6px;border:1px solid #CBD5E1;border-radius:6px;font-size:11.5px;font-weight:700;color:#0F172A;background:#F8FAFC;height:26px;box-sizing:border-box;';
+    const tLblStyle = 'font-size:10.5px;font-weight:700;color:#475569;display:inline-flex;align-items:center;gap:4px;';
+
     return `
       <div class="card">
-        <h3 style="margin:0 0 4px 0;color:#0F172A;">⚡ WhatsApp Automation & Group Routing</h3>
+        <h3 style="margin:0 0 4px 0;color:#0F172A;">⚡ WhatsApp Automation &amp; Custom Schedules</h3>
         <p style="color:#64748B;font-size:12px;margin:0 0 16px 0;">
-          Live switches for Guest passes, Booking Data group alert, Investor group routing, and gateway settings.
+          Har automation ko aap yahin se ON/OFF kar sakte hain aur uska timing / interval directly change kar sakte hain.
         </p>
 
         <!-- 1-Button Master Automation Switch -->
@@ -3029,35 +3133,46 @@ _The Unique Haven Homes_`;
             id: 'cfgAutoSend',
             checked: HUB.config.auto_send_enabled !== false,
             title: '⚡ Master WhatsApp Automation Switch',
-            subtitle: 'New booking confirm hote hi real WhatsApp pass guest mobile par automatic dispatch hoga.'
+            subtitle: 'OFF karne par koi bhi auto-message, group alert, night call reply ya scheduler nahi chalega.'
           })}
         </div>
 
-        <h4 style="margin:0 0 10px 0;color:#0F172A;font-size:13.5px;font-weight:800;">Automation Rules &amp; Daily Schedules</h4>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:9px;margin-bottom:14px;">
+        <h4 style="margin:0 0 10px 0;color:#0F172A;font-size:13.5px;font-weight:800;">Automation Rules &amp; Editable Timings</h4>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:9px;margin-bottom:14px;">
           ${renderSwitchCard({
             id: 'cfgAiAutoReply',
             checked: c.ai_auto_reply_enabled === true,
             title: '🤖 AI Auto-Reply Concierge',
-            subtitle: 'CRM booking pehchanta hai, Hindi/Hinglish reply, PDF & Maps bhejta hai.'
+            subtitle: 'CRM booking pehchanta hai, Hindi/Hinglish reply, PDF & Maps bhejta hai.',
+            footerHtml: `<label style="${tLblStyle}">⏸️ Human Pause <input type="number" id="cfgHumanPauseMin" min="1" max="60" value="${Number(c.human_pause_minutes || 4)}" onchange="window.updateHubScheduleSetting('human_pause_minutes', Number(this.value)||4, {label:'Human Pause (min)'})" style="${tInpStyle}width:52px;" /> min</label>`
+          })}
+          ${renderSwitchCard({
+            id: 'cfgNightMissedCall',
+            checked: c.night_missed_call_enabled !== false,
+            title: '📞 Night Missed Call Helpline',
+            subtitle: 'Raat missed call par grace wait ke baad Caretaker + Firoz/Shahanshah number bhejta hai.',
+            footerHtml: `<label style="${tLblStyle}">🌙 From <input type="time" id="cfgNightStartTime" value="${escapeHtml(c.night_call_start_time || '23:00')}" onchange="window.updateHubScheduleSetting('night_call_start_time', this.value, {label:'Night Call Start'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">To <input type="time" id="cfgNightEndTime" value="${escapeHtml(c.night_call_end_time || '10:00')}" onchange="window.updateHubScheduleSetting('night_call_end_time', this.value, {label:'Night Call End'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">Wait <input type="number" id="cfgNightGraceSec" min="10" max="600" value="${Number(c.night_call_grace_sec || 150)}" onchange="window.updateHubScheduleSetting('night_call_grace_sec', Number(this.value)||150, {label:'Night Call Grace (sec)'})" style="${tInpStyle}width:56px;" />s</label>`
           })}
           ${renderSwitchCard({
             id: 'cfgSendWelcome',
             checked: c.send_welcome === true,
-            title: '🔑 Guest Welcome & Check-In Pass',
-            subtitle: 'New booking par guest ko instant confirmation pass bhejta hai.'
+            title: '🔑 Guest Welcome &amp; Check-In Pass',
+            subtitle: 'New booking par confirmation pass + pre-check-in reminder bhejta hai.',
+            footerHtml: `<label style="${tLblStyle}">⏳ Pre-Checkin Reminder <input type="number" id="cfgPreCheckinHours" min="0" max="24" value="${Number(c.pre_checkin_hours_before ?? 5)}" onchange="window.updateHubScheduleSetting('pre_checkin_hours_before', Number(this.value), {label:'Pre-Checkin Hours Before'})" style="${tInpStyle}width:50px;" />h pehle</label>`
           })}
           ${renderSwitchCard({
             id: 'cfgSendBookingGroup',
             checked: c.send_booking_group === true,
             title: '🛎️ 📒Booking Data Group Alert',
-            subtitle: 'Har new booking turant 📒Booking Data group me dalta hai.'
+            subtitle: 'Check-in se pehle ya confirm par 📒Booking Data group me alert dalta hai.',
+            footerHtml: `<span style="font-size:10.5px;color:#64748B;">⏰ Check-in ke <b>${Number(c.pre_checkin_hours_before ?? 5)}h</b> pehle window (Guest Welcome card se adjust karein)</span>`
           })}
           ${renderSwitchCard({
             id: 'cfgSendLeadsGroup',
             checked: c.send_leads_group !== false,
             title: '🎯 Follow-up Leads Group Auto-Share',
-            subtitle: 'Har new lead ka short message (Name, Mo No, Property) Follow-up Group me bhejta hai.'
+            subtitle: 'Har new lead ka short card Follow-up Leads group me bhejta hai.',
+            footerHtml: `<label style="${tLblStyle}">⏱️ Update Cooldown <input type="number" id="cfgLeadCooldownMin" min="1" max="180" value="${Number(c.lead_update_cooldown_min || 10)}" onchange="window.updateHubScheduleSetting('lead_update_cooldown_min', Number(this.value)||10, {label:'Lead Cooldown (min)'})" style="${tInpStyle}width:52px;" /> min</label>`
           })}
           ${renderSwitchCard({
             id: 'cfgSendInvestorBooking',
@@ -3068,56 +3183,86 @@ _The Unique Haven Homes_`;
           ${renderSwitchCard({
             id: 'cfgAuto1159PmInvestor',
             checked: c.auto_1159pm_investor_enabled !== false,
-            title: '🕚 Investor Auto-Schedule (11:59 PM + 10:00 AM)',
-            subtitle: '11:59 PM & 10:00 AM ko pending/upgraded Investor updates bhejta hai.'
+            title: '🕚 Investor Auto-Schedule (Night + Morning)',
+            subtitle: 'Pending / Khali→Booked Investor updates auto-send karta hai.',
+            footerHtml: `<label style="${tLblStyle}">🌙 Night <input type="time" id="cfgInvestorAutoTime" value="${escapeHtml(c.investor_auto_time || '23:59')}" onchange="window.updateHubScheduleSetting('investor_auto_time', this.value, {label:'Investor Night Time'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">☀️ Morning <input type="time" id="cfgInvestorMorningTime" value="${escapeHtml(c.investor_morning_time || '10:00')}" onchange="window.updateHubScheduleSetting('investor_morning_time', this.value, {label:'Investor Morning Time'})" style="${tInpStyle}" /></label>`
+          })}
+          ${renderSwitchCard({
+            id: 'cfgInvestorReminder11Pm',
+            checked: c.investor_reminder_11pm_enabled !== false,
+            title: '⏰ Admin Investor Reminder (Aapko Alert)',
+            subtitle: 'Pending Investor updates share karne ka reminder admin phone par bhejta hai.',
+            footerHtml: `<label style="${tLblStyle}">🌙 Night <input type="time" id="cfgInvestorReminderTime" value="${escapeHtml(c.investor_reminder_time || '23:00')}" onchange="window.updateHubScheduleSetting('investor_reminder_time', this.value, {label:'Investor Reminder Night'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">☀️ Morning <input type="time" id="cfgInvestorMorningRemTime" value="${escapeHtml(c.investor_morning_reminder_time || '10:00')}" onchange="window.updateHubScheduleSetting('investor_morning_reminder_time', this.value, {label:'Investor Reminder Morning'})" style="${tInpStyle}" /></label>`
           })}
           ${renderSwitchCard({
             id: 'cfgDaily6PmVehicle',
             checked: c.send_daily_6pm_vehicle !== false,
-            title: '🚗 2:00 PM + 30m Car Registration',
-            subtitle: 'Roz 2:00 PM par + new evening booking ke 30 min baad Car details mangta hai.'
+            title: '🚗 Car Registration Prompt (Guests)',
+            subtitle: 'Check-in date wale guest se Car Model aur Reg No mangta hai.',
+            footerHtml: `<label style="${tLblStyle}">🕒 Time <input type="time" id="cfgCarRegTime" value="${escapeHtml(c.car_reg_time || '14:30')}" onchange="window.updateHubScheduleSetting('car_reg_time', this.value, {label:'Car Registration Time'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">⏱️ New Bk Delay <input type="number" id="cfgCarRegDelayMin" min="5" max="240" value="${Number(c.car_reg_delay_min || 30)}" onchange="window.updateHubScheduleSetting('car_reg_delay_min', Number(this.value)||30, {label:'Car Delay (min)'})" style="${tInpStyle}width:52px;" />m</label>`
           })}
           ${renderSwitchCard({
             id: 'cfgDaily7PmGuestDetails',
             checked: c.send_daily_7pm_guest_details !== false,
-            title: '🛡️ 2:00 PM Caretaker & Owner Contacts',
-            subtitle: 'Check-in Date wale guest ko cluster Caretaker & Owners number bhejta hai.'
+            title: '🛡️ Caretaker &amp; Owner Contacts (To Guest)',
+            subtitle: 'Check-in Date wale guest ko cluster Caretaker &amp; Owners number bhejta hai.',
+            footerHtml: `<label style="${tLblStyle}">🕒 Daily Time <input type="time" id="cfgCaretakerContactsTime" value="${escapeHtml(c.caretaker_contacts_time || '14:00')}" onchange="window.updateHubScheduleSetting('caretaker_contacts_time', this.value, {label:'Caretaker Contacts Time'})" style="${tInpStyle}" /></label>`
           })}
           ${renderSwitchCard({
             id: 'cfgStaySupportGroups',
             checked: c.send_stay_support_groups !== false,
-            title: '👥 11:00 AM+ Stay Support Groups (Guest + Caretaker + Owners)',
-            subtitle: '27 Dec se stay start par (11 AM ke baad & valid phone update hone par) issue support WhatsApp group auto-create hota hai.'
+            title: '👥 Stay Support Groups (Guest + Caretaker + Praveen + Owners)',
+            subtitle: 'Phone update &amp; booking confirm par issue support WhatsApp group auto-create hota hai.',
+            footerHtml: `<label style="${tLblStyle}">🕒 After <input type="time" id="cfgStayGroupAfterTime" value="${escapeHtml(c.stay_group_after_time || '11:00')}" onchange="window.updateHubScheduleSetting('stay_group_after_time', this.value, {label:'Stay Groups After Time'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">📅 From <input type="date" id="cfgStayGroupStartDate" value="${escapeHtml(c.stay_group_start_date || '2026-12-27')}" onchange="window.updateHubScheduleSetting('stay_group_start_date', this.value, {label:'Stay Groups Start Date'})" style="${tInpStyle}" /></label>`
           })}
           ${renderSwitchCard({
             id: 'cfgMotorReminder3h',
             checked: c.motor_reminder_3h_enabled !== false,
-            title: '🚿 Every 3h Motor Duty (📒Booking Data)',
-            subtitle: '12AM, 3AM, 6AM, 9AM, 12PM, 3PM, 6PM, 9PM ko motor on reminder.'
+            title: '🚿 Periodic Motor Duty (📒Booking Data)',
+            subtitle: 'Group me paani/motor duty reminder schedule ke hisab se bhejta hai.',
+            footerHtml: `<label style="${tLblStyle}">🔁 Every <select id="cfgMotorIntervalHours" onchange="window.updateHubScheduleSetting('motor_interval_hours', Number(this.value)||3, {label:'Motor Interval (hrs)'})" style="${tInpStyle}">${[1,2,3,4,6,8,12].map(h => `<option value="${h}" ${Number(c.motor_interval_hours || 3) === h ? 'selected' : ''}>${h}h</option>`).join('')}</select></label><label style="${tLblStyle}">Start Hr <input type="number" id="cfgMotorStartHour" min="0" max="23" value="${Number(c.motor_start_hour ?? 0)}" onchange="window.updateHubScheduleSetting('motor_start_hour', Math.min(23,Math.max(0,Number(this.value)||0)), {label:'Motor Start Hour'})" style="${tInpStyle}width:46px;" />:00</label>`
           })}
           ${renderSwitchCard({
             id: 'cfgDailyCheckoutList',
             checked: c.send_daily_checkout_list !== false,
-            title: '🚪 9:30 AM "Aaj Checkout Hai" + Caretaker Alerts',
-            subtitle: '9:30 AM group list + Caretakers ko 9AM/12:30PM/9PM property alerts.'
+            title: '🚪 "Aaj Checkout Hai" Group List',
+            subtitle: 'Daily checkout flats ki cluster list 📒Booking Data group me dalta hai.',
+            footerHtml: `<label style="${tLblStyle}">🕒 Time <input type="time" id="cfgCheckoutListTime" value="${escapeHtml(c.checkout_list_time || '09:30')}" onchange="window.updateHubScheduleSetting('checkout_list_time', this.value, {label:'Checkout List Time'})" style="${tInpStyle}" /></label>`
+          })}
+          ${renderSwitchCard({
+            id: 'cfgCaretakerAlerts',
+            checked: c.caretaker_alerts_enabled !== false,
+            title: '👷 Caretaker Property Alerts (Personal WhatsApp)',
+            subtitle: 'Caretakers ko Morning Checkout, Check-in Kiosk &amp; Night Due alert bhejta hai.',
+            footerHtml: `<label style="${tLblStyle}">☀️ <input type="time" id="cfgCaretakerMorningTime" value="${escapeHtml(c.caretaker_morning_time || '09:00')}" onchange="window.updateHubScheduleSetting('caretaker_morning_time', this.value, {label:'Caretaker Morning'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">🛎️ <input type="time" id="cfgCaretakerKioskTime" value="${escapeHtml(c.caretaker_kiosk_time || '12:30')}" onchange="window.updateHubScheduleSetting('caretaker_kiosk_time', this.value, {label:'Caretaker Kiosk'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">🌙 <input type="time" id="cfgCaretakerNightTime" value="${escapeHtml(c.caretaker_night_time || '21:00')}" onchange="window.updateHubScheduleSetting('caretaker_night_time', this.value, {label:'Caretaker Night'})" style="${tInpStyle}" /></label>`
           })}
           ${renderSwitchCard({
             id: 'cfgCheckoutReview',
             checked: c.send_checkout_review !== false,
-            title: '⭐ 11:15 AM Google Review Auto-Ask',
-            subtitle: 'Checkout ke baad guest ko Thank-You + Google Review link bhejta hai.'
+            title: '⭐ Google Review Auto-Ask (Post-Checkout)',
+            subtitle: 'Checkout ke baad guest ko Thank-You + Google Review link bhejta hai.',
+            footerHtml: `<label style="${tLblStyle}">🕒 Time <input type="time" id="cfgCheckoutReviewTime" value="${escapeHtml(c.checkout_review_time || '11:15')}" onchange="window.updateHubScheduleSetting('checkout_review_time', this.value, {label:'Checkout Review Time'})" style="${tInpStyle}" /></label>`
           })}
           ${renderSwitchCard({
             id: 'cfgPendingPayId8Pm',
             checked: c.pending_pay_id_8pm_enabled !== false,
-            title: '⚠️ 8:00 PM Pending Payment & ID',
-            subtitle: 'Jis guest ka payment/ID pending hai uski list 📒Booking Data me dalta hai.'
+            title: '⚠️ Pending Payment &amp; ID Collection',
+            subtitle: 'Jis guest ka payment/ID pending hai uski list 📒Booking Data me dalta hai.',
+            footerHtml: `<label style="${tLblStyle}">🕒 Time <input type="time" id="cfgPendingPayIdTime" value="${escapeHtml(c.pending_pay_id_time || '20:00')}" onchange="window.updateHubScheduleSetting('pending_pay_id_time', this.value, {label:'Pending Pay/ID Time'})" style="${tInpStyle}" /></label>`
           })}
           ${renderSwitchCard({
             id: 'cfgCarPhoto10Pm',
             checked: c.car_photo_10pm_enabled !== false,
-            title: '🚗 10:00 PM Car Photo Reminder',
-            subtitle: 'Aniket, Shuaib & Arman ko group me car photos dalne ka reminder.'
+            title: '🚗 Night Car Photo Reminder (Group)',
+            subtitle: 'Aniket, Shuaib &amp; Arman ko group me car photos dalne ka reminder.',
+            footerHtml: `<label style="${tLblStyle}">🕒 Time <input type="time" id="cfgCarPhotoTime" value="${escapeHtml(c.car_photo_reminder_time || '22:00')}" onchange="window.updateHubScheduleSetting('car_photo_reminder_time', this.value, {label:'Car Photo Reminder Time'})" style="${tInpStyle}" /></label>`
+          })}
+          ${renderSwitchCard({
+            id: 'cfgDaily1PmCheckin',
+            checked: c.send_daily_1pm_checkin === true,
+            title: '🕐 Daily Guest Check-in Batch (Optional)',
+            subtitle: 'ON karne par check-in date guests ko daily batch pass + maps bhejta hai.',
+            footerHtml: `<label style="${tLblStyle}">🕒 Time <input type="time" id="cfgDaily1PmTime" value="${escapeHtml(c.daily_1pm_checkin_time || '13:00')}" onchange="window.updateHubScheduleSetting('daily_1pm_checkin_time', this.value, {label:'Daily Check-in Pass Time'})" style="${tInpStyle}" /></label>`
           })}
         </div>
 
@@ -3343,6 +3488,7 @@ _The Unique Haven Homes_`;
   }
 
   window.toggleAiAutoReply = async function() {
+    if (!ensureWhatsAppAdminAccess()) return;
     await loadConfig();
     const newState = !(HUB.config.ai_auto_reply_enabled === true);
     HUB.config.ai_auto_reply_enabled = newState;
@@ -3353,6 +3499,7 @@ _The Unique Haven Homes_`;
   };
 
   window.toggleAutoSend = async function() {
+    if (!ensureWhatsAppAdminAccess()) return;
     await loadConfig();
     const newState = !HUB.config.auto_send_enabled;
     HUB.config.auto_send_enabled = newState;
@@ -3364,6 +3511,7 @@ _The Unique Haven Homes_`;
   };
 
   window.saveHubSettings = async function() {
+    if (!ensureWhatsAppAdminAccess()) return;
     let invGroups = HUB.config?.investor_groups || {};
     try {
       const raw = document.getElementById('cfgInvestorGroups')?.value;
@@ -3373,26 +3521,59 @@ _The Unique Haven Homes_`;
       return;
     }
 
+    const stayAfterTime = document.getElementById('cfgStayGroupAfterTime')?.value || HUB.config.stay_group_after_time || '11:00';
+    const stayHMatch = stayAfterTime.match(/^(\d{1,2}):(\d{2})/);
+    const stayAfterHour = stayHMatch ? parseInt(stayHMatch[1], 10) : (HUB.config.stay_group_after_hour ?? 11);
+    const invInstantOn = document.getElementById('cfgSendInvestorBooking') ? document.getElementById('cfgSendInvestorBooking').checked : (HUB.config.send_investor_booking === true);
+
     const updates = {
       ai_auto_reply_enabled: document.getElementById('cfgAiAutoReply') ? document.getElementById('cfgAiAutoReply').checked : (HUB.config.ai_auto_reply_enabled === true),
+      human_pause_minutes: document.getElementById('cfgHumanPauseMin') ? (Number(document.getElementById('cfgHumanPauseMin').value) || 4) : (HUB.config.human_pause_minutes ?? 4),
+      night_missed_call_enabled: document.getElementById('cfgNightMissedCall') ? document.getElementById('cfgNightMissedCall').checked : (HUB.config.night_missed_call_enabled !== false),
+      night_call_start_time: document.getElementById('cfgNightStartTime')?.value || HUB.config.night_call_start_time || '23:00',
+      night_call_end_time: document.getElementById('cfgNightEndTime')?.value || HUB.config.night_call_end_time || '10:00',
+      night_call_grace_sec: document.getElementById('cfgNightGraceSec') ? (Number(document.getElementById('cfgNightGraceSec').value) || 150) : (HUB.config.night_call_grace_sec ?? 150),
       auto_send_enabled: document.getElementById('cfgAutoSend') ? document.getElementById('cfgAutoSend').checked : (HUB.config.auto_send_enabled !== false),
       send_welcome: document.getElementById('cfgSendWelcome') ? document.getElementById('cfgSendWelcome').checked : (HUB.config.send_welcome === true),
+      pre_checkin_hours_before: document.getElementById('cfgPreCheckinHours') ? Number(document.getElementById('cfgPreCheckinHours').value) : (HUB.config.pre_checkin_hours_before ?? 5),
       send_booking_group: document.getElementById('cfgSendBookingGroup') ? document.getElementById('cfgSendBookingGroup').checked : (HUB.config.send_booking_group !== false),
       send_leads_group: document.getElementById('cfgSendLeadsGroup') ? document.getElementById('cfgSendLeadsGroup').checked : (HUB.config.send_leads_group !== false),
-      send_investor_booking: document.getElementById('cfgSendInvestorBooking') ? document.getElementById('cfgSendInvestorBooking').checked : (HUB.config.send_investor_booking === true),
+      lead_update_cooldown_min: document.getElementById('cfgLeadCooldownMin') ? (Number(document.getElementById('cfgLeadCooldownMin').value) || 10) : (HUB.config.lead_update_cooldown_min ?? 10),
+      send_investor_booking: invInstantOn,
+      require_investor_preview: !invInstantOn,
       send_daily_1pm_checkin: document.getElementById('cfgDaily1PmCheckin') ? document.getElementById('cfgDaily1PmCheckin').checked : (HUB.config.send_daily_1pm_checkin === true),
+      daily_1pm_checkin_time: document.getElementById('cfgDaily1PmTime')?.value || HUB.config.daily_1pm_checkin_time || '13:00',
       send_daily_6pm_vehicle: document.getElementById('cfgDaily6PmVehicle') ? document.getElementById('cfgDaily6PmVehicle').checked : (HUB.config.send_daily_6pm_vehicle !== false),
+      car_reg_time: document.getElementById('cfgCarRegTime')?.value || HUB.config.car_reg_time || '14:30',
+      car_reg_delay_min: document.getElementById('cfgCarRegDelayMin') ? (Number(document.getElementById('cfgCarRegDelayMin').value) || 30) : (HUB.config.car_reg_delay_min ?? 30),
       send_daily_7pm_guest_details: document.getElementById('cfgDaily7PmGuestDetails') ? document.getElementById('cfgDaily7PmGuestDetails').checked : (HUB.config.send_daily_7pm_guest_details !== false),
+      caretaker_contacts_time: document.getElementById('cfgCaretakerContactsTime')?.value || HUB.config.caretaker_contacts_time || '14:00',
       send_stay_support_groups: document.getElementById('cfgStaySupportGroups') ? document.getElementById('cfgStaySupportGroups').checked : (HUB.config.send_stay_support_groups !== false),
-      stay_group_start_date: HUB.config.stay_group_start_date || '2026-12-27',
-      stay_group_after_hour: HUB.config.stay_group_after_hour ?? 11,
+      stay_group_start_date: document.getElementById('cfgStayGroupStartDate')?.value || HUB.config.stay_group_start_date || '2026-12-27',
+      stay_group_after_time: stayAfterTime,
+      stay_group_after_hour: stayAfterHour,
       motor_reminder_3h_enabled: document.getElementById('cfgMotorReminder3h') ? document.getElementById('cfgMotorReminder3h').checked : (HUB.config.motor_reminder_3h_enabled !== false),
+      motor_interval_hours: document.getElementById('cfgMotorIntervalHours') ? (Number(document.getElementById('cfgMotorIntervalHours').value) || 3) : (HUB.config.motor_interval_hours ?? 3),
+      motor_start_hour: document.getElementById('cfgMotorStartHour') ? Number(document.getElementById('cfgMotorStartHour').value) : (HUB.config.motor_start_hour ?? 0),
       send_daily_checkout_list: document.getElementById('cfgDailyCheckoutList') ? document.getElementById('cfgDailyCheckoutList').checked : (HUB.config.send_daily_checkout_list !== false),
+      checkout_list_time: document.getElementById('cfgCheckoutListTime')?.value || HUB.config.checkout_list_time || '09:30',
+      caretaker_alerts_enabled: document.getElementById('cfgCaretakerAlerts') ? document.getElementById('cfgCaretakerAlerts').checked : (HUB.config.caretaker_alerts_enabled !== false),
+      caretaker_morning_time: document.getElementById('cfgCaretakerMorningTime')?.value || HUB.config.caretaker_morning_time || '09:00',
+      caretaker_kiosk_time: document.getElementById('cfgCaretakerKioskTime')?.value || HUB.config.caretaker_kiosk_time || '12:30',
+      caretaker_night_time: document.getElementById('cfgCaretakerNightTime')?.value || HUB.config.caretaker_night_time || '21:00',
       send_checkout_review: document.getElementById('cfgCheckoutReview') ? document.getElementById('cfgCheckoutReview').checked : (HUB.config.send_checkout_review !== false),
+      checkout_review_time: document.getElementById('cfgCheckoutReviewTime')?.value || HUB.config.checkout_review_time || '11:15',
       pending_pay_id_8pm_enabled: document.getElementById('cfgPendingPayId8Pm') ? document.getElementById('cfgPendingPayId8Pm').checked : (HUB.config.pending_pay_id_8pm_enabled !== false),
+      pending_pay_id_time: document.getElementById('cfgPendingPayIdTime')?.value || HUB.config.pending_pay_id_time || '20:00',
       car_photo_10pm_enabled: document.getElementById('cfgCarPhoto10Pm') ? document.getElementById('cfgCarPhoto10Pm').checked : (HUB.config.car_photo_10pm_enabled !== false),
+      car_photo_reminder_time: document.getElementById('cfgCarPhotoTime')?.value || HUB.config.car_photo_reminder_time || '22:00',
       auto_1159pm_investor_enabled: document.getElementById('cfgAuto1159PmInvestor') ? document.getElementById('cfgAuto1159PmInvestor').checked : (HUB.config.auto_1159pm_investor_enabled !== false),
       auto_10am_investor_enabled: document.getElementById('cfgAuto1159PmInvestor') ? document.getElementById('cfgAuto1159PmInvestor').checked : (HUB.config.auto_10am_investor_enabled !== false),
+      investor_auto_time: document.getElementById('cfgInvestorAutoTime')?.value || HUB.config.investor_auto_time || '23:59',
+      investor_morning_time: document.getElementById('cfgInvestorMorningTime')?.value || HUB.config.investor_morning_time || '10:00',
+      investor_reminder_11pm_enabled: document.getElementById('cfgInvestorReminder11Pm') ? document.getElementById('cfgInvestorReminder11Pm').checked : (HUB.config.investor_reminder_11pm_enabled !== false),
+      investor_reminder_time: document.getElementById('cfgInvestorReminderTime')?.value || HUB.config.investor_reminder_time || '23:00',
+      investor_morning_reminder_time: document.getElementById('cfgInvestorMorningRemTime')?.value || HUB.config.investor_morning_reminder_time || '10:00',
       laptop_reminder_1230_enabled: document.getElementById('cfgLaptopReminder1230') ? document.getElementById('cfgLaptopReminder1230').checked : (HUB.config.laptop_reminder_1230_enabled !== false),
       reminder_phones: document.getElementById('cfgReminderPhones')?.value?.trim() || HUB.config.reminder_phones || '919454470872',
       send_housekeeping_checkout: false,
@@ -3403,6 +3584,7 @@ _The Unique Haven Homes_`;
       gemini_api_key: document.getElementById('cfgGeminiApiKey') ? (document.getElementById('cfgGeminiApiKey').value.trim() || HUB.config.gemini_api_key || '') : (HUB.config.gemini_api_key || ''),
       housekeeping_group_id: '',
       investor_groups: invGroups,
+      cluster_caretakers: { ...DEFAULT_WA_CONFIG.cluster_caretakers, ...(HUB.config.cluster_caretakers || {}) },
       gateway_type: document.getElementById('cfgGatewayType')?.value || 'baileys',
       meta_phone_number_id: document.getElementById('cfgMetaPhoneId')?.value?.trim() || '',
       meta_waba_id: document.getElementById('cfgMetaWabaId')?.value?.trim() || '',
@@ -3410,7 +3592,6 @@ _The Unique Haven Homes_`;
       meta_verify_token: 'uhhs_meta_secure_2026',
       gateway_url: document.getElementById('cfgGatewayUrl')?.value?.trim() || DEFAULT_GATEWAY_URL,
       gateway_mode: (document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('localhost:3000') ? 'local' : (((document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('sslip.io') || (document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('wa.uniquehavenhomesstay.com')) ? 'raspberry' : 'custom'),
-      investor_reminder_11pm_enabled: HUB.config?.investor_reminder_11pm_enabled !== false,
       updated_at: new Date().toISOString()
     };
 
@@ -3418,7 +3599,7 @@ _The Unique Haven Homes_`;
     delete HUB.config.dry_run_mode;
     await saveCloudAndLocalConfig(HUB.config);
 
-    if (window.fsn) fsn.success('Saved', '✅ Automation settings updated & synced to cloud!');
+    if (window.fsn) fsn.success('Saved', '✅ Automation settings & custom timings synced to VPS & Cloud!');
     renderWhatsAppHub();
   };
 
@@ -3449,6 +3630,7 @@ _The Unique Haven Homes_`;
   window.open1230GoogleCalendarReminder = window.open11PmGoogleCalendarReminder;
 
   window.openWhatsAppControlPanel = async function() {
+    if (!ensureWhatsAppAdminAccess()) return;
     document.getElementById('waControlPanelModal')?.remove();
     const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
     const mainEl = document.querySelector('.main-content');
@@ -3776,6 +3958,7 @@ _The Unique Haven Homes_`;
   };
 
   window.openInvestorPreviewModal = async function(targetDate = null) {
+    if (!ensureWhatsAppAdminAccess()) return;
     await loadConfig();
     const istToday = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const selDate = targetDate || istToday;
@@ -4167,6 +4350,7 @@ _The Unique Haven Homes_`;
       }
       if (!base.kanchan || base.kanchan === '9194109911' || base.kanchan === '7355323771') base.kanchan = '7398004157';
       if (!base.kanchan_alt || base.kanchan_alt === '9194109911' || base.kanchan_alt === '7355323771') base.kanchan_alt = '7307298408';
+      if (!base.manager_praveen || base.manager_praveen === '9454470872') base.manager_praveen = '9194109911';
 
       const prevStr = JSON.stringify(HUB.config?.cluster_caretakers || {});
       const nextStr = JSON.stringify(base);
@@ -4183,6 +4367,7 @@ _The Unique Haven Homes_`;
   };
 
   window.openGuestSchedulePreviewModal = async function(mode = 'vehicle') {
+    if (!ensureWhatsAppAdminAccess()) return;
     await loadConfig();
     const isVeh = mode === 'vehicle';
     const previewEp = isVeh ? '/api/preview-6pm-vehicle' : '/api/preview-7pm-guest-details';
@@ -4319,16 +4504,21 @@ _The Unique Haven Homes_`;
   };
 
   window.openStaySupportGroupsModal = async function() {
+    if (!ensureWhatsAppAdminAccess()) return;
+    await loadConfig();
+    const ctCfg = { ...DEFAULT_WA_CONFIG.cluster_caretakers, ...(HUB.config?.cluster_caretakers || {}) };
+    const afterTimeLabel = HUB.config?.stay_group_after_time || '11:00';
+    const startDateLabel = HUB.config?.stay_group_start_date || '2026-12-27';
     document.getElementById('staySupportGroupsModal')?.remove();
     const modal = document.createElement('div');
     modal.id = 'staySupportGroupsModal';
     modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
     modal.innerHTML = `
-      <div style="background:#FFFFFF;border-radius:16px;max-width:840px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);overflow:hidden;">
+      <div style="background:#FFFFFF;border-radius:16px;max-width:860px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);overflow:hidden;">
         <div style="padding:14px 18px;background:linear-gradient(135deg,#0F766E,#0F172A);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;">
           <div>
-            <div style="font-size:15.5px;font-weight:900;">👥 Auto Stay Support WhatsApp Groups (After 11:00 AM IST)</div>
-            <div style="font-size:11.5px;opacity:0.9;margin-top:2px;">Guest + Cluster Caretaker + Owners (Shahanshah &amp; Firoz) + Manager (Praveen) · From 27 Dec 2026</div>
+            <div style="font-size:15.5px;font-weight:900;">👥 Auto Stay Support WhatsApp Groups (After ${escapeHtml(afterTimeLabel)} IST)</div>
+            <div style="font-size:11.5px;opacity:0.9;margin-top:2px;">Guest + Cluster Caretaker + Praveen (${escapeHtml(ctCfg.manager_praveen || '9194109911')}) + Shahanshah (${escapeHtml(ctCfg.owner_shahanshah || '9450055554')}) + Firoz (${escapeHtml(ctCfg.owner_firoz || '8299600709')}) · From ${escapeHtml(startDateLabel)}</div>
           </div>
           <button type="button" onclick="document.getElementById('staySupportGroupsModal')?.remove()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:8px;padding:6px 11px;font-weight:800;cursor:pointer;">✕ Close</button>
         </div>
@@ -4350,28 +4540,44 @@ _The Unique Haven Homes_`;
       const items = data.items || [];
       const blocked = data.blockedSummary || [];
       body.innerHTML = `
+        <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:12px;padding:12px 14px;margin-bottom:12px;">
+          <div style="font-size:12px;font-weight:800;color:#0F172A;margin-bottom:6px;">👥 Group Participants Matrix (Har Stay Group Me Add Honge):</div>
+          <div style="font-size:11.5px;color:#334155;line-height:1.6;display:flex;flex-wrap:wrap;gap:6px 14px;">
+            <span>• <b>Praveen:</b> +91 ${escapeHtml(ctCfg.manager_praveen || '9194109911')}</span>
+            <span>• <b>Shahanshah:</b> +91 ${escapeHtml(ctCfg.owner_shahanshah || '9450055554')}</span>
+            <span>• <b>Firoz:</b> +91 ${escapeHtml(ctCfg.owner_firoz || '8299600709')}</span>
+            <span>• <b>Vikalp Khand:</b> Shuaib (${escapeHtml(ctCfg.shuaib)}) &amp; Arman (${escapeHtml(ctCfg.arman)})</span>
+            <span>• <b>Vishesh Khand &amp; Khargapur / 110:</b> Aniket (${escapeHtml(ctCfg.aniket)})</span>
+            <span>• <b>Madhavkunj &amp; Celebrity:</b> Sarvan (${escapeHtml(ctCfg.sarvan)})</span>
+            <span>• <b>Royal White House:</b> Kanchan (${escapeHtml(ctCfg.kanchan)} / ${escapeHtml(ctCfg.kanchan_alt)})</span>
+          </div>
+        </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:12px 14px;margin-bottom:12px;">
           <div style="font-size:12.5px;color:#0F172A;line-height:1.6;">
-            Date: <b>${escHtml(data.dateStr)}</b> · IST Time: <b>${String(data.istHour).padStart(2,'0')}:${String(data.istMinute).padStart(2,'0')}</b> · Window: <b>${data.isAfter11Am ? '🟢 Open (11 AM+)' : '🟡 Waiting for 11:00 AM'}</b><br/>
-            ✅ Created: <b>${data.createdCount || 0}</b> · 🟢 Ready Now: <b>${data.readyCount || 0}</b> · ⏳ Waiting 11 AM: <b>${data.waiting11AmCount || 0}</b> · 📵 Missing/Masked Phone: <b>${data.missingPhoneCount || 0}</b>
+            Date: <b>${escHtml(data.dateStr)}</b> · IST Time: <b>${String(data.istHour).padStart(2,'0')}:${String(data.istMinute).padStart(2,'0')}</b> · Window: <b>${data.isAfter11Am ? `🟢 Open (${escapeHtml(data.afterTime || afterTimeLabel)}+)` : `🟡 Waiting for ${escapeHtml(data.afterTime || afterTimeLabel)}`}</b><br/>
+            ✅ Created: <b>${data.createdCount || 0}</b> · 🟢 Ready Now: <b>${data.readyCount || 0}</b> · ⏳ Waiting: <b>${data.waiting11AmCount || 0}</b> · 📵 Missing/Masked Phone: <b>${data.missingPhoneCount || 0}</b>
           </div>
           ${data.readyCount > 0 ? `<button type="button" id="btnRunAllStayGroups" onclick="window.runAllReadyStaySupportGroups()" style="background:#0F766E;color:#fff;border:none;border-radius:9px;padding:9px 14px;font-weight:800;font-size:12px;cursor:pointer;">🚀 Create ${data.readyCount} Ready Group(s)</button>` : ''}
         </div>
         ${items.length === 0
-          ? `<div style="background:#fff;border:1px dashed #CBD5E1;border-radius:12px;padding:18px;text-align:center;color:#64748B;font-weight:700;">Is date (${escHtml(data.dateStr)}) par koi eligible guest-phone stay abhi active nahi hai (Start rule: ${escHtml(data.startDate)} after ${data.afterHour}:00).</div>`
+          ? `<div style="background:#fff;border:1px dashed #CBD5E1;border-radius:12px;padding:18px;text-align:center;color:#64748B;font-weight:700;">Is date (${escHtml(data.dateStr)}) par koi eligible guest-phone stay abhi active nahi hai (Start rule: ${escHtml(data.startDate)} after ${escHtml(data.afterTime || afterTimeLabel)}).</div>`
           : items.map(it => {
               const badge = it.status === 'created'
                 ? '<span style="background:#DCFCE7;color:#166534;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">✅ Group Created</span>'
                 : (it.status === 'ready'
-                  ? '<span style="background:#DBEAFE;color:#1E40AF;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">🟢 Ready (11 AM+)</span>'
-                  : '<span style="background:#FEF3C7;color:#92400E;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">⏳ Waiting 11:00 AM</span>');
+                  ? `<span style="background:#DBEAFE;color:#1E40AF;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">🟢 Ready (${escapeHtml(data.afterTime || afterTimeLabel)}+)</span>`
+                  : `<span style="background:#FEF3C7;color:#92400E;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">⏳ Waiting ${escapeHtml(data.afterTime || afterTimeLabel)}</span>`);
               const primaryBid = (it.bookingIds && it.bookingIds[0]) || '';
+              const membersText = Array.isArray(it.participantsSummary) && it.participantsSummary.length
+                ? it.participantsSummary.join(' · ')
+                : it.caretakerDisplay;
               return `
                 <div style="background:#fff;border:1px solid #CBD5E1;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
                   <div style="min-width:220px;flex:1;">
                     <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${escHtml(it.subject)}</div>
                     <div style="font-size:12px;color:#475569;margin-top:2px;">👤 ${escHtml(it.guestName)} (+${escHtml(it.guestPhone)}) · 🏠 ${escHtml(it.propDisplay)}</div>
-                    <div style="font-size:11px;color:#64748B;margin-top:2px;">📅 ${escHtml(it.checkIn)} → ${escHtml(it.checkOut)} · 🛡️ ${escHtml(it.caretakerDisplay)}</div>
+                    <div style="font-size:11px;color:#64748B;margin-top:2px;">📅 ${escHtml(it.checkIn)} → ${escHtml(it.checkOut)}</div>
+                    <div style="font-size:11px;color:#0F766E;margin-top:3px;font-weight:600;">👥 ${escHtml(membersText)}</div>
                     ${it.inviteLink ? `<div style="font-size:11px;color:#0F766E;margin-top:3px;word-break:break-all;">🔗 Privacy Invite DM: ${escHtml(it.inviteLink)}</div>` : ''}
                   </div>
                   <div style="display:flex;align-items:center;gap:8px;">
@@ -5027,6 +5233,7 @@ Google Maps: https://maps.app.goo.gl/b8YjBduoQxa98QhT6</textarea>
 
   // ─── 15. DATE-RANGE INVESTOR BOOKING BROADCAST & DISPATCHER ───
   async function openInvestorBookingBroadcastModal(initialParams = {}) {
+    if (!ensureWhatsAppAdminAccess()) return;
     await loadConfig();
 
     const getLocalDateStr = (d = new Date()) => {
@@ -5746,9 +5953,11 @@ The Unique Haven Homes Property Management`;
   window.renderWhatsAppHub = renderWhatsAppHub;
   window.dispatchWhatsAppMessage = dispatchWhatsAppMessage;
   window.toggleInvestorDeliveryFlag = async function(modeKey, reopenModal = false) {
+    if (!ensureWhatsAppAdminAccess()) return;
     HUB.config = HUB.config || {};
     if (modeKey === 'instant') {
       HUB.config.send_investor_booking = !(HUB.config.send_investor_booking === true);
+      HUB.config.require_investor_preview = !HUB.config.send_investor_booking;
     } else if (modeKey === 'schedule') {
       const next = !(HUB.config.auto_1159pm_investor_enabled !== false);
       HUB.config.auto_1159pm_investor_enabled = next;

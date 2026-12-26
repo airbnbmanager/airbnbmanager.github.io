@@ -1233,6 +1233,7 @@
   };
 
   window.openWhatsAppShortcut = function() {
+    if (window.canAccessWhatsAppAutomation && !window.canAccessWhatsAppAutomation()) return;
     if (typeof window.navigate === 'function') window.navigate('whatsapp-hub');
   };
 
@@ -1787,7 +1788,9 @@
     const seenIds = new Set();
     const allMenuCatalog = [];
 
+    const waAllowed = typeof window.canAccessWhatsAppAutomation === 'function' ? window.canAccessWhatsAppAutomation() : false;
     PMS_MENU_DIRECTORY.forEach(item => {
+      if (!waAllowed && ['whatsapp-hub', 'whatsapp', 'reviews-followup'].includes(item.id)) return;
       seenIds.add(item.id.toLowerCase());
       allMenuCatalog.push(item);
     });

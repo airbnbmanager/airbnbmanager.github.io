@@ -76,7 +76,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v668';
+const BOT_VERSION = 'v669';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -851,6 +851,10 @@ async function maybeShareLeadToFollowupGroup(lead, opts = {}) {
     const prevDigest = String(lead.lastGroupSharedDigest || '');
     const lastAt = lead.lastGroupSharedAt ? new Date(lead.lastGroupSharedAt).getTime() : 0;
     const isFirstShare = !lastAt;
+    const cooldownMins = Number(cfg.lead_update_cooldown_min);
+    const cooldownMs = (Number.isFinite(cooldownMins) && cooldownMins >= 1 && cooldownMins <= 180)
+      ? cooldownMins * 60 * 1000
+      : LEAD_GROUP_UPDATE_COOLDOWN_MS;
 
     if (!opts.force && !isFirstShare) {
       const elapsedMs = Date.now() - lastAt;
@@ -858,14 +862,14 @@ async function maybeShareLeadToFollowupGroup(lead, opts = {}) {
       if (!isFreshSession && digest === prevDigest) {
         return { ok: false, skipped: true, reason: 'duplicate_digest' };
       }
-      if (elapsedMs < LEAD_GROUP_UPDATE_COOLDOWN_MS) {
+      if (elapsedMs < cooldownMs) {
         const curPropKey = String(lead.roomId || lead.propertyName || '').toLowerCase().trim();
         const prevPropKey = String(lead.lastGroupSharedProp || '').toLowerCase().trim();
         const switchedProperty = Boolean(curPropKey && prevPropKey && curPropKey !== prevPropKey);
         const escalatedHot = lead.stage === 'visit_or_booking_requested' || lead.stage === 'follow_up_needed';
         const prevWasHot = prevDigest.endsWith('|visit_or_booking_requested') || prevDigest.endsWith('|follow_up_needed');
         if (!switchedProperty && !(escalatedHot && !prevWasHot)) {
-          return { ok: false, skipped: true, reason: 'cooldown_10m' };
+          return { ok: false, skipped: true, reason: 'cooldown_active' };
         }
       }
     }
@@ -4449,15 +4453,50 @@ function getISTHour(date = new Date()) {
   }
 }
 
-function isNightSleepWindowIST(date = new Date()) {
-  const h = getISTHour(date);
-  return h >= 23 || h < 10; // 11:00 PM to 9:59:59 AM IST
+function parseTimeToHHMM(raw, defH = 0, defM = 0) {
+  const m = String(raw || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) {
+    return {
+      hour: defH,
+      minute: defM,
+      totalMin: defH * 60 + defM,
+      str: `${String(defH).padStart(2, '0')}:${String(defM).padStart(2, '0')}`
+    };
+  }
+  const hour = Math.min(23, Math.max(0, parseInt(m[1], 10)));
+  const minute = Math.min(59, Math.max(0, parseInt(m[2], 10)));
+  return {
+    hour,
+    minute,
+    totalMin: hour * 60 + minute,
+    str: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+  };
+}
+
+function isWithinDailyScheduleWindow(ist, rawTime, defH, defM, windowMin = 65) {
+  const t = parseTimeToHHMM(rawTime, defH, defM);
+  const curMin = ist.hour * 60 + ist.minute;
+  const diff = (curMin - t.totalMin + 1440) % 1440;
+  return diff >= 0 && diff < windowMin;
+}
+
+function isNightSleepWindowIST(date = new Date(), cfg = null) {
+  const c = cfg || ((typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {});
+  const start = parseTimeToHHMM(c?.night_call_start_time, 23, 0);
+  const end = parseTimeToHHMM(c?.night_call_end_time, 10, 0);
+  const ist = getISTParts(date);
+  const curMin = ist.hour * 60 + ist.minute;
+  if (start.totalMin === end.totalMin) return false;
+  if (start.totalMin > end.totalMin) {
+    return curMin >= start.totalMin || curMin < end.totalMin;
+  }
+  return curMin >= start.totalMin && curMin < end.totalMin;
 }
 
 function getHumanPauseWindowMs(cfg = null) {
   const c = cfg || ((typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {});
   const mins = Number(c?.human_pause_minutes);
-  if (Number.isFinite(mins) && mins >= 2 && mins <= 15) {
+  if (Number.isFinite(mins) && mins >= 1 && mins <= 60) {
     return Math.round(mins * 60 * 1000);
   }
   return MANUAL_HUMAN_HOLD_MS;
@@ -4623,7 +4662,9 @@ function scheduleNightSleepFallback() {
 }
 
 function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
-  if (!isNightSleepWindowIST()) return false;
+  const cfg = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
+  if (cfg.auto_send_enabled === false || cfg.night_missed_call_enabled === false) return false;
+  if (!isNightSleepWindowIST(new Date(), cfg)) return false;
   if (callId) {
     if (handledNightCallIds.has(callId)) return false;
     handledNightCallIds.add(callId);
@@ -4647,13 +4688,19 @@ function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
   nightCallCooldown.set(key, now);
   const triggeredAt = now;
   const callKind = isVideo ? 'video call' : 'call';
-  console.log(`📞 [Night Missed Call] Detected missed ${callKind} from ${phone} — waiting ${Math.round(NIGHT_CALL_GRACE_MS / 1000)}s for Praveen reply...`);
+  const graceSec = Number(cfg.night_call_grace_sec);
+  const graceMs = (Number.isFinite(graceSec) && graceSec >= 10 && graceSec <= 600)
+    ? graceSec * 1000
+    : NIGHT_CALL_GRACE_MS;
+  console.log(`📞 [Night Missed Call] Detected missed ${callKind} from ${phone} — waiting ${Math.round(graceMs / 1000)}s for Praveen reply...`);
 
   const existing = pendingNightTimers.get(key);
   if (existing) clearTimeout(existing.timer);
 
   const timer = setTimeout(async () => {
     pendingNightTimers.delete(key);
+    const liveCfg = (typeof loadPersistentConfig === 'function') ? (loadPersistentConfig() || {}) : {};
+    if (liveCfg.auto_send_enabled === false || liveCfg.night_missed_call_enabled === false) return;
     const manualTs = lastOwnerReplyAt.get(key) || 0;
     if (manualTs >= triggeredAt) return;
     const repeatGuard = nightEscalationState.get(key);
@@ -4705,7 +4752,7 @@ function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
     } catch (err) {
       console.warn(`⚠️ Failed to send Night Missed Call reply to ${phone}:`, err.message);
     }
-  }, NIGHT_CALL_GRACE_MS);
+  }, graceMs);
 
   pendingNightTimers.set(key, { timer, triggeredAt, targetStage: 'missed_call' });
   return true;
@@ -5715,7 +5762,32 @@ app.get('/status', (req, res) => {
       enabled: cfg.send_stay_support_groups !== false,
       startDate: cfg.stay_group_start_date || DEFAULT_STAY_GROUP_START_DATE,
       afterHour: Number.isFinite(Number(cfg.stay_group_after_hour)) ? Number(cfg.stay_group_after_hour) : DEFAULT_STAY_GROUP_AFTER_HOUR,
+      afterTime: parseTimeToHHMM(cfg.stay_group_after_time, Number.isFinite(Number(cfg.stay_group_after_hour)) ? Number(cfg.stay_group_after_hour) : DEFAULT_STAY_GROUP_AFTER_HOUR, 0).str,
       totalCreated: Object.keys(loadStaySupportGroupsStore().groups || {}).length
+    },
+    schedules: {
+      humanPauseMinutes: Number(cfg.human_pause_minutes || 4),
+      preCheckinHoursBefore: Number(cfg.pre_checkin_hours_before ?? 5),
+      leadCooldownMin: Number(cfg.lead_update_cooldown_min || 10),
+      nightCallEnabled: cfg.night_missed_call_enabled !== false,
+      nightCallWindow: `${parseTimeToHHMM(cfg.night_call_start_time, 23, 0).str}-${parseTimeToHHMM(cfg.night_call_end_time, 10, 0).str}`,
+      checkoutListTime: parseTimeToHHMM(cfg.checkout_list_time, 9, 30).str,
+      checkoutReviewTime: parseTimeToHHMM(cfg.checkout_review_time, 11, 15).str,
+      caretakerAlertsEnabled: cfg.caretaker_alerts_enabled !== false,
+      caretakerMorningTime: parseTimeToHHMM(cfg.caretaker_morning_time, 9, 0).str,
+      caretakerKioskTime: parseTimeToHHMM(cfg.caretaker_kiosk_time, 12, 30).str,
+      caretakerNightTime: parseTimeToHHMM(cfg.caretaker_night_time, 21, 0).str,
+      daily1PmCheckinTime: parseTimeToHHMM(cfg.daily_1pm_checkin_time, 13, 0).str,
+      carRegTime: parseTimeToHHMM(cfg.car_reg_time, 14, 30).str,
+      carRegDelayMin: Number(cfg.car_reg_delay_min || 30),
+      caretakerContactsTime: parseTimeToHHMM(cfg.caretaker_contacts_time, 14, 0).str,
+      motorIntervalHours: Number(cfg.motor_interval_hours || 3),
+      motorStartHour: Number(cfg.motor_start_hour ?? 0),
+      pendingPayIdTime: parseTimeToHHMM(cfg.pending_pay_id_time, 20, 0).str,
+      carPhotoReminderTime: parseTimeToHHMM(cfg.car_photo_reminder_time, 22, 0).str,
+      investorReminderTime: parseTimeToHHMM(cfg.investor_reminder_time, 23, 0).str,
+      investorAutoTime: parseTimeToHHMM(cfg.investor_auto_time, 23, 59).str,
+      investorMorningTime: parseTimeToHHMM(cfg.investor_morning_time, 10, 0).str
     },
     user: sock?.user || null,
     activeChats: chatsStore.size,
@@ -6315,19 +6387,34 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg, meta = {}) {
     return { allowed: false, reason: 'master_automation_paused' };
   }
 
+  const reqType = String(type || '').toLowerCase();
+
   // 2. BOOKING DATA GROUP ALERT CHECK (ON unless explicitly disabled)
   const isBookingGroupTarget = String(to).includes('120363425834560086') ||
                                String(to) === String(cfg.booking_group_id) ||
-                               type === 'new_booking_group' ||
-                               type === 'booking_group_alert' ||
-                               (text && text.includes('BOOKING DATA'));
+                               reqType === 'new_booking_group' ||
+                               reqType === 'booking_group_alert' ||
+                               (reqType === '' && text && text.includes('BOOKING DATA'));
 
   if (isBookingGroupTarget) {
+    if (reqType === 'motor_reminder_3h') {
+      return cfg.motor_reminder_3h_enabled === false ? { allowed: false, reason: 'motor_reminder_disabled' } : { allowed: true };
+    }
+    if (reqType === 'daily_checkout_list') {
+      return cfg.send_daily_checkout_list === false ? { allowed: false, reason: 'daily_checkout_list_disabled' } : { allowed: true };
+    }
+    if (reqType === 'pending_pay_id_8pm') {
+      return cfg.pending_pay_id_8pm_enabled === false ? { allowed: false, reason: 'pending_pay_id_8pm_disabled' } : { allowed: true };
+    }
+    if (reqType === 'car_photo_10pm') {
+      return cfg.car_photo_10pm_enabled === false ? { allowed: false, reason: 'car_photo_10pm_disabled' } : { allowed: true };
+    }
     if (cfg.send_booking_group === false || cfg.send_booking_group === 'disabled' || cfg.send_booking_group === 'off') {
       return { allowed: false, reason: 'booking_data_group_alerts_disabled' };
     }
-    // Enforce 4-5 hour pre-check-in rule at gateway firewall too (blocks premature alerts from cached clients)
-    if (!meta.force && (type === 'new_booking_group' || type === 'booking_group_alert' || (text && text.includes('NEW BOOKING CONFIRMED')))) {
+    // Enforce configurable Pre-Check-in hours window at gateway firewall too
+    const preHours = Number.isFinite(Number(cfg.pre_checkin_hours_before)) ? Math.max(0, Number(cfg.pre_checkin_hours_before)) : 5;
+    if (!meta.force && preHours > 0 && (reqType === 'new_booking_group' || reqType === 'booking_group_alert' || (text && text.includes('NEW BOOKING CONFIRMED')))) {
       let ciDate = meta.checkIn ? String(meta.checkIn).slice(0, 10) : '';
       let ciTime = meta.checkInTime || '14:00';
       if (!ciDate && text) {
@@ -6340,23 +6427,37 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg, meta = {}) {
       }
       if (/^\d{4}-\d{2}-\d{2}$/.test(ciDate)) {
         const ciMs = getCheckInIstEpochMs(ciDate, ciTime);
-        if (ciMs && (ciMs - Date.now()) / 3600000 > 5) {
-          return { allowed: false, reason: 'deferred_until_pre_checkin_4_5h' };
+        if (ciMs && (ciMs - Date.now()) / 3600000 > preHours) {
+          return { allowed: false, reason: `deferred_until_pre_checkin_${preHours}h` };
         }
       }
     }
     return { allowed: true };
   }
 
+  // 2B. FOLLOW-UP LEADS GROUP CHECK
+  if (reqType === 'lead_group_share' || String(to) === String(cfg.leads_group_id || DEFAULT_LEADS_GROUP_ID)) {
+    if (!meta.force && cfg.send_leads_group === false) {
+      return { allowed: false, reason: 'leads_group_disabled' };
+    }
+    return { allowed: true };
+  }
+
   // 3. INVESTOR GROUP ALERT CHECK (Instant per-booking auto-trigger)
-  const isInvestorTarget = type === 'new_booking_investor' ||
-                           type === 'investor_report' ||
+  const isInvestorTarget = reqType === 'new_booking_investor' ||
+                           reqType === 'investor_report' ||
                            (isGroupMsg && text && (text.includes('Investor Statement') || text.includes('INVESTOR')));
 
   if (isInvestorTarget) {
-    if (cfg.send_investor_booking !== true) {
+    if (!meta.force && cfg.send_investor_booking !== true) {
       return { allowed: false, reason: 'investor_group_alerts_disabled' };
     }
+  }
+  if (reqType === 'auto_1159pm_investor' && !meta.force && cfg.auto_1159pm_investor_enabled === false) {
+    return { allowed: false, reason: 'auto_1159pm_investor_disabled' };
+  }
+  if (reqType.startsWith('investor_reminder') && !meta.force && cfg.investor_reminder_11pm_enabled === false) {
+    return { allowed: false, reason: 'investor_reminder_disabled' };
   }
 
   // 4. PROPERTY-WISE INVESTOR GROUP CHECK
@@ -6370,33 +6471,45 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg, meta = {}) {
     }
   }
 
-  // 5. DAILY 1 PM CHECK-IN PASS, 6 PM VEHICLE, 7 PM GUEST CONTACTS & 12:30 PM REMINDER CHECK
-  if (type === 'daily_1pm_guest_checkin') {
-    if (cfg.send_daily_1pm_checkin !== true) {
+  // 5. DAILY AUTOMATION SUB-TOGGLE ENFORCEMENT
+  if (reqType === 'daily_1pm_guest_checkin') {
+    if (!meta.force && cfg.send_daily_1pm_checkin !== true) {
       return { allowed: false, reason: 'daily_1pm_checkin_disabled' };
     }
     return { allowed: true };
   }
-  if (type === 'daily_6pm_vehicle') {
-    if (cfg.send_daily_6pm_vehicle === false) {
+  if (reqType === 'daily_6pm_vehicle' || reqType === 'post_booking_30m_vehicle') {
+    if (!meta.force && cfg.send_daily_6pm_vehicle === false) {
       return { allowed: false, reason: 'daily_6pm_vehicle_disabled' };
     }
     return { allowed: true };
   }
-  if (type === 'daily_7pm_guest_details') {
-    if (cfg.send_daily_7pm_guest_details === false) {
+  if (reqType === 'daily_7pm_guest_details') {
+    if (!meta.force && cfg.send_daily_7pm_guest_details === false) {
       return { allowed: false, reason: 'daily_7pm_guest_details_disabled' };
     }
     return { allowed: true };
   }
-  if (type === 'laptop_reminder_1230' || type === 'laptop_startup_status' || type === 'manual_chat') {
+  if (reqType.startsWith('caretaker_') && !meta.force && cfg.caretaker_alerts_enabled === false) {
+    return { allowed: false, reason: 'caretaker_alerts_disabled' };
+  }
+  if (reqType === 'checkout_google_review' && !meta.force && cfg.send_checkout_review === false) {
+    return { allowed: false, reason: 'checkout_review_disabled' };
+  }
+  if (reqType === 'pre_checkin_4h_reminder' && !meta.force && cfg.send_welcome === false) {
+    return { allowed: false, reason: 'guest_pass_disabled' };
+  }
+  if (reqType === 'night_missed_call' && !meta.force && cfg.night_missed_call_enabled === false) {
+    return { allowed: false, reason: 'night_missed_call_disabled' };
+  }
+  if (reqType === 'laptop_reminder_1230' || reqType === 'laptop_startup_status' || reqType === 'manual_chat') {
     return { allowed: true };
   }
 
-  // 6. GUEST CONFIRMATION PASS CHECK (Strictly opt-in: blocks guest passes when send_welcome !== true)
+  // 6. GUEST CONFIRMATION PASS CHECK (Blocks guest passes when send_welcome === false unless forced)
   const isGuestPass = !isGroupMsg && (
-    type === 'guest_welcome' ||
-    type === 'guest_confirmation' ||
+    reqType === 'guest_welcome' ||
+    reqType === 'guest_confirmation' ||
     (text && (
       text.includes('THE UNIQUE HAVEN HOMES') ||
       text.includes('BOOKING CONFIRMED') ||
@@ -6405,7 +6518,7 @@ function verifyGatewayFirewall(to, text, type, isGroupMsg, meta = {}) {
     ))
   );
   if (isGuestPass) {
-    if (cfg.send_welcome === false) {
+    if (!meta.force && cfg.send_welcome === false) {
       return { allowed: false, reason: 'guest_pass_disabled' };
     }
   }
@@ -6923,20 +7036,27 @@ app.get('/api/config', (req, res) => {
 });
 
 app.post('/api/config', (req, res) => {
-  const incoming = req.body || {};
+  const rawBody = req.body || {};
+  const forceSave = rawBody.forceSave === true;
+  const incoming = { ...rawBody };
+  delete incoming.forceSave;
   const existing = loadPersistentConfig() || {};
+  const clientVer = Number(incoming.config_client_version || 0);
   const inTs = incoming.updated_at ? Date.parse(incoming.updated_at) : 0;
   const exTs = existing.updated_at ? Date.parse(existing.updated_at) : 0;
-  if (exTs && (!inTs || inTs < exTs)) {
+  if (!forceSave && clientVer < 669 && exTs && (!inTs || inTs < exTs)) {
     return res.json({ ok: true, ignored_stale: true, config: existing });
   }
-  const clientVer = Number(incoming.config_client_version || 0);
   if (clientVer < 589 && existing && Object.keys(existing).length > 0) {
     // Prevent older cached CRM tabs/phones from reverting protected toggles or gateway URL
     const protectedKeys = [
-      'auto_send_enabled', 'send_welcome', 'send_booking_group',
+      'auto_send_enabled', 'send_welcome', 'send_booking_group', 'send_leads_group',
       'send_daily_1pm_checkin', 'send_daily_6pm_vehicle', 'send_daily_7pm_guest_details',
-      'send_stay_support_groups', 'stay_group_start_date', 'stay_group_after_hour',
+      'send_stay_support_groups', 'stay_group_start_date', 'stay_group_after_hour', 'stay_group_after_time',
+      'caretaker_alerts_enabled', 'motor_reminder_3h_enabled', 'send_daily_checkout_list',
+      'send_checkout_review', 'pending_pay_id_8pm_enabled', 'car_photo_10pm_enabled',
+      'auto_1159pm_investor_enabled', 'auto_10am_investor_enabled', 'investor_reminder_11pm_enabled',
+      'night_missed_call_enabled',
       'gateway_mode', 'gateway_url', 'gemini_api_key', 'config_client_version'
     ];
     for (const k of protectedKeys) {
@@ -6948,7 +7068,73 @@ app.post('/api/config', (req, res) => {
   if (!String(incoming.gemini_api_key || '').trim() && String(existing.gemini_api_key || '').trim()) {
     incoming.gemini_api_key = existing.gemini_api_key;
   }
+
+  // Stamp authoritative server save timestamp so laptop/phone clock differences never drop explicit edits
+  incoming.server_saved_at = Date.now();
+  incoming.updated_at = new Date().toISOString();
+
+  // If user changed a daily scheduled time to a NEW future time today, unlock that slot for today's run
+  try {
+    const ist = getISTParts();
+    const hotelIst = getHotelISTParts();
+    const curMin = ist.hour * 60 + ist.minute;
+    const slotTimeChecks = [
+      { field: 'checkout_list_time', defH: 9, defM: 30, day: ist.dateStr, flag: 'checkoutListSent' },
+      { field: 'checkout_review_time', defH: 11, defM: 15, day: ist.dateStr, flag: 'checkoutReviewsReset' },
+      { field: 'caretaker_morning_time', defH: 9, defM: 0, day: ist.dateStr, flag: 'caretakerMorningSent' },
+      { field: 'caretaker_kiosk_time', defH: 12, defM: 30, day: ist.dateStr, flag: 'caretakerKioskSent' },
+      { field: 'caretaker_night_time', defH: 21, defM: 0, day: ist.dateStr, flag: 'caretakerNightSent' },
+      { field: 'daily_1pm_checkin_time', defH: 13, defM: 0, day: hotelIst.dateStr, flag: 'daily1pmGuestsDone' },
+      { field: 'car_reg_time', defH: 14, defM: 30, day: hotelIst.dateStr, flag: 'carBatchDone' },
+      { field: 'caretaker_contacts_time', defH: 14, defM: 0, day: hotelIst.dateStr, flag: 'contactsBatchDone' },
+      { field: 'pending_pay_id_time', defH: 20, defM: 0, day: hotelIst.dateStr, flag: 'pendingPayId8pmSent' },
+      { field: 'car_photo_reminder_time', defH: 22, defM: 0, day: hotelIst.dateStr, flag: 'carPhoto10pmSent' },
+      { field: 'investor_reminder_time', defH: 23, defM: 0, day: hotelIst.dateStr, flag: 'reminded11pmInvestor' },
+      { field: 'investor_auto_time', defH: 23, defM: 59, day: hotelIst.dateStr, flag: 'auto1159pmInvestorDone' },
+      { field: 'investor_morning_time', defH: 10, defM: 0, day: hotelIst.dateStr, flag: 'auto10amInvestorDone' },
+      { field: 'investor_morning_reminder_time', defH: 10, defM: 0, day: hotelIst.dateStr, flag: 'reminded10amInvestor' }
+    ];
+    for (const sc of slotTimeChecks) {
+      if (incoming[sc.field] === undefined) continue;
+      const prevStr = parseTimeToHHMM(existing[sc.field], sc.defH, sc.defM).str;
+      const nextParsed = parseTimeToHHMM(incoming[sc.field], sc.defH, sc.defM);
+      if (prevStr !== nextParsed.str && nextParsed.totalMin >= curMin) {
+        updateDailyLedger(l => {
+          if (l[sc.day] && sc.flag !== 'checkoutReviewsReset') delete l[sc.day][sc.flag];
+        });
+      }
+    }
+    const prevMotorInt = Number(existing.motor_interval_hours || 3);
+    const nextMotorInt = Number(incoming.motor_interval_hours || 3);
+    const prevMotorStart = Number(existing.motor_start_hour ?? 0);
+    const nextMotorStart = Number(incoming.motor_start_hour ?? 0);
+    if (prevMotorInt !== nextMotorInt || prevMotorStart !== nextMotorStart) {
+      updateDailyLedger(l => {
+        if (l[ist.dateStr]) l[ist.dateStr].motorSlots = [];
+        l._lastMotorSentTs = 0;
+      });
+    }
+  } catch (e) {}
+
   savePersistentConfig(incoming);
+
+  // Sync AI auto-reply side effects consistently without needing a separate racing /api/ai-toggle call
+  if (incoming.ai_auto_reply_enabled === true && existing.ai_auto_reply_enabled !== true) {
+    let unlocked = 0;
+    for (const c of chatsStore.values()) {
+      if (c && c.mode === 'human' && c.manualHumanOverride !== true) {
+        c.mode = 'ai';
+        unlocked++;
+      }
+    }
+    if (unlocked > 0) saveChatsStore();
+  } else if (incoming.ai_auto_reply_enabled === false) {
+    for (const [k, rec] of pendingAutoResumeTimers.entries()) {
+      if (rec?.timer) clearTimeout(rec.timer);
+      pendingAutoResumeTimers.delete(k);
+    }
+  }
+
   res.json({ ok: true, config: incoming });
 });
 
@@ -7073,7 +7259,7 @@ app.post('/api/booking-updated', async (req, res) => {
             gateway: `Real-time Booking Sync (${getHostLabel()})`
           });
           groupUpdatedSent = true;
-        } else if (!wasGroupAlreadySent && isWithinPreCheckinWindow(fresh, 5)) {
+        } else if (!wasGroupAlreadySent && isWithinPreCheckinWindow(fresh, Number.isFinite(Number(cfg.pre_checkin_hours_before)) ? Math.max(0, Number(cfg.pre_checkin_hours_before)) : 5)) {
           await runPreCheckin4h5hSchedulerTick(cfg).catch(() => {});
         }
 
@@ -7648,8 +7834,8 @@ const DEFAULT_INVESTOR_GROUPS_BOT = {
   'UHHS — Shahil Khan': '120363411439466222@g.us'
 };
 
-function getISTParts() {
-  const now = new Date();
+function getISTParts(dateInput = new Date()) {
+  const now = dateInput instanceof Date ? dateInput : new Date();
   const fmt = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
     year: 'numeric',
@@ -8130,12 +8316,13 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
   const paidAmt = (Array.isArray(payRows) ? payRows : []).reduce((s, p) => s + Number(p.amount || 0), 0);
   const evRec = { booking_id: bid, guest_name: fresh.guest_name, room_id: fresh.room_id, at: new Date().toISOString(), groupSent: false, welcomeSent: false };
 
-  // 1. Booking Data Group Alert: ONLY send immediately if within 4-5 hours of check-in;
-  // otherwise defer until 4-5 hours before check-in (handled by runPreCheckin4h5hSchedulerTick).
+  // 1. Booking Data Group Alert: ONLY send immediately if within configured pre-check-in hours;
+  // otherwise defer until N hours before check-in (handled by runPreCheckin4h5hSchedulerTick).
   const bookingGroupId = cfg.booking_group_id || '120363425834560086@g.us';
-  const sendGroupNow = isWithinPreCheckinWindow(fresh, 5);
+  const preCheckinHours = Number.isFinite(Number(cfg.pre_checkin_hours_before)) ? Math.max(0, Number(cfg.pre_checkin_hours_before)) : 5;
+  const sendGroupNow = preCheckinHours <= 0 || isWithinPreCheckinWindow(fresh, preCheckinHours);
   if (!sendGroupNow) {
-    console.log(`⏳ [Booking Watcher] Deferred Booking Data group alert for ${bid} (${fresh.check_in} ${fresh.check_in_time || '14:00'}) until 4-5 hrs before check-in.`);
+    console.log(`⏳ [Booking Watcher] Deferred Booking Data group alert for ${bid} (${fresh.check_in} ${fresh.check_in_time || '14:00'}) until ${preCheckinHours} hrs before check-in.`);
   }
   if (sendGroupNow && cfg.send_booking_group !== false && bookingGroupId && !isBookingEventAlreadyDispatched(bid, 'groupSent')) {
     try {
@@ -8208,9 +8395,13 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
     const isActiveOrToday = (ci && co && ((ci <= hotelToday && co > hotelToday) || ci === calToday));
     const hasVeh = !!(fresh.vehicle_number && String(fresh.vehicle_number).trim());
     if (isActiveOrToday && guestPhone && !hasVeh && cfg.send_daily_6pm_vehicle !== false) {
+      const delayMins = (Number.isFinite(Number(cfg.car_reg_delay_min)) && Number(cfg.car_reg_delay_min) >= 1 && Number(cfg.car_reg_delay_min) <= 360)
+        ? Number(cfg.car_reg_delay_min)
+        : 30;
+      const carBatch = parseTimeToHHMM(cfg.car_reg_time, 14, 30);
       const ciMs = getCheckInIstEpochMs(fresh.check_in, fresh.check_in_time || '14:00') || Date.now();
-      const twoFifteenTodayMs = getCheckInIstEpochMs(ci, '14:15') || Date.now();
-      const dueAt = Math.max(Date.now() + (30 * 60 * 1000), ciMs + (30 * 60 * 1000), twoFifteenTodayMs);
+      const batchFloorMs = getCheckInIstEpochMs(ci, carBatch.str) || Date.now();
+      const dueAt = Math.max(Date.now() + (delayMins * 60 * 1000), ciMs + (delayMins * 60 * 1000), batchFloorMs);
       updateDailyLedger(l => {
         if (!Array.isArray(l._pendingVehicleQueue)) l._pendingVehicleQueue = [];
         if (!Array.isArray(l._askedVehicleIds)) l._askedVehicleIds = [];
@@ -8229,6 +8420,13 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
     }
   } catch (vehQErr) {
     console.warn('Vehicle 30-min queue warning:', vehQErr.message);
+  }
+
+  // 4. Trigger Stay Support Group if eligible (>= start_date & after configured start time)
+  try {
+    await checkStaySupportGroupForBooking(fresh, cfg);
+  } catch (sgErr) {
+    console.warn('Stay group post-booking check warning:', sgErr.message);
   }
 }
 
@@ -8737,9 +8935,9 @@ function resolveClusterContacts(roomId, room, cfg) {
     };
   }
 
-  // 3. Vishesh Khand (3 Villas: VIL-103,104,105) & Khargapur (VIL-101 Gomti Grand Villa)
-  if (rid === 'VIL-101' || rid === 'VIL-103' || rid === 'VIL-104' || rid === 'VIL-105' ||
-      nick.includes('pink house') || nick.includes('green house') || nick.includes('yellow house') || nick.includes('grand villa')) {
+  // 3. Vishesh Khand (3 Villas: VIL-103,104,105) & Khargapur / Royal Villa (VIL-101 Gomti Grand Villa, VIL-110 Spacious Royal Villa)
+  if (rid === 'VIL-101' || rid === 'VIL-103' || rid === 'VIL-104' || rid === 'VIL-105' || rid === 'VIL-110' ||
+      nick.includes('pink house') || nick.includes('green house') || nick.includes('yellow house') || nick.includes('grand villa') || nick.includes('spacious royal')) {
     return {
       clusterKey: 'vishesh_khargapur',
       clusterLabel: 'Vishesh Khand & Khargapur',
@@ -9990,17 +10188,22 @@ async function runMotorReminder3hDispatch({ force = false, triggerSource = 'auto
   if (!targetGroup || !targetGroup.endsWith('@g.us')) return { ok: false, reason: 'invalid_booking_group_id' };
 
   const ist = getISTParts();
-  const slot = Math.floor(ist.hour / 3); // 0, 1, 2, 3, 4, 5, 6, 7 (00, 03, 06, 09, 12, 15, 18, 21 IST)
+  const intervalHoursRaw = Number(cfg.motor_interval_hours || 3);
+  const intervalHours = [1, 2, 3, 4, 6, 8, 12].includes(intervalHoursRaw) ? intervalHoursRaw : 3;
+  const startHourRaw = Number(cfg.motor_start_hour ?? 0);
+  const startHour = (Number.isFinite(startHourRaw) && startHourRaw >= 0 && startHourRaw <= 23) ? Math.floor(startHourRaw) : 0;
+  const diffFromStart = (ist.hour - startHour + 24) % 24;
+  const slot = `${startHour}:${intervalHours}:${Math.floor(diffFromStart / intervalHours)}`;
   const ledger = loadDailyLedger();
   if (!ledger[ist.dateStr]) ledger[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
   if (!Array.isArray(ledger[ist.dateStr].motorSlots)) ledger[ist.dateStr].motorSlots = [];
 
   if (!force) {
     if (ledger[ist.dateStr].motorSlots.includes(slot)) return { ok: true, skipped: true, reason: 'slot_already_sent', slot };
-    // Exact 3-hour slot boundary lock + brief 20-min safety debounce (so 11:02 PM slot 7 NEVER blocks 12:00 AM slot 0!)
-    if (ist.hour % 3 !== 0) return { ok: true, skipped: true, reason: 'waiting_for_3h_hour', hour: ist.hour };
+    if (diffFromStart % intervalHours !== 0) return { ok: true, skipped: true, reason: 'waiting_for_motor_interval', hour: ist.hour, startHour, intervalHours };
     const elapsedMs = Date.now() - Number(ledger._lastMotorSentTs || 0);
-    if (elapsedMs < 20 * 60 * 1000) return { ok: true, skipped: true, reason: 'cooldown_20m', elapsedMin: Math.round(elapsedMs / 60000) };
+    const minCooldownMs = Math.min(20, Math.max(5, intervalHours * 30)) * 60 * 1000;
+    if (elapsedMs < minCooldownMs) return { ok: true, skipped: true, reason: 'cooldown', elapsedMin: Math.round(elapsedMs / 60000) };
   }
 
   _isRunningMotor3h = true;
@@ -10572,13 +10775,31 @@ function resolveStayParticipantsForRooms(roomIds, roomMap, guestPhone, cfg) {
   const my10 = myDigits.length >= 10 ? myDigits.slice(-10) : '';
   const guest10 = String(guestPhone || '').replace(/\D/g, '').slice(-10);
 
+  const praveenRaw = String(saved.manager_praveen || '9194109911').trim();
+  const shahanRaw = String(saved.owner_shahanshah || '9450055554').trim();
+  const firozRaw = String(saved.owner_firoz || '8299600709').trim();
+  const praveen10 = (normalizePhoneDigits10(praveenRaw) || '9194109911').slice(-10);
+  const shahan10 = (normalizePhoneDigits10(shahanRaw) || '9450055554').slice(-10);
+  const firoz10 = (normalizePhoneDigits10(firozRaw) || '8299600709').slice(-10);
+
   const staffMap = new Map();
-  const addStaff = (name, rawPhone, role = 'Caretaker') => {
+  const allMembers = [];
+  const addMember = (name, rawPhone, role = 'Caretaker') => {
     String(rawPhone || '').split(/[,/\n;|]+/).forEach(part => {
       const digits = normalizePhoneDigits10(part);
       if (!digits) return;
       const p10 = digits.slice(-10);
-      if (p10 === my10 || p10 === guest10) return;
+      if (p10 === guest10) return;
+      if (!allMembers.some(m => m.p10 === p10)) {
+        allMembers.push({
+          name: String(name || role).trim(),
+          digits,
+          p10,
+          role,
+          isConnectedSender: p10 === my10
+        });
+      }
+      if (p10 === my10) return; // Connected sender (9194109911) is auto-included as Group Creator & Admin
       if (!staffMap.has(p10)) {
         staffMap.set(p10, { name: String(name || role).trim(), digits, p10, role });
       }
@@ -10589,44 +10810,64 @@ function resolveStayParticipantsForRooms(roomIds, roomMap, guestPhone, cfg) {
     const room = roomMap[rid] || {};
     const cluster = resolveClusterContacts(rid, room, cfg);
     (cluster?.caretakers || []).forEach(c => {
-      if (c && c.phone) addStaff(c.name || 'Caretaker', c.phone, 'Caretaker');
+      if (c && c.phone) addMember(c.name || 'Caretaker', c.phone, 'Caretaker');
     });
     const isWhiteHouse = String(rid || '').toUpperCase() === 'VIL-102' || String(room?.nickname || '').toLowerCase().includes('white house');
     const rawDirectDigits = String(room?.caretaker_phone || '').replace(/\D/g, '');
-    if (rawDirectDigits.length >= 10 && !(isWhiteHouse && (rawDirectDigits === '9194109911' || rawDirectDigits === '7355323771'))) {
-      addStaff(room?.caretaker_name || 'Caretaker', room.caretaker_phone, 'Caretaker');
+    const direct10 = rawDirectDigits.length >= 10 ? rawDirectDigits.slice(-10) : '';
+    const isGenericMgmtPhone = (direct10 === '9194109911' || direct10 === praveen10 || direct10 === shahan10 || direct10 === firoz10);
+    if (rawDirectDigits.length >= 10 && !isGenericMgmtPhone && !(isWhiteHouse && rawDirectDigits === '7355323771')) {
+      addMember(room?.caretaker_name || 'Caretaker', room.caretaker_phone, 'Caretaker');
     }
   }
 
-  // Always include Manager & Owners so caretakers are supervised in-group
-  addStaff('Praveen Singh', saved.manager_praveen || '9454470872', 'Manager');
-  addStaff('Mr. Shahanshah', saved.owner_shahanshah || '9450055554', 'Owner');
-  addStaff('Mr. Firoz Khan', saved.owner_firoz || '8299600709', 'Owner');
+  // Always include Praveen (9194109911) + Owners Shahanshah (9450055554) & Firoz (8299600709)
+  addMember('Praveen Singh', praveen10, 'Manager');
+  addMember('Mr. Shahanshah', shahan10, 'Owner');
+  addMember('Mr. Firoz Khan', firoz10, 'Owner');
 
   const staffList = Array.from(staffMap.values());
-  const caretakersOnly = staffList.filter(x => x.role === 'Caretaker');
+  const caretakersOnly = allMembers.filter(x => x.role === 'Caretaker');
+  const caretakerDisplay = caretakersOnly.length
+    ? caretakersOnly.map(c => `${c.name} (+91 ${c.p10})`).join(' | ')
+    : 'Property Caretaker Desk';
+  const participantsSummary = [
+    `Guest (+${guestPhone})`,
+    ...caretakersOnly.map(c => `${c.name} (+91 ${c.p10})`),
+    `Praveen (+91 ${praveen10})`,
+    `Shahanshah (+91 ${shahan10})`,
+    `Firoz (+91 ${firoz10})`
+  ];
+
   return {
     staffList,
     caretakersOnly,
+    allMembers,
+    participantsSummary,
+    praveen10,
+    shahan10,
+    firoz10,
     trustedJids: staffList.map(x => formatJid(x.digits)),
     ownerMgrJids: staffList.filter(x => x.role !== 'Caretaker').map(x => formatJid(x.digits)),
-    staffPhones10: staffList.map(x => x.p10),
-    caretakerDisplay: caretakersOnly.length
-      ? caretakersOnly.map(c => `${c.name} (+91 ${c.p10})`).join(' | ')
-      : 'Property Caretaker Desk'
+    staffPhones10: [...new Set(allMembers.map(x => x.p10))],
+    caretakerDisplay
   };
 }
 
 function buildStayGroupWelcomeText(item, participantsInfo) {
   const guestName = String(item.guestName || 'Guest').trim();
+  const praveen10 = participantsInfo?.praveen10 || '9194109911';
+  const shahan10 = participantsInfo?.shahan10 || '9450055554';
+  const firoz10 = participantsInfo?.firoz10 || '8299600709';
   return (
     `Namaste *${guestName} ji*, The Unique Haven Homes me aapka swagat hai!\n\n` +
     `Aapke *${item.propDisplay}* stay (${fmtShortDate(item.checkIn)} – ${fmtShortDate(item.checkOut)}) ke liye yeh dedicated Caretaker & Management Support Group banaya gaya hai.\n\n` +
-    `Agar aapko property me kisi bhi cheez se related koi bhi issue aaye — jaise safai (cleaning), paani/motor, Wi-Fi, geyser, AC, keys, electricity, parking ya check-in help — toh kripya *isi group me message ya photo share karein* taaki caretaker aur owners turant dekh kar solve kar sakein.\n\n` +
+    `Agar aapko property me kisi bhi cheez se related koi bhi issue aaye — jaise safai (cleaning), paani/motor, Wi-Fi, geyser, AC, keys, electricity, parking ya check-in help — toh kripya *isi group me message ya photo share karein* taaki property caretaker aur owners turant dekh kar solve kar sakein.\n\n` +
     `*Support Team in This Group:*\n` +
     `• Caretaker: ${participantsInfo.caretakerDisplay}\n` +
-    `• Manager: Praveen Singh (+91 94544 70872)\n` +
-    `• Owners: Mr. Shahanshah (+91 94500 55554) | Mr. Firoz Khan (+91 82996 00709)\n\n` +
+    `• Praveen Singh: +91 ${praveen10}\n` +
+    `• Mr. Shahanshah: +91 ${shahan10}\n` +
+    `• Mr. Firoz Khan: +91 ${firoz10}\n\n` +
     `Enjoy your comfortable stay!`
   );
 }
@@ -10704,11 +10945,14 @@ async function buildStaySupportGroupsPlan(targetDate = null, cfg = {}) {
   const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.stay_group_start_date || ''))
     ? String(cfg.stay_group_start_date)
     : DEFAULT_STAY_GROUP_START_DATE;
-  const afterHour = Number.isFinite(Number(cfg.stay_group_after_hour))
+  const defAfterH = Number.isFinite(Number(cfg.stay_group_after_hour))
     ? Number(cfg.stay_group_after_hour)
     : DEFAULT_STAY_GROUP_AFTER_HOUR;
+  const afterTime = parseTimeToHHMM(cfg.stay_group_after_time, defAfterH, 0);
+  const afterHour = afterTime.hour;
   const isDefaultToday = (dateStr === ist.dateStr);
-  const isAfter11Am = !isDefaultToday || ist.hour >= afterHour;
+  const curIstMin = ist.hour * 60 + ist.minute;
+  const isAfter11Am = !isDefaultToday || curIstMin >= afterTime.totalMin;
 
   const [bookingsRaw, roomsRaw] = await Promise.all([
     fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}&is_cancelled=neq.true`).catch(() => []),
@@ -10798,6 +11042,7 @@ async function buildStaySupportGroupsPlan(targetDate = null, cfg = {}) {
     item.subject = buildStayGroupSubject(item.shortPropTitles, item.guestName, item.checkIn);
     const participantsInfo = resolveStayParticipantsForRooms(item.roomIds, roomMap, item.guestPhone, cfg);
     item.caretakerDisplay = participantsInfo.caretakerDisplay;
+    item.participantsSummary = participantsInfo.participantsSummary;
     item.staffCount = participantsInfo.staffList.length;
 
     const existing = store.groups?.[item.stayKey] ||
@@ -10826,6 +11071,7 @@ async function buildStaySupportGroupsPlan(targetDate = null, cfg = {}) {
     dateStr,
     startDate,
     afterHour,
+    afterTime: afterTime.str,
     isAfter11Am,
     istHour: ist.hour,
     istMinute: ist.minute,
@@ -10932,7 +11178,7 @@ async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {})
       `Stay: ${fmtShortDate(item.checkIn)} to ${fmtShortDate(item.checkOut)}\n` +
       `Booking ID: ${item.bookingIds.join(', ')}\n` +
       `Caretaker: ${participantsInfo.caretakerDisplay}\n` +
-      `Owners: 9450055554 / 8299600709`;
+      `Praveen: +91 ${participantsInfo.praveen10} | Owners: +91 ${participantsInfo.shahan10} / +91 ${participantsInfo.firoz10}`;
     await sock.groupUpdateDescription(groupId, desc).catch(() => {});
 
     if (participantsInfo.ownerMgrJids.length) {
@@ -11025,15 +11271,16 @@ async function checkStaySupportGroupForBooking(b, cfg = {}) {
   const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.stay_group_start_date || ''))
     ? String(cfg.stay_group_start_date)
     : DEFAULT_STAY_GROUP_START_DATE;
-  const afterHour = Number.isFinite(Number(cfg.stay_group_after_hour))
+  const defAfterH = Number.isFinite(Number(cfg.stay_group_after_hour))
     ? Number(cfg.stay_group_after_hour)
     : DEFAULT_STAY_GROUP_AFTER_HOUR;
+  const afterTime = parseTimeToHHMM(cfg.stay_group_after_time, defAfterH, 0);
 
   const ci = String(b.check_in || '').slice(0, 10);
   const co = String(b.check_out || '').slice(0, 10);
   if (!ci || ci < startDate) return { ok: true, deferred: 'before_start_date', startDate };
   if (ci > ist.dateStr || co <= ist.dateStr) return { ok: true, deferred: 'not_active_stay_day', checkIn: ci };
-  if (ist.hour < afterHour) return { ok: true, deferred: 'waiting_for_11am', afterHour };
+  if ((ist.hour * 60 + ist.minute) < afterTime.totalMin) return { ok: true, deferred: 'waiting_for_start_time', afterTime: afterTime.str };
 
   const guestPhone = resolveBookingContactDigits(b);
   const guest10 = guestPhone ? guestPhone.slice(-10) : '';
@@ -11062,11 +11309,12 @@ async function runStaySupportGroupsTick(cfg = {}, { force = false, triggerSource
   }
 
   const ist = getISTParts();
-  const afterHour = Number.isFinite(Number(cfg.stay_group_after_hour))
+  const defAfterH = Number.isFinite(Number(cfg.stay_group_after_hour))
     ? Number(cfg.stay_group_after_hour)
     : DEFAULT_STAY_GROUP_AFTER_HOUR;
-  if (!force && ist.hour < afterHour) {
-    return { ok: true, skipped: true, reason: 'waiting_for_11am', hour: ist.hour };
+  const afterTime = parseTimeToHHMM(cfg.stay_group_after_time, defAfterH, 0);
+  if (!force && (ist.hour * 60 + ist.minute) < afterTime.totalMin) {
+    return { ok: true, skipped: true, reason: 'waiting_for_start_time', afterTime: afterTime.str };
   }
 
   _isRunningStaySupportGroups = true;
@@ -11105,6 +11353,8 @@ let _isRunningPreCheckin4h5h = false;
 async function runPreCheckin4h5hSchedulerTick(cfg) {
   if (_isRunningPreCheckin4h5h) return;
   if (connectionStatus !== 'connected' || !sock) return;
+  if (!cfg || cfg.auto_send_enabled === false) return;
+  const preHours = Number.isFinite(Number(cfg.pre_checkin_hours_before)) ? Math.max(1, Number(cfg.pre_checkin_hours_before)) : 5;
   _isRunningPreCheckin4h5h = true;
   try {
     const ist = getISTParts();
@@ -11124,8 +11374,8 @@ async function runPreCheckin4h5hSchedulerTick(cfg) {
       const ciMs = getCheckInIstEpochMs(b.check_in, b.check_in_time || '14:00');
       if (!ciMs) continue;
       const hoursLeft = (ciMs - Date.now()) / 3600000;
-      // Trigger window: 5 hours before check-in up to 4 hours after check-in time
-      if (hoursLeft > 5 || hoursLeft < -4) continue;
+      // Trigger window: configured preHours before check-in up to 4 hours after check-in time
+      if (hoursLeft > preHours || hoursLeft < -4) continue;
 
       const room = roomMap[b.room_id] || null;
       const propName = room?.nickname || room?.property_name || b.room_id || 'TUHH Homestay';
@@ -11227,40 +11477,38 @@ async function runDailySchedulerTick() {
     // -1) 4-5 Hours Pre-Checkin Dispatcher (Deferred Booking Data Group + Same-day Guest Check-in Reminder)
     await runPreCheckin4h5hSchedulerTick(cfg).catch(() => {});
 
-    // -0.5) Auto Stay Support WhatsApp Groups (From 2026-12-27 · After 11:00 AM IST · Staggered Anti-Ban Safe)
+    // -0.5) Auto Stay Support WhatsApp Groups (From configured date & after configured time IST · Staggered Anti-Ban Safe)
     await runStaySupportGroupsTick(cfg, { force: false, triggerSource: 'auto_11am_ist' }).catch(() => {});
 
-    // 0) Every 3 Hours Hindi Motor Duty Reminder in 📒Booking Data Group (00, 03, 06, 09, 12, 15, 18, 21 IST)
+    // 0) Periodic Motor Duty Reminder in 📒Booking Data Group (default every 3h starting 00:00 IST)
     if (cfg.motor_reminder_3h_enabled !== false) {
       await runMotorReminder3hDispatch({ force: false, triggerSource: 'auto_3h_ist' });
     }
 
-    // 0b) 9:30 AM IST Daily "Aaj Checkout Hai" List in 📒Booking Data Group (Before 11:00 AM Checkouts)
-    const isCheckoutMorningWindow = (ist.hour === 9 && ist.minute >= 30) || ist.hour === 10;
-    if (isCheckoutMorningWindow && cfg.send_daily_checkout_list !== false && !loadDailyLedger()[ist.dateStr]?.checkoutListSent) {
+    // 0b) Daily "Aaj Checkout Hai" List in 📒Booking Data Group (default 09:30 IST)
+    if (isWithinDailyScheduleWindow(ist, cfg.checkout_list_time, 9, 30, 75) && cfg.send_daily_checkout_list !== false && !loadDailyLedger()[ist.dateStr]?.checkoutListSent) {
       await runDailyCheckoutListDispatch({ force: false, triggerSource: 'auto_930am_ist' });
     }
 
-    // 0b-2) 11:15 AM IST Auto Checkout Thank-You & 5-Star Google Review Link to Checked-out Guests
-    const isPostCheckoutReviewWindow = (ist.hour === 11 && ist.minute >= 15) || ist.hour === 12;
-    if (isPostCheckoutReviewWindow && cfg.send_checkout_review !== false) {
+    // 0b-2) Post-Checkout Thank-You & 5-Star Google Review Link to Checked-out Guests (default 11:15 IST)
+    if (isWithinDailyScheduleWindow(ist, cfg.checkout_review_time, 11, 15, 75) && cfg.send_checkout_review !== false) {
       await runDailyCheckoutReviewDispatch({ force: false, triggerSource: 'auto_1115am_ist' });
     }
 
-    // 0c) Property-Wise Individual Caretaker Notifications (9:00 AM Checkout+Due, 12:30 PM Check-In Kiosk, 9:00 PM Night Due+Prep)
+    // 0c) Property-Wise Individual Caretaker Notifications (default 09:00 Checkout+Due, 12:30 Check-In Kiosk, 21:00 Night Due+Prep)
     if (cfg.caretaker_alerts_enabled !== false) {
-      if ((ist.hour === 9 || (ist.hour === 10 && ist.minute < 45)) && !loadDailyLedger()[ist.dateStr]?.caretakerMorningSent) {
+      if (isWithinDailyScheduleWindow(ist, cfg.caretaker_morning_time, 9, 0, 75) && !loadDailyLedger()[ist.dateStr]?.caretakerMorningSent) {
         await runCaretakerAlertsDispatch({ slot: 'morning_checkout', force: false, triggerSource: 'auto_9am_ist' });
       }
-      if (((ist.hour === 12 && ist.minute >= 30) || ist.hour === 13) && !loadDailyLedger()[ist.dateStr]?.caretakerKioskSent) {
+      if (isWithinDailyScheduleWindow(ist, cfg.caretaker_kiosk_time, 12, 30, 75) && !loadDailyLedger()[ist.dateStr]?.caretakerKioskSent) {
         await runCaretakerAlertsDispatch({ slot: 'kiosk_checkin', force: false, triggerSource: 'auto_1230pm_ist' });
       }
-      if (ist.hour === 21 && !loadDailyLedger()[ist.dateStr]?.caretakerNightSent) {
+      if (isWithinDailyScheduleWindow(ist, cfg.caretaker_night_time, 21, 0, 75) && !loadDailyLedger()[ist.dateStr]?.caretakerNightSent) {
         await runCaretakerAlertsDispatch({ slot: 'night_due', force: false, triggerSource: 'auto_9pm_ist' });
       }
     }
 
-    // 1) 12:30 PM Reminder ONLY if 1:00 PM auto guest check-in pass is enabled
+    // 1) Optional 12:30 PM Reminder ONLY if 1:00 PM auto guest check-in pass is enabled
     if (cfg.send_daily_1pm_checkin === true && cfg.laptop_reminder_1230_enabled !== false && ist.hour === 12 && ist.minute >= 30 && !loadDailyLedger()[ist.dateStr]?.reminded1230) {
       updateDailyLedger(l => {
         if (!l[ist.dateStr]) l[ist.dateStr] = { guests: [], investors: [], reminded1230: false, motorSlots: [] };
@@ -11271,7 +11519,7 @@ async function runDailySchedulerTick() {
         .map(s => s.replace(/\D/g, ''))
         .filter(s => s.length >= 10);
       if (phones.length) {
-        const remText = `💻 *TUHH Reminder (12:30 PM):* 30 mins me (1:00 PM) aaj ke Guests ko Caretaker & Maps auto-send honge. Kripya Laptop & WhatsApp Gateway ON rakhein!`;
+        const remText = `💻 *TUHH Reminder (12:30 PM):* 30 mins me aaj ke Guests ko Caretaker & Maps auto-send honge. Kripya WhatsApp Gateway ON rakhein!`;
         for (const ph of phones) {
           try {
             const sent = await sock.sendMessage(formatJid(ph), { text: remText });
@@ -11290,38 +11538,52 @@ async function runDailySchedulerTick() {
       }
     }
 
-    // 2) 1:00 PM Daily Guest Check-in Pass (Strictly opt-in: only if send_daily_1pm_checkin === true)
-    if (cfg.send_daily_1pm_checkin === true && ist.hour >= 13 && ist.hour < 16) {
+    // 2) Daily Guest Check-in Pass Batch (Strictly opt-in: default 13:00 IST)
+    if (cfg.send_daily_1pm_checkin === true && isWithinDailyScheduleWindow(ist, cfg.daily_1pm_checkin_time, 13, 0, 120) && !loadDailyLedger()[hotelIst.dateStr]?.daily1pmGuestsDone) {
+      updateDailyLedger(l => {
+        if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], reminded1230: false };
+        l[hotelIst.dateStr].daily1pmGuestsDone = true;
+      });
       await runDaily1PmDispatch({ force: false, triggerSource: 'auto_1pm_ist', guestsOnly: true });
     }
 
-    // 3) Post-2:00 PM Daily Vehicle Collection (Car Model + Reg No) ONLY AFTER 2:30 PM IST so guests check in first
-    const isAfterTwoPmCheckin = (ist.hour === 14 && ist.minute >= 30) || (ist.hour >= 15 && ist.hour < 21);
-    if (isAfterTwoPmCheckin) {
+    // 3) Daily Vehicle Collection Batch (default 14:30 IST) + Post-Booking Delayed Car Prompt
+    const carBatchT = parseTimeToHHMM(cfg.car_reg_time, 14, 30);
+    const curMinIst = ist.hour * 60 + ist.minute;
+    const isAfterCarBatchStart = curMinIst >= carBatchT.totalMin && ist.hour < 22;
+    if (cfg.send_daily_6pm_vehicle !== false && isAfterCarBatchStart) {
       await runPendingPostBookingVehicleDispatches().catch(() => {});
-      if (cfg.send_daily_6pm_vehicle !== false && ((ist.hour === 14 && ist.minute >= 30) || ist.hour === 15)) {
+      if (isWithinDailyScheduleWindow(ist, cfg.car_reg_time, 14, 30, 90) && !loadDailyLedger()[hotelIst.dateStr]?.carBatchDone) {
+        updateDailyLedger(l => {
+          if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], reminded1230: false };
+          l[hotelIst.dateStr].carBatchDone = true;
+        });
         await runDaily6PmVehicleDispatch({ force: false, triggerSource: 'auto_post2pm_ist' });
       }
     }
 
-    // 4) 2:00 PM Daily Caretaker + Owners Contacts to All Active Guests (14:00-14:59 IST)
-    if (cfg.send_daily_7pm_guest_details !== false && ist.hour === 14) {
+    // 4) Daily Caretaker + Owners Contacts to All Active Guests (default 14:00 IST)
+    if (cfg.send_daily_7pm_guest_details !== false && isWithinDailyScheduleWindow(ist, cfg.caretaker_contacts_time, 14, 0, 75) && !loadDailyLedger()[hotelIst.dateStr]?.contactsBatchDone) {
+      updateDailyLedger(l => {
+        if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], reminded1230: false };
+        l[hotelIst.dateStr].contactsBatchDone = true;
+      });
       await runDaily7PmGuestDetailsDispatch({ force: false, triggerSource: 'auto_2pm_ist' });
     }
 
-    // 4b) 8:00 PM IST Daily Pending Payment & ID Collection Alert in 📒Booking Data Group
-    if (ist.hour === 20 && cfg.pending_pay_id_8pm_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.pendingPayId8pmSent) {
+    // 4b) Daily Pending Payment & ID Collection Alert in 📒Booking Data Group (default 20:00 IST)
+    if (isWithinDailyScheduleWindow(ist, cfg.pending_pay_id_time, 20, 0, 65) && cfg.pending_pay_id_8pm_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.pendingPayId8pmSent) {
       await run8PmPendingPayIdDispatch({ force: false, triggerSource: 'auto_8pm_ist' });
     }
 
-    // 4c) 10:00 PM IST Daily Car Photo Reminder (Aniket, Shuaib & Arman) in 📒Booking Data Group
-    if (ist.hour === 22 && cfg.car_photo_10pm_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.carPhoto10pmSent) {
+    // 4c) Daily Car Photo Reminder (Aniket, Shuaib & Arman) in 📒Booking Data Group (default 22:00 IST)
+    if (isWithinDailyScheduleWindow(ist, cfg.car_photo_reminder_time, 22, 0, 65) && cfg.car_photo_10pm_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.carPhoto10pmSent) {
       await run10PmCarPhotoReminderDispatch({ force: false, triggerSource: 'auto_10pm_ist' });
     }
 
-    // 5) 11:00 PM Daily Investor Report Reminder & Dispatch (STRICTLY 11:00 PM IST — NEVER 7:00 PM)
-    if (ist.hour === 23) {
-      if (cfg.send_investor_booking === true && cfg.require_investor_preview === false) {
+    // 5) Night Investor Report Reminder & Instant Dispatch (default 23:00 IST)
+    if (isWithinDailyScheduleWindow(ist, cfg.investor_reminder_time, 23, 0, 58)) {
+      if (cfg.send_investor_booking === true && cfg.require_investor_preview !== true) {
         await runDaily1PmDispatch({ force: false, triggerSource: 'auto_23h_investor', investorsOnly: true });
       } else if (cfg.investor_reminder_11pm_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.reminded11pmInvestor) {
         updateDailyLedger(l => {
@@ -11337,10 +11599,11 @@ async function runDailySchedulerTick() {
               .map(s => s.replace(/\D/g, ''))
               .filter(s => s.length >= 10);
             const gwPublic = (cfg.gateway_url && !cfg.gateway_url.includes('localhost') && !cfg.gateway_url.includes('onrender.com') ? cfg.gateway_url : 'https://wa.uniquehavenhomesstay.com').replace(/\/+$/, '');
+            const remT = parseTimeToHHMM(cfg.investor_reminder_time, 23, 0).str;
             const remText =
-`⏰ *TUHH 11:00 PM Investor Reminder (${plan.dateLabel})*
-Raat ke 11:00 PM ho gaye hain — aaj ke *${unsentItems.length}* Investor/Owner groups (Booked + Khali) share karna baaki hai.
-*(Late-night guests ke liye kal subah 10:00 AM par bhi final catch-up reminder milega.)*
+`⏰ *TUHH ${remT} Investor Reminder (${plan.dateLabel})*
+Aaj ke *${unsentItems.length}* Investor/Owner groups (Booked + Khali) share karna baaki hai.
+*(Late-night guests ke liye morning catch-up reminder bhi set hai.)*
 CRM me *"Send to Investors"* kholein ya preview dekhein:
 🔗 ${gwPublic}/preview`;
             for (const ph of phones) {
@@ -11352,72 +11615,69 @@ CRM me *"Send to Investors"* kholein ya preview dekhein:
                   isGroup: false,
                   text: remText,
                   type: 'investor_reminder_11pm',
-                  guestName: 'Admin 11:00 PM Investor Reminder',
+                  guestName: 'Admin Investor Reminder',
                   status: 'sent',
-                  gateway: 'Auto 11:00 PM Scheduler (+91 9194109911)'
+                  gateway: `Auto ${remT} Scheduler (+91 9194109911)`
                 });
               } catch (e) {}
             }
           }
         } catch (e) {
-          console.warn('11 PM Investor reminder check error:', e.message);
+          console.warn('Night Investor reminder check error:', e.message);
         }
       }
     }
 
-    // 5b) 11:59 PM IST Auto-Send Any Unsent / Pending Investor Updates (with 00:00–00:05 catch-up using hotel date)
-    const is1159Window = (ist.hour === 23 && ist.minute >= 59) || (ist.hour === 0 && ist.minute <= 5);
-    if (is1159Window && cfg.auto_1159pm_investor_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.auto1159pmInvestorDone) {
+    // 5b) Scheduled Auto-Send Any Unsent / Pending Investor Updates (default 23:59 IST with 10-min rollover window)
+    if (isWithinDailyScheduleWindow(ist, cfg.investor_auto_time, 23, 59, 10) && cfg.auto_1159pm_investor_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.auto1159pmInvestorDone) {
       await runAuto1159PmPendingInvestorsDispatch({ force: false, triggerSource: 'auto_1159pm_ist' });
     }
 
-    // 6) 10:00 AM Next-Morning Catch-up (Before 11:00 AM Hotel Rollover — Late-Night Guests & Upgraded Units)
-    if (ist.hour === 10) {
-      if (cfg.auto_1159pm_investor_enabled !== false && cfg.auto_10am_investor_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.auto10amInvestorDone) {
-        updateDailyLedger(l => {
-          if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
-          l[hotelIst.dateStr].auto10amInvestorDone = true;
-        });
-        await runAuto1159PmPendingInvestorsDispatch({ force: false, triggerSource: 'auto_10am_ist' });
-      } else if (cfg.investor_reminder_11pm_enabled !== false && !loadDailyLedger()[hotelIst.dateStr]?.reminded10amInvestor) {
-        updateDailyLedger(l => {
-          if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
-          l[hotelIst.dateStr].reminded10amInvestor = true;
-        });
-        try {
-          const plan = await buildInvestorDispatchPlan(hotelIst.dateStr, cfg);
-          const unsentItems = (plan.items || []).filter(x => !x.alreadySent);
-          const upgradedCount = unsentItems.filter(x => x.upgradedFromKhali).length;
-          if (unsentItems.length > 0) {
-            const phones = String(cfg.reminder_phones || '919454470872')
-              .split(',')
-              .map(s => s.replace(/\D/g, ''))
-              .filter(s => s.length >= 10);
-            const gwPublic = (cfg.gateway_url && !cfg.gateway_url.includes('localhost') && !cfg.gateway_url.includes('onrender.com') ? cfg.gateway_url : 'https://wa.uniquehavenhomesstay.com').replace(/\/+$/, '');
-            const remText =
-`☀️ *TUHH 10:00 AM Morning Investor Check (${plan.dateLabel})*
-Kal raat (11 PM ke baad) ke late-night / pending *${unsentItems.length}* Investor updates${upgradedCount ? ` (*${upgradedCount}* Pehle Khali → Ab Booked)` : ''} share karne ke liye ready hain!
-*(11:00 AM se pehle same hotel date ${plan.dateLabel} active hai · Manual Preview Mode)*
+    // 6) Morning Catch-up Investor Auto-Send / Check (Before 11:00 AM Hotel Rollover · default 10:00 IST)
+    if (cfg.auto_1159pm_investor_enabled !== false && cfg.auto_10am_investor_enabled !== false && isWithinDailyScheduleWindow(ist, cfg.investor_morning_time, 10, 0, 55) && !loadDailyLedger()[hotelIst.dateStr]?.auto10amInvestorDone) {
+      updateDailyLedger(l => {
+        if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+        l[hotelIst.dateStr].auto10amInvestorDone = true;
+      });
+      await runAuto1159PmPendingInvestorsDispatch({ force: false, triggerSource: 'auto_10am_ist' });
+    } else if (cfg.investor_reminder_11pm_enabled !== false && (cfg.auto_1159pm_investor_enabled === false || cfg.auto_10am_investor_enabled === false) && isWithinDailyScheduleWindow(ist, cfg.investor_morning_reminder_time, 10, 0, 55) && !loadDailyLedger()[hotelIst.dateStr]?.reminded10amInvestor) {
+      updateDailyLedger(l => {
+        if (!l[hotelIst.dateStr]) l[hotelIst.dateStr] = { guests: [], investors: [], investorStatus: {}, reminded1230: false };
+        l[hotelIst.dateStr].reminded10amInvestor = true;
+      });
+      try {
+        const plan = await buildInvestorDispatchPlan(hotelIst.dateStr, cfg);
+        const unsentItems = (plan.items || []).filter(x => !x.alreadySent);
+        const upgradedCount = unsentItems.filter(x => x.upgradedFromKhali).length;
+        if (unsentItems.length > 0) {
+          const phones = String(cfg.reminder_phones || '919454470872')
+            .split(',')
+            .map(s => s.replace(/\D/g, ''))
+            .filter(s => s.length >= 10);
+          const gwPublic = (cfg.gateway_url && !cfg.gateway_url.includes('localhost') && !cfg.gateway_url.includes('onrender.com') ? cfg.gateway_url : 'https://wa.uniquehavenhomesstay.com').replace(/\/+$/, '');
+          const mRemT = parseTimeToHHMM(cfg.investor_morning_reminder_time, 10, 0).str;
+          const remText =
+`☀️ *TUHH ${mRemT} Morning Investor Check (${plan.dateLabel})*
+Kal raat ke late-night / pending *${unsentItems.length}* Investor updates${upgradedCount ? ` (*${upgradedCount}* Pehle Khali → Ab Booked)` : ''} share karne ke liye ready hain!
 🔗 ${gwPublic}/preview`;
-            for (const ph of phones) {
-              try {
-                const sent = await sock.sendMessage(formatJid(ph), { text: remText });
-                recordAuditLog({
-                  id: sent?.key?.id,
-                  to: ph,
-                  isGroup: false,
-                  text: remText,
-                  type: 'investor_reminder_10am',
-                  guestName: 'Admin 10:00 AM Morning Investor Check',
-                  status: 'sent',
-                  gateway: 'Auto 10:00 AM Morning Scheduler (+91 9194109911)'
-                });
-              } catch (e) {}
-            }
+          for (const ph of phones) {
+            try {
+              const sent = await sock.sendMessage(formatJid(ph), { text: remText });
+              recordAuditLog({
+                id: sent?.key?.id,
+                to: ph,
+                isGroup: false,
+                text: remText,
+                type: 'investor_reminder_10am',
+                guestName: 'Admin Morning Investor Check',
+                status: 'sent',
+                gateway: `Auto ${mRemT} Morning Scheduler (+91 9194109911)`
+              });
+            } catch (e) {}
           }
-        } catch (e) {
-          console.warn('10 AM Investor catch-up check error:', e.message);
         }
+      } catch (e) {
+        console.warn('Morning Investor catch-up check error:', e.message);
       }
     }
   } finally {
@@ -11942,7 +12202,32 @@ app.get('/api/automation-health', (req, res) => {
       enabled: cfg.send_stay_support_groups !== false,
       startDate: cfg.stay_group_start_date || DEFAULT_STAY_GROUP_START_DATE,
       afterHour: Number.isFinite(Number(cfg.stay_group_after_hour)) ? Number(cfg.stay_group_after_hour) : DEFAULT_STAY_GROUP_AFTER_HOUR,
+      afterTime: parseTimeToHHMM(cfg.stay_group_after_time, Number.isFinite(Number(cfg.stay_group_after_hour)) ? Number(cfg.stay_group_after_hour) : DEFAULT_STAY_GROUP_AFTER_HOUR, 0).str,
       totalCreated: Object.keys(loadStaySupportGroupsStore().groups || {}).length
+    },
+    schedules: {
+      humanPauseMinutes: Number(cfg.human_pause_minutes || 4),
+      preCheckinHoursBefore: Number(cfg.pre_checkin_hours_before ?? 5),
+      leadCooldownMin: Number(cfg.lead_update_cooldown_min || 10),
+      nightCallEnabled: cfg.night_missed_call_enabled !== false,
+      nightCallWindow: `${parseTimeToHHMM(cfg.night_call_start_time, 23, 0).str}-${parseTimeToHHMM(cfg.night_call_end_time, 10, 0).str}`,
+      checkoutListTime: parseTimeToHHMM(cfg.checkout_list_time, 9, 30).str,
+      checkoutReviewTime: parseTimeToHHMM(cfg.checkout_review_time, 11, 15).str,
+      caretakerAlertsEnabled: cfg.caretaker_alerts_enabled !== false,
+      caretakerMorningTime: parseTimeToHHMM(cfg.caretaker_morning_time, 9, 0).str,
+      caretakerKioskTime: parseTimeToHHMM(cfg.caretaker_kiosk_time, 12, 30).str,
+      caretakerNightTime: parseTimeToHHMM(cfg.caretaker_night_time, 21, 0).str,
+      daily1PmCheckinTime: parseTimeToHHMM(cfg.daily_1pm_checkin_time, 13, 0).str,
+      carRegTime: parseTimeToHHMM(cfg.car_reg_time, 14, 30).str,
+      carRegDelayMin: Number(cfg.car_reg_delay_min || 30),
+      caretakerContactsTime: parseTimeToHHMM(cfg.caretaker_contacts_time, 14, 0).str,
+      motorIntervalHours: Number(cfg.motor_interval_hours || 3),
+      motorStartHour: Number(cfg.motor_start_hour ?? 0),
+      pendingPayIdTime: parseTimeToHHMM(cfg.pending_pay_id_time, 20, 0).str,
+      carPhotoReminderTime: parseTimeToHHMM(cfg.car_photo_reminder_time, 22, 0).str,
+      investorReminderTime: parseTimeToHHMM(cfg.investor_reminder_time, 23, 0).str,
+      investorAutoTime: parseTimeToHHMM(cfg.investor_auto_time, 23, 59).str,
+      investorMorningTime: parseTimeToHHMM(cfg.investor_morning_time, 10, 0).str
     },
     todayLedger: ledger[ist.dateStr] || {},
     hotelLedger: ledger[hotelIst.dateStr] || {},

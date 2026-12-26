@@ -1782,6 +1782,7 @@ async function renderDashboard() {
               <div class="ac-quick-sub">Room Readiness, Shifts &amp; Upkeep</div>
             </div>
           </button>
+          ${(window.canAccessWhatsAppAutomation && window.canAccessWhatsAppAutomation()) ? `
           <button type="button" class="ac-quick-tile" onclick="navigate('whatsapp-hub')">
             <span class="ac-quick-icon" style="background:#ECFDF5;color:#059669;"><i class="ti ti-brand-whatsapp"></i></span>
             <div>
@@ -1789,6 +1790,7 @@ async function renderDashboard() {
               <div class="ac-quick-sub">AI Concierge, Schedules &amp; Alerts</div>
             </div>
           </button>
+          ` : ''}
           <button type="button" class="ac-quick-tile" onclick="navigate('attendance')">
             <span class="ac-quick-icon" style="background:#FFF7ED;color:#EA580C;"><i class="ti ti-clock-check"></i></span>
             <div>
