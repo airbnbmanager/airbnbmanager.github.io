@@ -504,6 +504,13 @@
                   `).join('')}
                 </div>
 
+                <div style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:12px;padding:12px 14px;font-size:12px;color:#1E1B4B;line-height:1.6;margin-bottom:12px;">
+                  <div style="font-weight:800;font-size:13px;margin-bottom:6px;color:#312E81;">🏨 How to Show Up in Google "Hotels in Lucknow" Pack with Live ₹ Prices:</div>
+                  <div><b>1. Accommodation Category:</b> Keep GMB category as <b>Serviced accommodation / Extended stay hotel / Holiday apartment rental</b> so Google Travel classifies your listings as bookable stays.</div>
+                  <div><b>2. Live Nightly Rates (Free Booking Links):</b> Google shows the <b>₹3,500–₹5,969 price pin</b> ONLY when connected to a partner channel — link your properties on <b>Booking.com / MakeMyTrip / Goibibo / Agoda</b> or a channel manager (like <b>eZee</b>) matching the exact GMB Name &amp; Pin. <i>(Airbnb does not feed Google Hotels pricing.)</i></div>
+                  <div><b>3. Launch All 7 Area GMB Hubs Below:</b> Verify one GMB per unique building/address so each Lucknow hotspot (Vikalp Khand, Vishesh Khand, Khargapur, Lulu Mall, Omaxe City, Indira Nagar) ranks locally.</div>
+                </div>
+
                 <div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:12px 14px;font-size:12px;color:#78350F;line-height:1.55;">
                   <div style="font-weight:800;font-size:13px;margin-bottom:6px;color:#92400E;">🎥 60-Second Google Video Verification Checklist (1-Take Continuous Video, No Cuts):</div>
                   <div><b>1. Bahar Street &amp; House No. (0–15 sec):</b> Ghar ke bahar road/gali dikhate hue Plot No. 39 &amp; 40 ya Gate Board dikhayein.</div>

@@ -738,8 +738,12 @@
       }
     }
 
-    if (autoEnrichedCount > 0 && window.fsn?.success) {
-      fsn.success('Auto-Enriched', `✅ Updated ${autoEnrichedCount} bookings to exact payout!`);
+    if (autoEnrichedCount > 0) {
+      if (window.fsn?.success) fsn.success('Auto-Enriched', `✅ Updated ${autoEnrichedCount} bookings to exact payout!`);
+      try {
+        const gw = JSON.parse(localStorage.getItem('uh_whatsapp_hub_config') || '{}').gateway_url || 'https://tuhh-gw.103-169-176-42.sslip.io';
+        fetch(`${String(gw).replace(/\/$/, '')}/api/run-stay-support-groups`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+      } catch (e) {}
     }
 
     classifyReservations();
@@ -1605,6 +1609,10 @@
     if (added > 0) {
       if (window.fsn?.success) fsn.success('Success', `✅ Added ${added} new bookings to CRM!`);
       if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
+      try {
+        const gw = JSON.parse(localStorage.getItem('uh_whatsapp_hub_config') || '{}').gateway_url || 'https://tuhh-gw.103-169-176-42.sslip.io';
+        fetch(`${String(gw).replace(/\/$/, '')}/api/run-stay-support-groups`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+      } catch (e) {}
     }
     if (failed > 0) {
       alert(`⚠️ ${failed} bookings could not be added:\n` + failedNames.join('\n'));

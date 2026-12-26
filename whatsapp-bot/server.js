@@ -76,7 +76,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v667';
+const BOT_VERSION = 'v668';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -110,6 +110,7 @@ const AUDIT_FILE = path.join(AUTH_FOLDER, 'audit_logs.json');
 const CONFIG_FILE = path.join(AUTH_FOLDER, 'config.json');
 const DAILY_DISPATCH_FILE = path.join(AUTH_FOLDER, 'daily_1pm_sent.json');
 const DISPATCHED_BOOKINGS_FILE = path.join(AUTH_FOLDER, 'dispatched_bookings.json');
+const STAY_SUPPORT_GROUPS_FILE = path.join(AUTH_FOLDER, 'stay_support_groups.json');
 const LEADS_FILE = path.join(AUTH_FOLDER, 'leads_store.json');
 const RUNTIME_LOG_FILE = path.join(AUTH_FOLDER, 'bot_runtime.log');
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
@@ -197,6 +198,7 @@ function clearBaileysAuthKeysOnly() {
       'chats_store.json',
       'daily_1pm_sent.json',
       'dispatched_bookings.json',
+      'stay_support_groups.json',
       'leads_store.json',
       'live_locations.json',
       'vapid_keys.json',
@@ -1054,7 +1056,14 @@ async function startWhatsApp() {
       for (const msg of messages) {
         if (!msg.message) continue;
         const from = msg.key.remoteJid;
-        if (!from || from === 'status@broadcast' || from.endsWith('@g.us') || from.endsWith('@broadcast') || from.endsWith('@newsletter')) continue; // Ignore groups, channels, broadcasts and status
+        if (from && from.endsWith('@g.us')) {
+          const msgTimeGrp = Number(msg.messageTimestamp || 0);
+          if (!botBootTimestamp || !msgTimeGrp || msgTimeGrp >= (botBootTimestamp - 5)) {
+            handleIncomingStayGroupMessage(msg, from).catch(() => {});
+          }
+          continue;
+        }
+        if (!from || from === 'status@broadcast' || from.endsWith('@broadcast') || from.endsWith('@newsletter')) continue; // Ignore channels, broadcasts and status
 
         // 🛡️ STRICT RULE 1: Never act on historical backlog (with 5s handshake grace)
         const msgTime = Number(msg.messageTimestamp || 0);
@@ -5702,6 +5711,12 @@ app.get('/status', (req, res) => {
     uptimeSec: Math.round(process.uptime()),
     bootTime: new Date(botBootTimestamp * 1000).toISOString(),
     aiAutoReply: cfg.ai_auto_reply_enabled === true,
+    staySupportGroups: {
+      enabled: cfg.send_stay_support_groups !== false,
+      startDate: cfg.stay_group_start_date || DEFAULT_STAY_GROUP_START_DATE,
+      afterHour: Number.isFinite(Number(cfg.stay_group_after_hour)) ? Number(cfg.stay_group_after_hour) : DEFAULT_STAY_GROUP_AFTER_HOUR,
+      totalCreated: Object.keys(loadStaySupportGroupsStore().groups || {}).length
+    },
     user: sock?.user || null,
     activeChats: chatsStore.size,
     authExists: fs.existsSync(AUTH_FOLDER),
@@ -6921,6 +6936,7 @@ app.post('/api/config', (req, res) => {
     const protectedKeys = [
       'auto_send_enabled', 'send_welcome', 'send_booking_group',
       'send_daily_1pm_checkin', 'send_daily_6pm_vehicle', 'send_daily_7pm_guest_details',
+      'send_stay_support_groups', 'stay_group_start_date', 'stay_group_after_hour',
       'gateway_mode', 'gateway_url', 'gemini_api_key', 'config_client_version'
     ];
     for (const k of protectedKeys) {
@@ -7088,11 +7104,17 @@ app.post('/api/booking-updated', async (req, res) => {
       }
     }
 
-    console.log(`🔄 [Booking Updated Sync] ${bid} (${fresh.guest_name}) | cacheCleared=true | groupUpdatedSent=${groupUpdatedSent} | guestUpdatedSent=${guestUpdatedSent}`);
+    let staySupportGroupResult = null;
+    if (connectionStatus === 'connected' && sock && cfg.auto_send_enabled !== false && !fresh.is_cancelled && isValidDispatchBooking(fresh)) {
+      staySupportGroupResult = await checkStaySupportGroupForBooking(fresh, cfg).catch(err => ({ ok: false, error: err.message }));
+    }
+
+    console.log(`🔄 [Booking Updated Sync] ${bid} (${fresh.guest_name}) | cacheCleared=true | groupUpdatedSent=${groupUpdatedSent} | guestUpdatedSent=${guestUpdatedSent}${staySupportGroupResult?.created ? ' | stayGroupCreated=' + staySupportGroupResult.groupId : ''}`);
     res.json({
       ok: true,
       booking_id: bid,
       cacheCleared: true,
+      staySupportGroup: staySupportGroupResult,
       wasGroupAlreadySent,
       groupUpdatedSent,
       guestUpdatedSent
@@ -10463,6 +10485,622 @@ async function runPendingPostBookingVehicleDispatches() {
   }
 }
 
+// ─── 🛡️ AUTO STAY SUPPORT WHATSAPP GROUPS (PER BOOKING · AFTER 11 AM IST · FROM 2026-12-27) ───
+const DEFAULT_STAY_GROUP_START_DATE = '2026-12-27';
+const DEFAULT_STAY_GROUP_AFTER_HOUR = 11;
+const STAY_GROUP_COOLDOWN_MS = 45 * 1000;
+let _isRunningStaySupportGroups = false;
+let _stayGroupCreationMutex = false;
+
+function loadStaySupportGroupsStore() {
+  try {
+    if (fs.existsSync(STAY_SUPPORT_GROUPS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(STAY_SUPPORT_GROUPS_FILE, 'utf8'));
+      return {
+        groups: parsed?.groups && typeof parsed.groups === 'object' ? parsed.groups : {},
+        byGroupJid: parsed?.byGroupJid && typeof parsed.byGroupJid === 'object' ? parsed.byGroupJid : {},
+        attempted: parsed?.attempted && typeof parsed.attempted === 'object' ? parsed.attempted : {},
+        lastGroupCreatedAt: Number(parsed?.lastGroupCreatedAt || 0)
+      };
+    }
+  } catch (e) {}
+  return { groups: {}, byGroupJid: {}, attempted: {}, lastGroupCreatedAt: 0 };
+}
+
+function saveStaySupportGroupsStore(store) {
+  try {
+    if (!fs.existsSync(AUTH_FOLDER)) fs.mkdirSync(AUTH_FOLDER, { recursive: true });
+    const gKeys = Object.keys(store.groups || {});
+    if (gKeys.length > 400) {
+      const trimmed = {};
+      const nextByJid = {};
+      gKeys.slice(-400).forEach(k => {
+        trimmed[k] = store.groups[k];
+        if (store.groups[k]?.groupId) nextByJid[store.groups[k].groupId] = k;
+      });
+      store.groups = trimmed;
+      store.byGroupJid = nextByJid;
+    }
+    const aKeys = Object.keys(store.attempted || {});
+    if (aKeys.length > 400) {
+      const nextAtt = {};
+      aKeys.slice(-400).forEach(k => { nextAtt[k] = store.attempted[k]; });
+      store.attempted = nextAtt;
+    }
+    fs.writeFileSync(STAY_SUPPORT_GROUPS_FILE, JSON.stringify(store, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('⚠️ Could not save stay_support_groups.json:', e.message);
+  }
+}
+
+function getStaySupportGroupByJid(groupJid) {
+  if (!groupJid) return null;
+  const store = loadStaySupportGroupsStore();
+  const stayKey = store.byGroupJid?.[groupJid];
+  if (stayKey && store.groups?.[stayKey]) return store.groups[stayKey];
+  return Object.values(store.groups || {}).find(g => g && g.groupId === groupJid) || null;
+}
+
+function formatStayGroupPropTitle(room, roomId) {
+  let raw = String(room?.nickname || room?.property_name || roomId || 'TUHH Stay')
+    .replace(/\s*\(₹\s*[\d,]+\/night\)/gi, '')
+    .replace(/^The\s+/i, '')
+    .trim();
+  const unit = String(room?.unit_no || '').trim();
+  if (unit && /^(FLAT\s*\d+|101|110)$/i.test(unit) && !raw.toLowerCase().includes(unit.toLowerCase())) {
+    raw = `${raw} ${unit}`;
+  }
+  return raw.slice(0, 26).trim();
+}
+
+function buildStayGroupSubject(propTitles, guestName, checkIn) {
+  const firstProp = propTitles.length > 1
+    ? `${propTitles[0]} +${propTitles.length - 1}`
+    : (propTitles[0] || 'TUHH Stay');
+  const firstName = String(guestName || 'Guest').trim().split(/\s+/)[0].replace(/[^A-Za-z0-9'.-]/g, '') || 'Guest';
+  let dtPart = String(checkIn || '').slice(5);
+  try {
+    const parts = fmtShortDate(checkIn).split(/\s+/);
+    if (parts.length >= 2) dtPart = `${parts[0]} ${parts[1]}`;
+  } catch {}
+  return `🏠 ${firstProp} · ${firstName} (${dtPart})`.slice(0, 68);
+}
+
+function resolveStayParticipantsForRooms(roomIds, roomMap, guestPhone, cfg) {
+  const saved = cfg?.cluster_caretakers || {};
+  const myDigits = String(getConnectedPhoneLabel() || sock?.user?.id || '').replace(/\D/g, '');
+  const my10 = myDigits.length >= 10 ? myDigits.slice(-10) : '';
+  const guest10 = String(guestPhone || '').replace(/\D/g, '').slice(-10);
+
+  const staffMap = new Map();
+  const addStaff = (name, rawPhone, role = 'Caretaker') => {
+    String(rawPhone || '').split(/[,/\n;|]+/).forEach(part => {
+      const digits = normalizePhoneDigits10(part);
+      if (!digits) return;
+      const p10 = digits.slice(-10);
+      if (p10 === my10 || p10 === guest10) return;
+      if (!staffMap.has(p10)) {
+        staffMap.set(p10, { name: String(name || role).trim(), digits, p10, role });
+      }
+    });
+  };
+
+  for (const rid of roomIds) {
+    const room = roomMap[rid] || {};
+    const cluster = resolveClusterContacts(rid, room, cfg);
+    (cluster?.caretakers || []).forEach(c => {
+      if (c && c.phone) addStaff(c.name || 'Caretaker', c.phone, 'Caretaker');
+    });
+    const isWhiteHouse = String(rid || '').toUpperCase() === 'VIL-102' || String(room?.nickname || '').toLowerCase().includes('white house');
+    const rawDirectDigits = String(room?.caretaker_phone || '').replace(/\D/g, '');
+    if (rawDirectDigits.length >= 10 && !(isWhiteHouse && (rawDirectDigits === '9194109911' || rawDirectDigits === '7355323771'))) {
+      addStaff(room?.caretaker_name || 'Caretaker', room.caretaker_phone, 'Caretaker');
+    }
+  }
+
+  // Always include Manager & Owners so caretakers are supervised in-group
+  addStaff('Praveen Singh', saved.manager_praveen || '9454470872', 'Manager');
+  addStaff('Mr. Shahanshah', saved.owner_shahanshah || '9450055554', 'Owner');
+  addStaff('Mr. Firoz Khan', saved.owner_firoz || '8299600709', 'Owner');
+
+  const staffList = Array.from(staffMap.values());
+  const caretakersOnly = staffList.filter(x => x.role === 'Caretaker');
+  return {
+    staffList,
+    caretakersOnly,
+    trustedJids: staffList.map(x => formatJid(x.digits)),
+    ownerMgrJids: staffList.filter(x => x.role !== 'Caretaker').map(x => formatJid(x.digits)),
+    staffPhones10: staffList.map(x => x.p10),
+    caretakerDisplay: caretakersOnly.length
+      ? caretakersOnly.map(c => `${c.name} (+91 ${c.p10})`).join(' | ')
+      : 'Property Caretaker Desk'
+  };
+}
+
+function buildStayGroupWelcomeText(item, participantsInfo) {
+  const guestName = String(item.guestName || 'Guest').trim();
+  return (
+    `Namaste *${guestName} ji*, The Unique Haven Homes me aapka swagat hai!\n\n` +
+    `Aapke *${item.propDisplay}* stay (${fmtShortDate(item.checkIn)} – ${fmtShortDate(item.checkOut)}) ke liye yeh dedicated Caretaker & Management Support Group banaya gaya hai.\n\n` +
+    `Agar aapko property me kisi bhi cheez se related koi bhi issue aaye — jaise safai (cleaning), paani/motor, Wi-Fi, geyser, AC, keys, electricity, parking ya check-in help — toh kripya *isi group me message ya photo share karein* taaki caretaker aur owners turant dekh kar solve kar sakein.\n\n` +
+    `*Support Team in This Group:*\n` +
+    `• Caretaker: ${participantsInfo.caretakerDisplay}\n` +
+    `• Manager: Praveen Singh (+91 94544 70872)\n` +
+    `• Owners: Mr. Shahanshah (+91 94500 55554) | Mr. Firoz Khan (+91 82996 00709)\n\n` +
+    `Enjoy your comfortable stay!`
+  );
+}
+
+async function handleIncomingStayGroupMessage(msg, groupJid) {
+  try {
+    const rec = getStaySupportGroupByJid(groupJid);
+    if (!rec) return;
+    if (msg.key?.fromMe) return;
+
+    const msgTime = Number(msg.messageTimestamp || 0);
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (msgTime > 0 && (nowSec - msgTime > 120)) return;
+
+    const rawSenderJid = msg.key?.participantAlt || msg.key?.participant || '';
+    let sender10 = String(rawSenderJid || '').replace(/[^0-9]/g, '').slice(-10);
+    if (rawSenderJid.endsWith('@lid') && sender10.length !== 10) {
+      try {
+        const pn = await sock?.signalRepository?.lidMapping?.getPNForLID?.(rawSenderJid);
+        if (pn) sender10 = String(pn).replace(/\D/g, '').slice(-10);
+      } catch {}
+    }
+
+    const internalSet = getInternalPhoneExclusionSet();
+    if (Array.isArray(rec.staffPhones10)) {
+      rec.staffPhones10.forEach(p => { if (p && p.length === 10) internalSet.add(p); });
+    }
+    if (sender10 && internalSet.has(sender10)) {
+      return;
+    }
+
+    const innerMsg =
+      msg.message?.ephemeralMessage?.message ||
+      msg.message?.viewOnceMessage?.message ||
+      msg.message?.viewOnceMessageV2?.message ||
+      msg.message?.documentWithCaptionMessage?.message ||
+      msg.message;
+
+    const snippet = textFromInner(innerMsg) ||
+      (innerMsg?.imageMessage ? (innerMsg.imageMessage.caption || '[Photo shared by guest]') :
+      (innerMsg?.videoMessage ? (innerMsg.videoMessage.caption || '[Video shared by guest]') :
+      (innerMsg?.audioMessage ? '[Voice note shared by guest]' : '[Message in Stay Group]')));
+
+    recordAuditLog({
+      id: msg.key?.id,
+      to: groupJid,
+      isGroup: true,
+      text: snippet,
+      type: 'stay_group_guest_msg',
+      bookingId: rec.bookingIds?.[0] || null,
+      guestName: rec.guestName || 'Guest',
+      propertyName: rec.propDisplay || rec.subject,
+      status: 'received',
+      gateway: `Stay Support Group (${getHostLabel()})`
+    });
+
+    await sendBackgroundWebPush({
+      title: `💬 Guest Issue/Msg · ${rec.subject}`,
+      body: `${rec.guestName || 'Guest'}: ${snippet.slice(0, 110)}`,
+      category: 'whatsapp',
+      roomId: rec.roomIds?.[0] || null,
+      page: 'bookings',
+      entityId: rec.bookingIds?.[0] || groupJid,
+      entityType: 'booking',
+      tag: `staygrp-${groupJid}-${msgTime || nowSec}`
+    }).catch(() => {});
+  } catch (err) {
+    console.warn('Stay group incoming message handler warning:', err.message);
+  }
+}
+
+async function buildStaySupportGroupsPlan(targetDate = null, cfg = {}) {
+  const ist = getISTParts();
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '')) ? String(targetDate) : ist.dateStr;
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.stay_group_start_date || ''))
+    ? String(cfg.stay_group_start_date)
+    : DEFAULT_STAY_GROUP_START_DATE;
+  const afterHour = Number.isFinite(Number(cfg.stay_group_after_hour))
+    ? Number(cfg.stay_group_after_hour)
+    : DEFAULT_STAY_GROUP_AFTER_HOUR;
+  const isDefaultToday = (dateStr === ist.dateStr);
+  const isAfter11Am = !isDefaultToday || ist.hour >= afterHour;
+
+  const [bookingsRaw, roomsRaw] = await Promise.all([
+    fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}&is_cancelled=neq.true`).catch(() => []),
+    fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`).catch(() => [])
+  ]);
+
+  const roomMap = {};
+  (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+
+  const store = loadStaySupportGroupsStore();
+  const internalSet = getInternalPhoneExclusionSet();
+  const grouped = new Map();
+  const blockedSummary = [];
+
+  for (const b of (Array.isArray(bookingsRaw) ? bookingsRaw : [])) {
+    if (!isValidDispatchBooking(b)) continue;
+    const ci = String(b.check_in || '').slice(0, 10);
+    const co = String(b.check_out || '').slice(0, 10);
+    if (!ci || !co || ci > dateStr || co <= dateStr) continue;
+
+    const room = roomMap[b.room_id] || {};
+    const propName = buildDailyPropDisplay(room, b.room_id);
+    const guestDigits = resolveBookingContactDigits(b);
+    const guest10 = guestDigits ? guestDigits.slice(-10) : '';
+
+    if (ci < startDate) {
+      blockedSummary.push({
+        booking_id: b.booking_id,
+        guest_name: b.guest_name || 'Guest',
+        property: propName,
+        check_in: ci,
+        reason: `before_start_date (${startDate})`
+      });
+      continue;
+    }
+
+    if (!guestDigits || !guest10) {
+      blockedSummary.push({
+        booking_id: b.booking_id,
+        guest_name: b.guest_name || 'Guest',
+        property: propName,
+        check_in: ci,
+        reason: 'missing_or_masked_phone'
+      });
+      continue;
+    }
+
+    if (internalSet.has(guest10)) {
+      blockedSummary.push({
+        booking_id: b.booking_id,
+        guest_name: b.guest_name || 'Guest',
+        property: propName,
+        check_in: ci,
+        reason: 'internal_staff_phone'
+      });
+      continue;
+    }
+
+    const stayKey = `${guestDigits}_${ci}`;
+    if (!grouped.has(stayKey)) {
+      grouped.set(stayKey, {
+        stayKey,
+        guestPhone: guestDigits,
+        guestPhone10: guest10,
+        guestName: String(b.guest_name || 'Guest').trim(),
+        checkIn: ci,
+        checkOut: co,
+        bookingIds: [],
+        roomIds: [],
+        propDisplays: [],
+        shortPropTitles: []
+      });
+    }
+    const g = grouped.get(stayKey);
+    if (!g.bookingIds.includes(b.booking_id)) g.bookingIds.push(b.booking_id);
+    if (b.room_id && !g.roomIds.includes(b.room_id)) {
+      g.roomIds.push(b.room_id);
+      g.propDisplays.push(propName);
+      g.shortPropTitles.push(formatStayGroupPropTitle(room, b.room_id));
+    }
+    if (co > g.checkOut) g.checkOut = co;
+  }
+
+  const items = [];
+  for (const item of grouped.values()) {
+    item.propDisplay = item.propDisplays.join(' + ');
+    item.subject = buildStayGroupSubject(item.shortPropTitles, item.guestName, item.checkIn);
+    const participantsInfo = resolveStayParticipantsForRooms(item.roomIds, roomMap, item.guestPhone, cfg);
+    item.caretakerDisplay = participantsInfo.caretakerDisplay;
+    item.staffCount = participantsInfo.staffList.length;
+
+    const existing = store.groups?.[item.stayKey] ||
+      Object.values(store.groups || {}).find(r =>
+        r && Array.isArray(r.bookingIds) && item.bookingIds.some(id => r.bookingIds.includes(id))
+      );
+
+    if (existing && existing.groupId) {
+      item.status = 'created';
+      item.groupId = existing.groupId;
+      item.existingSubject = existing.subject;
+      item.inviteLink = existing.inviteLink || null;
+      item.eligibleNow = false;
+    } else if (!isAfter11Am) {
+      item.status = 'waiting_for_11am';
+      item.eligibleNow = false;
+    } else {
+      item.status = 'ready';
+      item.eligibleNow = true;
+    }
+    items.push(item);
+  }
+
+  return {
+    ok: true,
+    dateStr,
+    startDate,
+    afterHour,
+    isAfter11Am,
+    istHour: ist.hour,
+    istMinute: ist.minute,
+    readyCount: items.filter(x => x.eligibleNow).length,
+    createdCount: items.filter(x => x.status === 'created').length,
+    waiting11AmCount: items.filter(x => x.status === 'waiting_for_11am').length,
+    missingPhoneCount: blockedSummary.filter(x => x.reason === 'missing_or_masked_phone').length,
+    items,
+    blockedSummary
+  };
+}
+
+async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {}) {
+  if (_stayGroupCreationMutex) return { ok: false, reason: 'mutex_busy' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+
+  const store = loadStaySupportGroupsStore();
+  if (store.groups?.[item.stayKey]?.groupId) {
+    return { ok: true, alreadyCreated: true, groupId: store.groups[item.stayKey].groupId };
+  }
+
+  if (!opts.force) {
+    const elapsed = Date.now() - Number(store.lastGroupCreatedAt || 0);
+    if (elapsed < STAY_GROUP_COOLDOWN_MS) {
+      return { ok: true, deferred: 'pacing_cooldown', waitSec: Math.ceil((STAY_GROUP_COOLDOWN_MS - elapsed) / 1000) };
+    }
+    const prevAtt = store.attempted?.[item.stayKey];
+    if (prevAtt) {
+      const retryAfterMs = prevAtt.reason === 'not_on_whatsapp' ? (6 * 3600 * 1000) : (2 * 3600 * 1000);
+      if (Date.now() - Number(prevAtt.lastAttemptAt || 0) < retryAfterMs) {
+        return { ok: true, skipped: true, reason: prevAtt.reason || 'recent_attempt_cooldown' };
+      }
+    }
+  }
+
+  _stayGroupCreationMutex = true;
+  try {
+    const guestJid = formatJid(item.guestPhone);
+    let hasWhatsApp = true;
+    try {
+      const checkArr = await sock.onWhatsApp(guestJid);
+      if (Array.isArray(checkArr) && checkArr.length > 0 && checkArr[0]?.exists === false) {
+        hasWhatsApp = false;
+      }
+    } catch {}
+
+    if (!hasWhatsApp) {
+      store.attempted[item.stayKey] = {
+        lastAttemptAt: Date.now(),
+        tries: (store.attempted?.[item.stayKey]?.tries || 0) + 1,
+        reason: 'not_on_whatsapp',
+        guestPhone: item.guestPhone
+      };
+      saveStaySupportGroupsStore(store);
+      return { ok: false, skipped: true, reason: 'not_on_whatsapp', guestPhone: item.guestPhone };
+    }
+
+    const participantsInfo = resolveStayParticipantsForRooms(item.roomIds, roomMap, item.guestPhone, cfg);
+    if (!participantsInfo.trustedJids.length) {
+      return { ok: false, reason: 'no_trusted_staff_jids' };
+    }
+
+    // Reserve pacing slot BEFORE groupCreate so crashes/restarts NEVER double-create
+    store.lastGroupCreatedAt = Date.now();
+    store.attempted[item.stayKey] = {
+      lastAttemptAt: Date.now(),
+      tries: (store.attempted?.[item.stayKey]?.tries || 0) + 1,
+      reason: 'creating'
+    };
+    saveStaySupportGroupsStore(store);
+
+    const created = await sock.groupCreate(item.subject, participantsInfo.trustedJids);
+    const groupId = created?.id;
+    if (!groupId) throw new Error('groupCreate did not return a group id');
+
+    const record = {
+      stayKey: item.stayKey,
+      groupId,
+      subject: created.subject || item.subject,
+      guestName: item.guestName,
+      guestPhone: item.guestPhone,
+      roomIds: item.roomIds,
+      propDisplay: item.propDisplay,
+      bookingIds: item.bookingIds,
+      checkIn: item.checkIn,
+      checkOut: item.checkOut,
+      staffPhones10: participantsInfo.staffPhones10,
+      caretakerDisplay: participantsInfo.caretakerDisplay,
+      guestAddedDirectly: false,
+      dmInviteSent: false,
+      inviteLink: null,
+      welcomeMsgId: null,
+      createdAt: new Date().toISOString()
+    };
+    store.groups[item.stayKey] = record;
+    store.byGroupJid[groupId] = item.stayKey;
+    delete store.attempted[item.stayKey];
+    saveStaySupportGroupsStore(store);
+
+    await humanPaceDelay(1400, 2200);
+    const desc =
+      `The Unique Haven Homes · Stay Support Group\n` +
+      `Guest: ${item.guestName} | Property: ${item.propDisplay}\n` +
+      `Stay: ${fmtShortDate(item.checkIn)} to ${fmtShortDate(item.checkOut)}\n` +
+      `Booking ID: ${item.bookingIds.join(', ')}\n` +
+      `Caretaker: ${participantsInfo.caretakerDisplay}\n` +
+      `Owners: 9450055554 / 8299600709`;
+    await sock.groupUpdateDescription(groupId, desc).catch(() => {});
+
+    if (participantsInfo.ownerMgrJids.length) {
+      await sock.groupParticipantsUpdate(groupId, participantsInfo.ownerMgrJids, 'promote').catch(() => {});
+    }
+
+    await humanPaceDelay(1800, 2800);
+    let inviteLink = '';
+    try {
+      const addRes = await sock.groupParticipantsUpdate(groupId, [guestJid], 'add');
+      const st = String(addRes?.[0]?.status || '');
+      if (!addRes || !addRes.length || st === '200' || st === '409') {
+        record.guestAddedDirectly = true;
+      }
+    } catch (addErr) {
+      console.warn(`⚠️ Direct guest add blocked for ${item.guestPhone} in ${groupId}:`, addErr.message);
+    }
+
+    if (!record.guestAddedDirectly) {
+      try {
+        const code = await sock.groupInviteCode(groupId);
+        if (code) inviteLink = `https://chat.whatsapp.com/${code}`;
+        record.inviteLink = inviteLink || null;
+      } catch {}
+    }
+
+    await humanPaceDelay(1000, 1600);
+    const welcomeText = buildStayGroupWelcomeText(item, participantsInfo);
+    const sentGrp = await sock.sendMessage(groupId, { text: welcomeText });
+    rememberSentMessage(sentGrp);
+    record.welcomeMsgId = sentGrp?.key?.id || null;
+
+    if (!record.guestAddedDirectly && inviteLink) {
+      try {
+        await humanPaceDelay(1200, 2000);
+        const guestFirst = String(item.guestName || 'Guest').trim().split(/\s+/)[0] || 'Guest';
+        const dmText =
+          `Namaste *${guestFirst} ji*,\n\n` +
+          `Aapke *${item.propDisplay}* stay (${fmtShortDate(item.checkIn)} – ${fmtShortDate(item.checkOut)}) ke liye hamne aapka dedicated Caretaker & Owners Support Group banaya hai.\n\n` +
+          `Aapki WhatsApp privacy settings ke kaaran direct add nahi ho paya — kripya neeche diye link par click karke group join kar lein:\n${inviteLink}\n\n` +
+          `Property me safai, paani, Wi-Fi, keys ya kisi bhi issue ke liye please usi group me share karein taaki caretaker aur owners turant assist kar sakein.`;
+        const sentDm = await sock.sendMessage(guestJid, { text: dmText });
+        rememberSentMessage(sentDm);
+        record.dmInviteSent = true;
+        appendOutgoingToChatStore(item.guestPhone, item.guestName, sentDm?.key?.id, dmText);
+      } catch (dmErr) {
+        console.warn(`⚠️ Group invite DM failed for ${item.guestPhone}:`, dmErr.message);
+      }
+    }
+
+    store.groups[item.stayKey] = record;
+    saveStaySupportGroupsStore(store);
+
+    recordAuditLog({
+      id: record.welcomeMsgId,
+      to: groupId,
+      isGroup: true,
+      text: welcomeText,
+      type: 'stay_support_group_created',
+      bookingId: item.bookingIds[0] || null,
+      guestName: item.guestName,
+      propertyName: item.propDisplay,
+      status: 'sent',
+      gateway: `Auto Stay Support Group (${opts.triggerSource || 'auto_11am_ist'})`
+    });
+
+    console.log(`👥 [Stay Group Created] ${record.subject} (${groupId}) | Guest=${item.guestPhone} | DirectAdd=${record.guestAddedDirectly} | DmInvite=${record.dmInviteSent}`);
+    return { ok: true, created: true, ...record };
+  } catch (err) {
+    console.warn(`⚠️ [Stay Group] Create failed for ${item.stayKey}:`, err.message);
+    const freshStore = loadStaySupportGroupsStore();
+    freshStore.attempted[item.stayKey] = {
+      lastAttemptAt: Date.now(),
+      tries: (freshStore.attempted?.[item.stayKey]?.tries || 0) + 1,
+      reason: err.message
+    };
+    saveStaySupportGroupsStore(freshStore);
+    return { ok: false, error: err.message };
+  } finally {
+    _stayGroupCreationMutex = false;
+  }
+}
+
+async function checkStaySupportGroupForBooking(b, cfg = {}) {
+  if (!b || !isValidDispatchBooking(b)) return { ok: false, skipped: 'invalid_booking' };
+  if (cfg.auto_send_enabled === false || cfg.send_stay_support_groups === false) return { ok: false, skipped: 'disabled' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, skipped: 'whatsapp_disconnected' };
+
+  const ist = getISTParts();
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.stay_group_start_date || ''))
+    ? String(cfg.stay_group_start_date)
+    : DEFAULT_STAY_GROUP_START_DATE;
+  const afterHour = Number.isFinite(Number(cfg.stay_group_after_hour))
+    ? Number(cfg.stay_group_after_hour)
+    : DEFAULT_STAY_GROUP_AFTER_HOUR;
+
+  const ci = String(b.check_in || '').slice(0, 10);
+  const co = String(b.check_out || '').slice(0, 10);
+  if (!ci || ci < startDate) return { ok: true, deferred: 'before_start_date', startDate };
+  if (ci > ist.dateStr || co <= ist.dateStr) return { ok: true, deferred: 'not_active_stay_day', checkIn: ci };
+  if (ist.hour < afterHour) return { ok: true, deferred: 'waiting_for_11am', afterHour };
+
+  const guestPhone = resolveBookingContactDigits(b);
+  const guest10 = guestPhone ? guestPhone.slice(-10) : '';
+  if (!guestPhone || !guest10) return { ok: true, deferred: 'missing_or_masked_phone' };
+  if (getInternalPhoneExclusionSet().has(guest10)) return { ok: true, skipped: 'internal_staff_phone' };
+
+  const plan = await buildStaySupportGroupsPlan(ist.dateStr, cfg);
+  const matchItem = (plan.items || []).find(it =>
+    it.guestPhone === guestPhone && (it.bookingIds.includes(b.booking_id) || it.checkIn === ci)
+  );
+  if (!matchItem) return { ok: true, skipped: 'not_in_plan' };
+  if (!matchItem.eligibleNow) return { ok: true, status: matchItem.status, groupId: matchItem.groupId || null };
+
+  const roomsRaw = await fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`).catch(() => []);
+  const roomMap = {};
+  (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+
+  return await createStaySupportGroupForItem(matchItem, roomMap, cfg, { triggerSource: 'realtime_booking_or_phone' });
+}
+
+async function runStaySupportGroupsTick(cfg = {}, { force = false, triggerSource = 'auto_scheduler_11am' } = {}) {
+  if (_isRunningStaySupportGroups) return { ok: false, reason: 'already_running' };
+  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  if (!force && (cfg.auto_send_enabled === false || cfg.send_stay_support_groups === false)) {
+    return { ok: true, skipped: true, reason: 'stay_support_groups_disabled' };
+  }
+
+  const ist = getISTParts();
+  const afterHour = Number.isFinite(Number(cfg.stay_group_after_hour))
+    ? Number(cfg.stay_group_after_hour)
+    : DEFAULT_STAY_GROUP_AFTER_HOUR;
+  if (!force && ist.hour < afterHour) {
+    return { ok: true, skipped: true, reason: 'waiting_for_11am', hour: ist.hour };
+  }
+
+  _isRunningStaySupportGroups = true;
+  try {
+    const plan = await buildStaySupportGroupsPlan(ist.dateStr, cfg);
+    const readyItems = (plan.items || []).filter(x => x.eligibleNow);
+    if (!readyItems.length) {
+      return { ok: true, created: 0, waiting11Am: plan.waiting11AmCount, missingPhone: plan.missingPhoneCount };
+    }
+
+    const roomsRaw = await fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`).catch(() => []);
+    const roomMap = {};
+    (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+
+    // On automatic background ticks, create AT MOST 1 group per 60s tick (anti-ban stagger!)
+    const toProcess = force ? readyItems : readyItems.slice(0, 1);
+    const results = [];
+    for (let i = 0; i < toProcess.length; i++) {
+      if (i > 0) await humanPaceDelay(45000, 60000);
+      const r = await createStaySupportGroupForItem(toProcess[i], roomMap, cfg, { force: force && toProcess.length === 1, triggerSource });
+      results.push(r);
+    }
+    return {
+      ok: true,
+      processed: results.length,
+      created: results.filter(x => x?.created).length,
+      remainingInQueue: Math.max(0, readyItems.length - toProcess.length),
+      results
+    };
+  } finally {
+    _isRunningStaySupportGroups = false;
+  }
+}
+
 let _isRunningPreCheckin4h5h = false;
 async function runPreCheckin4h5hSchedulerTick(cfg) {
   if (_isRunningPreCheckin4h5h) return;
@@ -10588,6 +11226,9 @@ async function runDailySchedulerTick() {
 
     // -1) 4-5 Hours Pre-Checkin Dispatcher (Deferred Booking Data Group + Same-day Guest Check-in Reminder)
     await runPreCheckin4h5hSchedulerTick(cfg).catch(() => {});
+
+    // -0.5) Auto Stay Support WhatsApp Groups (From 2026-12-27 · After 11:00 AM IST · Staggered Anti-Ban Safe)
+    await runStaySupportGroupsTick(cfg, { force: false, triggerSource: 'auto_11am_ist' }).catch(() => {});
 
     // 0) Every 3 Hours Hindi Motor Duty Reminder in 📒Booking Data Group (00, 03, 06, 09, 12, 15, 18, 21 IST)
     if (cfg.motor_reminder_3h_enabled !== false) {
@@ -11226,6 +11867,60 @@ app.post('/api/cache/refresh-rooms', async (req, res) => {
   }
 });
 
+app.get('/api/stay-support-groups/preview', async (req, res) => {
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const plan = await buildStaySupportGroupsPlan(req.query?.date || null, cfg);
+    res.json(plan);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/run-stay-support-groups', async (req, res) => {
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const force = req.body?.force === true;
+    const bookingId = req.body?.booking_id ? String(req.body.booking_id).trim() : null;
+    if (bookingId) {
+      const rows = await fetchSupabaseJson(`guest_register?select=*&booking_id=eq.${encodeURIComponent(bookingId)}&limit=1`).catch(() => []);
+      if (!Array.isArray(rows) || !rows[0]) {
+        return res.status(404).json({ ok: false, error: 'Booking not found' });
+      }
+      if (force) {
+        const b = rows[0];
+        const guestPhone = resolveBookingContactDigits(b);
+        if (!guestPhone) return res.status(400).json({ ok: false, error: 'Valid 10-digit unmasked mobile number required.' });
+        const roomsRaw = await fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`).catch(() => []);
+        const roomMap = {};
+        (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
+        const room = roomMap[b.room_id] || {};
+        const item = {
+          stayKey: `${guestPhone}_${String(b.check_in || '').slice(0, 10)}`,
+          guestPhone,
+          guestPhone10: guestPhone.slice(-10),
+          guestName: String(b.guest_name || 'Guest').trim(),
+          checkIn: String(b.check_in || '').slice(0, 10),
+          checkOut: String(b.check_out || '').slice(0, 10),
+          bookingIds: [b.booking_id],
+          roomIds: [b.room_id],
+          propDisplay: buildDailyPropDisplay(room, b.room_id),
+          shortPropTitles: [formatStayGroupPropTitle(room, b.room_id)]
+        };
+        item.subject = buildStayGroupSubject(item.shortPropTitles, item.guestName, item.checkIn);
+        const out = await createStaySupportGroupForItem(item, roomMap, cfg, { force: true, triggerSource: 'manual_booking_create' });
+        return res.json(out);
+      }
+      const out = await checkStaySupportGroupForBooking(rows[0], cfg);
+      return res.json(out);
+    }
+    const out = await runStaySupportGroupsTick(cfg, { force, triggerSource: force ? 'manual_crm_run' : 'api_tick' });
+    res.json(out);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.get('/api/booking-watcher-status', (req, res) => {
   res.json({ ok: true, botVersion: BOT_VERSION, ..._bookingWatcherState });
 });
@@ -11243,6 +11938,12 @@ app.get('/api/automation-health', (req, res) => {
     hotelDate: hotelIst.dateStr,
     masterEnabled: cfg.auto_send_enabled !== false,
     aiAutoReply: cfg.ai_auto_reply_enabled === true,
+    staySupportGroups: {
+      enabled: cfg.send_stay_support_groups !== false,
+      startDate: cfg.stay_group_start_date || DEFAULT_STAY_GROUP_START_DATE,
+      afterHour: Number.isFinite(Number(cfg.stay_group_after_hour)) ? Number(cfg.stay_group_after_hour) : DEFAULT_STAY_GROUP_AFTER_HOUR,
+      totalCreated: Object.keys(loadStaySupportGroupsStore().groups || {}).length
+    },
     todayLedger: ledger[ist.dateStr] || {},
     hotelLedger: ledger[hotelIst.dateStr] || {},
     pendingVehicle30mCount: Array.isArray(ledger._pendingVehicleQueue) ? ledger._pendingVehicleQueue.length : 0,

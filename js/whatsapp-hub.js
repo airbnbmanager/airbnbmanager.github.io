@@ -34,6 +34,9 @@
     send_daily_1pm_checkin: false, // 🕐 1:00 PM Guest Check-in Pass (OFF until explicitly enabled)
     send_daily_6pm_vehicle: true, // 🚗 6:00 PM Daily Vehicle & Registration Collection (Guests)
     send_daily_7pm_guest_details: true, // 🛡️ 2:00 PM Daily Caretaker & Owners Contacts (All Active Guests)
+    send_stay_support_groups: true, // 👥 Auto Caretaker + Owners + Guest Support Group (From 2026-12-27 · After 11 AM)
+    stay_group_start_date: '2026-12-27',
+    stay_group_after_hour: 11,
     cluster_caretakers: {
       shuaib: '8957725081',
       arman: '8467080284',
@@ -410,6 +413,9 @@
     if (HUB.config.send_daily_1pm_checkin === undefined) HUB.config.send_daily_1pm_checkin = false;
     if (HUB.config.send_daily_6pm_vehicle === undefined) HUB.config.send_daily_6pm_vehicle = true;
     if (HUB.config.send_daily_7pm_guest_details === undefined) HUB.config.send_daily_7pm_guest_details = true;
+    if (HUB.config.send_stay_support_groups === undefined) HUB.config.send_stay_support_groups = true;
+    if (!HUB.config.stay_group_start_date) HUB.config.stay_group_start_date = '2026-12-27';
+    if (HUB.config.stay_group_after_hour === undefined) HUB.config.stay_group_after_hour = 11;
     HUB.config.cluster_caretakers = { ...DEFAULT_WA_CONFIG.cluster_caretakers, ...(HUB.config.cluster_caretakers || {}) };
     if (HUB.config.investor_reminder_11pm_enabled === undefined) HUB.config.investor_reminder_11pm_enabled = true;
     if (HUB.config.auto_1159pm_investor_enabled === undefined) HUB.config.auto_1159pm_investor_enabled = true;
@@ -2824,6 +2830,7 @@ _The Unique Haven Homes_`;
     else if (id === 'cfgDaily1PmCheckin') HUB.config.send_daily_1pm_checkin = isChecked;
     else if (id === 'cfgDaily6PmVehicle') HUB.config.send_daily_6pm_vehicle = isChecked;
     else if (id === 'cfgDaily7PmGuestDetails') HUB.config.send_daily_7pm_guest_details = isChecked;
+    else if (id === 'cfgStaySupportGroups') HUB.config.send_stay_support_groups = isChecked;
     else if (id === 'cfgMotorReminder3h') HUB.config.motor_reminder_3h_enabled = isChecked;
     else if (id === 'cfgAuto1159PmInvestor') {
       HUB.config.auto_1159pm_investor_enabled = isChecked;
@@ -2849,6 +2856,7 @@ _The Unique Haven Homes_`;
       cfgDaily1PmCheckin: '1:00 PM Guest Check-in',
       cfgDaily6PmVehicle: '6:00 PM Vehicle & Parking Request (Check-in Day Only)',
       cfgDaily7PmGuestDetails: '2:00 PM Caretaker & Owner Details (Check-in Day Only)',
+      cfgStaySupportGroups: '11:00 AM+ Stay Support WhatsApp Groups (Guest + Caretaker + Owners)',
       cfgMotorReminder3h: 'Every 3 Hours Motor Reminder (Booking Data)',
       cfgAuto1159PmInvestor: '11:59 PM + 10:00 AM Auto Pending Investor Schedule',
       cfgDailyCheckoutList: 'Daily 9:30 AM Aaj Checkout Hai List',
@@ -3076,6 +3084,12 @@ _The Unique Haven Homes_`;
             subtitle: 'Check-in Date wale guest ko cluster Caretaker & Owners number bhejta hai.'
           })}
           ${renderSwitchCard({
+            id: 'cfgStaySupportGroups',
+            checked: c.send_stay_support_groups !== false,
+            title: '👥 11:00 AM+ Stay Support Groups (Guest + Caretaker + Owners)',
+            subtitle: '27 Dec se stay start par (11 AM ke baad & valid phone update hone par) issue support WhatsApp group auto-create hota hai.'
+          })}
+          ${renderSwitchCard({
             id: 'cfgMotorReminder3h',
             checked: c.motor_reminder_3h_enabled !== false,
             title: '🚿 Every 3h Motor Duty (📒Booking Data)',
@@ -3128,6 +3142,7 @@ _The Unique Haven Homes_`;
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" id="btnRun6PmVehicle" onclick="window.triggerManual6PmVehicle()" style="flex:1;background:#3A071E;color:#fff;border:none;padding:7px 8px;border-radius:7px;font-weight:700;font-size:11px;cursor:pointer;">🚗 2PM Car Prompt</button>
                 <button type="button" id="btnRun7PmContacts" onclick="window.triggerManual7PmGuestDetails()" style="flex:1;background:#6D28D9;color:#fff;border:none;padding:7px 8px;border-radius:7px;font-weight:700;font-size:11px;cursor:pointer;">🛡️ 2PM Caretaker</button>
+                <button type="button" id="btnStaySupportGroups" onclick="window.openStaySupportGroupsModal()" style="flex:1;background:#0F766E;color:#fff;border:none;padding:7px 8px;border-radius:7px;font-weight:700;font-size:11px;cursor:pointer;">👥 Stay Groups</button>
               </div>
             </div>
 
@@ -3368,6 +3383,9 @@ _The Unique Haven Homes_`;
       send_daily_1pm_checkin: document.getElementById('cfgDaily1PmCheckin') ? document.getElementById('cfgDaily1PmCheckin').checked : (HUB.config.send_daily_1pm_checkin === true),
       send_daily_6pm_vehicle: document.getElementById('cfgDaily6PmVehicle') ? document.getElementById('cfgDaily6PmVehicle').checked : (HUB.config.send_daily_6pm_vehicle !== false),
       send_daily_7pm_guest_details: document.getElementById('cfgDaily7PmGuestDetails') ? document.getElementById('cfgDaily7PmGuestDetails').checked : (HUB.config.send_daily_7pm_guest_details !== false),
+      send_stay_support_groups: document.getElementById('cfgStaySupportGroups') ? document.getElementById('cfgStaySupportGroups').checked : (HUB.config.send_stay_support_groups !== false),
+      stay_group_start_date: HUB.config.stay_group_start_date || '2026-12-27',
+      stay_group_after_hour: HUB.config.stay_group_after_hour ?? 11,
       motor_reminder_3h_enabled: document.getElementById('cfgMotorReminder3h') ? document.getElementById('cfgMotorReminder3h').checked : (HUB.config.motor_reminder_3h_enabled !== false),
       send_daily_checkout_list: document.getElementById('cfgDailyCheckoutList') ? document.getElementById('cfgDailyCheckoutList').checked : (HUB.config.send_daily_checkout_list !== false),
       send_checkout_review: document.getElementById('cfgCheckoutReview') ? document.getElementById('cfgCheckoutReview').checked : (HUB.config.send_checkout_review !== false),
@@ -4298,6 +4316,121 @@ _The Unique Haven Homes_`;
 
   window.triggerManual7PmGuestDetails = async function() {
     return window.openGuestSchedulePreviewModal('contacts');
+  };
+
+  window.openStaySupportGroupsModal = async function() {
+    document.getElementById('staySupportGroupsModal')?.remove();
+    const modal = document.createElement('div');
+    modal.id = 'staySupportGroupsModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    modal.innerHTML = `
+      <div style="background:#FFFFFF;border-radius:16px;max-width:840px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);overflow:hidden;">
+        <div style="padding:14px 18px;background:linear-gradient(135deg,#0F766E,#0F172A);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+          <div>
+            <div style="font-size:15.5px;font-weight:900;">👥 Auto Stay Support WhatsApp Groups (After 11:00 AM IST)</div>
+            <div style="font-size:11.5px;opacity:0.9;margin-top:2px;">Guest + Cluster Caretaker + Owners (Shahanshah &amp; Firoz) + Manager (Praveen) · From 27 Dec 2026</div>
+          </div>
+          <button type="button" onclick="document.getElementById('staySupportGroupsModal')?.remove()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:8px;padding:6px 11px;font-weight:800;cursor:pointer;">✕ Close</button>
+        </div>
+        <div id="stayGroupsModalBody" style="padding:16px;overflow-y:auto;flex:1;background:#F8FAFC;">
+          <div style="padding:28px;text-align:center;color:#475569;font-weight:700;">⏳ Live Stay Groups plan load ho raha hai...</div>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+
+    try {
+      const { data, gwUrl } = await gatewayFetch('/api/stay-support-groups/preview', {}, { timeoutMs: 25000 });
+      const body = document.getElementById('stayGroupsModalBody');
+      if (!body) return;
+      if (!data || !data.ok) {
+        body.innerHTML = `<div style="padding:18px;background:#FEE2E2;color:#991B1B;border-radius:10px;font-weight:700;">❌ ${escHtml(data?.error || 'Could not load preview')}</div>`;
+        return;
+      }
+      window._staySupportCtx = { data, gwUrl };
+      const items = data.items || [];
+      const blocked = data.blockedSummary || [];
+      body.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:12px 14px;margin-bottom:12px;">
+          <div style="font-size:12.5px;color:#0F172A;line-height:1.6;">
+            Date: <b>${escHtml(data.dateStr)}</b> · IST Time: <b>${String(data.istHour).padStart(2,'0')}:${String(data.istMinute).padStart(2,'0')}</b> · Window: <b>${data.isAfter11Am ? '🟢 Open (11 AM+)' : '🟡 Waiting for 11:00 AM'}</b><br/>
+            ✅ Created: <b>${data.createdCount || 0}</b> · 🟢 Ready Now: <b>${data.readyCount || 0}</b> · ⏳ Waiting 11 AM: <b>${data.waiting11AmCount || 0}</b> · 📵 Missing/Masked Phone: <b>${data.missingPhoneCount || 0}</b>
+          </div>
+          ${data.readyCount > 0 ? `<button type="button" id="btnRunAllStayGroups" onclick="window.runAllReadyStaySupportGroups()" style="background:#0F766E;color:#fff;border:none;border-radius:9px;padding:9px 14px;font-weight:800;font-size:12px;cursor:pointer;">🚀 Create ${data.readyCount} Ready Group(s)</button>` : ''}
+        </div>
+        ${items.length === 0
+          ? `<div style="background:#fff;border:1px dashed #CBD5E1;border-radius:12px;padding:18px;text-align:center;color:#64748B;font-weight:700;">Is date (${escHtml(data.dateStr)}) par koi eligible guest-phone stay abhi active nahi hai (Start rule: ${escHtml(data.startDate)} after ${data.afterHour}:00).</div>`
+          : items.map(it => {
+              const badge = it.status === 'created'
+                ? '<span style="background:#DCFCE7;color:#166534;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">✅ Group Created</span>'
+                : (it.status === 'ready'
+                  ? '<span style="background:#DBEAFE;color:#1E40AF;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">🟢 Ready (11 AM+)</span>'
+                  : '<span style="background:#FEF3C7;color:#92400E;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">⏳ Waiting 11:00 AM</span>');
+              const primaryBid = (it.bookingIds && it.bookingIds[0]) || '';
+              return `
+                <div style="background:#fff;border:1px solid #CBD5E1;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <div style="min-width:220px;flex:1;">
+                    <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${escHtml(it.subject)}</div>
+                    <div style="font-size:12px;color:#475569;margin-top:2px;">👤 ${escHtml(it.guestName)} (+${escHtml(it.guestPhone)}) · 🏠 ${escHtml(it.propDisplay)}</div>
+                    <div style="font-size:11px;color:#64748B;margin-top:2px;">📅 ${escHtml(it.checkIn)} → ${escHtml(it.checkOut)} · 🛡️ ${escHtml(it.caretakerDisplay)}</div>
+                    ${it.inviteLink ? `<div style="font-size:11px;color:#0F766E;margin-top:3px;word-break:break-all;">🔗 Privacy Invite DM: ${escHtml(it.inviteLink)}</div>` : ''}
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    ${badge}
+                    ${it.status !== 'created' && primaryBid ? `<button type="button" onclick="window.createSingleStaySupportGroup('${escHtml(primaryBid)}', this)" style="background:#0F172A;color:#fff;border:none;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:700;cursor:pointer;">Create Now</button>` : ''}
+                  </div>
+                </div>`;
+            }).join('')
+        }
+        ${blocked.length ? `
+          <details style="margin-top:10px;background:#fff;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;">
+            <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#475569;">📋 Skipped / Pending Mobile Update (${blocked.length})</summary>
+            <div style="margin-top:8px;font-size:11.5px;color:#64748B;display:grid;gap:4px;">
+              ${blocked.map(b => `<div>• <b>${escHtml(b.property)}</b> — ${escHtml(b.guest_name)} (${escHtml(b.check_in)}): <code>${escHtml(b.reason)}</code></div>`).join('')}
+            </div>
+          </details>` : ''}
+      `;
+    } catch (err) {
+      const body = document.getElementById('stayGroupsModalBody');
+      if (body) body.innerHTML = `<div style="padding:18px;background:#FEE2E2;color:#991B1B;border-radius:10px;font-weight:700;">❌ Gateway error: ${escHtml(err.message)}</div>`;
+    }
+  };
+
+  window.createSingleStaySupportGroup = async function(bookingId, btn) {
+    if (!bookingId) return;
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Creating...'; }
+    try {
+      const gwUrl = window._staySupportCtx?.gwUrl;
+      const { data: res } = await gatewayFetch('/api/run-stay-support-groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ booking_id: bookingId, force: true })
+      }, { timeoutMs: 35000, preferUrl: gwUrl });
+      if (!res?.ok) throw new Error(res?.error || res?.reason || 'Failed');
+      if (window.fsn?.success) fsn.success('Stay Group Ready', `✅ Group created: ${res.subject || res.groupId || bookingId}`);
+      window.openStaySupportGroupsModal();
+    } catch (err) {
+      alert('❌ Stay group error: ' + err.message);
+      if (btn) { btn.disabled = false; btn.textContent = 'Create Now'; }
+    }
+  };
+
+  window.runAllReadyStaySupportGroups = async function() {
+    const btn = document.getElementById('btnRunAllStayGroups');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Staggering safely (45-60s each)...'; }
+    try {
+      const gwUrl = window._staySupportCtx?.gwUrl;
+      const { data: res } = await gatewayFetch('/api/run-stay-support-groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force: true })
+      }, { timeoutMs: 180000, preferUrl: gwUrl });
+      if (!res?.ok) throw new Error(res?.error || 'Failed');
+      alert(`✅ Processed ${res.processed || 0} stays · Created ${res.created || 0} WhatsApp support group(s)!`);
+      window.openStaySupportGroupsModal();
+    } catch (err) {
+      alert('❌ Batch error: ' + err.message);
+      if (btn) { btn.disabled = false; btn.textContent = '🚀 Create Ready Groups'; }
+    }
   };
 
   window.testMetaWhatsApp = async function() {
