@@ -2535,6 +2535,15 @@ window.drawerOpenWhatsApp = async function(bookingId, phone, guestName, btn) {
     if (window.sb) {
       await window.sb.from('guest_register').update({ phone: clean }).eq('booking_id', bookingId);
       if (window.fsn?.success) window.fsn.success('Saved', 'Phone number updated successfully');
+      if (typeof window.syncBookingEditRealtime === 'function') {
+        window.syncBookingEditRealtime(bookingId, { phone: clean }, { phone: '' }, [`Phone: - -> ${clean}`], { resendGroupUpdate: true }).catch(() => {});
+      } else {
+        fetch('https://tuhh-gw.103-169-176-42.sslip.io/api/booking-updated', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ booking_id: bookingId, changes: [`Phone: - -> ${clean}`], phoneNewlyUpdated: true })
+        }).catch(() => {});
+      }
     }
   } catch (e) {
     console.warn('Could not update phone in db:', e);

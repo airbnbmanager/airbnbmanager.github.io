@@ -72,6 +72,8 @@
     motor_start_hour: 0,
     send_daily_checkout_list: true, // 🚪 Daily "Aaj Checkout Hai" Flat List in 📒Booking Data
     checkout_list_time: '09:30',
+    send_10am_checkout_reminder: true, // ⏰ Daily 10:00 AM Guest Checkout & Stay Extension Reminder (In Stay Group)
+    checkout_10am_reminder_time: '10:00',
     caretaker_alerts_enabled: true, // 👷 Property-Wise Caretaker Alerts (Morning / Check-in Kiosk / Night Due)
     caretaker_morning_time: '09:00',
     caretaker_kiosk_time: '12:30',
@@ -373,7 +375,7 @@
   async function saveCloudAndLocalConfig(c) {
     if (c && typeof c === 'object') {
       c.updated_at = new Date().toISOString();
-      c.config_client_version = 669;
+      c.config_client_version = 670;
     }
     // 1. Push sequentially to VPS Gateway FIRST with forceSave:true (server /api/config syncs AI timers atomically without race!)
     await setLocalConfig(c, true);
@@ -470,6 +472,7 @@
     if (HUB.config.auto_10am_investor_enabled === undefined) HUB.config.auto_10am_investor_enabled = true;
     if (HUB.config.motor_reminder_3h_enabled === undefined) HUB.config.motor_reminder_3h_enabled = true;
     if (HUB.config.send_daily_checkout_list === undefined) HUB.config.send_daily_checkout_list = true;
+    if (HUB.config.send_10am_checkout_reminder === undefined) HUB.config.send_10am_checkout_reminder = true;
     if (HUB.config.caretaker_alerts_enabled === undefined) HUB.config.caretaker_alerts_enabled = true;
     if (HUB.config.send_checkout_review === undefined) HUB.config.send_checkout_review = true;
     if (HUB.config.pending_pay_id_8pm_enabled === undefined) HUB.config.pending_pay_id_8pm_enabled = true;
@@ -481,7 +484,7 @@
       'pre_checkin_hours_before', 'lead_update_cooldown_min',
       'investor_auto_time', 'investor_morning_time', 'investor_reminder_time', 'investor_morning_reminder_time',
       'car_reg_time', 'car_reg_delay_min', 'caretaker_contacts_time',
-      'motor_interval_hours', 'motor_start_hour', 'checkout_list_time',
+      'motor_interval_hours', 'motor_start_hour', 'checkout_list_time', 'checkout_10am_reminder_time',
       'caretaker_morning_time', 'caretaker_kiosk_time', 'caretaker_night_time',
       'checkout_review_time', 'pending_pay_id_time', 'car_photo_reminder_time', 'daily_1pm_checkin_time'
     ].forEach(k => {
@@ -2926,6 +2929,7 @@ _The Unique Haven Homes_`;
     }
     else if (id === 'cfgInvestorReminder11Pm') HUB.config.investor_reminder_11pm_enabled = isChecked;
     else if (id === 'cfgDailyCheckoutList') HUB.config.send_daily_checkout_list = isChecked;
+    else if (id === 'cfgCheckout10AmReminder') HUB.config.send_10am_checkout_reminder = isChecked;
     else if (id === 'cfgCaretakerAlerts') HUB.config.caretaker_alerts_enabled = isChecked;
     else if (id === 'cfgCheckoutReview') HUB.config.send_checkout_review = isChecked;
     else if (id === 'cfgPendingPayId8Pm') HUB.config.pending_pay_id_8pm_enabled = isChecked;
@@ -2953,6 +2957,7 @@ _The Unique Haven Homes_`;
       cfgAuto1159PmInvestor: 'Auto Pending Investor Schedule',
       cfgInvestorReminder11Pm: 'Admin Investor Update Reminder',
       cfgDailyCheckoutList: 'Aaj Checkout Hai Group List',
+      cfgCheckout10AmReminder: '10 AM Checkout & Extend Reminder',
       cfgCaretakerAlerts: 'Property-Wise Caretaker Alerts',
       cfgPendingPayId8Pm: 'Pending Payment & ID Alert',
       cfgCarPhoto10Pm: 'Car Photo Reminder (Group)',
@@ -3228,6 +3233,13 @@ _The Unique Haven Homes_`;
             title: '🚪 "Aaj Checkout Hai" Group List',
             subtitle: 'Daily checkout flats ki cluster list 📒Booking Data group me dalta hai.',
             footerHtml: `<label style="${tLblStyle}">🕒 Time <input type="time" id="cfgCheckoutListTime" value="${escapeHtml(c.checkout_list_time || '09:30')}" onchange="window.updateHubScheduleSetting('checkout_list_time', this.value, {label:'Checkout List Time'})" style="${tInpStyle}" /></label>`
+          })}
+          ${renderSwitchCard({
+            id: 'cfgCheckout10AmReminder',
+            checked: c.send_10am_checkout_reminder !== false,
+            title: '⏰ 10:00 AM Checkout &amp; Extend Ask (In Group)',
+            subtitle: 'Checkout guests ko group me 11 AM checkout + stay extend payment prompt bhejta hai.',
+            footerHtml: `<label style="${tLblStyle}">🕒 Time <input type="time" id="cfgCheckout10AmTime" value="${escapeHtml(c.checkout_10am_reminder_time || '10:00')}" onchange="window.updateHubScheduleSetting('checkout_10am_reminder_time', this.value, {label:'10 AM Checkout Reminder'})" style="${tInpStyle}" /></label>`
           })}
           ${renderSwitchCard({
             id: 'cfgCaretakerAlerts',
@@ -3557,6 +3569,8 @@ _The Unique Haven Homes_`;
       motor_start_hour: document.getElementById('cfgMotorStartHour') ? Number(document.getElementById('cfgMotorStartHour').value) : (HUB.config.motor_start_hour ?? 0),
       send_daily_checkout_list: document.getElementById('cfgDailyCheckoutList') ? document.getElementById('cfgDailyCheckoutList').checked : (HUB.config.send_daily_checkout_list !== false),
       checkout_list_time: document.getElementById('cfgCheckoutListTime')?.value || HUB.config.checkout_list_time || '09:30',
+      send_10am_checkout_reminder: document.getElementById('cfgCheckout10AmReminder') ? document.getElementById('cfgCheckout10AmReminder').checked : (HUB.config.send_10am_checkout_reminder !== false),
+      checkout_10am_reminder_time: document.getElementById('cfgCheckout10AmTime')?.value || HUB.config.checkout_10am_reminder_time || '10:00',
       caretaker_alerts_enabled: document.getElementById('cfgCaretakerAlerts') ? document.getElementById('cfgCaretakerAlerts').checked : (HUB.config.caretaker_alerts_enabled !== false),
       caretaker_morning_time: document.getElementById('cfgCaretakerMorningTime')?.value || HUB.config.caretaker_morning_time || '09:00',
       caretaker_kiosk_time: document.getElementById('cfgCaretakerKioskTime')?.value || HUB.config.caretaker_kiosk_time || '12:30',

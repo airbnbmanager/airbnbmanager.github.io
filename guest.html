@@ -651,7 +651,8 @@
   <link rel="stylesheet" href="css/guest-app.css?v=628" />
   <script src="js/showcase-data.js?v=646"></script>
   <script src="js/glassy-otp.js?v=635"></script>
-  <script src="js/sms-service.js?v=644"></script>
+  <script src="js/sms-service.js?v=670"></script>
+  <script src="js/guest-auth.js?v=670"></script>
   <script src="js/guest-app-ui.js?v=635"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
 <link rel="stylesheet" href="css/tuhh-public.css?v=300"/>
@@ -826,7 +827,11 @@
         window.GuestAppUI.checkHostingAccess(sb);
       }
 
-      const verifiedPhoneSession = getVerifiedPortalPhone();
+      const acctSess = window.TUHHGuestAuth && window.TUHHGuestAuth.getSession ? window.TUHHGuestAuth.getSession() : null;
+      if (acctSess && acctSess.phone10) {
+        markStaySessionVerified(acctSess.phone10, acctSess.bookingId || '');
+      }
+      const verifiedPhoneSession = getVerifiedPortalPhone() || (acctSess?.phone10 || '');
       if (bId) {
         if (isStaySessionVerified(bId, verifiedPhoneSession)) {
           await loadBookingById(bId);
@@ -840,6 +845,8 @@
         } else {
           renderPortalSearchScreen('🔐 For your privacy, please verify via WhatsApp OTP to unlock your bookings.', false, cleanParam || phoneParam);
         }
+      } else if (acctSess?.phone10) {
+        await loadBookingsByPhone(acctSess.phone10);
       } else {
         renderPortalSearchScreen();
       }
@@ -1106,6 +1113,9 @@
       const verifiedPhone10 = String(res.phone || pending.phone || '').replace(/\D/g, '').slice(-10);
       const targetBookingId = res.bookingId || (!pending.isPhone ? pending.rawVal : '');
       markStaySessionVerified(verifiedPhone10, targetBookingId);
+      if (window.TUHHGuestAuth && typeof window.TUHHGuestAuth.setSessionFromOtp === 'function') {
+        window.TUHHGuestAuth.setSessionFromOtp(res, { phone: verifiedPhone10, bookingId: targetBookingId }).catch(() => {});
+      }
 
       if (pending.isPhone && verifiedPhone10.length === 10) {
         await loadBookingsByPhone(verifiedPhone10);

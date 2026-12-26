@@ -25,7 +25,8 @@
   <script src="js/showcase-data.js?v=646"></script>
   <script src="js/seasonal-pricing.js"></script>
   <script src="js/glassy-otp.js?v=635"></script>
-  <script src="js/sms-service.js?v=643"></script>
+  <script src="js/sms-service.js?v=670"></script>
+  <script src="js/guest-auth.js?v=670"></script>
   <link rel="stylesheet" href="book.css?v=603"/>
   <link rel="stylesheet" href="css/tuhh-public.css?v=300"/>
 </head>
@@ -283,18 +284,35 @@
 
       <div class="section-divider"></div>
 
-      <!-- Guest Details Form (2-Step WhatsApp OTP + Auto-Fill) -->
+      <!-- Guest Details Form (MehmanGhar Account + WhatsApp OTP + Payment Mode) -->
       <section class="guest-onboarding-card">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:8px;">
-          <h3 class="detail-section-title" style="margin:0;">Guest Information &amp; WhatsApp Verification</h3>
+          <h3 class="detail-section-title" style="margin:0;">Guest Information &amp; Account</h3>
           <span style="font-size:11.5px;font-weight:700;background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;padding:3px 10px;border-radius:999px;">🔐 WhatsApp OTP Quick Check-In</span>
         </div>
-        <p style="font-size:13.5px; color:var(--foggy); margin-bottom:14px;">
-          Step 1: Enter your WhatsApp number to verify via OTP — returning guests are auto-filled automatically!
-        </p>
 
-        <!-- Step 1: WhatsApp Phone + Send OTP -->
-        <div style="background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:12px;padding:14px;">
+        <!-- Logged-In Account Summary Card (Shown automatically if signed in via WhatsApp OTP) -->
+        <div id="bookLoggedInCard" style="display:none;background:linear-gradient(135deg,#FAF5EF 0%,#FFFFFF 100%);border:1.5px solid #B58832;border-radius:14px;padding:14px 16px;margin-bottom:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div id="bookAuthAvatar" style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#4A1228,#6A1B3A);color:#FDE68A;font-weight:800;font-size:15px;display:grid;place-items:center;flex-shrink:0;">GU</div>
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong id="bookAuthName" style="font-size:15px;color:#18120F;">Verified Guest</strong>
+                  <span style="background:#DCFCE7;color:#15803D;font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;border:1px solid #86EFAC;">✓ WhatsApp Verified</span>
+                </div>
+                <div id="bookAuthMeta" style="font-size:12.5px;color:#5A4E47;margin-top:2px;">+91 · Auto-filled from your TUHH Guest Account</div>
+              </div>
+            </div>
+            <button type="button" onclick="window.switchBookingGuestAccount()" style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:9px;padding:7px 12px;font-size:12px;font-weight:700;color:#4A1228;cursor:pointer;">Switch / Edit</button>
+          </div>
+        </div>
+
+        <!-- Step 1: WhatsApp Phone + Send OTP (Shown if not yet signed in) -->
+        <div id="bookOtpPromptCard" style="background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:12px;padding:14px;">
+          <p style="font-size:13px; color:#5A4E47; margin:0 0 10px;">
+            Step 1: Verify your WhatsApp number once — your stays, ID details &amp; city auto-fill seamlessly across all pages!
+          </p>
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
             <label class="form-label" for="guestPhone" style="margin:0;">WhatsApp Mobile Number *</label>
             <div style="display:flex;align-items:center;gap:8px;">
@@ -322,7 +340,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               <input type="text" id="waOtpCode" inputmode="numeric" maxlength="6" placeholder="6-digit OTP" style="width:160px;padding:10px 14px;border:1.5px solid #94A3B8;border-radius:10px;font-size:17px;font-weight:800;letter-spacing:4px;text-align:center;background:#fff;" onkeydown="if(event.key==='Enter'){event.preventDefault();window.verifyGuestBookingOtp();}" />
               <button type="button" id="btnVerifyWaOtp" onclick="window.verifyGuestBookingOtp()" style="background:#0F172A;color:#FDE68A;border:none;border-radius:10px;padding:11px 18px;font-size:13.5px;font-weight:800;cursor:pointer;">
-                ✓ Verify &amp; Auto-Fill
+                ✓ Verify &amp; Sign In
               </button>
               <button type="button" id="btnResendWaOtp" onclick="window.sendGuestBookingOtp()" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:9px;padding:9px 13px;font-size:12px;font-weight:700;cursor:pointer;">
                 Resend OTP
@@ -338,7 +356,7 @@
           </div>
         </div>
 
-        <!-- Step 2: Guest Details (Auto-filled if found in DB, else blank form) -->
+        <!-- Step 2: Guest Details + Payment Mode (MehmaanGhar Style) -->
         <div id="guestDetailsFields" style="display:none;margin-top:16px;">
           <div id="guestLookupBanner" style="display:none;margin-bottom:14px;padding:11px 14px;border-radius:10px;font-size:13px;font-weight:600;"></div>
 
@@ -383,9 +401,64 @@
             </div>
           </div>
 
+          <!-- MehmanGhar Style Payment Mode Selector -->
+          <div style="margin-top:18px;padding-top:16px;border-top:1px solid #EAE0D2;">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+              <label class="form-label" style="margin:0;font-size:14px;">Payment Preference</label>
+              <span style="font-size:11.5px;color:#5A4E47;">Zero convenience fee &middot; UPI / QR / Pay at Check-in</span>
+            </div>
+            <div style="display:grid;gap:10px;" id="bookPaymentModeGroup">
+              <label style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 14px;border:1.5px solid #4A1228;border-radius:12px;background:#FAF5EF;cursor:pointer;">
+                <div style="display:flex;gap:10px;align-items:flex-start;">
+                  <input type="radio" name="bookPayMode" value="reserve_only" checked onchange="if(window.updateSummary) window.updateSummary()" style="margin-top:3px;accent-color:#4A1228;"/>
+                  <div>
+                    <div style="font-weight:800;font-size:13.5px;color:#18120F;">Request Confirmation First <span style="font-size:11px;font-weight:700;background:#ECFDF5;color:#166534;padding:1px 7px;border-radius:999px;margin-left:4px;">₹0 Now</span></div>
+                    <div style="font-size:12px;color:#5A4E47;margin-top:2px;">Calendar locks after host approves your request &amp; sends welcome confirmation.</div>
+                  </div>
+                </div>
+                <strong style="font-size:13px;color:#4A1228;white-space:nowrap;">₹0 Today</strong>
+              </label>
+
+              <label style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 14px;border:1.5px solid #E2E8F0;border-radius:12px;background:#FFFFFF;cursor:pointer;">
+                <div style="display:flex;gap:10px;align-items:flex-start;">
+                  <input type="radio" name="bookPayMode" value="advance_50" onchange="if(window.updateSummary) window.updateSummary()" style="margin-top:3px;accent-color:#4A1228;"/>
+                  <div>
+                    <div style="font-weight:800;font-size:13.5px;color:#18120F;">50% Advance &middot; 50% at Check-In <span style="font-size:11px;font-weight:700;background:#FEF3C7;color:#92400E;padding:1px 7px;border-radius:999px;margin-left:4px;">Most Flexible</span></div>
+                    <div style="font-size:12px;color:#5A4E47;margin-top:2px;" id="payMode50SplitHint">Half via UPI/QR after submission, remainder to caretaker at check-in.</div>
+                  </div>
+                </div>
+                <strong id="payMode50Amount" style="font-size:13px;color:#18120F;white-space:nowrap;">50%</strong>
+              </label>
+
+              <label style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 14px;border:1.5px solid #E2E8F0;border-radius:12px;background:#FFFFFF;cursor:pointer;">
+                <div style="display:flex;gap:10px;align-items:flex-start;">
+                  <input type="radio" name="bookPayMode" value="full_100" onchange="if(window.updateSummary) window.updateSummary()" style="margin-top:3px;accent-color:#4A1228;"/>
+                  <div>
+                    <div style="font-weight:800;font-size:13.5px;color:#18120F;">Pay 100% Online via UPI / QR <span style="font-size:11px;font-weight:700;background:#EEF2FF;color:#3730A3;padding:1px 7px;border-radius:999px;margin-left:4px;">Fast-Track Check-In</span></div>
+                    <div style="font-size:12px;color:#5A4E47;margin-top:2px;">Complete full direct tariff online with instant GST invoice tracking.</div>
+                  </div>
+                </div>
+                <strong id="payMode100Amount" style="font-size:13px;color:#18120F;white-space:nowrap;">100%</strong>
+              </label>
+            </div>
+          </div>
+
           <div class="form-field-group" style="margin-top:14px;">
-            <label class="form-label" for="specialReq">Special Requests or Host Notes (Optional)</label>
-            <textarea id="specialReq" class="form-textarea" placeholder="e.g. Early check-in preference, senior citizen on ground floor, extra mattress needed..."></textarea>
+            <label class="form-label" for="specialReq">Special Requests or Arrival Notes (Optional)</label>
+            <textarea id="specialReq" class="form-textarea" placeholder="e.g. Arriving around 3:00 PM, senior citizen on ground floor, extra mattress needed..."></textarea>
+          </div>
+
+          <!-- Free Cancellation + Policy Confirmations -->
+          <div style="margin-top:14px;padding:12px 14px;background:#FBF8F3;border:1px solid #EAE0D2;border-radius:12px;font-size:12.5px;color:#5A4E47;">
+            <div style="font-weight:800;color:#18120F;margin-bottom:6px;">🛡️ Direct Stay Guarantee &amp; House Guidelines</div>
+            <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-bottom:6px;">
+              <input type="checkbox" id="chkAdult18" checked style="margin-top:3px;accent-color:#4A1228;" />
+              <span>I confirm the primary guest is <strong>18 years of age or older</strong> and will provide valid Government ID at check-in. *</span>
+            </label>
+            <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="chkTermsAccept" checked style="margin-top:3px;accent-color:#4A1228;" />
+              <span>I agree to The Unique Haven Homes stay policies (2:00 PM Check-in / 11:00 AM Check-out, zero portal surcharge). *</span>
+            </label>
           </div>
         </div>
       </section>

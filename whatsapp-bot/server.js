@@ -76,7 +76,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v669';
+const BOT_VERSION = 'v670';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -1174,18 +1174,21 @@ async function startWhatsApp() {
     // ─── Night Missed Call Listener (11:00 PM – 10:00 AM IST -> 2-Min Grace -> Caretaker / Firoz / Shahanshah) ───
     sock.ev.on('call', async (calls) => {
       if (!Array.isArray(calls)) return;
+      const internalSet = getInternalPhoneExclusionSet();
       for (const call of calls) {
         if (!call || call.isGroup) continue;
         const callJid = call.chatId || call.from;
         if (!callJid || callJid.endsWith('@g.us') || callJid === 'status@broadcast') continue;
 
-        let callerPhone = String(callJid).replace(/[^0-9]/g, '');
+        let callerPhone = String(callJid).split('@')[0].split(':')[0].replace(/[^0-9]/g, '');
         if (callJid.endsWith('@lid')) {
           try {
             const pn = await sock?.signalRepository?.lidMapping?.getPNForLID?.(callJid);
-            if (pn) callerPhone = String(pn).replace(/[^0-9]/g, '');
+            if (pn) callerPhone = String(pn).split('@')[0].split(':')[0].replace(/[^0-9]/g, '');
           } catch {}
         }
+        const caller10 = callerPhone.length >= 10 ? callerPhone.slice(-10) : callerPhone;
+        if (caller10 && internalSet.has(caller10)) continue;
 
         if (call.status === 'offer' && call.id) {
           activeIncomingCalls.set(call.id, { callJid, callerPhone, isVideo: call.isVideo === true, offeredAt: Date.now() });
@@ -4522,7 +4525,8 @@ function isBareAcknowledgementOrClosing(userText = '') {
 }
 
 function markOwnerReplied(phone) {
-  const key = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
+  const digits = String(phone || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+  const key = (digits.length >= 10 ? digits.slice(-10) : digits) || String(phone || '');
   if (!key) return;
   lastOwnerReplyAt.set(key, Date.now());
   const pending = pendingNightTimers.get(key);
@@ -4674,7 +4678,9 @@ function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
     }
   }
 
-  const key = String(phone || '').replace(/\D/g, '').slice(-10) || String(phone || '');
+  const digits = String(phone || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+  const key = (digits.length >= 10 ? digits.slice(-10) : digits) || String(phone || '');
+  if (key && getInternalPhoneExclusionSet().has(key)) return false;
   const now = Date.now();
   const prevAt = nightCallCooldown.get(key) || 0;
   if (now - prevAt < NIGHT_CALL_COOLDOWN_MS) return false;
@@ -5772,6 +5778,8 @@ app.get('/status', (req, res) => {
       nightCallEnabled: cfg.night_missed_call_enabled !== false,
       nightCallWindow: `${parseTimeToHHMM(cfg.night_call_start_time, 23, 0).str}-${parseTimeToHHMM(cfg.night_call_end_time, 10, 0).str}`,
       checkoutListTime: parseTimeToHHMM(cfg.checkout_list_time, 9, 30).str,
+      checkout10AmEnabled: cfg.send_10am_checkout_reminder !== false,
+      checkout10AmTime: parseTimeToHHMM(cfg.checkout_10am_reminder_time, 10, 0).str,
       checkoutReviewTime: parseTimeToHHMM(cfg.checkout_review_time, 11, 15).str,
       caretakerAlertsEnabled: cfg.caretaker_alerts_enabled !== false,
       caretakerMorningTime: parseTimeToHHMM(cfg.caretaker_morning_time, 9, 0).str,
@@ -7054,6 +7062,7 @@ app.post('/api/config', (req, res) => {
       'send_daily_1pm_checkin', 'send_daily_6pm_vehicle', 'send_daily_7pm_guest_details',
       'send_stay_support_groups', 'stay_group_start_date', 'stay_group_after_hour', 'stay_group_after_time',
       'caretaker_alerts_enabled', 'motor_reminder_3h_enabled', 'send_daily_checkout_list',
+      'send_10am_checkout_reminder', 'checkout_10am_reminder_time',
       'send_checkout_review', 'pending_pay_id_8pm_enabled', 'car_photo_10pm_enabled',
       'auto_1159pm_investor_enabled', 'auto_10am_investor_enabled', 'investor_reminder_11pm_enabled',
       'night_missed_call_enabled',
@@ -7080,6 +7089,7 @@ app.post('/api/config', (req, res) => {
     const curMin = ist.hour * 60 + ist.minute;
     const slotTimeChecks = [
       { field: 'checkout_list_time', defH: 9, defM: 30, day: ist.dateStr, flag: 'checkoutListSent' },
+      { field: 'checkout_10am_reminder_time', defH: 10, defM: 0, day: ist.dateStr, flag: 'checkout10AmRemindersReset' },
       { field: 'checkout_review_time', defH: 11, defM: 15, day: ist.dateStr, flag: 'checkoutReviewsReset' },
       { field: 'caretaker_morning_time', defH: 9, defM: 0, day: ist.dateStr, flag: 'caretakerMorningSent' },
       { field: 'caretaker_kiosk_time', defH: 12, defM: 30, day: ist.dateStr, flag: 'caretakerKioskSent' },
@@ -7292,7 +7302,19 @@ app.post('/api/booking-updated', async (req, res) => {
 
     let staySupportGroupResult = null;
     if (connectionStatus === 'connected' && sock && cfg.auto_send_enabled !== false && !fresh.is_cancelled && isValidDispatchBooking(fresh)) {
-      staySupportGroupResult = await checkStaySupportGroupForBooking(fresh, cfg).catch(err => ({ ok: false, error: err.message }));
+      const hasPhoneChange = Array.isArray(req.body?.changes) && req.body.changes.some(ch => /phone|mobile/i.test(String(ch)));
+      const livePhoneNow = resolveBookingContactDigits(fresh);
+      if (livePhoneNow) {
+        const dStore = loadDispatchedBookingsStore();
+        if (!dStore.phoneKnownIds.includes(bid)) {
+          dStore.phoneKnownIds.push(bid);
+          saveDispatchedBookingsStore(dStore);
+        }
+      }
+      staySupportGroupResult = await checkStaySupportGroupForBooking(fresh, cfg, {
+        fromBookingUpdatedApi: true,
+        phoneNewlyUpdated: hasPhoneChange || req.body?.phoneNewlyUpdated === true
+      }).catch(err => ({ ok: false, error: err.message }));
     }
 
     console.log(`🔄 [Booking Updated Sync] ${bid} (${fresh.guest_name}) | cacheCleared=true | groupUpdatedSent=${groupUpdatedSent} | guestUpdatedSent=${guestUpdatedSent}${staySupportGroupResult?.created ? ' | stayGroupCreated=' + staySupportGroupResult.groupId : ''}`);
@@ -7962,12 +7984,13 @@ function loadDispatchedBookingsStore() {
       return {
         seededAt: parsed?.seededAt || null,
         knownIds: Array.isArray(parsed?.knownIds) ? parsed.knownIds : [],
+        phoneKnownIds: Array.isArray(parsed?.phoneKnownIds) ? parsed.phoneKnownIds : null,
         pendingIds: Array.isArray(parsed?.pendingIds) ? parsed.pendingIds : [],
         events: parsed?.events && typeof parsed.events === 'object' ? parsed.events : {}
       };
     }
   } catch (e) {}
-  return { seededAt: null, knownIds: [], pendingIds: [], events: {} };
+  return { seededAt: null, knownIds: [], phoneKnownIds: null, pendingIds: [], events: {} };
 }
 
 function saveDispatchedBookingsStore(store) {
@@ -7975,6 +7998,9 @@ function saveDispatchedBookingsStore(store) {
     if (!fs.existsSync(AUTH_FOLDER)) fs.mkdirSync(AUTH_FOLDER, { recursive: true });
     if (Array.isArray(store.knownIds) && store.knownIds.length > 8000) {
       store.knownIds = store.knownIds.slice(-8000);
+    }
+    if (Array.isArray(store.phoneKnownIds) && store.phoneKnownIds.length > 8000) {
+      store.phoneKnownIds = store.phoneKnownIds.slice(-8000);
     }
     if (Array.isArray(store.pendingIds) && store.pendingIds.length > 500) {
       store.pendingIds = store.pendingIds.slice(-500);
@@ -8224,43 +8250,51 @@ function buildVpsGuestConfirmationText(b, room, cfg) {
 
 async function seedKnownBookingsOnBoot() {
   const store = loadDispatchedBookingsStore();
-  if (store.seededAt && store.knownIds.length > 0) {
+  if (store.seededAt && store.knownIds.length > 0 && Array.isArray(store.phoneKnownIds)) {
     _bookingWatcherState.seeded = true;
     _bookingWatcherState.seededAt = store.seededAt;
     _bookingWatcherState.knownCount = store.knownIds.length;
-    console.log(`👀 [Booking Watcher] Resumed ledger (${store.knownIds.length} known bookings, seeded ${store.seededAt}).`);
+    console.log(`👀 [Booking Watcher] Resumed ledger (${store.knownIds.length} known, ${store.phoneKnownIds.length} phoned, seeded ${store.seededAt}).`);
     return true;
   }
 
   try {
     const knownSet = new Set(store.knownIds);
+    const phoneKnownSet = new Set(Array.isArray(store.phoneKnownIds) ? store.phoneKnownIds : []);
     const pendingSet = new Set(store.pendingIds);
     const hotelToday = getHotelISTParts().dateStr;
     for (let offset = 0; offset < 10000; offset += 1000) {
-      const chunk = await fetchSupabaseJson(`guest_register?select=booking_id,verification_status,check_in&order=booking_id.asc&limit=1000&offset=${offset}`);
+      const chunk = await fetchSupabaseJson(`guest_register?select=booking_id,verification_status,check_in,check_out,phone,notes&order=booking_id.asc&limit=1000&offset=${offset}`);
       if (!Array.isArray(chunk) || chunk.length === 0) break;
       for (const row of chunk) {
         if (!row?.booking_id) continue;
         const bid = String(row.booking_id);
         const vst = String(row.verification_status || '').toLowerCase();
+        const hasRealPhone = Boolean(resolveBookingContactDigits(row));
+        const co = String(row.check_out || '').slice(0, 10);
         if ((vst === 'pending' || vst === 'phone_verified') && row.check_in && String(row.check_in) >= hotelToday) {
           pendingSet.add(bid);
         } else {
           knownSet.add(bid);
+          // Mark past bookings OR active bookings that ALREADY had a phone at boot as phone-known so newly added phones trigger later!
+          if ((co && co < hotelToday) || hasRealPhone) {
+            phoneKnownSet.add(bid);
+          }
         }
       }
       if (chunk.length < 1000) break;
     }
 
-    store.seededAt = new Date().toISOString();
+    store.seededAt = store.seededAt || new Date().toISOString();
     store.knownIds = Array.from(knownSet);
+    store.phoneKnownIds = Array.from(phoneKnownSet);
     store.pendingIds = Array.from(pendingSet);
     saveDispatchedBookingsStore(store);
 
     _bookingWatcherState.seeded = true;
     _bookingWatcherState.seededAt = store.seededAt;
     _bookingWatcherState.knownCount = store.knownIds.length;
-    console.log(`👀 [Booking Watcher] Initialized baseline (${store.knownIds.length} existing bookings, ${store.pendingIds.length} pending web).`);
+    console.log(`👀 [Booking Watcher] Initialized baseline (${store.knownIds.length} bookings, ${store.phoneKnownIds.length} phoned, ${store.pendingIds.length} pending web).`);
     return true;
   } catch (err) {
     _bookingWatcherState.lastError = 'Seed error: ' + err.message;
@@ -8305,6 +8339,9 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
 
   const store = loadDispatchedBookingsStore();
   if (!store.knownIds.includes(bid)) store.knownIds.push(bid);
+  if (!Array.isArray(store.phoneKnownIds)) store.phoneKnownIds = [];
+  const hasRealPhoneNow = Boolean(resolveBookingContactDigits(fresh));
+  if (hasRealPhoneNow && !store.phoneKnownIds.includes(bid)) store.phoneKnownIds.push(bid);
   store.pendingIds = store.pendingIds.filter(id => id !== bid);
   saveDispatchedBookingsStore(store);
 
@@ -8422,9 +8459,9 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
     console.warn('Vehicle 30-min queue warning:', vehQErr.message);
   }
 
-  // 4. Trigger Stay Support Group if eligible (>= start_date & after configured start time)
+  // 4. Trigger Stay Support Group if eligible (>= start_date OR newly phoned active stay)
   try {
-    await checkStaySupportGroupForBooking(fresh, cfg);
+    await checkStaySupportGroupForBooking(fresh, cfg, { phoneNewlyUpdated: Boolean(guestPhone) });
   } catch (sgErr) {
     console.warn('Stay group post-booking check warning:', sgErr.message);
   }
@@ -8442,6 +8479,7 @@ async function runNewBookingWatcherTick() {
 
     const store = loadDispatchedBookingsStore();
     const knownSet = new Set(store.knownIds);
+    const phoneKnownSet = new Set(Array.isArray(store.phoneKnownIds) ? store.phoneKnownIds : []);
     const pendingSet = new Set(store.pendingIds);
 
     const istYest = new Date(Date.now() - 36 * 3600 * 1000).toISOString().slice(0, 10);
@@ -8584,7 +8622,27 @@ async function runNewBookingWatcherTick() {
         continue;
       }
 
-      if (knownSet.has(bid) && !pendingSet.has(bid)) continue;
+      if (knownSet.has(bid) && !pendingSet.has(bid)) {
+        // Detect late phone additions on previously synced Airbnb/online bookings that had no unmasked phone earlier!
+        if (phoneDigits && !phoneKnownSet.has(bid)) {
+          const co = String(b.check_out || '').slice(0, 10);
+          phoneKnownSet.add(bid);
+          store.phoneKnownIds = Array.from(phoneKnownSet);
+          saveDispatchedBookingsStore(store);
+          if (co && co > hotelToday && cfg.auto_send_enabled !== false) {
+            console.log(`📱 [Booking Watcher] Newly updated guest phone detected for ${bid} (${b.guest_name}): +${phoneDigits} → Triggering Stay Support Group!`);
+            try {
+              await checkStaySupportGroupForBooking(b, cfg, { phoneNewlyUpdated: true });
+            } catch (sgUpdErr) {
+              console.warn(`Stay group phone-update trigger warning for ${bid}:`, sgUpdErr.message);
+            }
+            if (cfg.send_welcome !== false && !isBookingEventAlreadyDispatched(bid, 'welcomeSent')) {
+              await dispatchNewBookingAutoMessages(b, cfg);
+            }
+          }
+        }
+        continue;
+      }
 
       if (!_candidateFirstSeenAt.has(bid)) {
         _candidateFirstSeenAt.set(bid, now);
@@ -8594,10 +8652,12 @@ async function runNewBookingWatcherTick() {
 
       _candidateFirstSeenAt.delete(bid);
       knownSet.add(bid);
+      if (phoneDigits) phoneKnownSet.add(bid);
       pendingSet.delete(bid);
       storeDirty = true;
 
       store.knownIds = Array.from(knownSet);
+      store.phoneKnownIds = Array.from(phoneKnownSet);
       store.pendingIds = Array.from(pendingSet);
       saveDispatchedBookingsStore(store);
       storeDirty = false;
@@ -8617,6 +8677,7 @@ async function runNewBookingWatcherTick() {
 
     if (storeDirty) {
       store.knownIds = Array.from(knownSet);
+      store.phoneKnownIds = Array.from(phoneKnownSet);
       store.pendingIds = Array.from(pendingSet);
       saveDispatchedBookingsStore(store);
     }
@@ -9163,7 +9224,10 @@ async function runDaily6PmVehicleDispatch({ force = false, triggerSource = 'auto
       if (!force && item.alreadySent) { skippedCount++; continue; }
       try {
         const cleanMsg = sanitizeGuestReplyText(item.message) || item.message;
-        const sent = await sock.sendMessage(formatJid(item.phone), { text: cleanMsg });
+        const stayGrp = findActiveStayGroupForBookingOrPhone(item.booking_ids, item.phone);
+        const destJid = stayGrp?.groupId || formatJid(item.phone);
+        const isGrpDest = Boolean(stayGrp?.groupId);
+        const sent = await sock.sendMessage(destJid, { text: cleanMsg });
         rememberSentMessage(sent);
         if (!ledger[plan.dateStr].vehicles.includes(item.phone)) ledger[plan.dateStr].vehicles.push(item.phone);
         item.booking_ids.forEach(bid => {
@@ -9173,17 +9237,17 @@ async function runDaily6PmVehicleDispatch({ force = false, triggerSource = 'auto
         saveDailyLedger(ledger);
         recordAuditLog({
           id: sent?.key?.id,
-          to: item.phone,
-          isGroup: false,
+          to: isGrpDest ? stayGrp.groupId : item.phone,
+          isGroup: isGrpDest,
           text: item.message,
           type: 'daily_6pm_vehicle',
           bookingId: item.booking_ids[0],
           guestName: item.guest_name,
           propertyName: item.property,
           status: 'sent',
-          gateway: '2:00 PM Vehicle Collection (+91 9194109911)'
+          gateway: isGrpDest ? 'Stay Group · Car Registration (+91 9194109911)' : '2:00 PM Vehicle Collection (+91 9194109911)'
         });
-        appendOutgoingToChatStore(item.phone, item.guest_name, sent?.key?.id, item.message);
+        if (!isGrpDest) appendOutgoingToChatStore(item.phone, item.guest_name, sent?.key?.id, item.message);
         sentCount++;
         await humanPaceDelay(2000, 4200);
       } catch (err) {
@@ -9218,9 +9282,23 @@ async function runDaily7PmGuestDetailsDispatch({ force = false, triggerSource = 
 
     for (const item of plan.items) {
       if (!force && item.alreadySent) { skippedCount++; continue; }
+      const stayGrp = findActiveStayGroupForBookingOrPhone(item.booking_ids, item.phone);
+      // If a Stay Support Group already introduced Caretakers & Owners with Wi-Fi details, skip redundant DM on auto ticks
+      if (!force && stayGrp?.groupId && stayGrp?.rec?.welcomeMsgId) {
+        if (!ledger[plan.dateStr].guestContacts7pm.includes(item.key)) ledger[plan.dateStr].guestContacts7pm.push(item.key);
+        item.booking_ids.forEach(bid => {
+          if (!ledger[plan.dateStr].guestContacts7pm.includes(bid)) ledger[plan.dateStr].guestContacts7pm.push(bid);
+          if (!ledger._sentGuestContactsIds.includes(bid)) ledger._sentGuestContactsIds.push(bid);
+        });
+        saveDailyLedger(ledger);
+        skippedCount++;
+        continue;
+      }
       try {
         const cleanMsg = sanitizeGuestReplyText(item.message) || item.message;
-        const sent = await sock.sendMessage(formatJid(item.phone), { text: cleanMsg });
+        const isGrpDest = Boolean(stayGrp?.groupId);
+        const destJid = stayGrp?.groupId || formatJid(item.phone);
+        const sent = await sock.sendMessage(destJid, { text: cleanMsg });
         rememberSentMessage(sent);
         if (!ledger[plan.dateStr].guestContacts7pm.includes(item.key)) ledger[plan.dateStr].guestContacts7pm.push(item.key);
         item.booking_ids.forEach(bid => {
@@ -9231,17 +9309,17 @@ async function runDaily7PmGuestDetailsDispatch({ force = false, triggerSource = 
         saveDailyLedger(ledger);
         recordAuditLog({
           id: sent?.key?.id,
-          to: item.phone,
-          isGroup: false,
+          to: isGrpDest ? stayGrp.groupId : item.phone,
+          isGroup: isGrpDest,
           text: item.message,
           type: 'daily_7pm_guest_details',
           bookingId: item.booking_ids[0],
           guestName: item.guest_name,
           propertyName: item.property,
           status: 'sent',
-          gateway: '2:00 PM Guest Contacts (+91 9194109911)'
+          gateway: isGrpDest ? 'Stay Group · Guest Contacts (+91 9194109911)' : '2:00 PM Guest Contacts (+91 9194109911)'
         });
-        appendOutgoingToChatStore(item.phone, item.guest_name, sent?.key?.id, item.message);
+        if (!isGrpDest) appendOutgoingToChatStore(item.phone, item.guest_name, sent?.key?.id, item.message);
         sentCount++;
         await humanPaceDelay(2000, 4200);
       } catch (err) {
@@ -9573,7 +9651,9 @@ The Unique Haven Homes`;
 
         try {
           const cleanShortMsg = sanitizeGuestReplyText(shortGuestMsg) || shortGuestMsg;
-          const jid = formatJid(digits);
+          const stayGrp = findActiveStayGroupForBookingOrPhone([b.booking_id], digits, b.check_in);
+          const isGrpDest = Boolean(stayGrp?.groupId);
+          const jid = stayGrp?.groupId || formatJid(digits);
           const sent = await sock.sendMessage(jid, { text: cleanShortMsg });
           rememberSentMessage(sent);
           ledger[today].guests.push(b.booking_id);
@@ -9582,15 +9662,15 @@ The Unique Haven Homes`;
           saveDailyLedger(ledger);
           recordAuditLog({
             id: sent?.key?.id,
-            to: digits,
-            isGroup: false,
+            to: isGrpDest ? stayGrp.groupId : digits,
+            isGroup: isGrpDest,
             text: shortGuestMsg,
             type: 'daily_1pm_guest_checkin',
             bookingId: b.booking_id,
             guestName,
             propertyName: propName,
             status: 'sent',
-            gateway: 'Auto 1:00 PM Scheduler (+91 9194109911)'
+            gateway: isGrpDest ? 'Stay Group · Check-in Pass (+91 9194109911)' : 'Auto 1:00 PM Scheduler (+91 9194109911)'
           });
           summary.guestsSent++;
           await new Promise(r => setTimeout(r, 1200));
@@ -9936,7 +10016,9 @@ async function runDailyCheckoutReviewDispatch({ force = false, triggerSource = '
         l[ist.dateStr].checkoutReviews = Array.from(alreadySent);
       });
       try {
-        const jid = formatJid(item.phone);
+        const stayGrp = findActiveStayGroupForBookingOrPhone([item.booking_id], item.phone);
+        const isGrpDest = Boolean(stayGrp?.groupId);
+        const jid = stayGrp?.groupId || formatJid(item.phone);
         const sent = logoFile
           ? await sock.sendMessage(jid, { image: fs.readFileSync(logoFile), caption: item.message })
           : await sock.sendMessage(jid, { text: item.message });
@@ -9944,14 +10026,14 @@ async function runDailyCheckoutReviewDispatch({ force = false, triggerSource = '
         sentCount++;
         recordAuditLog({
           id: sent?.key?.id,
-          to: item.phone,
-          isGroup: false,
+          to: isGrpDest ? stayGrp.groupId : item.phone,
+          isGroup: isGrpDest,
           text: item.message,
           type: 'checkout_google_review',
           guestName: item.guest_name,
           propertyName: item.property,
           status: 'sent',
-          gateway: `Post-Checkout Review (${triggerSource})`
+          gateway: isGrpDest ? `Stay Group · Post-Checkout Review (${triggerSource})` : `Post-Checkout Review (${triggerSource})`
         });
         await humanPaceDelay(1800, 3200);
       } catch (e) {
@@ -10654,7 +10736,10 @@ async function runPendingPostBookingVehicleDispatches() {
       const message = buildVehicleRequestMessage(guestName, propName);
 
       try {
-        const sent = await sock.sendMessage(formatJid(digits), { text: message });
+        const stayGrp = findActiveStayGroupForBookingOrPhone([bid], digits, b.check_in);
+        const isGrpDest = Boolean(stayGrp?.groupId);
+        const destJid = stayGrp?.groupId || formatJid(digits);
+        const sent = await sock.sendMessage(destJid, { text: message });
         rememberSentMessage(sent);
         recordBotSentId(sent?.key?.id);
         updateDailyLedger(l => {
@@ -10666,17 +10751,17 @@ async function runPendingPostBookingVehicleDispatches() {
         });
         recordAuditLog({
           id: sent?.key?.id,
-          to: digits,
-          isGroup: false,
+          to: isGrpDest ? stayGrp.groupId : digits,
+          isGroup: isGrpDest,
           text: message,
           type: 'post_booking_30m_vehicle',
           bookingId: bid,
           guestName,
           propertyName: propName,
           status: 'sent',
-          gateway: '30m Post-Booking Vehicle Alert (+91 9194109911)'
+          gateway: isGrpDest ? 'Stay Group · Car Prompt (+91 9194109911)' : '30m Post-Booking Vehicle Alert (+91 9194109911)'
         });
-        appendOutgoingToChatStore(digits, guestName, sent?.key?.id, message);
+        if (!isGrpDest) appendOutgoingToChatStore(digits, guestName, sent?.key?.id, message);
         sentCount++;
       } catch (e) {
         console.warn(`⚠️ 30m post-booking vehicle failed for ${bid}:`, e.message);
@@ -10691,7 +10776,7 @@ async function runPendingPostBookingVehicleDispatches() {
 // ─── 🛡️ AUTO STAY SUPPORT WHATSAPP GROUPS (PER BOOKING · AFTER 11 AM IST · FROM 2026-12-27) ───
 const DEFAULT_STAY_GROUP_START_DATE = '2026-12-27';
 const DEFAULT_STAY_GROUP_AFTER_HOUR = 11;
-const STAY_GROUP_COOLDOWN_MS = 45 * 1000;
+const STAY_GROUP_COOLDOWN_MS = 90 * 1000;
 let _isRunningStaySupportGroups = false;
 let _stayGroupCreationMutex = false;
 
@@ -10771,7 +10856,7 @@ function buildStayGroupSubject(propTitles, guestName, checkIn) {
 
 function resolveStayParticipantsForRooms(roomIds, roomMap, guestPhone, cfg) {
   const saved = cfg?.cluster_caretakers || {};
-  const myDigits = String(getConnectedPhoneLabel() || sock?.user?.id || '').replace(/\D/g, '');
+  const myDigits = String(getConnectedPhoneLabel() || sock?.user?.id || '').split('@')[0].split(':')[0].replace(/\D/g, '');
   const my10 = myDigits.length >= 10 ? myDigits.slice(-10) : '';
   const guest10 = String(guestPhone || '').replace(/\D/g, '').slice(-10);
 
@@ -10854,21 +10939,53 @@ function resolveStayParticipantsForRooms(roomIds, roomMap, guestPhone, cfg) {
   };
 }
 
+const _stayGroupAutoReplyTs = new Map();
+
+function findActiveStayGroupForBookingOrPhone(bookingIds = [], phone = '', checkInDate = '') {
+  const store = loadStaySupportGroupsStore();
+  const idList = (Array.isArray(bookingIds) ? bookingIds : [bookingIds]).filter(Boolean).map(String);
+  const pNorm = normalizePhoneDigits10(phone || '');
+  const p10 = pNorm ? pNorm.slice(-10) : '';
+  const ci = String(checkInDate || '').slice(0, 10);
+  const hotelToday = getHotelISTParts(11).dateStr;
+
+  const groups = Object.values(store.groups || {});
+  if (idList.length) {
+    const byId = groups.find(g => g?.groupId && Array.isArray(g.bookingIds) && idList.some(id => g.bookingIds.includes(id)));
+    if (byId) return { groupId: byId.groupId, rec: byId };
+  }
+  if (pNorm && ci) {
+    const rec = store.groups?.[`${pNorm}_${ci}`];
+    if (rec?.groupId) return { groupId: rec.groupId, rec };
+  }
+  if (p10) {
+    const matches = groups.filter(g => {
+      if (!g?.groupId) return false;
+      const g10 = String(g.guestPhone || '').replace(/\D/g, '').slice(-10);
+      if (g10 !== p10) return false;
+      return !g.checkOut || String(g.checkOut).slice(0, 10) >= hotelToday;
+    }).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    if (matches[0]) return { groupId: matches[0].groupId, rec: matches[0] };
+  }
+  return null;
+}
+
 function buildStayGroupWelcomeText(item, participantsInfo) {
-  const guestName = String(item.guestName || 'Guest').trim();
+  const guestFirst = String(item.guestName || 'Guest').trim().split(/\s+/)[0] || 'Guest';
   const praveen10 = participantsInfo?.praveen10 || '9194109911';
   const shahan10 = participantsInfo?.shahan10 || '9450055554';
   const firoz10 = participantsInfo?.firoz10 || '8299600709';
+  const wifiNet = String(item.wifiSsid || '').trim();
+  const wifiPass = String(item.wifiPassword || 'Airbnb.in1').trim() || 'Airbnb.in1';
+  const wifiLine = wifiNet
+    ? `📶 *Wi-Fi:* ${wifiNet} | *Password:* ${wifiPass}`
+    : `📶 *Wi-Fi Password:* ${wifiPass}`;
   return (
-    `Namaste *${guestName} ji*, The Unique Haven Homes me aapka swagat hai!\n\n` +
-    `Aapke *${item.propDisplay}* stay (${fmtShortDate(item.checkIn)} – ${fmtShortDate(item.checkOut)}) ke liye yeh dedicated Caretaker & Management Support Group banaya gaya hai.\n\n` +
-    `Agar aapko property me kisi bhi cheez se related koi bhi issue aaye — jaise safai (cleaning), paani/motor, Wi-Fi, geyser, AC, keys, electricity, parking ya check-in help — toh kripya *isi group me message ya photo share karein* taaki property caretaker aur owners turant dekh kar solve kar sakein.\n\n` +
-    `*Support Team in This Group:*\n` +
-    `• Caretaker: ${participantsInfo.caretakerDisplay}\n` +
-    `• Praveen Singh: +91 ${praveen10}\n` +
-    `• Mr. Shahanshah: +91 ${shahan10}\n` +
-    `• Mr. Firoz Khan: +91 ${firoz10}\n\n` +
-    `Enjoy your comfortable stay!`
+    `Namaste *${guestFirst} ji*, *${item.propDisplay}* (${fmtShortDate(item.checkIn)} – ${fmtShortDate(item.checkOut)}) me aapka swagat hai!\n\n` +
+    `Stay ke dauran kisi bhi help ya issue ke liye *kripya isi group me message share karein* taaki caretaker aur team sab dekh kar turant solve kar sake.\n\n` +
+    `${wifiLine}\n` +
+    `🛎️ *Caretaker:* ${participantsInfo.caretakerDisplay}\n` +
+    `📞 *Team:* +91 ${praveen10} | +91 ${shahan10} | +91 ${firoz10}`
   );
 }
 
@@ -10934,6 +11051,139 @@ async function handleIncomingStayGroupMessage(msg, groupJid) {
       entityType: 'booking',
       tag: `staygrp-${groupJid}-${msgTime || nowSec}`
     }).catch(() => {});
+
+    // ─── Automated Guest Utility Replies inside Stay Support Group (Wi-Fi & Stay Extension QR) ───
+    const cfg = loadPersistentConfig() || {};
+    if (cfg.auto_send_enabled === false || connectionStatus !== 'connected' || !sock) return;
+
+    const textLower = String(snippet || '').toLowerCase();
+    const wantsWifi = /\b(wi[\s\-]?fi|wifi|password|passwd|passcode|internet|hotspot|network\s*name)\b/i.test(textLower);
+    const wantsExtend = /\b(extend|extension|aur\s*ruk|extra\s*(day|night|din|raat)|one\s*more\s*(day|night|din)|1\s*more\s*(day|night)|kal\s*tak|stay\s*badh|aage\s*badh|late\s*check[\s\-]?out|continue\s*stay|book\s*for\s*today|rukna\s*hai)\b/i.test(textLower);
+
+    if (!wantsWifi && !wantsExtend) return;
+    const lastReplyAt = Number(_stayGroupAutoReplyTs.get(groupJid) || 0);
+    if (Date.now() - lastReplyAt < 45 * 1000) return;
+
+    const guestFirst = String(rec.guestName || 'Guest').trim().split(/\s+/)[0] || 'Guest';
+    const primaryRoomId = rec.roomIds?.[0] || '';
+    const primaryBid = rec.bookingIds?.[0] || '';
+    let roomObj = null;
+    if (primaryRoomId) {
+      const rRows = await fetchSupabaseJson(`rooms?select=room_id,nickname,property_name,wifi_ssid,wifi_password,rent_per_night&room_id=eq.${encodeURIComponent(primaryRoomId)}&limit=1`).catch(() => []);
+      if (Array.isArray(rRows) && rRows[0]) roomObj = rRows[0];
+    }
+
+    if (wantsWifi) {
+      const wifiSsid = String(roomObj?.wifi_ssid || rec.wifiSsid || '').trim();
+      const wifiPass = String(roomObj?.wifi_password || rec.wifiPassword || 'Airbnb.in1').trim() || 'Airbnb.in1';
+      const wifiReply = wifiSsid
+        ? `Namaste *${guestFirst} ji*, *${rec.propDisplay}* ka Wi-Fi:\n📶 *Network:* ${wifiSsid}\n🔑 *Password:* *${wifiPass}*`
+        : `Namaste *${guestFirst} ji*, *${rec.propDisplay}* ka Wi-Fi Password: *${wifiPass}*`;
+      _stayGroupAutoReplyTs.set(groupJid, Date.now());
+      const sentW = await sock.sendMessage(groupJid, { text: wifiReply });
+      rememberSentMessage(sentW);
+      recordAuditLog({
+        id: sentW?.key?.id,
+        to: groupJid,
+        isGroup: true,
+        text: wifiReply,
+        type: 'stay_group_wifi_reply',
+        bookingId: primaryBid || null,
+        guestName: rec.guestName || 'Guest',
+        propertyName: rec.propDisplay || rec.subject,
+        status: 'sent',
+        gateway: `Stay Group · Wi-Fi Auto-Reply`
+      });
+      return;
+    }
+
+    if (wantsExtend) {
+      const nMatch = textLower.match(/\b([1-7])\s*(?:day|days|din|night|nights|raat)\b/i);
+      const extraNights = nMatch ? parseInt(nMatch[1], 10) : 1;
+      const extFrom = String(rec.checkOut || getISTParts().dateStr).slice(0, 10);
+      const extTo = addDaysIsoSafe(extFrom, extraNights);
+
+      // Check real-time DB availability for extFrom -> extTo
+      let isAvailable = true;
+      let conflictGuest = '';
+      if (primaryRoomId && extFrom && extTo) {
+        const overlapping = await fetchSupabaseJson(
+          `guest_register?select=booking_id,guest_name,check_in,check_out,booking_mode,is_cancelled&room_id=eq.${encodeURIComponent(primaryRoomId)}&check_in=lt.${extTo}&check_out=gt.${extFrom}&is_cancelled=neq.true`
+        ).catch(() => []);
+        const realConflict = (Array.isArray(overlapping) ? overlapping : []).find(o => {
+          if (!o || o.booking_id === primaryBid) return false;
+          if (/^offline-blocked$/i.test(o.booking_mode || '')) return false;
+          return !/blocked slot|🔒/i.test(o.guest_name || '');
+        });
+        if (realConflict) {
+          isAvailable = false;
+          conflictGuest = realConflict.guest_name || 'another guest';
+        }
+      }
+
+      let perNightRate = Number(roomObj?.rent_per_night || 0);
+      if (primaryBid) {
+        const bRows = await fetchSupabaseJson(`guest_register?select=per_day_rate,total_amount,check_in,check_out&booking_id=eq.${encodeURIComponent(primaryBid)}&limit=1`).catch(() => []);
+        if (Array.isArray(bRows) && bRows[0]) {
+          const bk = bRows[0];
+          if (Number(bk.per_day_rate) > 0) perNightRate = Number(bk.per_day_rate);
+          else if (Number(bk.total_amount) > 0 && bk.check_in && bk.check_out) {
+            const n = Math.max(1, Math.round((new Date(bk.check_out) - new Date(bk.check_in)) / 86400000));
+            perNightRate = Math.round(Number(bk.total_amount) / n);
+          }
+        }
+      }
+
+      _stayGroupAutoReplyTs.set(groupJid, Date.now());
+      if (!isAvailable) {
+        const unavailMsg =
+          `Namaste *${guestFirst} ji*, *${rec.propDisplay}* me ${fmtShortDate(extFrom)} se aage already ek booked arrival hai.\n\n` +
+          `Agar aap chahein toh hamari team aapko kisi dusre available stay me shift karne me help kar sakti hai — kripya yahan batayein ya +91 9194109911 par call karein.`;
+        const sentU = await sock.sendMessage(groupJid, { text: unavailMsg });
+        rememberSentMessage(sentU);
+        return;
+      }
+
+      const estTotal = perNightRate > 0 ? (perNightRate * extraNights) : 0;
+      const rateLine = estTotal > 0
+        ? `💰 *Extension Charge (${extraNights} Night):* ₹${estTotal.toLocaleString('en-IN')} (₹${perNightRate.toLocaleString('en-IN')}/night)\n`
+        : '';
+      const pCfg = getPaymentQrConfig();
+      const caption =
+        `Ji *${guestFirst} ji*, *${rec.propDisplay}* ${fmtShortDate(extFrom)} – ${fmtShortDate(extTo)} ke liye *available hai*!\n\n` +
+        `${rateLine}` +
+        `Stay extend confirm karne ke liye kripya neeche diye Firoz ji ke QR ya number par payment karke screenshot isi group me share kar dein:\n` +
+        `📲 *UPI / PhonePe / GPay:* ${pCfg.firozPhone} (${pCfg.firozUpiId})`;
+
+      let sentExt = null;
+      if (fs.existsSync(FIROZ_PAYMENT_QR_PATH)) {
+        sentExt = await sock.sendMessage(groupJid, { image: fs.readFileSync(FIROZ_PAYMENT_QR_PATH), caption });
+      } else {
+        sentExt = await sock.sendMessage(groupJid, { text: caption });
+      }
+      rememberSentMessage(sentExt);
+      recordAuditLog({
+        id: sentExt?.key?.id,
+        to: groupJid,
+        isGroup: true,
+        text: caption,
+        type: 'stay_group_extension_qr',
+        bookingId: primaryBid || null,
+        guestName: rec.guestName || 'Guest',
+        propertyName: rec.propDisplay || rec.subject,
+        status: 'sent',
+        gateway: 'Stay Group · Extension Firoz QR'
+      });
+      await sendBackgroundWebPush({
+        title: `⏰ Stay Extension Request · ${rec.guestName || 'Guest'}`,
+        body: `${rec.propDisplay} (${extFrom} → ${extTo}) — Firoz QR shared in group`,
+        category: 'booking',
+        roomId: primaryRoomId || null,
+        page: 'bookings',
+        entityId: primaryBid || groupJid,
+        entityType: 'booking'
+      }).catch(() => {});
+    }
   } catch (err) {
     console.warn('Stay group incoming message handler warning:', err.message);
   }
@@ -10956,7 +11206,7 @@ async function buildStaySupportGroupsPlan(targetDate = null, cfg = {}) {
 
   const [bookingsRaw, roomsRaw] = await Promise.all([
     fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}&is_cancelled=neq.true`).catch(() => []),
-    fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`).catch(() => [])
+    fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone,wifi_ssid,wifi_password`).catch(() => [])
   ]);
 
   const roomMap = {};
@@ -11032,6 +11282,8 @@ async function buildStaySupportGroupsPlan(targetDate = null, cfg = {}) {
       g.roomIds.push(b.room_id);
       g.propDisplays.push(propName);
       g.shortPropTitles.push(formatStayGroupPropTitle(room, b.room_id));
+      if (!g.wifiSsid && room?.wifi_ssid) g.wifiSsid = String(room.wifi_ssid).trim();
+      if (!g.wifiPassword || g.wifiPassword === 'Airbnb.in1') g.wifiPassword = String(room?.wifi_password || 'Airbnb.in1').trim() || 'Airbnb.in1';
     }
     if (co > g.checkOut) g.checkOut = co;
   }
@@ -11086,7 +11338,7 @@ async function buildStaySupportGroupsPlan(targetDate = null, cfg = {}) {
 
 async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {}) {
   if (_stayGroupCreationMutex) return { ok: false, reason: 'mutex_busy' };
-  if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+  if (connectionStatus !== 'connected' || !sock || !sock.user?.id) return { ok: false, reason: 'whatsapp_disconnected' };
 
   const store = loadStaySupportGroupsStore();
   if (store.groups?.[item.stayKey]?.groupId) {
@@ -11135,6 +11387,9 @@ async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {})
     }
 
     // Reserve pacing slot BEFORE groupCreate so crashes/restarts NEVER double-create
+    if (connectionStatus !== 'connected' || !sock || !sock.user?.id) {
+      return { ok: false, reason: 'whatsapp_disconnected' };
+    }
     store.lastGroupCreatedAt = Date.now();
     store.attempted[item.stayKey] = {
       lastAttemptAt: Date.now(),
@@ -11158,6 +11413,8 @@ async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {})
       bookingIds: item.bookingIds,
       checkIn: item.checkIn,
       checkOut: item.checkOut,
+      wifiSsid: item.wifiSsid || '',
+      wifiPassword: item.wifiPassword || 'Airbnb.in1',
       staffPhones10: participantsInfo.staffPhones10,
       caretakerDisplay: participantsInfo.caretakerDisplay,
       guestAddedDirectly: false,
@@ -11176,9 +11433,10 @@ async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {})
       `The Unique Haven Homes · Stay Support Group\n` +
       `Guest: ${item.guestName} | Property: ${item.propDisplay}\n` +
       `Stay: ${fmtShortDate(item.checkIn)} to ${fmtShortDate(item.checkOut)}\n` +
+      `Wi-Fi: ${item.wifiSsid || 'Property Wi-Fi'} | Password: ${item.wifiPassword || 'Airbnb.in1'}\n` +
       `Booking ID: ${item.bookingIds.join(', ')}\n` +
       `Caretaker: ${participantsInfo.caretakerDisplay}\n` +
-      `Praveen: +91 ${participantsInfo.praveen10} | Owners: +91 ${participantsInfo.shahan10} / +91 ${participantsInfo.firoz10}`;
+      `Team: +91 ${participantsInfo.praveen10} | +91 ${participantsInfo.shahan10} | +91 ${participantsInfo.firoz10}`;
     await sock.groupUpdateDescription(groupId, desc).catch(() => {});
 
     if (participantsInfo.ownerMgrJids.length) {
@@ -11216,10 +11474,9 @@ async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {})
         await humanPaceDelay(1200, 2000);
         const guestFirst = String(item.guestName || 'Guest').trim().split(/\s+/)[0] || 'Guest';
         const dmText =
-          `Namaste *${guestFirst} ji*,\n\n` +
-          `Aapke *${item.propDisplay}* stay (${fmtShortDate(item.checkIn)} – ${fmtShortDate(item.checkOut)}) ke liye hamne aapka dedicated Caretaker & Owners Support Group banaya hai.\n\n` +
-          `Aapki WhatsApp privacy settings ke kaaran direct add nahi ho paya — kripya neeche diye link par click karke group join kar lein:\n${inviteLink}\n\n` +
-          `Property me safai, paani, Wi-Fi, keys ya kisi bhi issue ke liye please usi group me share karein taaki caretaker aur owners turant assist kar sakein.`;
+          `Namaste *${guestFirst} ji*, *${item.propDisplay}* (${fmtShortDate(item.checkIn)} – ${fmtShortDate(item.checkOut)}) ke liye aapka Support Group ready hai.\n\n` +
+          `Join karne ke liye link open karein:\n${inviteLink}\n\n` +
+          `Kisi bhi help ke liye please isi group me message karein. Wi-Fi Password: *${item.wifiPassword || 'Airbnb.in1'}*`;
         const sentDm = await sock.sendMessage(guestJid, { text: dmText });
         rememberSentMessage(sentDm);
         record.dmInviteSent = true;
@@ -11262,12 +11519,13 @@ async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {})
   }
 }
 
-async function checkStaySupportGroupForBooking(b, cfg = {}) {
+async function checkStaySupportGroupForBooking(b, cfg = {}, opts = {}) {
   if (!b || !isValidDispatchBooking(b)) return { ok: false, skipped: 'invalid_booking' };
   if (cfg.auto_send_enabled === false || cfg.send_stay_support_groups === false) return { ok: false, skipped: 'disabled' };
   if (connectionStatus !== 'connected' || !sock) return { ok: false, skipped: 'whatsapp_disconnected' };
 
   const ist = getISTParts();
+  const hotelToday = getHotelISTParts(11).dateStr;
   const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.stay_group_start_date || ''))
     ? String(cfg.stay_group_start_date)
     : DEFAULT_STAY_GROUP_START_DATE;
@@ -11278,27 +11536,61 @@ async function checkStaySupportGroupForBooking(b, cfg = {}) {
 
   const ci = String(b.check_in || '').slice(0, 10);
   const co = String(b.check_out || '').slice(0, 10);
-  if (!ci || ci < startDate) return { ok: true, deferred: 'before_start_date', startDate };
-  if (ci > ist.dateStr || co <= ist.dateStr) return { ok: true, deferred: 'not_active_stay_day', checkIn: ci };
-  if ((ist.hour * 60 + ist.minute) < afterTime.totalMin) return { ok: true, deferred: 'waiting_for_start_time', afterTime: afterTime.str };
+  // Allow newly phoned active overnight stays (checking out after hotelToday rollover, e.g. Dec 26–27) to trigger cleanly!
+  const allowRecentLivePhone = opts.phoneNewlyUpdated === true || opts.fromBookingUpdatedApi === true;
+  if (!ci || (!allowRecentLivePhone && ci < startDate)) return { ok: true, deferred: 'before_start_date', startDate };
+  if (allowRecentLivePhone && ci < '2026-12-26') return { ok: true, deferred: 'before_start_date', startDate };
+  if (ci > ist.dateStr || co <= hotelToday) return { ok: true, deferred: 'not_active_stay_day', checkIn: ci, checkOut: co, hotelToday };
+  if (!opts.force && (ist.hour * 60 + ist.minute) < afterTime.totalMin) {
+    return { ok: true, deferred: 'waiting_for_start_time', afterTime: afterTime.str };
+  }
 
   const guestPhone = resolveBookingContactDigits(b);
   const guest10 = guestPhone ? guestPhone.slice(-10) : '';
   if (!guestPhone || !guest10) return { ok: true, deferred: 'missing_or_masked_phone' };
   if (getInternalPhoneExclusionSet().has(guest10)) return { ok: true, skipped: 'internal_staff_phone' };
 
-  const plan = await buildStaySupportGroupsPlan(ist.dateStr, cfg);
-  const matchItem = (plan.items || []).find(it =>
+  const store = loadStaySupportGroupsStore();
+  const stayKey = `${guestPhone}_${ci}`;
+  const existing = store.groups?.[stayKey] ||
+    Object.values(store.groups || {}).find(r => r && Array.isArray(r.bookingIds) && r.bookingIds.includes(b.booking_id));
+  if (existing?.groupId) return { ok: true, alreadyCreated: true, groupId: existing.groupId };
+
+  // Check active group plan for hotelToday if overnight booking from yesterday is still in-house before 11 AM
+  const targetPlanDate = (ci <= hotelToday && co > hotelToday) ? hotelToday : ist.dateStr;
+  const plan = await buildStaySupportGroupsPlan(targetPlanDate, cfg);
+  let matchItem = (plan.items || []).find(it =>
     it.guestPhone === guestPhone && (it.bookingIds.includes(b.booking_id) || it.checkIn === ci)
   );
-  if (!matchItem) return { ok: true, skipped: 'not_in_plan' };
-  if (!matchItem.eligibleNow) return { ok: true, status: matchItem.status, groupId: matchItem.groupId || null };
 
-  const roomsRaw = await fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`).catch(() => []);
+  const roomsRaw = await fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone,wifi_ssid,wifi_password`).catch(() => []);
   const roomMap = {};
   (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
 
-  return await createStaySupportGroupForItem(matchItem, roomMap, cfg, { triggerSource: 'realtime_booking_or_phone' });
+  if (!matchItem && allowRecentLivePhone) {
+    const room = roomMap[b.room_id] || {};
+    const shortTitle = formatStayGroupPropTitle(room, b.room_id);
+    matchItem = {
+      stayKey,
+      guestPhone,
+      guestPhone10: guest10,
+      guestName: String(b.guest_name || 'Guest').trim(),
+      checkIn: ci,
+      checkOut: co,
+      bookingIds: [b.booking_id],
+      roomIds: [b.room_id],
+      propDisplay: buildDailyPropDisplay(room, b.room_id),
+      shortPropTitles: [shortTitle],
+      wifiSsid: String(room?.wifi_ssid || '').trim(),
+      wifiPassword: String(room?.wifi_password || 'Airbnb.in1').trim() || 'Airbnb.in1',
+      subject: buildStayGroupSubject([shortTitle], String(b.guest_name || 'Guest').trim(), ci),
+      eligibleNow: true
+    };
+  }
+  if (!matchItem) return { ok: true, skipped: 'not_in_plan' };
+  if (!allowRecentLivePhone && !matchItem.eligibleNow) return { ok: true, status: matchItem.status, groupId: matchItem.groupId || null };
+
+  return await createStaySupportGroupForItem(matchItem, roomMap, cfg, { triggerSource: allowRecentLivePhone ? 'realtime_booking_or_phone' : 'auto_scheduler' });
 }
 
 async function runStaySupportGroupsTick(cfg = {}, { force = false, triggerSource = 'auto_scheduler_11am' } = {}) {
@@ -11325,7 +11617,7 @@ async function runStaySupportGroupsTick(cfg = {}, { force = false, triggerSource
       return { ok: true, created: 0, waiting11Am: plan.waiting11AmCount, missingPhone: plan.missingPhoneCount };
     }
 
-    const roomsRaw = await fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`).catch(() => []);
+    const roomsRaw = await fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone,wifi_ssid,wifi_password`).catch(() => []);
     const roomMap = {};
     (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
 
@@ -12139,6 +12431,14 @@ app.get('/api/stay-support-groups/preview', async (req, res) => {
 
 app.post('/api/run-stay-support-groups', async (req, res) => {
   try {
+    if (connectionStatus !== 'connected' || !sock || !sock.user?.id) {
+      return res.status(503).json({
+        ok: false,
+        reason: 'whatsapp_disconnected',
+        status: connectionStatus,
+        error: 'WhatsApp gateway is not connected (QR scan pending at /qr).'
+      });
+    }
     const cfg = loadPersistentConfig() || {};
     const force = req.body?.force === true;
     const bookingId = req.body?.booking_id ? String(req.body.booking_id).trim() : null;
@@ -12151,7 +12451,7 @@ app.post('/api/run-stay-support-groups', async (req, res) => {
         const b = rows[0];
         const guestPhone = resolveBookingContactDigits(b);
         if (!guestPhone) return res.status(400).json({ ok: false, error: 'Valid 10-digit unmasked mobile number required.' });
-        const roomsRaw = await fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone`).catch(() => []);
+        const roomsRaw = await fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone,wifi_ssid,wifi_password`).catch(() => []);
         const roomMap = {};
         (roomsRaw || []).forEach(r => { roomMap[r.room_id] = r; });
         const room = roomMap[b.room_id] || {};
@@ -12165,13 +12465,15 @@ app.post('/api/run-stay-support-groups', async (req, res) => {
           bookingIds: [b.booking_id],
           roomIds: [b.room_id],
           propDisplay: buildDailyPropDisplay(room, b.room_id),
-          shortPropTitles: [formatStayGroupPropTitle(room, b.room_id)]
+          shortPropTitles: [formatStayGroupPropTitle(room, b.room_id)],
+          wifiSsid: String(room?.wifi_ssid || '').trim(),
+          wifiPassword: String(room?.wifi_password || 'Airbnb.in1').trim() || 'Airbnb.in1'
         };
         item.subject = buildStayGroupSubject(item.shortPropTitles, item.guestName, item.checkIn);
         const out = await createStaySupportGroupForItem(item, roomMap, cfg, { force: true, triggerSource: 'manual_booking_create' });
         return res.json(out);
       }
-      const out = await checkStaySupportGroupForBooking(rows[0], cfg);
+      const out = await checkStaySupportGroupForBooking(rows[0], cfg, { fromBookingUpdatedApi: true, phoneNewlyUpdated: req.body?.phoneNewlyUpdated === true });
       return res.json(out);
     }
     const out = await runStaySupportGroupsTick(cfg, { force, triggerSource: force ? 'manual_crm_run' : 'api_tick' });
@@ -12212,6 +12514,8 @@ app.get('/api/automation-health', (req, res) => {
       nightCallEnabled: cfg.night_missed_call_enabled !== false,
       nightCallWindow: `${parseTimeToHHMM(cfg.night_call_start_time, 23, 0).str}-${parseTimeToHHMM(cfg.night_call_end_time, 10, 0).str}`,
       checkoutListTime: parseTimeToHHMM(cfg.checkout_list_time, 9, 30).str,
+      checkout10AmEnabled: cfg.send_10am_checkout_reminder !== false,
+      checkout10AmTime: parseTimeToHHMM(cfg.checkout_10am_reminder_time, 10, 0).str,
       checkoutReviewTime: parseTimeToHHMM(cfg.checkout_review_time, 11, 15).str,
       caretakerAlertsEnabled: cfg.caretaker_alerts_enabled !== false,
       caretakerMorningTime: parseTimeToHHMM(cfg.caretaker_morning_time, 9, 0).str,

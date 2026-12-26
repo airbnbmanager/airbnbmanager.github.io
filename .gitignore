@@ -72,3 +72,11 @@ tv_remote.py
 dist/
 **/dist/
 frontend-new/
+
+# macOS AppleDouble & Python bytecode
+._*
+**/._*
+__pycache__/
+**/__pycache__/
+*.pyc
+**/*.pyc

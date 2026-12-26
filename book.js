@@ -373,6 +373,12 @@ function init() {
 
   onPropertyChange();
   fetchLiveDbPrices();
+  if (typeof window.syncBookAuthCard === 'function') {
+    window.syncBookAuthCard();
+  }
+  if (window.TUHHGuestAuth && typeof window.TUHHGuestAuth.onChange === 'function') {
+    window.TUHHGuestAuth.onChange(sess => window.syncBookAuthCard(sess));
+  }
 }
 
 // ─── PROPERTY CHANGE ───
@@ -1047,6 +1053,20 @@ function updateSummary() {
   if (dockDates) {
     dockDates.textContent = `${nights} night${nights > 1 ? 's' : ''} · ₹${finalTotal.toLocaleString('en-IN')} total`;
   }
+  const halfAmt = Math.ceil(finalTotal / 2);
+  const remAmt = finalTotal - halfAmt;
+  const p50El = document.getElementById('payMode50Amount');
+  const p50Hint = document.getElementById('payMode50SplitHint');
+  const p100El = document.getElementById('payMode100Amount');
+  if (p50El) p50El.textContent = `₹${halfAmt.toLocaleString('en-IN')} Split`;
+  if (p50Hint) p50Hint.textContent = `Online / UPI: ₹${halfAmt.toLocaleString('en-IN')} · At Check-in: ₹${remAmt.toLocaleString('en-IN')}`;
+  if (p100El) p100El.textContent = `₹${finalTotal.toLocaleString('en-IN')} Full`;
+  document.querySelectorAll('input[name="bookPayMode"]').forEach(inp => {
+    const lbl = inp.closest('label');
+    if (!lbl) return;
+    lbl.style.borderColor = inp.checked ? '#4A1228' : '#E2E8F0';
+    lbl.style.background = inp.checked ? '#FFFDF9' : '#FFFFFF';
+  });
   updateCouponWhatsAppPrompt();
 }
 
@@ -1211,9 +1231,62 @@ window.onPhoneInputChanged = function () {
   }
 };
 
+window.switchBookingGuestAccount = function () {
+  if (window.TUHHGuestAuth && typeof window.TUHHGuestAuth.openAuthModal === 'function') {
+    window.TUHHGuestAuth.openAuthModal({
+      purpose: 'Direct Stay Booking',
+      onSuccess: (sess) => window.syncBookAuthCard(sess)
+    });
+  } else {
+    window.resetGuestOtpStep();
+  }
+};
+
+window.syncBookAuthCard = function (sessOverride) {
+  const sess = sessOverride !== undefined ? sessOverride : (window.TUHHGuestAuth?.getSession?.() || null);
+  const loggedCard = document.getElementById('bookLoggedInCard');
+  const otpCard = document.getElementById('bookOtpPromptCard');
+  const detailsEl = document.getElementById('guestDetailsFields');
+
+  if (sess && sess.phone10) {
+    window._bookingOtpVerifiedPhone = sess.phone10;
+    const phoneInp = document.getElementById('guestPhone');
+    if (phoneInp) {
+      phoneInp.value = sess.phone10;
+      phoneInp.readOnly = true;
+    }
+    const nameInp = document.getElementById('guestName');
+    const cityInp = document.getElementById('guestCity');
+    const countryInp = document.getElementById('guestCountry');
+    const purposeSel = document.getElementById('stayPurpose');
+    if (nameInp && !nameInp.value.trim() && sess.name && sess.name !== 'Unique Haven Guest') nameInp.value = sess.name;
+    if (cityInp && !cityInp.value.trim() && sess.city) cityInp.value = sess.city;
+    if (countryInp && sess.country) countryInp.value = sess.country;
+    if (purposeSel && sess.purpose) purposeSel.value = sess.purpose;
+
+    const avEl = document.getElementById('bookAuthAvatar');
+    const nEl = document.getElementById('bookAuthName');
+    const mEl = document.getElementById('bookAuthMeta');
+    if (avEl) {
+      const pts = String(sess.name || 'GU').trim().split(/\s+/);
+      avEl.textContent = (pts.length >= 2 ? pts[0][0] + pts[1][0] : String(sess.name || 'GU').slice(0, 2)).toUpperCase();
+    }
+    if (nEl) nEl.textContent = sess.name || 'Verified Guest';
+    if (mEl) mEl.textContent = `+91 ${sess.phone10.slice(0, 5)} ${sess.phone10.slice(5)}${sess.city ? ' · ' + sess.city : ''} · Auto-filled`;
+    if (loggedCard) loggedCard.style.display = 'block';
+    if (otpCard) otpCard.style.display = 'none';
+    if (detailsEl) detailsEl.style.display = 'block';
+  } else {
+    if (loggedCard) loggedCard.style.display = 'none';
+    if (otpCard) otpCard.style.display = 'block';
+  }
+};
+
 window.resetGuestOtpStep = function () {
   window._bookingOtpVerifiedPhone = '';
   window._bookingOtpSkipped = false;
+  if (document.getElementById('bookLoggedInCard')) document.getElementById('bookLoggedInCard').style.display = 'none';
+  if (document.getElementById('bookOtpPromptCard')) document.getElementById('bookOtpPromptCard').style.display = 'block';
   const phoneInp = document.getElementById('guestPhone');
   if (phoneInp) {
     phoneInp.readOnly = false;
@@ -1395,6 +1468,9 @@ window.verifyGuestBookingOtp = async function () {
   if (statusEl) statusEl.innerHTML = '<span style="color:#15803D;font-weight:700;">✅ WhatsApp number verified!</span>';
 
   await window._applyGuestAutoFillResult(rawPhone, res.guest);
+  if (window.TUHHGuestAuth && typeof window.TUHHGuestAuth.setSessionFromOtp === 'function') {
+    window.TUHHGuestAuth.setSessionFromOtp(res, { phone: rawPhone }).then(sess => window.syncBookAuthCard(sess)).catch(() => {});
+  }
 };
 
 window.skipGuestOtpFallback = function (customMsg) {
@@ -1440,6 +1516,11 @@ async function submitBookingRequest() {
   if (!name) { alert('Please enter your full name as on Government ID.'); document.getElementById('guestName')?.focus(); return; }
   if (!city) { alert('Please enter your City / State (Mandatory for stay registration).'); document.getElementById('guestCity')?.focus(); return; }
   if (!country) { alert('Please enter your Country (Mandatory).'); document.getElementById('guestCountry')?.focus(); return; }
+  const chk18 = document.getElementById('chkAdult18');
+  const chkTerms = document.getElementById('chkTermsAccept');
+  if (chk18 && !chk18.checked) { alert('Please confirm the primary guest is 18+ years old.'); chk18.focus(); return; }
+  if (chkTerms && !chkTerms.checked) { alert('Please agree to The Unique Haven Homes stay policies.'); chkTerms.focus(); return; }
+  const payMode = document.querySelector('input[name="bookPayMode"]:checked')?.value || 'reserve_only';
 
   const nights = Math.round((new Date(co) - new Date(ci)) / 86400000);
   if (nights <= 0) { alert('Checkout date must be after check-in.'); return; }
@@ -1466,10 +1547,11 @@ async function submitBookingRequest() {
   const phone91 = rawPhone.length === 10 ? '91' + rawPhone : rawPhone;
 
   const noteParts = [
-    `Direct Website Booking (SMS Verified)`,
+    `Direct Website Booking (WhatsApp OTP Verified)`,
     `Property: ${selectedProp.name} (${selectedProp.id})`,
     `Guest Location: ${city}, ${country}`,
     `Tariff: ₹${baseTotal} (${nights} nts @ ₹${effectiveRate}/nt) + ${gstRate}% GST (₹${gstAmt}) = Gross ₹${grossWithGst}`,
+    `Payment Mode: ${payMode === 'full_100' ? 'Pay 100% Online' : (payMode === 'advance_50' ? '50% Advance / 50% at Check-in' : 'Reserve Request (Pay After Approval)')}`,
     `Purpose: ${purpose || 'Holiday/Leisure'}`
   ];
   if (appliedCoupon) {
@@ -1479,6 +1561,18 @@ async function submitBookingRequest() {
     noteParts.push(`Special Request: ${special}`);
   }
   const notesText = noteParts.join(' | ');
+
+  if (window.TUHHGuestAuth && typeof window.TUHHGuestAuth.setSession === 'function') {
+    window.TUHHGuestAuth.setSession({
+      phone: phone91,
+      phone10: phone91.slice(-10),
+      name,
+      city,
+      country,
+      purpose,
+      bookingId
+    });
+  }
 
   // Direct Save into Supabase CRM guest_register table
   if (!sb && typeof supabase !== 'undefined' && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
@@ -1502,7 +1596,7 @@ async function submitBookingRequest() {
         booking_mode: 'Direct-Website',
         payment_status: 'Unpaid',
         notes: notesText,
-        booked_by: 'Website Direct (SMS Verified)',
+        booked_by: 'Website Direct (WhatsApp Verified)',
         is_cancelled: false,
         verification_status: 'pending',
         checkout_confirmed: false
@@ -1589,7 +1683,9 @@ async function submitBookingRequest() {
   btn.innerHTML = origHtml;
   btn.disabled = false;
 
-  // Show Success Modal
+  // Show Success Modal (with optional 50%/100% direct UPI payment link + Stay Pass)
+  const payDueNow = payMode === 'full_100' ? finalTotal : (payMode === 'advance_50' ? Math.ceil(finalTotal / 2) : 0);
+  const payPortalUrl = `pay.html?booking_id=${encodeURIComponent(bookingId)}&amount=${encodeURIComponent(payDueNow || finalTotal)}&guest=${encodeURIComponent(name)}&phone=${encodeURIComponent(phone91.slice(-10))}&room=${encodeURIComponent(selectedProp.name)}&payee=firoz`;
   const successEl = document.getElementById('successMsg');
   if (successEl) {
     successEl.innerHTML = `
@@ -1598,9 +1694,13 @@ async function submitBookingRequest() {
         Booking Reference ID: ${bookingId}
       </div><br>
       <div style="font-size:13.5px; color:#059669; font-weight:700; margin-bottom:14px;">
-        ✅ Mobile Verified via SMS &middot; Confirmation Sent to +91 ${phone91.slice(-10)}
+        ✅ WhatsApp Verified &middot; Request Pending Host Approval (No Auto-Block Until Approved)
       </div>
       <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px;">
+        ${payDueNow > 0 ? `
+        <a href="${payPortalUrl}" target="_blank" style="background:linear-gradient(135deg,#4A1228,#6A1B3A); color:#FFF8F2; text-decoration:none; padding:12px 22px; border-radius:12px; font-weight:800; font-size:14px; display:inline-flex; align-items:center; gap:8px; box-shadow:0 4px 14px rgba(74,18,40,0.28);">
+          <span>💳</span> Pay ₹${payDueNow.toLocaleString('en-IN')} Now (${payMode === 'advance_50' ? '50% Advance' : '100% Full'})
+        </a>` : ''}
         <a href="guest.html?b=${bookingId}" target="_blank" style="background:#0F172A; color:#ffffff; text-decoration:none; padding:12px 22px; border-radius:12px; font-weight:800; font-size:14px; display:inline-flex; align-items:center; gap:8px; box-shadow:0 4px 14px rgba(15,23,42,0.25);">
           <span>🎟️</span> View Stay Pass &amp; Tax Receipt
         </a>
