@@ -14,8 +14,8 @@ async function renderReports(forceRefresh = false) {
   }
 
   try {
-    // Background Auto-Sync iCal from Airbnb & OTAs (debounced 3 mins)
-  if (window.ICAL_SYNC && typeof window.ICAL_SYNC.syncAll === 'function') {
+    // Background Auto-Sync iCal from Airbnb & OTAs (skip for Caretaker read-only view)
+  if (window.SESSION?.role !== 'caretaker' && window.ICAL_SYNC && typeof window.ICAL_SYNC.syncAll === 'function') {
     const lastSync = window._lastCalAutoSync || 0;
     if (Date.now() - lastSync > 3 * 60 * 1000) {
       window._lastCalAutoSync = Date.now();
@@ -118,16 +118,26 @@ async function renderReports(forceRefresh = false) {
 
   // 🏠 CARETAKER PROPERTY ENFORCEMENT: Filter rooms and bookings strictly to assigned properties
   if (window.SESSION?.role === 'caretaker') {
-    if (!window._myAssignedRooms || !window._myAssignedRooms.length) {
-      if (typeof window.resolveCaretakerRooms === 'function') {
-        await window.resolveCaretakerRooms();
-      }
+    if ((!window._myAssignedRooms || !window._myAssignedRooms.length) && typeof window.resolveCaretakerRooms === 'function') {
+      await window.resolveCaretakerRooms();
     }
-    if (window._myAssignedRooms && window._myAssignedRooms.length) {
-      roomsData = (roomsData || []).filter(r => window._myAssignedRooms.includes(r.room_id));
-      if (bookings && bookings.data) {
-        bookings.data = bookings.data.filter(b => window._myAssignedRooms.includes(b.room_id));
-      }
+    const isAllowed = rid => typeof window.isRoomAssignedToCaretaker === 'function'
+      ? window.isRoomAssignedToCaretaker(rid)
+      : (window._myAssignedRooms || []).includes(rid);
+    roomsData = (roomsData || []).filter(r => isAllowed(r.room_id));
+    if (bookings && bookings.data) {
+      bookings.data = bookings.data.filter(b => isAllowed(b.room_id));
+    }
+    if (!roomsData.length) {
+      renderShell(`
+        <div class="card" style="max-width:460px;margin:40px auto;padding:28px;text-align:center;border-radius:16px;border:1.5px solid #FECACA;background:#FEF2F2;">
+          <div style="font-size:34px;margin-bottom:8px;">🏠</div>
+          <h3 style="margin:0 0 8px;color:#991B1B;">No Property Assigned Yet</h3>
+          <p style="font-size:13px;color:#7F1D1D;margin:0 0 16px;">Aapke caretaker account ke liye abhi koi property assign nahi hui hai. Admin / Praveen se property assign karwayein.</p>
+          <button type="button" onclick="navigate('menu')" class="btn-sm" style="background:#065F46;color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:800;cursor:pointer;">☰ Open Menu</button>
+        </div>
+      `, currentKey);
+      return;
     }
   }
 
@@ -162,8 +172,17 @@ async function renderReports(forceRefresh = false) {
 
   const yr = window._calY ?? new Date().getFullYear();
   const mo = window._calM ?? new Date().getMonth();
-  const globalProp = (typeof window.getGlobalSelectedProperty === 'function') ? window.getGlobalSelectedProperty() : '';
-  const selRoom = (globalProp && globalProp !== 'all') ? globalProp : (window._calRoom || 'all');
+  let globalProp = (typeof window.getGlobalSelectedProperty === 'function') ? window.getGlobalSelectedProperty() : '';
+  if (window.SESSION?.role === 'caretaker' && globalProp && !allRooms.some(r => (window.normalizeRoomKey ? window.normalizeRoomKey(r.room_id) === window.normalizeRoomKey(globalProp) : r.room_id === globalProp))) {
+    try { localStorage.removeItem('uhhs_global_prop_filter'); } catch(e) {}
+    globalProp = '';
+    window._calRoom = 'all';
+  }
+  let selRoom = (globalProp && globalProp !== 'all') ? globalProp : (window._calRoom || 'all');
+  if (window.SESSION?.role === 'caretaker' && selRoom !== 'all' && !allRooms.some(r => (window.normalizeRoomKey ? window.normalizeRoomKey(r.room_id) === window.normalizeRoomKey(selRoom) : r.room_id === selRoom))) {
+    selRoom = 'all';
+    window._calRoom = 'all';
+  }
 
   const mName = new Date(yr, mo, 1).toLocaleString('default', { month: 'long' });
   const dim = new Date(yr, mo + 1, 0).getDate();
@@ -556,8 +575,11 @@ async function renderReports(forceRefresh = false) {
                 <i class="ti ti-plus"></i> <span>Create Booking</span>
               </button>
             ` : `
-              <span style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;font-size:11.5px;font-weight:800;">
-                👁️ Calendar View Only
+              <button type="button" class="btn-sm" onclick="if(window.openCaretakerDeskSheetModal) openCaretakerDeskSheetModal();" style="background:linear-gradient(135deg,#065F46,#047857);color:#fff;border:none;padding:7px 14px;border-radius:10px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:6px;cursor:pointer;box-shadow:0 2px 6px rgba(6,95,70,0.25);">
+                <span>📋</span> <span>My Desk Sheet</span>
+              </button>
+              <span style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;font-size:11.5px;font-weight:800;">
+                🏠 ${escapeHtml(window._caretakerAssignedLabel || 'Assigned Properties Only')}
               </span>
             `}
           </div>
@@ -570,21 +592,26 @@ async function renderReports(forceRefresh = false) {
           <span class="hh-cal-legend-item"><span class="hh-legend-dot" style="background:#FF385C;"></span> Airbnb</span>
           ${bcomCount > 0 ? `<span class="hh-cal-legend-item"><span class="hh-legend-dot" style="background:#003580;"></span> Booking.com</span>` : ''}
           <span class="hh-cal-legend-item"><span class="hh-legend-dot" style="background:#475569;"></span> Blocked</span>
-          <span style="height:14px;width:1px;background:#CBD5E1;display:inline-block;margin:0 4px;"></span>
-          <span style="font-weight:800;color:#0F172A;font-size:11.5px;text-transform:uppercase;letter-spacing:0.4px;">Payment Status:</span>
-          <span class="hh-cal-legend-item"><span class="hh-gantt-status-tag paid" style="font-size:10px;">✓ Paid</span> Full Balance Settled</span>
-          <span class="hh-cal-legend-item"><span class="hh-gantt-status-tag due" style="font-size:10px;">⚠️ Due</span> Payment Outstanding</span>
-          <span class="hh-cal-legend-item">${window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton() : ''}</span>
-          <span style="height:14px;width:1px;background:#CBD5E1;display:inline-block;margin:0 4px;"></span>
-          <span class="hh-cal-legend-item" style="color:#5E1438;font-weight:700;"><i class="ti ti-hand-click"></i> Click empty date to book instantly</span>
+          ${window.SESSION?.role !== 'caretaker' ? `
+            <span style="height:14px;width:1px;background:#CBD5E1;display:inline-block;margin:0 4px;"></span>
+            <span style="font-weight:800;color:#0F172A;font-size:11.5px;text-transform:uppercase;letter-spacing:0.4px;">Payment Status:</span>
+            <span class="hh-cal-legend-item"><span class="hh-gantt-status-tag paid" style="font-size:10px;">✓ Paid</span> Full Balance Settled</span>
+            <span class="hh-cal-legend-item"><span class="hh-gantt-status-tag due" style="font-size:10px;">⚠️ Due</span> Payment Outstanding</span>
+            <span class="hh-cal-legend-item">${window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton() : ''}</span>
+            <span style="height:14px;width:1px;background:#CBD5E1;display:inline-block;margin:0 4px;"></span>
+            <span class="hh-cal-legend-item" style="color:#5E1438;font-weight:700;"><i class="ti ti-hand-click"></i> Click empty date to book instantly</span>
+          ` : `
+            <span style="height:14px;width:1px;background:#CBD5E1;display:inline-block;margin:0 4px;"></span>
+            <span class="hh-cal-legend-item" style="color:#065F46;font-weight:700;">👆 Tap booking bar to view guest details &amp; ID proof</span>
+          `}
         </div>
 
         <!-- KPI SUMMARY BAR -->
         <div style="padding:12px 20px;background:#FFFFFF;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-size:13px;">
           <div><span style="color:#64748B;">Properties:</span> <strong style="color:#0F172A;">${displayRooms.length}</strong></div>
           <div><span style="color:#64748B;">Total Bookings:</span> <strong style="color:#0F172A;">${realMb.length}</strong></div>
-          <div><span style="color:#64748B;">Revenue:</span> <strong style="color:#10B981;">₹${(rev/1000).toFixed(0)}K</strong></div>
-          <div style="display:inline-flex;align-items:center;gap:6px;"><span style="color:#6B7280;">Occupancy:</span> <strong style="color:#4A1228;">${occ}%</strong> <span class="crm-info-wrap"><button type="button" class="crm-info-btn" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" aria-label="Occupancy breakdown"><span class="crm-info-circle">i</span></button><span class="crm-info-tip">Active property occupancy % &amp; revenue breakdown across this calendar window.</span></span></div>
+          ${window.SESSION?.role !== 'caretaker' ? `<div><span style="color:#64748B;">Revenue:</span> <strong style="color:#10B981;">₹${(rev/1000).toFixed(0)}K</strong></div>` : ''}
+          <div style="display:inline-flex;align-items:center;gap:6px;"><span style="color:#6B7280;">Occupancy:</span> <strong style="color:#4A1228;">${occ}%</strong> <span class="crm-info-wrap"><button type="button" class="crm-info-btn" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" aria-label="Occupancy breakdown"><span class="crm-info-circle">i</span></button><span class="crm-info-tip">Active property occupancy % across this calendar window.</span></span></div>
           <div><span style="color:#64748B;">Direct:</span> <strong style="color:#3A071E;">${offCount}</strong></div>
           <div><span style="color:#64748B;">Airbnb:</span> <strong style="color:#FF385C;">${onCount}</strong></div>
           ${bcomCount > 0 ? `<div><span style="color:#64748B;">Booking.com:</span> <strong style="color:#003580;">${bcomCount}</strong></div>` : ''}
@@ -630,7 +657,7 @@ async function renderReports(forceRefresh = false) {
                 const rent = r.rent_per_night || 5200;
                 const propLabel = (r.unit_no ? r.unit_no + ' — ' : '') + (r.nickname || r.property_name || r.unit_no);
                 const thumbHtml = getPropThumb(r);
-                const rawPropBookings = allBks.filter(b => b.room_id === r.room_id && b.check_out > tDates[0] && b.check_in <= tDates[tDates.length - 1]);
+                const rawPropBookings = allBks.filter(b => getCanonicalRoomId(b.room_id) === r.room_id && b.check_out > tDates[0] && b.check_in <= tDates[tDates.length - 1]);
                 const propRealBookings = rawPropBookings.filter(b => !isBkBlocked(b));
                 // Proactive shield: Filter out any dummy block that collides with an active real guest booking
                 const propBookings = rawPropBookings.filter(b => {
@@ -824,8 +851,9 @@ async function renderReports(forceRefresh = false) {
             <span>📆</span> ${mName} ${yr}
           </h1>
           <div class="sub" style="margin-top:2px;font-size:12px;color:#6B7280;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span>${selRoom === 'all' ? 'All Properties (' + allRooms.length + ')' : allRooms.find(r => r.room_id === selRoom)?.nickname || selRoom} &bull; <strong style="color:#4A1228;">${occ}% Occupancy</strong> <span style="font-size:11px;color:#6B7280;">(${realGuestOcc}% guests)</span></span>
-            <span class="crm-info-wrap"><button type="button" class="crm-info-btn" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" aria-label="Occupancy & Revenue breakdown"><span class="crm-info-circle">i</span></button><span class="crm-info-tip">Active property occupancy % &amp; revenue breakdown for this month.</span></span>
+            <span>${selRoom === 'all' ? (window.SESSION?.role === 'caretaker' ? 'My Assigned (' + allRooms.length + ')' : 'All Properties (' + allRooms.length + ')') : allRooms.find(r => r.room_id === selRoom)?.nickname || selRoom} &bull; <strong style="color:#4A1228;">${occ}% Occupancy</strong> <span style="font-size:11px;color:#6B7280;">(${realGuestOcc}% guests)</span></span>
+            <span class="crm-info-wrap"><button type="button" class="crm-info-btn" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" aria-label="Occupancy breakdown"><span class="crm-info-circle">i</span></button><span class="crm-info-tip">Active property occupancy % across this month.</span></span>
+            ${window.SESSION?.role === 'caretaker' ? `<button type="button" class="btn-sm" onclick="if(window.openCaretakerDeskSheetModal) openCaretakerDeskSheetModal();" style="background:#065F46;color:#fff;border:none;padding:3px 10px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;">📋 Desk Sheet</button>` : ''}
           </div>
         </div>
 
@@ -865,9 +893,11 @@ async function renderReports(forceRefresh = false) {
         ${bcomCount > 0 ? `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:3px;background:#003580;display:inline-block;"></span> <strong>Booking.com</strong></span>` : ''}
         <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:3px;background:#475569;display:inline-block;"></span> <strong>Blocked</strong></span>
         <span style="height:14px;width:1px;background:#CBD5E1;display:inline-block;margin:0 2px;"></span>
-        <span style="display:inline-flex;align-items:center;gap:4px;"><span style="background:#D1FAE5;color:#065F46;border:1px solid #86EFAC;border-radius:4px;padding:1px 5px;font-size:9.5px;font-weight:800;">✓</span> Paid Full</span>
-        <span style="display:inline-flex;align-items:center;gap:4px;"><span style="background:#FEE2E2;color:#991B1B;border:1px solid #FECACA;border-radius:4px;padding:1px 5px;font-size:9.5px;font-weight:800;">!</span> Due</span>
-        <span style="margin-left:auto;">${window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton() : ''}</span>
+        ${window.SESSION?.role !== 'caretaker' ? `
+          <span style="display:inline-flex;align-items:center;gap:4px;"><span style="background:#D1FAE5;color:#065F46;border:1px solid #86EFAC;border-radius:4px;padding:1px 5px;font-size:9.5px;font-weight:800;">✓</span> Paid Full</span>
+          <span style="display:inline-flex;align-items:center;gap:4px;"><span style="background:#FEE2E2;color:#991B1B;border:1px solid #FECACA;border-radius:4px;padding:1px 5px;font-size:9.5px;font-weight:800;">!</span> Due</span>
+          <span style="margin-left:auto;">${window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton() : ''}</span>
+        ` : `<span style="color:#065F46;font-weight:700;">🏠 Assigned Properties (${allRooms.length})</span>`}
       </div>
     </div>
 
@@ -877,13 +907,14 @@ async function renderReports(forceRefresh = false) {
         <div class="stat-num" style="font-size:20px;font-weight:900;color:#0F172A;">${realMb.length}</div>
         <div class="stat-label" style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;">Bookings</div>
       </div>
+      ${window.SESSION?.role !== 'caretaker' ? `
       <div class="stat-card" style="border-left:4px solid #10B981;border-radius:12px;padding:12px 14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
           <div class="stat-num" style="font-size:20px;font-weight:900;color:#15803D;">₹${(rev/1000).toFixed(0)}K</div>
           <span class="crm-info-wrap"><button type="button" class="crm-info-btn" onclick="window.showCalKpiInfoModal && window.showCalKpiInfoModal()" aria-label="Revenue Paid & Occupancy details"><span class="crm-info-circle">i</span></button><span class="crm-info-tip">Total collected payment across non-cancelled bookings in this month.</span></span>
         </div>
         <div class="stat-label" style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;">Revenue Paid</div>
-      </div>
+      </div>` : ''}
       <div class="stat-card" style="border-left:4px solid #3A071E;border-radius:12px;padding:12px 14px;">
         <div class="stat-num" style="font-size:20px;font-weight:900;color:#3A071E;">${offCount}</div>
         <div class="stat-label" style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;">Direct Stays</div>
@@ -1672,6 +1703,10 @@ window.quickSetPinkSplitPart = async function(bookingId, partLabel, roomId, date
 // SINGLE BOOKING POPUP
 // ═══════════════════════════════════════════════════════════
 async function showBookingPopup(roomId, dateStr, directBookingId) {
+  if (window.SESSION?.role === 'caretaker' && roomId && typeof window.isRoomAssignedToCaretaker === 'function' && !window.isRoomAssignedToCaretaker(roomId)) {
+    if (window.fsn) fsn.error('Access Restricted', '🔒 Ye property aapke caretaker account me assigned nahi hai.');
+    return;
+  }
   if (directBookingId) {
     return openBookingDetails(directBookingId);
   }
@@ -1818,6 +1853,7 @@ window.openBookingDetails = async function(bId) {
   if (!bId) return;
 
   // Real guest bookings: open the exact same slide-over booking details drawer (from bookings page)
+  // Note: openBookingDrawer also enforces strict caretaker room ownership.
   const isBlockedId = String(bId).startsWith('BLK_');
   if (!isBlockedId && typeof window.openBookingDrawer === 'function') {
     return window.openBookingDrawer(bId);
@@ -1845,6 +1881,11 @@ window.openBookingDetails = async function(bId) {
   if (!b) {
     if (window.fsn) fsn.error('Not Found', 'Booking record not found.');
     else alert('Booking not found');
+    return;
+  }
+
+  if (window.SESSION?.role === 'caretaker' && typeof window.isRoomAssignedToCaretaker === 'function' && !window.isRoomAssignedToCaretaker(b.room_id)) {
+    if (window.fsn) fsn.error('Access Restricted', '🔒 Ye booking aapki assigned property ki nahi hai.');
     return;
   }
 
@@ -2723,6 +2764,7 @@ function downloadFYData() {
 
 window.showCalKpiInfoModal = function() {
   const d = window._calKpiDetails || {};
+  const isCt = window.SESSION?.role === 'caretaker';
   document.getElementById('calKpiInfoOverlay')?.remove();
   const ov = document.createElement('div');
   ov.id = 'calKpiInfoOverlay';
@@ -2741,13 +2783,14 @@ window.showCalKpiInfoModal = function() {
           ${d.bookedNights || 0} occupied room-nights ÷ (${d.roomsCount || 0} rooms × ${d.dim || 30} days = ${d.totalRoomNights || 0} capacity nights)<br>
           <span style="color:#059669;font-weight:700;">Real Guest Stays Only: ${d.realGuestOcc || 0}% (${d.realGuestBookedNights || 0} nights)</span> · Blocks: ${d.blockedCount || 0}
         </div>
+        ${!isCt ? `
         <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:10px 12px;">
           <strong style="color:#166534;">Revenue Paid (₹${Number(d.rev || 0).toLocaleString('en-IN')}):</strong><br>
           Sum of recorded payments in Payment History for ${d.bookingsCount || 0} bookings checking in during ${d.mName || 'this month'}.
           ${Number(d.rev || 0) > 1500000 ? '<div style="margin-top:6px;color:#B91C1C;font-weight:700;">⚠️ Unusually high amount detected — check Rate Audit to fix missing-decimal or open-ended booking amounts.</div>' : ''}
-        </div>
+        </div>` : ''}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
-          <button type="button" onclick="document.getElementById('calKpiInfoOverlay')?.remove(); window.openBookingRateAuditModal && window.openBookingRateAuditModal('${d.yr || new Date().getFullYear()}-${String((window._calM ?? new Date().getMonth()) + 1).padStart(2, '0')}');" style="background:#FFF1F2;border:1px solid #FECDD3;color:#9F1239;padding:8px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">🚩 Audit Month Rates</button>
+          ${!isCt ? `<button type="button" onclick="document.getElementById('calKpiInfoOverlay')?.remove(); window.openBookingRateAuditModal && window.openBookingRateAuditModal('${d.yr || new Date().getFullYear()}-${String((window._calM ?? new Date().getMonth()) + 1).padStart(2, '0')}');" style="background:#FFF1F2;border:1px solid #FECDD3;color:#9F1239;padding:8px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">🚩 Audit Month Rates</button>` : '<span></span>'}
           <button type="button" onclick="document.getElementById('calKpiInfoOverlay')?.remove()" style="background:#0F172A;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">Close</button>
         </div>
       </div>

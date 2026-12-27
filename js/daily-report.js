@@ -1197,10 +1197,24 @@ async function openCaretakerDeskSheetModal(targetDate) {
       statusMap[f.room_id] = f;
     });
 
+    // 🏠 Strict Caretaker Property Isolation for Desk Sheet + 3 PNG Downloads
+    let scopedRooms = rooms || [];
+    let scopedBks = bks || [];
+    if (window.SESSION?.role === 'caretaker') {
+      if ((!window._myAssignedRooms || !window._myAssignedRooms.length) && typeof window.resolveCaretakerRooms === 'function') {
+        await window.resolveCaretakerRooms();
+      }
+      const isAllowed = rid => (typeof window.isRoomAssignedToCaretaker === 'function')
+        ? window.isRoomAssignedToCaretaker(rid)
+        : false;
+      scopedRooms = scopedRooms.filter(r => isAllowed(r.room_id));
+      scopedBks = scopedBks.filter(b => isAllowed(b.room_id));
+    }
+
     window._caretakerDeskCache = {
       repDate,
-      rooms: rooms || [],
-      bks: bks || [],
+      rooms: scopedRooms,
+      bks: scopedBks,
       paidMap,
       statusMap
     };
@@ -1478,6 +1492,9 @@ function renderCaretakerDeskModalUI(repDate) {
   const nextDate = new Date(dObj.getTime() + 86400000).toISOString().slice(0, 10);
   const today = window.getHotelToday ? window.getHotelToday() : new Date(Date.now() - 11 * 3600 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
+  const isCaretakerView = window.SESSION?.role === 'caretaker';
+  const showDeskDues = !isCaretakerView && Boolean(window.isGuestDuesVisible?.());
+
   modal.innerHTML = `
     <div class="modal-box" style="max-width:1160px;width:96%;max-height:92vh;display:flex;flex-direction:column;padding:0;border-radius:18px;box-shadow:0 25px 60px rgba(0,0,0,0.35);background:#F8FAFC;overflow:hidden;">
       
@@ -1491,7 +1508,7 @@ function renderCaretakerDeskModalUI(repDate) {
           </div>
           <div>
             <div style="font-size:16px;font-weight:900;color:#0F172A;line-height:1.2;">
-              Caretaker Desk Sheet (${items.length} Homestays)
+              Caretaker Desk Sheet (${items.length} ${items.length === 1 ? 'Property' : 'Homestays'})${isCaretakerView && window._caretakerAssignedLabel ? ` · ${escapeHtml(window._caretakerAssignedLabel)}` : ''}
             </div>
             <div style="font-size:12px;color:#64748B;margin-top:1px;">
               Live Desk Status &bull; <strong>${dateFormatted}</strong> &bull; <strong style="color:#15803D;">${vacantCount} Available</strong>
@@ -1566,18 +1583,18 @@ function renderCaretakerDeskModalUI(repDate) {
             🚫 Cancelled/Freed (${cancelledCount})
           </span>
           ` : ''}
-          ${window.isGuestDuesVisible?.() ? `
+          ${showDeskDues ? `
           <button onclick="filterDeskCards('dues')" class="desk-chip" data-chip="dues" style="padding:4px 10px;border-radius:20px;border:1px solid #FDE047;background:#FEFCE8;color:#A16207;font-weight:800;font-size:11.5px;cursor:pointer;">
             ⚠️ Pending Dues
           </button>` : ''}
-          ${window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton() : ''}
+          ${!isCaretakerView && window.renderGuestDuesToggleButton ? window.renderGuestDuesToggleButton() : ''}
         </div>
 
         <div style="display:flex;align-items:center;gap:12px;font-size:12px;font-weight:800;">
-          ${window.isGuestDuesVisible?.() ? `
+          ${showDeskDues ? `
           <span style="color:${totalPending > 0 ? '#DC2626' : '#15803D'};background:${totalPending > 0 ? '#FEF2F2' : '#F0FDF4'};padding:3px 10px;border-radius:6px;border:1px solid ${totalPending > 0 ? '#FECACA' : '#BBF7D0'};">
             ${totalPending > 0 ? `⚠️ Dues to Collect: ₹${totalPending.toLocaleString('en-IN')}` : `✅ All Payments Cleared`}
-          </span>` : `<span style="color:#64748B;background:#F1F5F9;padding:3px 10px;border-radius:6px;border:1px solid #CBD5E1;">🙈 Guest Dues Ignored</span>`}
+          </span>` : `<span style="color:#64748B;background:#F1F5F9;padding:3px 10px;border-radius:6px;border:1px solid #CBD5E1;">${isCaretakerView ? '🏠 Assigned Property Desk View' : '🙈 Guest Dues Ignored'}</span>`}
         </div>
       </div>
 

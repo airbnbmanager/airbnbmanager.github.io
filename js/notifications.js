@@ -120,12 +120,18 @@
       if (['tasks', 'whatsapp-hub', 'whatsapp', 'employees', 'laundry', 'user-mgmt'].includes(p)) return false;
     }
     if (role === 'caretaker') {
+      if (cat === 'pending_approval' || cat === 'payment' || cat === 'hr' || cat === 'whatsapp') return false;
+      const pCt = String(cfg?.page || '').toLowerCase();
+      if (pCt === 'pendingapprovals') return false;
       if (!['booking', 'checkin', 'checkout', 'task', 'maintenance', 'system'].includes(cat)) return false;
-      const rid = String(cfg?.room_id || cfg?.roomId || '').trim().toUpperCase();
-      if (rid && Array.isArray(window._myAssignedRooms) && window._myAssignedRooms.length > 0) {
-        const assignedSet = new Set(window._myAssignedRooms.map(r => String(r.room_id || r).trim().toUpperCase()));
-        if (!assignedSet.has(rid)) return false;
+      const ridRaw = cfg?.room_id || cfg?.roomId || '';
+      if (ridRaw) {
+        return typeof window.isRoomAssignedToCaretaker === 'function'
+          ? window.isRoomAssignedToCaretaker(ridRaw)
+          : false;
       }
+      if (cfg?.caretakerBroadcast === true) return true;
+      return false;
     }
     if (role === 'employee' || role === 'staff') {
       if (!['task', 'hr', 'maintenance', 'system'].includes(cat)) return false;
@@ -257,7 +263,8 @@
         data: {
           sub: n.sub || null,
           entityId: n.entityId || null,
-          entityType: n.entityType || null
+          entityType: n.entityType || null,
+          room_id: n.room_id || null
         }
       }).select('id').single();
       if (!error && data) {
@@ -287,6 +294,8 @@
 
       data.forEach(d => {
         if (existingDbIds.has(d.id)) return;
+        const dbRoomId = d.data?.room_id || d.room_id || null;
+        if (!isRoleNotificationAllowed(d.type || 'info', { ...d.data, page: d.page, room_id: dbRoomId })) return;
         // Check if matching item already in local history by entityId or title+message
         const localMatch = NOTIF.history.find(h =>
           (h.dbId && h.dbId === d.id) ||
@@ -310,6 +319,7 @@
           sub: d.data?.sub,
           entityId: d.data?.entityId || null,
           entityType: d.data?.entityType || null,
+          room_id: dbRoomId,
           read: false,
           time: d.created_at
         });
@@ -330,7 +340,7 @@
   // ─── Proactive Check for Pending Website Bookings ───
   async function checkPendingWebsiteBookings() {
     if (!window.sb || !window.SESSION?.role) return;
-    if (window.SESSION.investorId) return;
+    if (window.SESSION.investorId || window.SESSION.role === 'caretaker') return;
     try {
       const { data: pendings, error } = await sb.from('guest_register')
         .select('booking_id, guest_name, phone, room_id, total_amount, check_in, check_out, notes')
@@ -401,7 +411,10 @@
   }
 
   function updateBadge() {
-    const unread = NOTIF.history.filter(n => !n.read).length;
+    const visibleHist = (window.SESSION?.role === 'caretaker')
+      ? NOTIF.history.filter(n => isRoleNotificationAllowed(n.type || 'info', n))
+      : NOTIF.history;
+    const unread = visibleHist.filter(n => !n.read).length;
     document.querySelectorAll('.notif-bell-badge').forEach(b => {
       if (unread > 0) {
         b.textContent = unread > 99 ? '99+' : unread;
@@ -820,6 +833,16 @@
       }
       overdueRem = dedupedOverdue.map(r => ({ ...r, bk: bkMap[r.booking_id] || {} }));
       upcomingRem = dedupedUpcoming.map(r => ({ ...r, bk: bkMap[r.booking_id] || {} }));
+
+      if (window.SESSION?.role === 'caretaker') {
+        const isAllowedCtRem = (r) => {
+          if (String(r.reminder_type || '').toLowerCase() === 'payment') return false;
+          const rid = r.bk?.room_id;
+          return rid && typeof window.isRoomAssignedToCaretaker === 'function' ? window.isRoomAssignedToCaretaker(rid) : false;
+        };
+        overdueRem = overdueRem.filter(isAllowedCtRem);
+        upcomingRem = upcomingRem.filter(isAllowedCtRem);
+      }
     } catch(e) { console.error('Reminders fetch error:', e); }
     
     const typeIcon = t => ({ payment: '💰', id: '🪪', checkout: '🚪', custom: '📌' })[t] || '📌';
@@ -910,14 +933,17 @@
         <div class="notif-panel-actions">
           <button class="notif-mark-all">Mark all read</button>
           <button class="notif-clear-all">Clear all</button>
-          <button onclick="navigate('reminders');this.closest('.notif-panel-overlay').remove();" style="background:#7C3AED;color:#fff;">View All Reminders →</button>
+          ${window.SESSION?.role !== 'caretaker' ? `<button onclick="navigate('reminders');this.closest('.notif-panel-overlay').remove();" style="background:#7C3AED;color:#fff;">View All Reminders →</button>` : ''}
         </div>
         <div class="notif-panel-list">
           ${devLoginsHtml}
           ${remHtml}
-          ${NOTIF.history.length === 0
-            ? (remHtml ? '' : '<div class="notif-empty">No notifications yet</div>')
-            : NOTIF.history.map(n => `
+          ${(() => {
+            const visibleHist = (window.SESSION?.role === 'caretaker')
+              ? NOTIF.history.filter(n => isRoleNotificationAllowed(n.type || 'info', n))
+              : NOTIF.history;
+            if (visibleHist.length === 0) return (remHtml ? '' : '<div class="notif-empty">No notifications yet</div>');
+            return visibleHist.map(n => `
               <div class="notif-item ${n.read?'':'unread'}" data-id="${n.id}" data-page="${n.page||''}" data-entity-id="${n.entityId||''}" data-entity-type="${n.entityType||''}">
                 <div class="notif-icon">${n.icon}</div>
                 <div class="notif-body">
@@ -925,7 +951,8 @@
                   <div class="notif-msg">${n.message}</div>
                   <div class="notif-time">${timeAgo(n.time)}</div>
                 </div>
-              </div>`).join('')}
+              </div>`).join('');
+          })()}
         </div>
       </div>`;
     document.body.appendChild(o);
@@ -1158,9 +1185,10 @@
             message: t.task_description || 'Task',
             sub: t.emp_id || '',
             page: 'tasks', sound: 'task',
-              entityId: t.task_id || t.id,
-              entityType: 'task'
-            });
+            entityId: t.task_id || t.id,
+            entityType: 'task',
+            room_id: t.room_id || null
+          });
         })
       .subscribe((s) => console.log('🔔 Tasks channel:', s));
 
@@ -1291,7 +1319,8 @@
             sub: `${oldBk.check_in || '-'} removed from register`,
             page: 'bookings', sound: 'booking',
             entityId: `del_${oldBk.booking_id}`,
-            entityType: 'booking'
+            entityType: 'booking',
+            room_id: oldBk.room_id || null
           });
         })
       .subscribe((s) => console.log('🔔 Deletes channel:', s));
@@ -1836,6 +1865,17 @@ window.openNotificationTarget = function(n) {
     else if (entityType === 'booking' || entityType === 'payment') targetPage = 'bookings';
   }
 
+  const isCtUser = window.SESSION?.role === 'caretaker';
+  if (isCtUser) {
+    if (n.room_id && typeof window.isRoomAssignedToCaretaker === 'function' && !window.isRoomAssignedToCaretaker(n.room_id)) {
+      if (window.fsn) fsn.error('Access Restricted', '🔒 Ye notification aapki assigned property ka nahi hai.');
+      return;
+    }
+    if (!['calendar', 'menu'].includes(targetPage)) {
+      targetPage = 'calendar';
+    }
+  }
+
   console.log('🚀 openNotificationTarget triggered:', { entityId, entityType, targetPage, raw: n });
 
   // 1. Prepare filter states so target entry is definitely visible
@@ -1894,6 +1934,16 @@ window.openNotificationTarget = function(n) {
       let tries = 0;
       const openBk = () => {
         tries++;
+        if (window.SESSION?.role === 'caretaker') {
+          if (typeof window.openBookingDetails === 'function') {
+            window.openBookingDetails(entityId);
+          } else if (typeof window.openBookingDrawer === 'function') {
+            window.openBookingDrawer(entityId);
+          } else if (tries < 20) {
+            setTimeout(openBk, 200);
+          }
+          return;
+        }
         if (typeof window.editBooking === 'function') {
           window.editBooking(entityId);
         } else if (tries < 20) {

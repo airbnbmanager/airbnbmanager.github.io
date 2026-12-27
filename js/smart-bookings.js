@@ -1698,8 +1698,20 @@ window.openBookingDrawer = async function(bookingId) {
                     b.booking_mode === 'Offline-Blocked' ||
                     (b.guest_name && (b.guest_name.includes('Blocked') || b.guest_name.includes('🔒'))));
   const bSrc = (typeof window.getBookingSource === 'function') ? window.getBookingSource(b) : null;
-  const canM = ['owner','admin','manager','moderator','developer','caretaker'].includes(SESSION.role);
-  const canD = ['developer','owner','admin'].includes(SESSION.role);
+  const isCaretakerRO = SESSION.role === 'caretaker';
+  if (isCaretakerRO) {
+    const isAllowedRoom = typeof window.isRoomAssignedToCaretaker === 'function'
+      ? window.isRoomAssignedToCaretaker(b.room_id)
+      : false;
+    if (!isAllowedRoom) {
+      if (window.fsn) fsn.error('Access Restricted', '🔒 Ye booking aapki assigned property ki nahi hai.');
+      else alert('🔒 Access Restricted: Ye booking aapki assigned property ki nahi hai.');
+      window.closeBookingDrawer?.();
+      return;
+    }
+  }
+  const canM = !isCaretakerRO && ['owner','admin','manager','moderator','developer'].includes(SESSION.role);
+  const canD = !isCaretakerRO && ['developer','owner','admin'].includes(SESSION.role);
 
   let container = document.getElementById('sbkDrawerContainer');
   if (!container) {
@@ -1746,10 +1758,10 @@ window.openBookingDrawer = async function(bookingId) {
           <!-- 2-Tab Segmented Switcher (Mobile 1-Page Optimized) -->
           <div class="sbk-drawer-tabs" style="display:flex;gap:6px;background:#F1F5F9;padding:4px;border-radius:10px;">
             <button id="sbkTabBtnActions" type="button" class="sbk-tab-btn active" onclick="window.switchDrawerTab('actions')" style="flex:1;padding:8px 10px;border-radius:8px;font-size:12px;font-weight:800;border:none;cursor:pointer;background:#0F172A;color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);transition:all 0.15s ease;">
-              ⚡ Quick Actions (1 Page)
+              ⚡ ${isCaretakerRO ? 'Stay & Actions' : 'Quick Actions (1 Page)'}
             </button>
             <button id="sbkTabBtnDetails" type="button" class="sbk-tab-btn" onclick="window.switchDrawerTab('details')" style="flex:1;padding:8px 10px;border-radius:8px;font-size:12px;font-weight:700;border:none;cursor:pointer;background:transparent;color:#475569;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">
-              📋 Details &amp; Khata (${payments ? payments.length : 0})
+              📋 ${isCaretakerRO ? 'Guest & Stay Info' : `Details &amp; Khata (${payments ? payments.length : 0})`}
             </button>
           </div>
 
@@ -1761,16 +1773,18 @@ window.openBookingDrawer = async function(bookingId) {
               <div style="background:linear-gradient(135deg, #F1F5F9 0%, #E2E8F0 100%);border:1.5px solid #94A3B8;border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                 <div>
                   <div style="font-size:13px;font-weight:800;color:#1E293B;">🔒 Blocked Calendar Date</div>
-                  <div style="font-size:11px;color:#475569;">Convert to a real guest booking.</div>
+                  <div style="font-size:11px;color:#475569;">${isCaretakerRO ? 'Property date marked blocked on calendar.' : 'Convert to a real guest booking.'}</div>
                 </div>
-                <button type="button" class="btn-sm" onclick="if(window.calConvertBlockToBooking) window.calConvertBlockToBooking('${b.booking_id}', '${b.room_id}', '${b.check_in}', '${b.check_out}', this)" style="background:#059669;color:#fff;border:none;padding:7px 14px;font-size:12px;font-weight:800;border-radius:6px;cursor:pointer;">
-                  ➕ Convert Booking
-                </button>
+                ${!isCaretakerRO ? `
+                  <button type="button" class="btn-sm" onclick="if(window.calConvertBlockToBooking) window.calConvertBlockToBooking('${b.booking_id}', '${b.room_id}', '${b.check_in}', '${b.check_out}', this)" style="background:#059669;color:#fff;border:none;padding:7px 14px;font-size:12px;font-weight:800;border-radius:6px;cursor:pointer;">
+                    ➕ Convert Booking
+                  </button>
+                ` : ''}
               </div>
             ` : ''}
 
             <!-- Direct Website Pending Approval Banner -->
-            ${b.verification_status === 'pending' ? `
+            ${(!isCaretakerRO && b.verification_status === 'pending') ? `
               <div style="background:#FFFBEB;border:1.5px solid #F59E0B;border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                 <div>
                   <div style="font-size:12.5px;font-weight:800;color:#92400E;">🟡 Website Booking — Pending Approval</div>
@@ -1799,6 +1813,7 @@ window.openBookingDrawer = async function(bookingId) {
               <div style="font-size:12px;color:#475569;margin-bottom:8px;">
                 📅 <strong>${b.check_in || '-'}</strong> → <strong>${b.check_out || '-'}</strong> (${b.check_in && b.check_out ? (b.check_in === b.check_out ? '1 Day' : calcNights(b.check_in, b.check_out) + 'N') : '1N'} · 👥 ${b.guests || 1} Guests)
               </div>
+              ${!isCaretakerRO ? `
               <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;background:#FFFFFF;border:1px solid #CBD5E1;border-radius:8px;padding:7px 10px;text-align:center;">
                 <div>
                   <div style="font-size:10px;color:#64748B;font-weight:700;text-transform:uppercase;">Total Bill</div>
@@ -1812,9 +1827,28 @@ window.openBookingDrawer = async function(bookingId) {
                   <div style="font-size:10px;color:${bal > 0 ? (window.isGuestDuesVisible?.() ? '#DC2626' : '#64748B') : '#059669'};font-weight:700;text-transform:uppercase;">${bal > 0 ? (window.isGuestDuesVisible?.() ? 'Due' : 'Due Hidden') : 'Cleared'}</div>
                   <div style="font-size:13.5px;font-weight:900;color:${bal > 0 ? (window.isGuestDuesVisible?.() ? '#DC2626' : '#94A3B8') : '#059669'};">${bal > 0 && !window.isGuestDuesVisible?.() ? '—' : '₹' + Math.max(0, Math.round(bal)).toLocaleString('en-IN')}</div>
                 </div>
-              </div>
+              </div>` : `
+              <div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:7px 10px;font-size:11.5px;font-weight:800;color:#065F46;display:flex;justify-content:space-between;align-items:center;">
+                <span>🪪 ID Status: ${(b.id_proof_photo_paths || b.id_proof_photo_path) ? '✅ Uploaded' : '⚠️ Pending'}</span>
+                <span>Assigned Property Only</span>
+              </div>`}
             </div>
 
+            ${isCaretakerRO ? `
+            <!-- 🏠 CARETAKER-ONLY QUICK ACTIONS (Assigned Property Read-Only + Guest ID Proof) -->
+            <div>
+              <div style="font-size:10.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">
+                ⚡ Caretaker Desk Actions
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button class="btn-sm" style="background:#0F172A;color:#fff;padding:10px;font-weight:800;font-size:12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;grid-column:span 2;" onclick="if(window.openBookingIdUploadModal) window.openBookingIdUploadModal('${b.booking_id}');">
+                  🪪 View / Upload Guest ID Proof
+                </button>
+                <button class="btn-sm" style="background:linear-gradient(135deg, #25D366 0%, #128C7E 100%);color:#fff;padding:9px;font-weight:800;font-size:12px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;grid-column:span 2;" onclick="window.openBookingGroupWAModal('${b.booking_id}')">
+                  <span>💬 Copy Check-In Alert</span>
+                </button>
+              </div>
+            </div>` : `
             <!-- ⚡ Primary Quick Actions (UPAR) -->
             <div>
               <div style="font-size:10.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">
@@ -1892,7 +1926,7 @@ window.openBookingDrawer = async function(bookingId) {
                   </button>
                 ` : ''}
               </div>
-            </div>
+            </div>`}
 
           </div>
 
@@ -1938,8 +1972,9 @@ window.openBookingDrawer = async function(bookingId) {
               `;
             })()}
 
-            <!-- Prominent Security Deposit Notification (If present) -->
+            <!-- Prominent Security Deposit Notification (Hidden for Caretaker) -->
             ${(() => {
+              if (isCaretakerRO) return '';
               const sec = (typeof getSecurityDeposit === 'function' ? getSecurityDeposit(b) : (typeof window.getSecurityDeposit === 'function' ? window.getSecurityDeposit(b) : null)) || (b.notes && b.notes.includes('[SECURITY_DEPOSIT:') ? (() => { try { return JSON.parse(b.notes.match(/\[SECURITY_DEPOSIT:([\s\S]*?)\]/i)[1]); } catch(e){ return null; } })() : null);
               const secAmt = parseFloat(sec?.amount || b.security_deposit_amount) || 0;
               if (secAmt > 0) {
@@ -2043,6 +2078,7 @@ window.openBookingDrawer = async function(bookingId) {
               })()}
             </div>
 
+            ${!isCaretakerRO ? `
             <!-- Financial Breakdown & Payment Ledger History -->
             <div style="border:1px solid var(--border);border-radius:12px;padding:12px;">
               <div style="font-size:12.5px;font-weight:800;color:var(--dark);margin-bottom:8px;">💰 Payment Ledger History</div>
@@ -2105,7 +2141,7 @@ window.openBookingDrawer = async function(bookingId) {
                   </div>
                 </div>
               ` : '<div style="font-size:11.5px;color:var(--muted);text-align:center;padding:6px 0;">No individual payments recorded yet.</div>'}
-            </div>
+            </div>` : ''}
 
           </div>
 

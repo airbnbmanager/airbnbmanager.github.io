@@ -30,6 +30,7 @@ window.propLabel = propLabel;
 
 // ============ GLOBAL "SHOW GUEST DUES" TOGGLE (DEFAULT OFF = IGNORE DUES WITHOUT MARKING PAID) ============
 window.isGuestDuesVisible = function() {
+  if (window.SESSION?.role === 'caretaker') return false;
   try {
     return localStorage.getItem('uhhs_show_guest_dues') === '1';
   } catch (e) {
@@ -257,14 +258,19 @@ window.syncTopbarPropertySelect = function() {
   const sel = document.getElementById('topbarPropertySelect');
   if (!sel) return;
   let data = window._globalRoomsList || [];
-  if (window.SESSION?.role === 'caretaker' && window._myAssignedRooms && window._myAssignedRooms.length) {
-    data = data.filter(r => window._myAssignedRooms.includes(r.room_id));
+  if (window.SESSION?.role === 'caretaker') {
+    data = data.filter(r => typeof window.isRoomAssignedToCaretaker === 'function' ? window.isRoomAssignedToCaretaker(r.room_id) : (window._myAssignedRooms || []).includes(r.room_id));
+  }
+  const rawSelected = (window.getGlobalSelectedProperty() || '').trim();
+  if (window.SESSION?.role === 'caretaker' && rawSelected && typeof window.isRoomAssignedToCaretaker === 'function' && !window.isRoomAssignedToCaretaker(rawSelected)) {
+    try { localStorage.removeItem('uhhs_global_prop_filter'); } catch(e) {}
+    window._calRoom = 'all';
   }
   const selected = (window.getGlobalSelectedProperty() || '').trim().toUpperCase();
-  const allLabel = (window.SESSION?.role === 'caretaker') ? `My Assigned Properties (${data.length})` : `All Properties (${data.length || 18})`;
+  const allLabel = (window.SESSION?.role === 'caretaker') ? `My Assigned Properties (${data.length})` : `All Properties (${data.length || 21})`;
   sel.innerHTML = `<option value="">${allLabel}</option>` +
     data.map(r => {
-      const isSel = (r.room_id || '').trim().toUpperCase() === selected;
+      const isSel = (window.normalizeRoomKey ? window.normalizeRoomKey(r.room_id) : (r.room_id || '').trim().toUpperCase()) === (window.normalizeRoomKey ? window.normalizeRoomKey(selected) : selected);
       return `<option value="${r.room_id}" ${isSel ? 'selected' : ''}>${escapeHtml(r.nickname || r.room_id)} (${r.unit_no || '-'})</option>`;
     }).join('');
   
@@ -340,7 +346,7 @@ window.CARETAKER_PROPERTY_GROUPS = {
     shortLabel: 'Vikalp Khand',
     staff: 'Arman & Shuaib',
     names: ['arman', 'shuaib', 'shoaib'],
-    roomIds: ['GOM-101', 'GOM-102', 'GOM-201', 'GOM-202', 'GOM-301', 'GOM-302', 'GOM-401', 'GOM-402', 'Flat 402', 'GOM-501', 'GOM-502']
+    roomIds: ['GOM-101', 'GOM-102', 'GOM-201', 'GOM-202', 'GOM-301', 'GOM-302', 'GOM-401', 'GOM-402', 'GOM-501', 'GOM-502']
   },
   visheshkhand: {
     key: 'visheshkhand',
@@ -358,33 +364,98 @@ window.CARETAKER_PROPERTY_GROUPS = {
     names: ['sarvan', 'sharwan', 'shravan'],
     roomIds: ['VIL-107', 'VIL-106', 'VIL-108', 'LUL-101', 'LUL-402'] // Velvet House, Green Forest, Pink Paradise, Luxe Haven, Celebrity Garden
   },
-  omaxecity: {
-    key: 'omaxecity',
-    label: '📍 Omaxe City / Arjunganj (Gomti Grand Villa)',
-    shortLabel: 'Gomti Grand Villa',
-    staff: 'Gomti Grand Villa',
-    names: ['gomti', 'omaxe'],
-    roomIds: ['VIL-101']
-  },
   khargapur: {
     key: 'khargapur',
-    label: '📍 Khargapur / Airport (Royal White House)',
-    shortLabel: 'Royal White House',
+    label: '📍 Khargapur (Gomti Grand Villa)',
+    shortLabel: 'Khargapur (Gomti Grand)',
+    staff: 'Gomti Grand Villa',
+    names: ['khargapur', 'gomti'],
+    roomIds: ['VIL-101']
+  },
+  omaxecity: {
+    key: 'omaxecity',
+    label: '📍 Omaxe City / Arjunganj (Royal White House)',
+    shortLabel: 'Omaxe City (White House)',
     staff: 'Royal White House',
-    names: ['khargapur', 'whitehouse', 'royal'],
+    names: ['omaxe', 'whitehouse', 'royal', 'kanchan'],
     roomIds: ['VIL-102']
+  },
+  indiranagar: {
+    key: 'indiranagar',
+    label: '📍 Indira Nagar (Spacious Royal Villa)',
+    shortLabel: 'Indira Nagar (VIL-110)',
+    staff: 'Indira Nagar',
+    names: ['indira', 'indiranagar', 'bhootnath', 'bhoothnath'],
+    roomIds: ['VIL-110']
   }
 };
 // Backward compatibility alias for legacy keys
 window.CARETAKER_PROPERTY_GROUPS.madhavkunj_celebrity = window.CARETAKER_PROPERTY_GROUPS.madhavkunj;
+
+window.CARETAKER_STATIC_PROPERTIES = [
+  { room_id: 'GOM-101', nickname: 'Starlight Blue', unit_no: 'FLAT101', group: 'vikalpkhand' },
+  { room_id: 'GOM-102', nickname: 'Black Beauty', unit_no: 'FLAT102', group: 'vikalpkhand' },
+  { room_id: 'GOM-201', nickname: 'Golden Glow', unit_no: 'FLAT201', group: 'vikalpkhand' },
+  { room_id: 'GOM-202', nickname: 'The Brown', unit_no: 'FLAT202', group: 'vikalpkhand' },
+  { room_id: 'GOM-301', nickname: 'Sky Blue', unit_no: 'FLAT301', group: 'vikalpkhand' },
+  { room_id: 'GOM-302', nickname: 'The Peach', unit_no: 'FLAT302', group: 'vikalpkhand' },
+  { room_id: 'GOM-401', nickname: 'The Nawabi Stay', unit_no: 'FLAT401', group: 'vikalpkhand' },
+  { room_id: 'GOM-402', nickname: 'The Lavender', unit_no: 'FLAT402', group: 'vikalpkhand' },
+  { room_id: 'GOM-501', nickname: 'White Penthouse', unit_no: 'FLAT501', group: 'vikalpkhand' },
+  { room_id: 'GOM-502', nickname: 'RedRose Penthouse', unit_no: 'FLAT502', group: 'vikalpkhand' },
+  { room_id: 'VIL-103', nickname: 'The Pink House', unit_no: 'VIL-103', group: 'visheshkhand' },
+  { room_id: 'VIL-104', nickname: 'The Green House', unit_no: 'VIL-104', group: 'visheshkhand' },
+  { room_id: 'VIL-105', nickname: 'The Yellow House', unit_no: 'VIL-105', group: 'visheshkhand' },
+  { room_id: 'VIL-107', nickname: 'The Velvet House', unit_no: 'VIL-107', group: 'madhavkunj' },
+  { room_id: 'VIL-106', nickname: 'The Green Forest', unit_no: 'VIL-106', group: 'madhavkunj' },
+  { room_id: 'VIL-108', nickname: 'The Pink Paradise', unit_no: 'VIL-108', group: 'madhavkunj' },
+  { room_id: 'LUL-101', nickname: 'The Luxe Haven', unit_no: 'LUL-101', group: 'madhavkunj' },
+  { room_id: 'LUL-402', nickname: 'Celebrity Garden', unit_no: 'LUL-402', group: 'madhavkunj' },
+  { room_id: 'VIL-101', nickname: 'Gomti Grand Villa', unit_no: 'VIL-101', group: 'khargapur' },
+  { room_id: 'VIL-102', nickname: 'Royal White House', unit_no: 'VIL-102', group: 'omaxecity' },
+  { room_id: 'VIL-110', nickname: 'Spacious Royal Villa', unit_no: 'VIL-110', group: 'indiranagar' }
+];
+
+window.normalizeRoomKey = function(rid) {
+  const clean = String(rid || '').replace(/[\s\-_]/g, '').toUpperCase();
+  if (!clean) return '';
+  if (clean === 'FLAT402' || clean === 'GOM402' || clean === '402') return 'GOM402';
+  if (clean === 'FLAT101' || clean === 'GOM101' || clean === '101') return 'GOM101';
+  if (clean === 'FLAT102' || clean === 'GOM102' || clean === '102') return 'GOM102';
+  if (clean === 'FLAT201' || clean === 'GOM201' || clean === '201') return 'GOM201';
+  if (clean === 'FLAT202' || clean === 'GOM202' || clean === '202') return 'GOM202';
+  if (clean === 'FLAT301' || clean === 'GOM301' || clean === '301') return 'GOM301';
+  if (clean === 'FLAT302' || clean === 'GOM302' || clean === '302') return 'GOM302';
+  if (clean === 'FLAT401' || clean === 'GOM401' || clean === '401') return 'GOM401';
+  if (clean === 'FLAT501' || clean === 'GOM501' || clean === '501') return 'GOM501';
+  if (clean === 'FLAT502' || clean === 'GOM502' || clean === '502') return 'GOM502';
+  return clean;
+};
+
+window.isRoomAssignedToCaretaker = function(roomId) {
+  if (!window.SESSION || window.SESSION.role !== 'caretaker') return true;
+  const key = window.normalizeRoomKey(roomId);
+  if (!key) return false;
+  if (window._myAssignedRoomsSet instanceof Set && window._myAssignedRoomsSet.size > 0) {
+    return window._myAssignedRoomsSet.has(key);
+  }
+  const arr = Array.isArray(window._myAssignedRooms) ? window._myAssignedRooms : [];
+  if (!arr.length) return false;
+  return arr.some(r => window.normalizeRoomKey(r) === key);
+};
 
 window.resolveCaretakerRooms = async function() {
   if (!window.SESSION || window.SESSION.role !== 'caretaker') return null;
 
   let rooms = [];
 
-  // 1. Resolve from SESSION.caretakerLocations (parsed directly from profiles.role composite string)
-  if (window.SESSION.caretakerLocations && window.SESSION.caretakerLocations.length) {
+  // 1a. Individual property assignment from profiles.role (caretaker:rooms=ID1,ID2)
+  if (Array.isArray(window.SESSION.caretakerRooms) && window.SESSION.caretakerRooms.length) {
+    rooms.push(...window.SESSION.caretakerRooms);
+  }
+
+  // 1b. Resolve from SESSION.caretakerLocations (parsed directly from profiles.role composite string)
+  if (Array.isArray(window.SESSION.caretakerLocations) && window.SESSION.caretakerLocations.length) {
     window.SESSION.caretakerLocations.forEach(locKey => {
       const grp = window.CARETAKER_PROPERTY_GROUPS[locKey];
       if (grp?.roomIds) {
@@ -412,24 +483,61 @@ window.resolveCaretakerRooms = async function() {
     } else if (uStr.includes('aniket')) {
       rooms = [...window.CARETAKER_PROPERTY_GROUPS.visheshkhand.roomIds];
       window.SESSION.caretakerLocations = ['visheshkhand'];
+    } else if (uStr.includes('kanchan')) {
+      rooms = [...window.CARETAKER_PROPERTY_GROUPS.omaxecity.roomIds];
+      window.SESSION.caretakerLocations = ['omaxecity'];
+    } else if (uStr.includes('indira')) {
+      rooms = [...window.CARETAKER_PROPERTY_GROUPS.indiranagar.roomIds];
+      window.SESSION.caretakerLocations = ['indiranagar'];
     } else if (uStr.includes('arman') || uStr.includes('shuaib') || uStr.includes('shoaib')) {
       rooms = [...window.CARETAKER_PROPERTY_GROUPS.vikalpkhand.roomIds];
       window.SESSION.caretakerLocations = ['vikalpkhand'];
     }
   }
 
-  // 4. Safe fallback if still empty: Vikalp Khand 9 flats
+  // 4. Safe fallback if still empty: Vikalp Khand
   if (!rooms.length) {
     rooms = [...window.CARETAKER_PROPERTY_GROUPS.vikalpkhand.roomIds];
     window.SESSION.caretakerLocations = ['vikalpkhand'];
   }
 
-  // Deduplicate combined rooms across multi-location assignments
-  rooms = [...new Set(rooms)];
+  // Expand Flat 402 <-> GOM-402 so legacy exact includes checks also succeed
+  const expanded = [];
+  rooms.forEach(r => {
+    const clean = String(r || '').trim();
+    if (!clean) return;
+    expanded.push(clean);
+    if (window.normalizeRoomKey(clean) === 'GOM402') {
+      expanded.push('GOM-402', 'Flat 402');
+    }
+  });
+  rooms = [...new Set(expanded)];
 
+  const canonicalUniqueKeys = [...new Set(rooms.map(r => window.normalizeRoomKey(r)).filter(Boolean))];
   window._myAssignedRooms = rooms;
+  window._myAssignedRoomsSet = new Set(canonicalUniqueKeys);
   window.SESSION.assignedRooms = rooms;
-  try { localStorage.setItem('uh_caretaker_rooms', JSON.stringify(rooms)); } catch(e) {}
+
+  const locLabels = (window.SESSION.caretakerLocations || []).map(k => window.CARETAKER_PROPERTY_GROUPS[k]?.shortLabel || k).filter(Boolean);
+  if (locLabels.length) {
+    window._caretakerAssignedLabel = locLabels.join(' + ');
+  } else {
+    const propLookup = {};
+    (window.CARETAKER_STATIC_PROPERTIES || []).forEach(p => { propLookup[window.normalizeRoomKey(p.room_id)] = p.nickname || p.room_id; });
+    (window._globalRoomsList || []).forEach(p => { propLookup[window.normalizeRoomKey(p.room_id)] = p.nickname || p.room_id; });
+    const pickedNames = canonicalUniqueKeys.map(k => propLookup[k] || k);
+    window._caretakerAssignedLabel = pickedNames.length <= 2 ? pickedNames.join(', ') : `${pickedNames.slice(0, 2).join(', ')} +${pickedNames.length - 2} more`;
+  }
+
+  // Clear any stale non-assigned global property filter from prior owner/admin sessions
+  try {
+    const gp = localStorage.getItem('uhhs_global_prop_filter');
+    if (gp && !window.isRoomAssignedToCaretaker(gp)) {
+      localStorage.removeItem('uhhs_global_prop_filter');
+      window._calRoom = 'all';
+    }
+    localStorage.setItem('uh_caretaker_rooms', JSON.stringify(rooms));
+  } catch(e) {}
   return rooms;
 };
 
@@ -1092,16 +1200,36 @@ async function loadProfile(userId) {
     return;
   }
 
+  const prevRole = SESSION.role;
   SESSION.userId = userId;
   const rawRole = (p.role || 'viewer').trim();
   SESSION.rawRole = rawRole;
   if (rawRole.startsWith('caretaker')) {
     SESSION.role = 'caretaker';
-    const locPart = rawRole.includes(':') ? rawRole.split(':')[1] : (rawRole.includes('|') ? rawRole.split('|')[1] : '');
-    SESSION.caretakerLocations = locPart ? locPart.split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : [];
+    const paramPart = rawRole.includes(':') ? rawRole.slice(rawRole.indexOf(':') + 1) : (rawRole.includes('|') ? rawRole.slice(rawRole.indexOf('|') + 1) : '');
+    const trimmedParam = (paramPart || '').trim();
+    if (/^rooms=/i.test(trimmedParam)) {
+      SESSION.caretakerLocations = [];
+      SESSION.caretakerRooms = trimmedParam.replace(/^rooms=/i, '').split(',').map(s => s.trim()).filter(Boolean);
+    } else {
+      SESSION.caretakerLocations = trimmedParam ? trimmedParam.split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : [];
+      SESSION.caretakerRooms = [];
+    }
   } else {
     SESSION.role = rawRole;
     SESSION.caretakerLocations = [];
+    SESSION.caretakerRooms = [];
+    window._myAssignedRooms = null;
+    window._myAssignedRoomsSet = null;
+    try { localStorage.removeItem('uh_caretaker_rooms'); } catch(e) {}
+  }
+  if (prevRole && prevRole !== SESSION.role) {
+    window._calDataCache = null;
+    window._caretakerDeskCache = null;
+    try {
+      localStorage.removeItem('uh_notif_history');
+      localStorage.removeItem('uhhs_global_prop_filter');
+    } catch(e) {}
   }
   SESSION.empId = p.emp_id;
   SESSION.investorId = p.investor_id;
@@ -1174,9 +1302,22 @@ async function loadProfile(userId) {
     renderFYSummary();
     try { window.UserPageAudit?.trackVisit(userId, SESSION.displayName, p.role, 'ca-audit'); } catch(e) {}
   } else if (SESSION.role === 'caretaker') {
+    window._calDataCache = null;
+    window._caretakerDeskCache = null;
     if (typeof window.resolveCaretakerRooms === 'function') await window.resolveCaretakerRooms();
+    if (typeof window.syncTopbarPropertySelect === 'function') window.syncTopbarPropertySelect();
+    try {
+      const gp = localStorage.getItem('uhhs_global_prop_filter');
+      if (gp && typeof window.isRoomAssignedToCaretaker === 'function' && !window.isRoomAssignedToCaretaker(gp)) {
+        localStorage.removeItem('uhhs_global_prop_filter');
+      }
+      localStorage.setItem('uh_last_page', 'calendar');
+      if (window.location.hash !== '#calendar') {
+        history.replaceState({ page: 'calendar' }, '', '#calendar');
+      }
+    } catch(e) {}
     navigate('calendar');
-    try { window.UserPageAudit?.trackVisit(userId, SESSION.displayName, SESSION.role, 'calendar'); } catch(e) {}
+    try { window.UserPageAudit?.trackVisit(userId, SESSION.displayName, SESSION.rawRole || SESSION.role, 'calendar'); } catch(e) {}
   } else if (p.role === 'checkin_manager') {
     renderCheckinManagerViewNew();
     try { window.UserPageAudit?.trackVisit(userId, SESSION.displayName, p.role, 'checkin'); } catch(e) {}
@@ -1338,8 +1479,20 @@ async function logout() {
     installBar.style.setProperty('display', 'none', 'important');
   }
   await sb.auth.signOut();
+  window._myAssignedRooms = null;
+  window._myAssignedRoomsSet = null;
+  window._caretakerAssignedLabel = null;
+  window._calDataCache = null;
+  window._caretakerDeskCache = null;
+  try {
+    localStorage.removeItem('uh_caretaker_rooms');
+    localStorage.removeItem('uh_last_page');
+    localStorage.removeItem('uhhs_global_prop_filter');
+    localStorage.removeItem('uh_notif_history');
+  } catch(e) {}
   SESSION = {
-    userId: null, role: null, empId: null, investorId: null,
+    userId: null, role: null, rawRole: null, caretakerLocations: [], caretakerRooms: [], assignedRooms: null,
+    empId: null, investorId: null,
     displayName: null, currentPage: 'dashboard',
     bookingFilter: 'All', bookingPropFilter: '', bookingDateFilter: '',
     bookingDateFrom: '', bookingDateTo: '', bookingSearch: ''
@@ -2499,21 +2652,31 @@ function renderShell(content, activePage = 'dashboard') {
             ` : ''}
 
             <!-- Global Property Switcher -->
-            <div class="topbar-property-selector ${window.getGlobalSelectedProperty ? (window.getGlobalSelectedProperty() ? 'has-filter' : '') : ''}" id="topbarPropSelector" title="Filter workspace by property">
+            ${(() => {
+              const allTopbarRooms = window._globalRoomsList || [];
+              const visibleTopbarRooms = (SESSION.role === 'caretaker')
+                ? allTopbarRooms.filter(r => typeof window.isRoomAssignedToCaretaker === 'function' ? window.isRoomAssignedToCaretaker(r.room_id) : (window._myAssignedRooms || []).includes(r.room_id))
+                : allTopbarRooms;
+              const rawSelProp = window.getGlobalSelectedProperty ? (window.getGlobalSelectedProperty() || '') : '';
+              const validSelProp = (SESSION.role === 'caretaker' && rawSelProp && typeof window.isRoomAssignedToCaretaker === 'function' && !window.isRoomAssignedToCaretaker(rawSelProp)) ? '' : rawSelProp;
+              return `
+            <div class="topbar-property-selector ${validSelProp ? 'has-filter' : ''}" id="topbarPropSelector" title="Filter workspace by property">
               <span class="topbar-prop-icon"><i class="ti ti-building" style="color:var(--tuhh-brand);font-size:1rem;"></i></span>
               <select id="topbarPropertySelect" onchange="window.handleGlobalPropertyFilterChange && window.handleGlobalPropertyFilterChange(this.value)">
-                <option value="">All Properties (${(window._globalRoomsList || []).length || 21})</option>
-                ${(window._globalRoomsList || []).map(r => {
-                  const isSel = (window.getGlobalSelectedProperty ? (window.getGlobalSelectedProperty() || '').trim().toUpperCase() : '') === (r.room_id || '').trim().toUpperCase();
+                <option value="">${SESSION.role === 'caretaker' ? `My Assigned Properties (${visibleTopbarRooms.length})` : `All Properties (${visibleTopbarRooms.length || 21})`}</option>
+                ${visibleTopbarRooms.map(r => {
+                  const isSel = (window.normalizeRoomKey ? window.normalizeRoomKey(validSelProp) : validSelProp.trim().toUpperCase()) === (window.normalizeRoomKey ? window.normalizeRoomKey(r.room_id) : (r.room_id || '').trim().toUpperCase());
                   return `<option value="${r.room_id}" ${isSel ? 'selected' : ''}>
                     ${escapeHtml(r.nickname || r.room_id)} (${r.unit_no || '-'})
                   </option>`;
                 }).join('')}
               </select>
-              ${(window.getGlobalSelectedProperty && window.getGlobalSelectedProperty()) ? `
+              ${validSelProp ? `
                 <button type="button" class="topbar-prop-clear-btn" onclick="event.stopPropagation(); window.handleGlobalPropertyFilterChange('');" title="Clear property filter" style="background:transparent;border:none;color:#DC2626;font-weight:800;cursor:pointer;padding:0 4px;font-size:13px;line-height:1;display:inline-flex;align-items:center;">✕</button>
               ` : ''}
             </div>
+              `;
+            })()}
 
             ${SESSION.role !== 'caretaker' ? `
               <!-- Primary Action Button -->
@@ -3210,7 +3373,10 @@ function navigate(page) {
     const CARETAKER_ALLOWED = ['calendar', 'menu'];
     if (!CARETAKER_ALLOWED.includes(page)) {
       console.warn('[Caretaker Guard] Restricting caretaker strictly to calendar/menu view:', page);
-      navigate('calendar');
+      try { history.replaceState({ page: 'calendar' }, '', '#calendar'); } catch(e) {}
+      if (SESSION.currentPage !== 'calendar') {
+        navigate('calendar');
+      }
       return;
     }
   }
@@ -3228,10 +3394,10 @@ function navigate(page) {
   try {
     if (window.SESSION?.userId) {
       if (window.UserPageAudit && typeof window.UserPageAudit.trackVisit === 'function') {
-        window.UserPageAudit.trackVisit(window.SESSION.userId, window.SESSION.displayName, window.SESSION.role, page);
+        window.UserPageAudit.trackVisit(window.SESSION.userId, window.SESSION.displayName, window.SESSION.rawRole || window.SESSION.role, page);
       }
       if (window.UserActivityTracker && typeof window.UserActivityTracker.pulseActivity === 'function') {
-        window.UserActivityTracker.pulseActivity(window.SESSION.userId, window.SESSION.displayName, window.SESSION.role);
+        window.UserActivityTracker.pulseActivity(window.SESSION.userId, window.SESSION.displayName, window.SESSION.rawRole || window.SESSION.role);
       }
     }
   } catch(e) {}
@@ -3267,7 +3433,11 @@ function navigate(page) {
   try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch(e) {}
 
   // ─── Force Global Property Filter onto target tab state ───
-  const globalProp = (typeof window.getGlobalSelectedProperty === 'function') ? window.getGlobalSelectedProperty() : '';
+  let globalProp = (typeof window.getGlobalSelectedProperty === 'function') ? window.getGlobalSelectedProperty() : '';
+  if (window.SESSION?.role === 'caretaker' && globalProp && typeof window.isRoomAssignedToCaretaker === 'function' && !window.isRoomAssignedToCaretaker(globalProp)) {
+    try { localStorage.removeItem('uhhs_global_prop_filter'); } catch(e) {}
+    globalProp = '';
+  }
   if (window.SESSION) {
     window.SESSION.bookingPropFilter = globalProp || '';
   }
@@ -3378,6 +3548,11 @@ function navigate(page) {
 // Single Page App Hash Router
 window.addEventListener('hashchange', () => {
   const hashPage = (window.location.hash || '').replace('#', '').trim();
+  if (window.SESSION?.role === 'caretaker' && !['calendar', 'menu'].includes(hashPage)) {
+    try { history.replaceState({ page: 'calendar' }, '', '#calendar'); } catch(e) {}
+    if (SESSION.currentPage !== 'calendar') navigate('calendar');
+    return;
+  }
   if (hashPage && hashPage !== SESSION.currentPage) {
     navigate(hashPage);
   }
@@ -3743,23 +3918,34 @@ function showPhotoViewer(url, path) {
 window.getRoleBadgeHTML = function(role) {
   const rawRole = (role || '').trim();
 
-  // 🏠 Specialized badge for Caretakers with assigned locations
+  // 🏠 Specialized badge for Caretakers with assigned locations or individual properties
   if (rawRole.startsWith('caretaker')) {
-    const locPart = rawRole.includes(':') ? rawRole.split(':')[1] : (rawRole.includes('|') ? rawRole.split('|')[1] : '');
-    const locKeys = locPart ? locPart.split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : [];
-    
-    let totalProps = 0;
-    const names = [];
-    locKeys.forEach(k => {
-      const g = window.CARETAKER_PROPERTY_GROUPS ? window.CARETAKER_PROPERTY_GROUPS[k] : null;
-      if (g) {
-        names.push(g.shortLabel || g.label);
-        totalProps += (g.roomIds || []).length;
-      }
-    });
+    const paramPart = rawRole.includes(':') ? rawRole.slice(rawRole.indexOf(':') + 1) : (rawRole.includes('|') ? rawRole.slice(rawRole.indexOf('|') + 1) : '');
+    const trimmedParam = (paramPart || '').trim();
+    let desc = 'Assigned Units';
 
-    const desc = names.length ? `${names.join(' + ')} (${totalProps} Units)` : 'Assigned Units';
-    return `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:800;background:#D1FAE5;color:#065F46;border:1px solid #6EE7B7;" title="Caretaker: ${desc}">🏠 Caretaker: ${desc}</span>`;
+    if (/^rooms=/i.test(trimmedParam)) {
+      const rids = trimmedParam.replace(/^rooms=/i, '').split(',').map(s => s.trim()).filter(Boolean);
+      const lookup = {};
+      (window.CARETAKER_STATIC_PROPERTIES || []).forEach(p => { lookup[window.normalizeRoomKey ? window.normalizeRoomKey(p.room_id) : p.room_id] = p.nickname || p.room_id; });
+      (window._globalRoomsList || []).forEach(p => { lookup[window.normalizeRoomKey ? window.normalizeRoomKey(p.room_id) : p.room_id] = p.nickname || p.room_id; });
+      const labels = rids.map(r => lookup[window.normalizeRoomKey ? window.normalizeRoomKey(r) : r] || r);
+      desc = labels.length <= 2 ? `${labels.join(' + ')} (${rids.length} ${rids.length === 1 ? 'Unit' : 'Units'})` : `${labels.slice(0, 2).join(', ')} +${labels.length - 2} (${rids.length} Units)`;
+    } else {
+      const locKeys = trimmedParam ? trimmedParam.split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : [];
+      let totalProps = 0;
+      const names = [];
+      locKeys.forEach(k => {
+        const g = window.CARETAKER_PROPERTY_GROUPS ? window.CARETAKER_PROPERTY_GROUPS[k] : null;
+        if (g) {
+          names.push(g.shortLabel || g.label);
+          totalProps += (g.roomIds || []).length;
+        }
+      });
+      if (names.length) desc = `${names.join(' + ')} (${totalProps} Units)`;
+    }
+
+    return `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:800;background:#D1FAE5;color:#065F46;border:1px solid #6EE7B7;" title="Caretaker: ${escapeHtml(desc)}">🏠 Caretaker: ${escapeHtml(desc)}</span>`;
   }
 
   const map = {
@@ -4532,28 +4718,74 @@ window.exportActivityLogsCSV = async function(dateStr) {
 // ============ ROLE PICKER MODAL (3 CORE ROLES & MULTI-LOCATION CARETAKER) ============
 async function showRolePickerModal(userId, name, callback) {
   let currentRole = '';
+  let dbAssignedRooms = '';
   try {
-    const { data: prof } = await sb.from('profiles').select('role, assigned_rooms').eq('user_id', userId).single();
+    const { data: prof } = await sb.from('profiles').select('role').eq('user_id', userId).single();
     if (prof) currentRole = prof.role || '';
   } catch(e) {}
+  try {
+    const { data: profEx } = await sb.from('profiles').select('assigned_rooms').eq('user_id', userId).single();
+    if (profEx?.assigned_rooms) dbAssignedRooms = profEx.assigned_rooms;
+  } catch(e) {}
 
+  const normKey = r => (typeof window.normalizeRoomKey === 'function' ? window.normalizeRoomKey(r) : String(r || '').trim().toUpperCase());
   const isCtRole = currentRole.startsWith('caretaker');
   let selectedLocs = [];
+  let selectedRoomKeys = new Set();
+
   if (isCtRole) {
-    const locPart = currentRole.includes(':') ? currentRole.split(':')[1] : (currentRole.includes('|') ? currentRole.split('|')[1] : '');
-    if (locPart) {
-      selectedLocs = locPart.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+    const paramPart = currentRole.includes(':') ? currentRole.slice(currentRole.indexOf(':') + 1) : (currentRole.includes('|') ? currentRole.slice(currentRole.indexOf('|') + 1) : '');
+    const trimmedParam = (paramPart || '').trim();
+    if (/^rooms=/i.test(trimmedParam)) {
+      trimmedParam.replace(/^rooms=/i, '').split(',').map(s => s.trim()).filter(Boolean).forEach(r => selectedRoomKeys.add(normKey(r)));
+    } else if (trimmedParam) {
+      selectedLocs = trimmedParam.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+      selectedLocs.forEach(k => {
+        const g = window.CARETAKER_PROPERTY_GROUPS?.[k];
+        if (g?.roomIds) g.roomIds.forEach(r => selectedRoomKeys.add(normKey(r)));
+      });
+    } else if (dbAssignedRooms) {
+      dbAssignedRooms.split(',').map(s => s.trim()).filter(Boolean).forEach(r => selectedRoomKeys.add(normKey(r)));
     }
   }
 
-  // Auto pre-check based on user name if no explicit location stored
-  if (isCtRole && !selectedLocs.length) {
+  // Only auto-default if no explicit rooms or locations were previously configured
+  if (isCtRole && !selectedLocs.length && selectedRoomKeys.size === 0) {
     const n = (name || '').toLowerCase();
     if (n.includes('sarvan') || n.includes('sharwan') || n.includes('shravan')) selectedLocs = ['madhavkunj'];
     else if (n.includes('aniket')) selectedLocs = ['visheshkhand'];
-    else if (n.includes('arman') || n.includes('shuaib') || n.includes('shoaib')) selectedLocs = ['vikalpkhand'];
+    else if (n.includes('kanchan')) selectedLocs = ['omaxecity'];
+    else if (n.includes('indira')) selectedLocs = ['indiranagar'];
     else selectedLocs = ['vikalpkhand'];
+    selectedLocs.forEach(k => {
+      const g = window.CARETAKER_PROPERTY_GROUPS?.[k];
+      if (g?.roomIds) g.roomIds.forEach(r => selectedRoomKeys.add(normKey(r)));
+    });
   }
+
+  // Gather live property catalog (live rooms table merged with canonical static catalog)
+  let catalogRooms = [];
+  try {
+    if (Array.isArray(window._globalRoomsList) && window._globalRoomsList.length) {
+      catalogRooms = window._globalRoomsList;
+    } else if (window.sb) {
+      const { data: liveRooms } = await sb.from('rooms').select('room_id, unit_no, nickname, property_name').order('unit_no');
+      if (Array.isArray(liveRooms) && liveRooms.length) catalogRooms = liveRooms;
+    }
+  } catch(e) {}
+  const mergedPropsMap = new Map();
+  (window.CARETAKER_STATIC_PROPERTIES || []).forEach(p => mergedPropsMap.set(normKey(p.room_id), { ...p }));
+  (catalogRooms || []).forEach(p => {
+    const k = normKey(p.room_id);
+    const prev = mergedPropsMap.get(k) || {};
+    mergedPropsMap.set(k, {
+      room_id: p.room_id,
+      nickname: p.nickname || p.property_name || prev.nickname || p.room_id,
+      unit_no: p.unit_no || prev.unit_no || '',
+      group: prev.group || 'other'
+    });
+  });
+  const allCatalogProps = Array.from(mergedPropsMap.values());
 
   const selectedBaseRole = isCtRole ? 'caretaker' : (currentRole === 'developer' ? 'developer' : (currentRole === 'owner' || currentRole === 'admin' ? 'owner' : ''));
 
@@ -4561,7 +4793,7 @@ async function showRolePickerModal(userId, name, callback) {
   modal.className = 'modal-overlay';
   modal.onclick = e => { if (e.target === modal) modal.remove(); };
   modal.innerHTML = `
-    <div class="modal-box" style="max-width:480px;border-radius:16px;">
+    <div class="modal-box" style="max-width:520px;max-height:90vh;overflow-y:auto;border-radius:16px;">
       <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
       <h2 style="margin:0 0 4px;font-size:18px;font-weight:800;color:#0F172A;">🔧 Assign System Role</h2>
       <div class="sub" style="font-size:13px;color:var(--muted);">${escapeHtml(name)}</div>
@@ -4576,55 +4808,50 @@ async function showRolePickerModal(userId, name, callback) {
         </select>
       </div>
 
-      <!-- Caretaker Multi-Location Assignment Block -->
+      <!-- Caretaker Multi-Location & Individual Property Assignment Block -->
       <div id="ctLocGroup" style="display:${selectedBaseRole === 'caretaker' ? 'block' : 'none'};margin-top:12px;padding:12px;background:#F0FDF4;border:1.5px solid #86EFAC;border-radius:12px;">
         <div style="font-weight:800;font-size:13px;color:#166534;margin-bottom:4px;display:flex;align-items:center;gap:6px;">
-          <span>📍 Caretaker Assigned Locations (Multi-Select Allowed)</span>
+          <span>📍 Assign Location Group OR Specific Property</span>
         </div>
         <div style="font-size:11.5px;color:#15803D;margin-bottom:10px;line-height:1.4;">
-          Aap 1 ya multiple places select kar sakte hain (jaise Vishesh Khand + Khargapur). Caretaker ko bas unhi selected properties ka Calender, Booking aur Guest ID proof dikhega.
+          Poore location group select karein ya neeche se sirf 1 ya specific property tick karein. Caretaker ko bas unhi selected properties ki Calendar, Desk Sheet, Notifications aur Guest ID proof details dikhengi.
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;background:#fff;border:1px solid #BBF7D0;border-radius:8px;cursor:pointer;">
-            <input type="checkbox" class="ct-loc-cb" value="vikalpkhand" ${selectedLocs.includes('vikalpkhand') ? 'checked' : ''} onchange="window.updateCaretakerSelectionSummary()" style="margin-top:3px;transform:scale(1.2);">
-            <div>
-              <div style="font-weight:700;font-size:13px;color:#0F172A;">📍 Vikalp Khand (Chinhat 10 Flats)</div>
-              <div style="font-size:11px;color:#64748B;">Flats 101–502 · Caretakers: Arman &amp; Shuaib (10 Units)</div>
-            </div>
-          </label>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          ${['vikalpkhand', 'visheshkhand', 'madhavkunj', 'khargapur', 'omaxecity', 'indiranagar'].map(locKey => {
+            const g = window.CARETAKER_PROPERTY_GROUPS[locKey];
+            const isChecked = selectedLocs.includes(locKey) || (locKey === 'madhavkunj' && selectedLocs.includes('madhavkunj_celebrity'));
+            return `
+              <label style="display:flex;align-items:flex-start;gap:10px;padding:7px 10px;background:#fff;border:1px solid #BBF7D0;border-radius:8px;cursor:pointer;">
+                <input type="checkbox" class="ct-loc-cb" value="${locKey}" ${isChecked ? 'checked' : ''} onchange="window.onCaretakerLocationToggle('${locKey}', this.checked)" style="margin-top:3px;transform:scale(1.15);">
+                <div>
+                  <div style="font-weight:700;font-size:12.5px;color:#0F172A;">${escapeHtml(g.label)}</div>
+                  <div style="font-size:11px;color:#64748B;">${(g.roomIds || []).join(', ')} (${(g.roomIds || []).length} ${(g.roomIds || []).length === 1 ? 'Unit' : 'Units'})</div>
+                </div>
+              </label>
+            `;
+          }).join('')}
+        </div>
 
-          <label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;background:#fff;border:1px solid #BBF7D0;border-radius:8px;cursor:pointer;">
-            <input type="checkbox" class="ct-loc-cb" value="visheshkhand" ${selectedLocs.includes('visheshkhand') ? 'checked' : ''} onchange="window.updateCaretakerSelectionSummary()" style="margin-top:3px;transform:scale(1.2);">
-            <div>
-              <div style="font-weight:700;font-size:13px;color:#0F172A;">📍 Vishesh Khand (3 Properties)</div>
-              <div style="font-size:11px;color:#64748B;">The Pink House, The Green House, The Yellow House · Caretaker: Aniket (3 Units)</div>
+        <div style="margin-top:10px;background:#fff;border:1px solid #BBF7D0;border-radius:10px;padding:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+            <span style="font-weight:800;font-size:12px;color:#166534;">🏠 Individual Property Selection (1 or more)</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" onclick="window.toggleAllCaretakerRooms(true)" style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:6px;border:1px solid #86EFAC;background:#ECFDF5;color:#065F46;cursor:pointer;">All</button>
+              <button type="button" onclick="window.toggleAllCaretakerRooms(false)" style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:6px;border:1px solid #FCA5A5;background:#FEF2F2;color:#DC2626;cursor:pointer;">Clear</button>
             </div>
-          </label>
-
-          <label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;background:#fff;border:1px solid #BBF7D0;border-radius:8px;cursor:pointer;">
-            <input type="checkbox" class="ct-loc-cb" value="madhavkunj" ${selectedLocs.includes('madhavkunj') || selectedLocs.includes('madhavkunj_celebrity') ? 'checked' : ''} onchange="window.updateCaretakerSelectionSummary()" style="margin-top:3px;transform:scale(1.2);">
-            <div>
-              <div style="font-weight:700;font-size:13px;color:#0F172A;">📍 Madhav Kunj &amp; Celebrity Garden (5 Properties)</div>
-              <div style="font-size:11px;color:#64748B;">The Velvet House, Green Forest, Pink Paradise, The Luxe Haven, Celebrity Garden · Caretaker: Sarvan (5 Units)</div>
-            </div>
-          </label>
-
-          <label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;background:#fff;border:1px solid #BBF7D0;border-radius:8px;cursor:pointer;">
-            <input type="checkbox" class="ct-loc-cb" value="omaxecity" ${selectedLocs.includes('omaxecity') ? 'checked' : ''} onchange="window.updateCaretakerSelectionSummary()" style="margin-top:3px;transform:scale(1.2);">
-            <div>
-              <div style="font-weight:700;font-size:13px;color:#0F172A;">📍 Omaxe City / Arjunganj (Gomti Grand Villa)</div>
-              <div style="font-size:11px;color:#64748B;">Gomti Grand Villa · 1 Villa (VIL-101)</div>
-            </div>
-          </label>
-
-          <label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;background:#fff;border:1px solid #BBF7D0;border-radius:8px;cursor:pointer;">
-            <input type="checkbox" class="ct-loc-cb" value="khargapur" ${selectedLocs.includes('khargapur') ? 'checked' : ''} onchange="window.updateCaretakerSelectionSummary()" style="margin-top:3px;transform:scale(1.2);">
-            <div>
-              <div style="font-weight:700;font-size:13px;color:#0F172A;">📍 Khargapur / Airport (Royal White House)</div>
-              <div style="font-size:11px;color:#64748B;">Royal White House · 1 Villa (VIL-102)</div>
-            </div>
-          </label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;max-height:175px;overflow-y:auto;padding-right:2px;">
+            ${allCatalogProps.map(r => {
+              const isRoomChecked = selectedRoomKeys.has(normKey(r.room_id));
+              return `
+                <label style="display:flex;align-items:center;gap:6px;padding:5px 7px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;cursor:pointer;font-size:11px;min-width:0;">
+                  <input type="checkbox" class="ct-room-cb" value="${escapeHtml(r.room_id)}" data-room-key="${normKey(r.room_id)}" ${isRoomChecked ? 'checked' : ''} onchange="window.syncLocCheckboxesFromRooms()" style="flex-shrink:0;">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#0F172A;" title="${escapeHtml(r.nickname)} (${escapeHtml(r.room_id)})">${escapeHtml(r.nickname || r.room_id)} <span style="color:#64748B;font-weight:600;">(${escapeHtml(r.unit_no || r.room_id)})</span></span>
+                </label>
+              `;
+            }).join('')}
+          </div>
         </div>
 
         <div id="ctSummaryBox" style="margin-top:10px;padding:8px 12px;background:#ECFDF5;border:1.5px dashed #059669;border-radius:8px;font-size:12px;font-weight:700;color:#065F46;line-height:1.4;">
@@ -4645,36 +4872,64 @@ async function showRolePickerModal(userId, name, callback) {
 
   window[`callback_${userId.replace(/-/g,'_')}`] = callback;
 
+  window.onCaretakerLocationToggle = function(locKey, isChecked) {
+    const grp = window.CARETAKER_PROPERTY_GROUPS?.[locKey];
+    if (grp?.roomIds) {
+      const grpKeys = new Set(grp.roomIds.map(normKey));
+      document.querySelectorAll('.ct-room-cb').forEach(cb => {
+        if (grpKeys.has(cb.dataset.roomKey)) cb.checked = isChecked;
+      });
+    }
+    window.syncLocCheckboxesFromRooms();
+  };
+
+  window.toggleAllCaretakerRooms = function(checked) {
+    document.querySelectorAll('.ct-room-cb').forEach(cb => { cb.checked = checked; });
+    window.syncLocCheckboxesFromRooms();
+  };
+
+  window.syncLocCheckboxesFromRooms = function() {
+    const checkedKeys = new Set(Array.from(document.querySelectorAll('.ct-room-cb:checked')).map(cb => cb.dataset.roomKey));
+    document.querySelectorAll('.ct-loc-cb').forEach(locCb => {
+      const grp = window.CARETAKER_PROPERTY_GROUPS?.[locCb.value];
+      if (!grp?.roomIds?.length) return;
+      const allInGroup = grp.roomIds.every(r => checkedKeys.has(normKey(r)));
+      locCb.checked = allInGroup;
+    });
+    window.updateCaretakerSelectionSummary();
+  };
+
   window.updateCaretakerSelectionSummary = function() {
-    const checked = Array.from(document.querySelectorAll('.ct-loc-cb:checked')).map(cb => cb.value);
+    const checkedRooms = Array.from(document.querySelectorAll('.ct-room-cb:checked'));
+    const checkedLocs = Array.from(document.querySelectorAll('.ct-loc-cb:checked')).map(cb => cb.value);
     const summaryBox = document.getElementById('ctSummaryBox');
     if (!summaryBox) return;
 
-    if (!checked.length) {
-      summaryBox.innerHTML = '⚠️ Koi location select nahi hui (Please select at least 1 place)';
+    if (!checkedRooms.length) {
+      summaryBox.innerHTML = '⚠️ Koi property select nahi hui (Please select at least 1 property or location)';
       summaryBox.style.color = '#DC2626';
       summaryBox.style.borderColor = '#FCA5A5';
       summaryBox.style.background = '#FEF2F2';
       return;
     }
 
-    let totalProps = 0;
-    const names = [];
-    checked.forEach(k => {
-      const g = window.CARETAKER_PROPERTY_GROUPS[k];
-      if (g) {
-        names.push(g.shortLabel);
-        totalProps += (g.roomIds || []).length;
-      }
-    });
+    const roomIds = checkedRooms.map(cb => cb.value);
+    const names = checkedLocs.map(k => window.CARETAKER_PROPERTY_GROUPS?.[k]?.shortLabel).filter(Boolean);
+    const matchedClusterKeys = new Set();
+    checkedLocs.forEach(k => (window.CARETAKER_PROPERTY_GROUPS?.[k]?.roomIds || []).forEach(r => matchedClusterKeys.add(normKey(r))));
+    const isExactCluster = checkedLocs.length > 0 && roomIds.length === matchedClusterKeys.size && roomIds.every(r => matchedClusterKeys.has(normKey(r)));
 
     summaryBox.style.color = '#065F46';
     summaryBox.style.borderColor = '#059669';
     summaryBox.style.background = '#ECFDF5';
-    summaryBox.innerHTML = `✅ Selected: <strong>${names.join(' + ')}</strong> (Total <strong>${totalProps} Properties</strong> assigned)`;
+    if (isExactCluster) {
+      summaryBox.innerHTML = `✅ Selected Location: <strong>${escapeHtml(names.join(' + '))}</strong> (<strong>${roomIds.length} ${roomIds.length === 1 ? 'Property' : 'Properties'}</strong>)`;
+    } else {
+      summaryBox.innerHTML = `✅ Specific ${roomIds.length === 1 ? 'Property' : 'Properties'} Selected (<strong>${roomIds.length}</strong>): <strong>${escapeHtml(roomIds.join(', '))}</strong>`;
+    }
   };
 
-  window.updateCaretakerSelectionSummary();
+  window.syncLocCheckboxesFromRooms();
 
   document.getElementById('rolePickerSel').onchange = function() {
     const isCt = this.value === 'caretaker';
@@ -4687,7 +4942,7 @@ async function showRolePickerModal(userId, name, callback) {
     const desc = {
       developer: '🔴 Developer: Master super-admin privileges (Praveen Singh) including database record deletion, raw queries, user management, and core architecture.',
       owner: '👑 Owner: High-level business oversight (Mr. Firoz Khan & Mr. Shahanshah) with full access to Bookings, Calendar, Properties, Expenses, Financials & Reports.',
-      caretaker: '🏠 Caretaker: Assigned properties only. View Bookings & Calendar for assigned homestays, create reservations, and upload guest ID proofs. Strictly restricted from financial & admin settings.'
+      caretaker: '🏠 Caretaker: Assigned properties ONLY. View Calendar, Desk Sheet, Notifications & Guest ID Proofs strictly for assigned homestay(s). Zero access to other properties, revenue, expenses, or admin tools.'
     };
     document.getElementById('roleDesc').textContent = desc[this.value] || 'Role select karein to see permissions.';
   };
@@ -4699,28 +4954,35 @@ async function confirmRolePicker(userId, name, callbackFn) {
     document.getElementById('rolePickerErr').innerHTML = '<div class="error" style="color:#DC2626;font-size:12px;font-weight:700;margin-top:4px;">⚠️ Please select a role</div>';
     return;
   }
-  
+
   let finalRole = role;
   let assignedRoomsStr = '';
 
   if (role === 'caretaker') {
-    const checked = Array.from(document.querySelectorAll('.ct-loc-cb:checked')).map(cb => cb.value);
-    const locs = checked.length ? checked : ['vikalpkhand'];
-    finalRole = 'caretaker:' + locs.join(',');
-
-    const combinedRooms = [];
-    locs.forEach(k => {
-      const g = window.CARETAKER_PROPERTY_GROUPS[k];
-      if (g?.roomIds) combinedRooms.push(...g.roomIds);
-    });
-    const uniqueRooms = [...new Set(combinedRooms)];
-    assignedRoomsStr = uniqueRooms.join(',');
-
-    try {
-      await sb.from('profiles').update({ role: finalRole, assigned_rooms: assignedRoomsStr }).eq('user_id', userId);
-    } catch(e) {
-      try { await sb.from('profiles').update({ role: finalRole }).eq('user_id', userId); } catch(e2) {}
+    const normKey = r => (typeof window.normalizeRoomKey === 'function' ? window.normalizeRoomKey(r) : String(r || '').trim().toUpperCase());
+    const checkedRooms = Array.from(document.querySelectorAll('.ct-room-cb:checked')).map(cb => cb.value).filter(Boolean);
+    if (!checkedRooms.length) {
+      document.getElementById('rolePickerErr').innerHTML = '<div class="error" style="color:#DC2626;font-size:12px;font-weight:700;margin-top:4px;">⚠️ Kam se kam 1 property ya location select karein</div>';
+      return;
     }
+
+    const checkedLocs = Array.from(document.querySelectorAll('.ct-loc-cb:checked')).map(cb => cb.value).filter(Boolean);
+    const clusterRoomKeys = new Set();
+    checkedLocs.forEach(k => (window.CARETAKER_PROPERTY_GROUPS?.[k]?.roomIds || []).forEach(r => clusterRoomKeys.add(normKey(r))));
+    const uniqueSelectedKeys = [...new Set(checkedRooms.map(normKey))];
+    const isExactClusterMatch = checkedLocs.length > 0 &&
+      uniqueSelectedKeys.length === clusterRoomKeys.size &&
+      uniqueSelectedKeys.every(k => clusterRoomKeys.has(k));
+
+    if (isExactClusterMatch) {
+      finalRole = 'caretaker:' + checkedLocs.join(',');
+    } else {
+      finalRole = 'caretaker:rooms=' + [...new Set(checkedRooms)].join(',');
+    }
+    assignedRoomsStr = [...new Set(checkedRooms)].join(',');
+
+    try { await sb.from('profiles').update({ role: finalRole }).eq('user_id', userId); } catch(e) {}
+    try { await sb.from('profiles').update({ assigned_rooms: assignedRoomsStr }).eq('user_id', userId); } catch(e) {}
 
     try {
       const { data: prof } = await sb.from('profiles').select('emp_id').eq('user_id', userId).single();
@@ -5500,24 +5762,42 @@ async function getSetting(key, fallback = '') {
 
 async function startHeartbeat() {
   if (!SESSION.userId) return;
+  if (window._heartbeatTimer) {
+    clearInterval(window._heartbeatTimer);
+    window._heartbeatTimer = null;
+  }
   // Update immediately
   await sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('user_id', SESSION.userId);
   if (window.UserActivityTracker) {
-    window.UserActivityTracker.pulseActivity(SESSION.userId, SESSION.displayName, SESSION.role);
+    window.UserActivityTracker.pulseActivity(SESSION.userId, SESSION.displayName, SESSION.rawRole || SESSION.role);
   }
   if (window.isCurrentSessionPraveen && window.isCurrentSessionPraveen() && window.DevLoginAlert?.pollNewAlertsForDev) {
     window.DevLoginAlert.pollNewAlertsForDev();
   }
-  // Then every 30 seconds
-  setInterval(async () => {
-    if (SESSION.userId) {
-      await sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('user_id', SESSION.userId);
-      if (window.UserActivityTracker) {
-        window.UserActivityTracker.pulseActivity(SESSION.userId, SESSION.displayName, SESSION.role);
+  // Then every 30 seconds (+ live role-change sync across open PWA/desktop tabs)
+  window._heartbeatTimer = setInterval(async () => {
+    if (!SESSION.userId) return;
+    await sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('user_id', SESSION.userId);
+    try {
+      const { data: liveProf } = await sb.from('profiles').select('role, is_approved').eq('user_id', SESSION.userId).single();
+      if (liveProf) {
+        if (liveProf.is_approved !== true || ['suspended','banned','fired','terminated','revoked'].includes(liveProf.role)) {
+          await logout();
+          return;
+        }
+        const liveRawRole = (liveProf.role || 'viewer').trim();
+        if (liveRawRole !== (SESSION.rawRole || SESSION.role)) {
+          console.log('[Live Role Sync] Role changed remotely:', SESSION.rawRole, '->', liveRawRole);
+          await loadProfile(SESSION.userId);
+          return;
+        }
       }
-      if (window.isCurrentSessionPraveen && window.isCurrentSessionPraveen() && window.DevLoginAlert?.pollNewAlertsForDev) {
-        window.DevLoginAlert.pollNewAlertsForDev();
-      }
+    } catch(e) {}
+    if (window.UserActivityTracker) {
+      window.UserActivityTracker.pulseActivity(SESSION.userId, SESSION.displayName, SESSION.rawRole || SESSION.role);
+    }
+    if (window.isCurrentSessionPraveen && window.isCurrentSessionPraveen() && window.DevLoginAlert?.pollNewAlertsForDev) {
+      window.DevLoginAlert.pollNewAlertsForDev();
     }
   }, 30000);
 }
@@ -6266,37 +6546,35 @@ window.chartCard = function(canvasId, title, height) {
   if (typeof navigate === 'function' && !window._navigateWrapped) {
     const _origNavigate = window.navigate || navigate;
     window.navigate = function(page) {
-      const current = SESSION.currentPage || 'dashboard';
-      if (current !== page) {
+      const targetAllowed = !(window.SESSION?.role === 'caretaker' && !['calendar', 'menu'].includes(page));
+      const effectivePage = targetAllowed ? page : 'calendar';
+      const current = SESSION.currentPage || (window.SESSION?.role === 'caretaker' ? 'calendar' : 'dashboard');
+      if (current !== effectivePage) {
         NAV_HISTORY.push(current);
-        // Push state to browser history
         try {
-          history.pushState({ page: current }, '', '#' + page);
+          history.pushState({ page: current }, '', '#' + effectivePage);
         } catch(e) {}
       }
-      return _origNavigate.apply(this, arguments);
+      return _origNavigate.call(this, effectivePage);
     };
     window._navigateWrapped = true;
   }
 
   // Handle browser back button
   window.addEventListener('popstate', function(e) {
-    if (NAV_HISTORY.length > 0) {
+    const isCt = window.SESSION?.role === 'caretaker';
+    const fallbackPage = isCt ? 'calendar' : 'dashboard';
+    while (NAV_HISTORY.length > 0) {
       const prevPage = NAV_HISTORY.pop();
-      if (typeof _origNavigate === 'function') {
-        _origNavigate(prevPage);
-      } else if (typeof navigate === 'function') {
-        // Direct call without wrapping
-        SESSION.currentPage = prevPage;
-        const map = window._navigateMap;
-        if (map && map[prevPage]) map[prevPage]();
+      if (isCt && !['calendar', 'menu'].includes(prevPage)) continue;
+      if (typeof window.navigate === 'function') {
+        window.navigate(prevPage);
       }
-    } else {
-      // No history — go to dashboard instead of closing
-      try { history.pushState({ page: 'dashboard' }, '', '#dashboard'); } catch(e) {}
-      if (typeof navigate === 'function' && SESSION.currentPage !== 'dashboard') {
-        navigate('dashboard');
-      }
+      return;
+    }
+    try { history.pushState({ page: fallbackPage }, '', '#' + fallbackPage); } catch(e) {}
+    if (typeof window.navigate === 'function' && SESSION.currentPage !== fallbackPage) {
+      window.navigate(fallbackPage);
     }
   });
 
@@ -7823,9 +8101,9 @@ function renderAppMenu() {
   // 🏠 SPECIALIZED MENU FOR CARETAKERS (Direct Access + Notifications & Push + Big Logout)
   if (SESSION.role === 'caretaker') {
     const assignedRooms = window._myAssignedRooms || [];
-    const roomsCount = assignedRooms.length;
+    const canonicalCount = (window._myAssignedRoomsSet instanceof Set && window._myAssignedRoomsSet.size) ? window._myAssignedRoomsSet.size : assignedRooms.length;
     const locNames = (SESSION.caretakerLocations || []).map(k => window.CARETAKER_PROPERTY_GROUPS[k]?.shortLabel || k).filter(Boolean);
-    const locStr = locNames.length ? locNames.join(' + ') : 'Assigned Homestays';
+    const locStr = window._caretakerAssignedLabel || (locNames.length ? locNames.join(' + ') : 'Assigned Homestays');
     const ctNotifCount = window.notifications && window.notifications.getUnreadCount ? window.notifications.getUnreadCount() : 0;
     const ctPerm = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
 
@@ -7845,7 +8123,7 @@ function renderAppMenu() {
           </div>
           <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.2);font-size:12.5px;color:#D1FAE5;display:flex;justify-content:space-between;align-items:center;">
             <span>Assigned Homestays Scope:</span>
-            <strong style="color:#fff;font-size:14px;">${roomsCount} Properties</strong>
+            <strong style="color:#fff;font-size:14px;">${canonicalCount} ${canonicalCount === 1 ? 'Property' : 'Properties'}</strong>
           </div>
         </div>
 

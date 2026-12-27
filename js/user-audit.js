@@ -1126,19 +1126,20 @@
     if (window.navigate && !window.navigate._auditHooked) {
       const origNavigate = window.navigate;
       const wrappedNavigate = function(page) {
-        origNavigate(page);
-        if (window.SESSION?.userId) {
+        const effPage = (window.SESSION?.role === 'caretaker' && !['calendar', 'menu'].includes(page)) ? 'calendar' : page;
+        origNavigate(effPage);
+        if (window.SESSION?.userId && effPage === window.SESSION?.currentPage) {
           window.UserPageAudit.trackVisit(
             window.SESSION.userId,
             window.SESSION.displayName,
-            window.SESSION.role,
-            page
+            window.SESSION.rawRole || window.SESSION.role,
+            effPage
           );
           if (window.UserActivityTracker) {
             window.UserActivityTracker.pulseActivity(
               window.SESSION.userId,
               window.SESSION.displayName,
-              window.SESSION.role
+              window.SESSION.rawRole || window.SESSION.role
             );
           }
         }
@@ -1151,8 +1152,9 @@
   // Track on hashchange
   window.addEventListener('hashchange', () => {
     const hash = (window.location.hash || '').replace('#', '').trim();
+    if (window.SESSION?.role === 'caretaker' && !['calendar', 'menu'].includes(hash)) return;
     if (hash && window.SESSION?.userId && window.UserPageAudit?.trackVisit) {
-      window.UserPageAudit.trackVisit(window.SESSION.userId, window.SESSION.displayName, window.SESSION.role, hash);
+      window.UserPageAudit.trackVisit(window.SESSION.userId, window.SESSION.displayName, window.SESSION.rawRole || window.SESSION.role, hash);
     }
   });
 
