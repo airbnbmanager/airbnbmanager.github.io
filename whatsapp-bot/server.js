@@ -1133,9 +1133,18 @@ async function startWhatsApp() {
         }
 
         const text = textFromInner(innerMsg);
+        const hasImage = Boolean(innerMsg?.imageMessage);
+        const hasDocument = Boolean(innerMsg?.documentMessage);
         if (text) {
-          await handleGuestMessage(replyJid, senderPhone, senderName, text, msgTime || nowSec);
+          await handleGuestMessage(replyJid, senderPhone, senderName, text, msgTime || nowSec, 'baileys', { hasImage, hasDocument });
           continue;
+        }
+        if (hasImage && !innerMsg?.audioMessage) {
+          const existingChat = findChatEntryByPhone(senderPhone);
+          if (existingChat && wasPaymentQrSentRecently(existingChat, 3 * 3600 * 1000)) {
+            await handleGuestMessage(replyJid, senderPhone, senderName, '[Payment screenshot image sent]', msgTime || nowSec, 'baileys', { hasImage: true });
+            continue;
+          }
         }
 
         const audioMsg = innerMsg?.audioMessage || null;
@@ -1877,6 +1886,14 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   const userAskedLocation = /\b(location|map|maps|pin|direction|rasta)\b/.test(userLower) && !clusterQuery;
 
   if (decision.action === 'send_payment_qr' || decision.action === 'send_company_payment_qr') {
+    if (isPaymentProofOrCompleted(userText, { chat }) || wasPaymentQrSentRecently(chat, 20 * 60 * 1000)) {
+      const { jiName } = getGuestAddressing(crmCtx, chat);
+      decision.action = 'none';
+      if (isPaymentProofOrCompleted(userText, { chat })) {
+        decision.reply = `Dhanyavaad ${jiName}, aapka payment screenshot mil gaya hai. Hamari team verify karke booking update kar rahi hai, kisi bhi help ke liye yahin message kar sakte hain.`;
+      }
+      return decision;
+    }
     const pCfg = getPaymentQrConfig();
     const { wantsGstBill } = detectPaymentOrGstIntent(userText);
     if (wantsGstBill || pCfg.activeQrMode === 'company') {
@@ -1886,7 +1903,7 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   }
 
   const replyPromisesPaymentQr = !replyIsMenuQuestion && /(qr\s*code|scanner|branded\s*qr|82996\s*00709|8299600709@ybl)/.test(replyLower) && /(bhej raha|bhej deta|neeche|send kar)/.test(replyLower);
-  if (decision.action === 'none' && replyPromisesPaymentQr) {
+  if (decision.action === 'none' && replyPromisesPaymentQr && !isPaymentProofOrCompleted(userText, { chat }) && !wasPaymentQrSentRecently(chat, 20 * 60 * 1000)) {
     const pCfg = getPaymentQrConfig();
     const { wantsGstBill } = detectPaymentOrGstIntent(userText);
     decision.action = (wantsGstBill || pCfg.activeQrMode === 'company')
@@ -1961,14 +1978,49 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   return decision;
 }
 
-function detectPaymentOrGstIntent(userText = '') {
+function wasPaymentQrSentRecently(chat, windowMs = 30 * 60 * 1000) {
+  if (!chat) return false;
+  const now = Date.now();
+  if (chat.lastPaymentQrSentAt && (now - Number(chat.lastPaymentQrSentAt)) < windowMs) return true;
+  const hist = Array.isArray(chat.history) ? chat.history : [];
+  for (let i = hist.length - 1; i >= 0; i--) {
+    const h = hist[i];
+    if (!h?.fromMe) continue;
+    const t = h.time ? new Date(h.time).getTime() : 0;
+    if (t && (now - t) > windowMs) break;
+    if (/(payment qr neeche|8299600709@ybl|official company payment qr)/i.test(String(h.text || ''))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isPaymentProofOrCompleted(userText = '', { hasImage = false, chat = null } = {}) {
   const lower = String(userText || '').toLowerCase();
+  if (!lower && !hasImage) return false;
+  const explicitlyAskingQrAgain = /\b(qr\s*(?:bhej|send|do|dobara|phir|nahi)|scanner\s*(?:bhej|send)|kis\s*(?:no|number)\s*(?:pe|par)\s*pay|kaise\s*pay\s*kar)\b/i.test(lower);
+  if (explicitlyAskingQrAgain) return false;
+
+  const receiptKeywords = /\b(money\s*sent|paid\s*successfully|payment\s*successful|transaction\s*successful|txn\s*successful|transfer\s*successful|amount\s*paid|paid\s*via|sent\s*via|p\.paytm\.me|paytm\.me|upi\s*payments|ref\s*no|ref\s*id|upi\s*ref|utr|txnid|transaction\s*id|debited|screenshot\s*(?:bhej|send|le|share|attached|hai)|ss\s*(?:bhej|send|le|share)|payment\s*(?:screenshot|receipt|proof|done|ho\s*gaya|ho\s*gayi|kar\s*diya|kar\s*di|bhej\s*diya|bhej\s*di|de\s*diya)|paid\s*already|already\s*paid|kar\s*diya\s*(?:hai|payment|advance)|bhej\s*diya\s*(?:hai|payment|advance|screenshot)|check\s*(?:kijiye|karo|kar\s*lijiye)|verify\s*(?:kijiye|karo|kar\s*lo)|\[payment screenshot image sent\])\b/i.test(lower);
+  if (receiptKeywords) return true;
+
+  if (hasImage && (/\b(paytm|gpay|phonepe|upi|bhim|cred|amazon\s*pay|paid|sent|bank|rupees|inr|rs\.?)\b/i.test(lower) || /₹/.test(userText) || wasPaymentQrSentRecently(chat, 3 * 3600 * 1000))) {
+    return true;
+  }
+  return false;
+}
+
+function detectPaymentOrGstIntent(userText = '', opts = {}) {
+  const lower = String(userText || '').toLowerCase();
+  const isReceiptClaim = isPaymentProofOrCompleted(userText, { hasImage: opts?.hasImage === true, chat: opts?.chat || null });
+  if (isReceiptClaim) {
+    return { wantsGstBill: false, wantsPaymentQr: false, isReceiptProof: true };
+  }
   const noGst = /\b(without\s*gst|bina\s*gst|no\s*gst|non[\s\-]?gst)\b/i.test(lower);
   const wantsGstBill = !noGst && /\b(gst(?:\s*bill|\s*invoice)?|tax\s*invoice|pakka\s*bill|company\s*(?:qr|account|upi|bill)|billing\s+with\s+gst|online\s+gst)\b/i.test(lower);
-  const isReceiptClaim = /\b(screenshot\s*(?:bhej|send|le)|payment\s*(?:done|ho\s*gaya|ho\s*gayi|kar\s*diya|kar\s*di)|paid\s*already|utr|txnid)\b/i.test(lower);
   const hasPayWord = /\b(qr|qr\s*code|scanner|upi|gpay|google\s*pay|phonepe|phone\s*pe|paytm|scan\s+and\s+pay|payment\s*(?:kar|karni|karna|bhej|link|mode|detail|details|number|no\.?)|advance\s*(?:payment|bhej|pay)|token\s*(?:amount|payment|bhej|pay)|pay\s*(?:kar|karni|karna|kaise|kahan|kaha|kis\s*(?:no|number))|kis\s*number\s*(?:pe|par)\s*pay)\b/i.test(lower)
     || (/\b(payment|pay|upi|qr)\b/i.test(lower) && /\b(send|bhej|share|de\s*do|dijiye|kijiye|number|no\.?|kaise|kahan|kaha|confirm)\b/i.test(lower));
-  return { wantsGstBill, wantsPaymentQr: hasPayWord && !isReceiptClaim };
+  return { wantsGstBill, wantsPaymentQr: hasPayWord, isReceiptProof: false };
 }
 
 function resolvePaymentAndGstDecision(userText, crmCtx = null, chat = {}) {
@@ -2987,19 +3039,27 @@ function hasExplicitHospitalityIntent(text = '') {
   return /\b(pdf|photo|photos|pic|pics|picture|brochure|catalogue|catalog|location|loc|map|maps|pin|direction|directions|address|rasta|route|wifi|wi-fi|password|internet|caretaker|care\s*taker|guard|chabi|keeper|price|rate|rent|cost|charge|charges|kitna|kitne|budget|discount|book|booking|reserve|reschedule|visit|site\s*visit|availab|khali|room|rooms|stay|flats?|villas?|bhk|check[\s\-]?in|check[\s\-]?out|balance|due|pending|payment|paid|bill|invoice|gst|refund|complaint|cancel|cancellation|aadhaar|aadhar|couple|kitchen|cooking|parking|owner|firoz|shahanshah|praveen|manager|human|agent|number|phone|call)\b/i.test(lower);
 }
 
+function extractCleanGuestFirst(rawName) {
+  const parts = String(rawName || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts[0].replace(/[^A-Za-z]/g, '').length <= 1) {
+    if (parts[1] && parts[1].replace(/[^A-Za-z]/g, '').length >= 2) return parts[1];
+    return '';
+  }
+  return parts[0];
+}
+
 function getGuestAddressing(crmCtx, chat) {
   const booking = crmCtx?.primaryBooking || null;
   const past = crmCtx?.pastBooking || null;
   const rawProfileName = chat?.inquiryProfile?.guestName || '';
   const profileName = isPlausibleHumanName(rawProfileName) ? rawProfileName : '';
   const chatSafeName = (chat?.name && isPlausibleHumanName(chat.name)) ? String(chat.name) : '';
-  const first = booking?.guest_name
-    ? booking.guest_name.split(/\s+/)[0]
-    : (profileName
-        ? profileName.split(/\s+/)[0]
-        : (past?.guest_name
-            ? past.guest_name.split(/\s+/)[0]
-            : (chatSafeName ? chatSafeName.split(/\s+/)[0] : '')));
+  const first = extractCleanGuestFirst(booking?.guest_name)
+    || extractCleanGuestFirst(profileName)
+    || extractCleanGuestFirst(past?.guest_name)
+    || extractCleanGuestFirst(chatSafeName)
+    || '';
   return {
     booking,
     past,
@@ -3256,6 +3316,17 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
   if (verifiedCaretaker) {
     if (verifiedCaretaker.reply) verifiedCaretaker.reply = sanitizeGuestReplyText(verifiedCaretaker.reply);
     return applyInquiryOnboardingIfNeeded(verifiedCaretaker, userText, crmCtx, chat, opts);
+  }
+
+  // Guard 1.5: Payment Proof / Screenshot / Money Sent Guard (NEVER resend QR when guest shares payment receipt!)
+  if (isPaymentProofOrCompleted(userText, { hasImage: opts?.hasImage === true, chat })) {
+    const { booking, jiName } = getGuestAddressing(crmCtx, chat);
+    return {
+      reply: `Dhanyavaad ${jiName}, aapka payment screenshot mil gaya hai. Hamari team verify karke booking update kar rahi hai, kisi bhi help ke liye yahin message kar sakte hain.`,
+      action: 'none',
+      roomId: booking?.room_id || chat?.lastPropertyId || null,
+      funnelMeta: { leadStage: 'payment_proof_received' }
+    };
   }
 
   // Guard 2: Direct Payment QR / PhonePe +91 82996 00709 / Company GST Bill Guard (only after verifying availability)
@@ -4969,10 +5040,12 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
           caption: qrCaption
         });
         recordBotSentId(qrSent?.key?.id);
+        if (chat) chat.lastPaymentQrSentAt = Date.now();
         console.log(`💳 Sent ${isCompany ? 'Company GST' : 'Branded Firoz'} Payment QR image to ${phone}`);
       } else {
         const fallbackSent = await sock.sendMessage(activeJid, { text: qrCaption });
         recordBotSentId(fallbackSent?.key?.id);
+        if (chat) chat.lastPaymentQrSentAt = Date.now();
       }
     }
   }
@@ -5165,7 +5238,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     console.warn('⚠️ CRM lookup failed during incoming message:', err.message);
   }
 
-  const decision = await generateTuhhConciergeDecision(queryText, chat.history.slice(0, -1), crmCtx, chat, { phone, dryRun: false });
+  const decision = await generateTuhhConciergeDecision(queryText, chat.history.slice(0, -1), crmCtx, chat, { phone, dryRun: false, hasImage: Boolean(opts?.hasImage) });
   if (chat.inquiryProfile?.guestName && isPlausibleHumanName(chat.inquiryProfile.guestName)) {
     chat.name = chat.inquiryProfile.guestName;
     chat.nameVerified = true;
@@ -5210,6 +5283,17 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
   try {
     await sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, channel, chat);
     console.log(`🤖 Human Concierge replied to ${phone} [${action}${targetProp ? ':' + targetProp.roomId : ''}] via ${channel.toUpperCase()}`);
+    if (decision?.funnelMeta?.leadStage === 'payment_proof_received') {
+      sendBackgroundWebPush({
+        title: `💸 Payment Screenshot · ${chat.name || phone}`,
+        body: queryText.slice(0, 110) || 'Guest shared UPI payment screenshot — verify in CRM',
+        category: 'payment',
+        roomId: targetProp?.roomId || null,
+        page: 'bookings',
+        entityId: crmCtx?.primaryBooking?.booking_id || phone,
+        entityType: 'booking'
+      }).catch(() => {});
+    }
     if (action === 'human_handover' || decision?.funnelMeta?.leadStage === 'visit_or_booking_requested') {
       sendBackgroundWebPush({
         title: `💬 WhatsApp Hot Lead · ${chat.name || phone}`,
@@ -6308,6 +6392,9 @@ app.post(['/api/whatsapp/webhook', '/webhook'], async (req, res) => {
         text = m.text?.body || '';
       } else if (m.type === 'interactive') {
         text = m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || '';
+      } else if (m.type === 'image') {
+        const metaChat = findChatEntryByPhone(from);
+        text = m.image?.caption || ((metaChat && wasPaymentQrSentRecently(metaChat, 3 * 3600 * 1000)) ? '[Payment screenshot image sent]' : '');
       } else if (m.type === 'button') {
         text = m.button?.text || '';
       } else if (m.type === 'audio' && m.audio?.id) {
@@ -6337,7 +6424,7 @@ app.post(['/api/whatsapp/webhook', '/webhook'], async (req, res) => {
       if (!text) continue;
 
       console.log(`📡 [Meta Webhook] Incoming message from ${from} (${name}): "${text}"`);
-      await handleGuestMessage(`meta_${from}`, from, name, text, msgTime, 'meta');
+      await handleGuestMessage(`meta_${from}`, from, name, text, msgTime, 'meta', { hasImage: m.type === 'image' });
     }
   } catch (err) {
     console.error('❌ Error handling Meta webhook message:', err);
@@ -11217,6 +11304,20 @@ async function handleIncomingStayGroupMessage(msg, groupJid) {
     if (cfg.auto_send_enabled === false || connectionStatus !== 'connected' || !sock) return;
 
     const textLower = String(snippet || '').toLowerCase();
+    const isGrpReceiptProof = isPaymentProofOrCompleted(snippet, { hasImage: Boolean(innerMsg?.imageMessage), chat: null });
+    if (isGrpReceiptProof) {
+      const lastReplyAtGrp = Number(_stayGroupAutoReplyTs.get(groupJid) || 0);
+      if (Date.now() - lastReplyAtGrp >= 30 * 1000) {
+        const guestFirstGrp = extractCleanGuestFirst(rec.guestName) || 'Guest';
+        _stayGroupAutoReplyTs.set(groupJid, Date.now());
+        const ackSent = await sock.sendMessage(groupJid, {
+          text: `Dhanyavaad *${guestFirstGrp} ji*, payment screenshot mil gaya hai. Hamari team verify karke stay details update kar rahi hai.`
+        });
+        rememberSentMessage(ackSent);
+      }
+      return;
+    }
+
     const wantsWifi = /\b(wi[\s\-]?fi|wifi|password|passwd|passcode|internet|hotspot|network\s*name)\b/i.test(textLower);
     const wantsExtend = /\b(extend|extension|aur\s*ruk|extra\s*(day|night|din|raat)|one\s*more\s*(day|night|din)|1\s*more\s*(day|night)|kal\s*tak|stay\s*badh|aage\s*badh|late\s*check[\s\-]?out|continue\s*stay|book\s*for\s*today|rukna\s*hai)\b/i.test(textLower);
 

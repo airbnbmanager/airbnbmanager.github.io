@@ -2,7 +2,7 @@
 
 ## 1. Industry-Specific Hospitality Heuristics
 - **High-Conversion Frictionless Journey**: A guest should be able to understand the property, verify amenities, check photos, and reserve or connect via WhatsApp in under 2 minutes.
-- **Visual Evidence Over Clutter**: Guests care about bedroom comfort, bathroom cleanliness, private lawn/pool, and parking. Never feature utility appliances (washing machines, electrical panels, buckets) on prime hero or showcase grids.
+- **Visual Evidence Over Clutter**: Guests care about bedroom comfort, bathroom cleanliness, private lawn/terrace, modular kitchen, and dedicated parking. Never invent pools or feature utility appliances (washing machines, electrical panels, buckets) on prime hero or showcase grids.
 - **Trust Architecture**: Clearly display MCA Government registration, Superhost rating badges (4.94★), verified guest review counts, and zero middleman fee guarantee.
 
 ## 2. Signature Motion Effects

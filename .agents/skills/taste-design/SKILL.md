@@ -1,56 +1,40 @@
 ---
 name: taste-design
 description: |
-  Luxury boutique hospitality aesthetics, editorial design direction, and high-end property showcase styling.
-  Transforms standard hotel/rental listings into 5-star experiential portals with curated typography, warm architectural palettes, high-impact photography treatment, and storytelling cards.
+  Luxury boutique hospitality aesthetics and editorial design direction for The Unique Haven Homes (TUHH) in Lucknow. Enforces the Warm Awadhi Ivory and Burgundy Heritage palette, Fraunces + Plus Jakarta Sans typography, real verified photography standards, and MehmaanGhar-inspired WhatsApp OTP booking UX.
 ---
 
-# Taste Design: Luxury Boutique Hospitality & Editorial Aesthetics
+# Taste Design: The Unique Haven Homes (TUHH)
 
-## 1. Aesthetic Direction for The Unique Haven Homes (TUHH)
-The Unique Haven Homes represents premium, handpicked stays in Lucknow (Gomti Nagar, Sushant Golf City, Shaheed Path).
-The design language must evoke:
-- **Heritage Meets Modern Elegance**: Royal Nawabi hospitality fused with contemporary 5-star luxury living.
-- **Architectural Immersion**: Highlighting plush interiors, terrace pools, private cinemas, lush lawns, and curated comforts.
-- **Effortless Trust**: Transparent pricing, verified reviews, seamless WhatsApp booking, and personal concierge service.
+## 1. Aesthetic Direction
+The Unique Haven Homes operates 21 curated residences across Gomti Nagar (Vikalp Khand, Vishesh Khand, Khargapur), Sushant Golf City / Shaheed Path (near Lulu Mall & Medanta), Omaxe City, and Indira Nagar, Lucknow:
+- **Awadhi Quiet Luxury**: Warm architectural ivory (`#FBF8F3`), royal burgundy accents (`#4A1228`), and burnished champagne gold (`#B58832`) instead of generic SaaS dark gradients.
+- **Authentic Hospitality**: Use **only real property photography** (`assets/properties/...`), accurate room/bed counts (never invent pools or non-existent amenities), zero OTA fees, and official GST compliance.
+- **Zero-Friction Conversion**: Seamless WhatsApp OTP account sign-in (`js/guest-auth.js`), 3-option direct reservation preferences (`₹0 Reserve`, `50% Advance`, `100% Full`), and instant WhatsApp Concierge (`js/wa-concierge-widget.js`).
 
 ---
 
-## 2. Signature Color Palette
-- **Obsidian Noir (Canvas Base)**: `#0B1120` / `#0F172A` — Deep, quiet night-sky dark that makes property photography pop.
-- **Warm Linen / Champagne (Card Surfaces & Light Accents)**: `#FAF7F2` / `#F3EDE2` — Tactile, organic paper feel.
-- **Heritage Terracotta / Royal Amber (Primary Brand Accent)**: `#C2410C` / `#D97706` — Warm, welcoming, reminiscent of Lucknow terracotta and warm evening lamps.
-- **Emerald Garden (Amenity Accents)**: `#059669` / `#10B981` — Signifying private gardens, eco-luxury, and freshness.
-- **Muted Platinum (Borders & Subtle Dividers)**: `rgba(255, 255, 255, 0.08)` on dark; `rgba(15, 23, 42, 0.08)` on light.
+## 2. Live TUHH Design Tokens (`css/tuhh-public.css`)
+- **Canvas Ivory (`--pub-ivory`)**: `#FBF8F3`
+- **Surface White (`--pub-surface`)**: `#FFFFFF`
+- **Warm Linen Band (`--pub-linen`)**: `#F4EFE6`
+- **Primary Ink (`--pub-ink`)**: `#18120F`
+- **Secondary Muted Ink (`--pub-muted`)**: `#5A4E47`
+- **Royal Burgundy Accent (`--pub-accent`)**: `#4A1228` (Hover `#6A1B3A`)
+- **Burnished Gold (`--pub-gold`)**: `#B58832`
+- **Deep Espresso Footer (`--pub-espresso`)**: `#1D0B13`
+- **WhatsApp Action (`--pub-wa`)**: `#16A34A`
 
 ---
 
 ## 3. Editorial Typography System
-- **Display Headlines**:
-  - `font-family: 'Cormorant Garamond', serif;` or `font-family: 'Playfair Display', serif;`
-  - Style: Italicized accents, generous letter spacing, commanding serif presence.
-- **Functional & UI Copy**:
-  - `font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;`
-  - Crisp readability, geometric proportions, high legibility on mobile screens.
-- **Editorial Badges & Tags**:
-  - Subtle pill badges with uppercase tracking:
-    `font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600;`
+- **Display Headlines**: `'Fraunces', Georgia, serif` with italic warm emphasis (`coming home to.`).
+- **UI & Body Copy**: `'Plus Jakarta Sans', sans-serif` with `tabular-nums` for prices, dates, and GST figures.
+- **Hindi Brand Posters**: `'Noto Sans Devanagari', 'Nirmala UI', sans-serif` paired with `Fraunces` for clean Devanagari + Latin rendering (`assets/social-media/`).
 
 ---
 
-## 4. Photography & Media Presentation
-1. **Aspect Ratios**:
-   - Hero Property Images: `16:9` or `21:9` for panoramic grandeur.
-   - Property Grid Cards: `4:3` or `3:2` golden ratio.
-2. **Image Treatments**:
-   - Subtle vignette gradient overlay at the base for clear text legibility (`linear-gradient(to top, rgba(11, 17, 32, 0.9) 0%, rgba(11, 17, 32, 0) 60%)`).
-   - Smooth scale zoom on hover (`transform: scale(1.04); transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1)`).
-3. **Amenity Badges**:
-   - Minimalist iconography with concise labels (e.g., 🏊 Private Pool, 🎬 Home Theatre, ⚡ 100 Mbps Wi-Fi, 🍳 Private Chef, 🚗 Valet Parking).
-
----
-
-## 5. Direct Booking & Trust Triggers
-1. **No-Middleman Price Guarantee**: Highlight direct-booking savings over Airbnb/MakeMyTrip/Booking.com (Zero service fees, best rate direct).
-2. **Instant WhatsApp Concierge**: Instant one-click connection to property host with pre-populated stay dates and guest count.
-3. **Live Guest Testimonials**: Authentic guest stories, star ratings, and dates with clean quote typography.
+## 4. Visual & Layout Craft Rules
+1. **No AI-Cliché Slop**: Never use purple-blue gradients, emoji-stuffed headings, or fake AI-generated room renders on live property cards or social videos.
+2. **Zero Overlay Collisions**: Keep floating WhatsApp concierge icons compact (`48×48` circular FAB on desktop, expanding only on hover) so primary hero CTAs like `Search Stays` are never covered across `1280×720` – `1440×900` screens.
+3. **Mobile Sticky Action Bar**: Keep sticky mobile bottom bars strictly clean (`pb` safe-area inset) with clickable `WhatsApp Host` and `Book Now` actions.
