@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v673';
-const RUNTIME_CACHE = 'tuhh-runtime-v673';
+const CACHE_NAME = 'tuhh-live-v674';
+const RUNTIME_CACHE = 'tuhh-runtime-v674';
 const SW_PREFS_CACHE = 'tuhh-prefs-v1';
 
 const CORE_ASSETS = [
@@ -51,6 +51,7 @@ const CORE_ASSETS = [
   '/js/user-audit.js',
   '/js/airbnb-audit-data.js',
   '/js/dashboard.js',
+  '/js/daily-report.js',
   '/js/ohsm-suite.js',
   '/js/brand-kit.js',
   '/js/calendar.js',

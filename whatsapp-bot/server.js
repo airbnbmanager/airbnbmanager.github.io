@@ -76,7 +76,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v670';
+const BOT_VERSION = 'v674';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -1136,13 +1136,13 @@ async function startWhatsApp() {
         const hasImage = Boolean(innerMsg?.imageMessage);
         const hasDocument = Boolean(innerMsg?.documentMessage);
         if (text) {
-          await handleGuestMessage(replyJid, senderPhone, senderName, text, msgTime || nowSec, 'baileys', { hasImage, hasDocument });
+          await handleGuestMessage(replyJid, senderPhone, senderName, text, msgTime || nowSec, 'baileys', { hasImage, hasDocument, rawRemoteJid: from });
           continue;
         }
         if (hasImage && !innerMsg?.audioMessage) {
           const existingChat = findChatEntryByPhone(senderPhone);
           if (existingChat && wasPaymentQrSentRecently(existingChat, 3 * 3600 * 1000)) {
-            await handleGuestMessage(replyJid, senderPhone, senderName, '[Payment screenshot image sent]', msgTime || nowSec, 'baileys', { hasImage: true });
+            await handleGuestMessage(replyJid, senderPhone, senderName, '[Payment screenshot image sent]', msgTime || nowSec, 'baileys', { hasImage: true, rawRemoteJid: from });
             continue;
           }
         }
@@ -1154,7 +1154,8 @@ async function startWhatsApp() {
             if (durationSec > 180) {
               await handleGuestMessage(replyJid, senderPhone, senderName, '', msgTime || nowSec, 'baileys', {
                 isVoiceNote: true,
-                voiceTooLong: true
+                voiceTooLong: true,
+                rawRemoteJid: from
               });
               continue;
             }
@@ -1166,14 +1167,16 @@ async function startWhatsApp() {
               audioBuf,
               audioMsg.mimetype || 'audio/ogg',
               msgTime || nowSec,
-              'baileys'
+              'baileys',
+              from
             );
           } catch (audErr) {
             console.warn('⚠️ Voice note processing error:', audErr.message);
             await handleGuestMessage(replyJid, senderPhone, senderName, '', msgTime || nowSec, 'baileys', {
               isVoiceNote: true,
               voiceUnclear: true,
-              voiceReason: audErr.message
+              voiceReason: audErr.message,
+              rawRemoteJid: from
             });
           }
         }
@@ -1831,6 +1834,10 @@ function buildCrmContextPrompt(crmCtx, chat = {}, userText = '') {
   if (chat?.lastPropertyId || chat?.pendingIntent || chat?.pendingCheckIn) {
     lines.push(`Conversation Memory: lastPropertyId=${chat.lastPropertyId || 'none'}, pendingIntent=${chat.pendingIntent || 'none'}, pendingCheckIn=${chat.pendingCheckIn || 'none'}, pendingCheckOut=${chat.pendingCheckOut || 'none'}`);
   }
+  const addrMeta = getGuestAddressing(crmCtx, chat);
+  if (addrMeta.rawFirst && !addrMeta.useName) {
+    lines.push(`Addressing Note: Guest name "${addrMeta.rawFirst}" was ALREADY used in a recent reply — DO NOT start this reply with their name or repeat "${addrMeta.rawFirst}" again.`);
+  }
   return lines.join('\n\n');
 }
 
@@ -1886,6 +1893,7 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
   const userAskedLocation = /\b(location|map|maps|pin|direction|rasta)\b/.test(userLower) && !clusterQuery;
 
   if (decision.action === 'send_payment_qr' || decision.action === 'send_company_payment_qr') {
+    const payIntent = detectPaymentOrGstIntent(userText, { chat });
     if (isPaymentProofOrCompleted(userText, { chat }) || wasPaymentQrSentRecently(chat, 20 * 60 * 1000)) {
       const { jiName } = getGuestAddressing(crmCtx, chat);
       decision.action = 'none';
@@ -1894,9 +1902,12 @@ function enforceRichMediaDecision(decision, userText, crmCtx, chat) {
       }
       return decision;
     }
+    if (!payIntent.wantsPaymentQr && !payIntent.wantsGstBill) {
+      decision.action = 'none';
+      return decision;
+    }
     const pCfg = getPaymentQrConfig();
-    const { wantsGstBill } = detectPaymentOrGstIntent(userText);
-    if (wantsGstBill || pCfg.activeQrMode === 'company') {
+    if (payIntent.wantsGstBill || pCfg.activeQrMode === 'company') {
       decision.action = pCfg.companyQrAvailable ? 'send_company_payment_qr' : 'send_payment_qr';
     }
     return decision;
@@ -2135,15 +2146,16 @@ function extractYesNoFromText(userText = '', { allowBare = false } = {}) {
 
 function extractGuestNameFromText(userText = '', { allowBareName = false } = {}) {
   const raw = String(userText || '').trim();
-  if (!raw || raw.length > 100) return null;
+  if (!raw || raw.length > 1500) return null;
   const cleanCandidate = (s) => {
     let out = String(s || '')
-      .replace(/\b(hai|hain|h|hoon|hu|ji|sir|ma'?am|madam|bro|bhai|pls|please|haan|han|haa|yes|nahi|nhi|no|pehle|pahle|ruka|ruke|ruki|chuka|chuke|chuki|stay|stayed|booked|tha|the|thi|se|aur|and|flat|villa|room|booking|number|no|mobile|raha|rahi|rahe|aaya|aayi|aa|kiya|kar)\b.*$/i, '')
+      .replace(/\*+/g, '')
+      .replace(/\b(hai|hain|h|hoon|hu|ji|sir|ma'?am|madam|bro|bhai|pls|please|haan|han|haa|yes|nahi|nhi|no|pehle|pahle|ruka|ruke|ruki|chuka|chuke|chuki|stay|stayed|booked|tha|the|thi|se|aur|and|flat|villa|room|booking|number|no|mobile|phone|property|dates?|guests?|check[\s\-]?in|check[\s\-]?out|raha|rahi|rahe|aaya|aayi|aa|kiya|kar)\b.*$/i, '')
       .replace(/[^a-zA-Z\s.]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
     const words = out.split(/\s+/).filter(Boolean);
-    if (words.length === 0 || words.length > 3) return null;
+    if (words.length === 0 || words.length > 4) return null;
     const joinedLower = words.join(' ').toLowerCase();
     const stopWords = new Set([
       'hi', 'hii', 'hey', 'hello', 'hlo', 'namaste', 'ji', 'ok', 'okay', 'haan', 'han', 'haa', 'yes',
@@ -2151,22 +2163,34 @@ function extractGuestNameFromText(userText = '', { allowBareName = false } = {})
       'good', 'morning', 'evening', 'night', 'chalo', 'chlo', 'chaliye', 'wait', 'pending', 'abhi', 'yaar',
       'bolo', 'btao', 'batao', 'suno', 'dekho', 'done', 'acha', 'accha', 'achha', 'theek', 'thik', 'thk',
       'flat', 'flats', 'villa', 'villas', 'room', 'rooms', 'stay', 'stayed', 'hotel', 'booking', 'book', 'rate',
-      'price', 'rent', 'cost', 'pdf', 'photo', 'photos', 'location', 'map', 'caretaker', 'wifi', 'qr',
+      'price', 'rent', 'cost', 'pdf', 'photo', 'photos', 'pic', 'pics', 'location', 'map', 'caretaker', 'wifi', 'qr',
       'payment', 'pay', 'upi', 'gst', 'invoice', 'bill', 'lucknow', 'gomti', 'nagar', 'lulu', 'mall',
       'medanta', 'ekana', 'chinhat', 'vikalp', 'vishesh', 'madhav', 'bhootnath', 'bhoothnath', 'indira',
       'available', 'khali', 'today', 'tomorrow', 'kal', 'aaj', 'parso', 'first', 'time', 'pehle', 'pahle',
       'pehli', 'pahli', 'baar', 'bar', 'ruka', 'ruke', 'chuka', 'chuke', 'raha', 'rahi', 'rahe', 'aa',
       'aaya', 'aayi', 'kiya', 'kar', 'main', 'mein', 'hum', 'aap', 'yaha', 'yahan', 'waha', 'guest',
       'thanks', 'thank', 'shukriya', 'dhanyawad', 'please', 'pls', 'kaise', 'kya', 'kaun', 'phonepe',
-      'gpay', 'paytm', 'never', 'new'
+      'gpay', 'paytm', 'never', 'new', 'tuhh', 'team', 'proceed', 'unique', 'haven', 'homes', 'yellow', 'green', 'pink'
     ]);
     if (words.some(w => stopWords.has(w.toLowerCase()) || !isPlausibleHumanName(w) || w.length < 2)) return null;
     if (/^\d+$/.test(joinedLower)) return null;
     return words.map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
   };
 
+  // 1. Structured line-by-line labels FIRST (handles Website Concierge & pasted booking forms of any length)
+  const lines = raw.split(/\r?\n/).map(l => l.replace(/^[\s•\-*·▪►]+/, '').trim()).filter(Boolean);
+  for (const line of lines) {
+    const cleanLine = line.replace(/\*+/g, '').trim();
+    const labelMatch = cleanLine.match(/^(?:guest\s*name|full\s*name|booking\s*name|your\s*name|name|naam)\s*[:\-–=]\s*(.+)$/i);
+    if (labelMatch && labelMatch[1]) {
+      const cleaned = cleanCandidate(labelMatch[1]);
+      if (cleaned) return cleaned;
+    }
+  }
+
+  // 2. Inline conversational name phrases across sentences
   const explicitPatterns = [
-    /(?:mera\s+naam|my\s+name\s+is|name\s*[:\-]|naam\s*[:\-]|naam|myself|i\s+am|i'm|this\s+is)\s+([a-zA-Z]+(?:\s+[a-zA-Z]+){0,3})/i,
+    /(?:mera\s+naam|my\s+name\s+is|name\s*[:\-]|naam\s*[:\-]|myself|i\s+am|i'm|this\s+is)\s+([a-zA-Z]+(?:\s+[a-zA-Z]+){0,3})/i,
     /^([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:here|this\s+side|bol\s+raha|bol\s+rhi|bol\s+rahi)\b/i
   ];
   for (const pat of explicitPatterns) {
@@ -2177,7 +2201,8 @@ function extractGuestNameFromText(userText = '', { allowBareName = false } = {})
     }
   }
 
-  if (allowBareName && !raw.includes('?') && !/\d{4,}/.test(raw)) {
+  // 3. Bare reply name only when short and explicitly expected
+  if (allowBareName && raw.length <= 65 && !raw.includes('?') && !/\d{4,}/.test(raw)) {
     const chunks = raw.split(/[,;\n]+/).map(c => c.trim()).filter(Boolean);
     for (const ch of chunks) {
       const strippedLead = ch.replace(/^(?:(?:ji\s+)?(?:haan+|han+|haa+|yes|yep|yeah|nahi|nhi|no|nope|first\s*time|pehli\s*baar|pahli\s*bar|pehle\s*bhi|pahle\s*bhi|aa\s+raha|aa\s+chuka)\b[,.\-\s]*)+/i, '').trim();
@@ -2351,7 +2376,10 @@ async function handleInquiryOnboardingTurn(userText, crmCtx = null, chat = {}, o
   if (detectedName) {
     profile.guestName = detectedName;
     chat.name = detectedName;
+    chat.nameVerified = true;
   }
+  const gMatch = String(userText || '').match(/\bguests?\s*[:\-]\s*(\d{1,2})\b/i) || String(userText || '').match(/\b(\d{1,2})\s*(?:guests?|log|people)\b/i);
+  if (gMatch) chat.lastGuestsCount = parseInt(gMatch[1], 10) || chat.lastGuestsCount;
 
   // Subcase B1: Guest shared an alternate mobile number for past stay verification
   const phoneLookupTrigger = Boolean(detectedPhone10 && (awaiting === 'past_phone' || profile.stayedBefore === true || /\b(pehle|pahle|booking|booked|number|no\.?|mobile|phone|stay|ruka)\b/i.test(lower) || lower.replace(/\D/g, '').length >= 10));
@@ -2527,22 +2555,22 @@ function applyInquiryOnboardingIfNeeded(decision, userText, crmCtx = null, chat 
     const alreadyAskingNameAndPast = /naam/.test(replyLower) && /(pehle|pahle).*(stay|ruke|ruka)/.test(replyLower);
 
     if (profile.stayedBefore === true && !profile.pastPhone10 && !profile.askedPastPhone) {
-      const gPart = profile.guestName ? 'aapki pichli booking kis mobile number par thi?' : 'aapka shubh naam kya hai aur aapki pichli booking kis mobile number par thi?';
+      const gPart = profile.guestName ? 'aapki pichli booking kis mobile number par thi?' : 'aapka naam kya hai aur aapki pichli booking kis mobile number par thi?';
       decision.reply = `${decision.reply}\n\nWaise ${gPart}`;
       profile.askedNameAndPast = true;
       profile.askedPastPhone = true;
       profile.awaitingField = 'past_phone';
     } else if (!profile.askedNameAndPast && !alreadyAskingNameAndPast) {
       if (profile.guestName && profile.stayedBefore == null) {
-        decision.reply = `${decision.reply}\n\nWaise ${profile.guestName.split(/\s+/)[0]} ji, kya aap pehle bhi hamare yaha The Unique Haven Homes me stay kar chuke hain?`;
+        decision.reply = `${decision.reply}\n\nWaise kya aap pehle bhi hamare yaha stay kar chuke hain?`;
         profile.askedNameAndPast = true;
         profile.awaitingField = 'past_status';
       } else if (!profile.guestName && profile.stayedBefore === false) {
-        decision.reply = `${decision.reply}\n\nWaise aapka shubh naam jaan sakta hoon?`;
+        decision.reply = `${decision.reply}\n\nWaise aapka naam jaan sakta hoon?`;
         profile.askedNameAndPast = true;
         profile.awaitingField = 'name';
       } else if (!profile.guestName && profile.stayedBefore == null) {
-        decision.reply = `${decision.reply}\n\nWaise aapka shubh naam kya hai, aur kya aap pehle bhi hamare yaha The Unique Haven Homes me stay kar chuke hain?`;
+        decision.reply = `${decision.reply}\n\nWaise aapka naam kya hai, aur kya aap pehle bhi hamare yaha stay kar chuke hain?`;
         profile.askedNameAndPast = true;
         profile.awaitingField = 'name_and_past';
       }
@@ -2603,7 +2631,13 @@ function sanitizeGuestReplyText(rawText) {
     .replace(/\(\s*undefined\s*(?:se|to|-|–|—)\s*undefined\s*\)/gi, '')
     .replace(/\bundefined\s*(?:se|to|-|–|—)\s*undefined\b/gi, '')
     .replace(/\bundefined\b/gi, '')
-    .replace(/\*\*([^*\n]+)\*\*/g, '*$1*');
+    .replace(/\*\*([^*\n]+)\*\*/g, '*$1*')
+    .replace(/₹?\s*\b(\d[\d,]{2,})\s*rupees\b/gi, '₹$1')
+    .replace(/\b(Ji|Haanji|Bilkul|Zaroor|Namaste)\s+ji\b/g, '$1')
+    .replace(/\s+\bji([.!?,])/g, (full, punc, offset, str) => {
+      const prefix = str.slice(0, offset);
+      return /\b(?:Namaste|Ji|Haanji)\b[^.!?\n]{0,40}\bji\b/i.test(prefix) ? punc : full;
+    });
 
   out = out
     .split('\n')
@@ -3049,24 +3083,61 @@ function extractCleanGuestFirst(rawName) {
   return parts[0];
 }
 
+function hasAddressedGuestByNameRecently(chat, firstName, lookbackMsgs = 3, windowMs = 2 * 3600 * 1000) {
+  const first = String(firstName || '').trim();
+  if (!first || first.length < 2) return false;
+  const hist = Array.isArray(chat?.history) ? chat.history : [];
+  const now = Date.now();
+  const esc = first.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+  const rx = new RegExp(`\\b${esc}\\b`, 'i');
+  let botChecked = 0;
+  for (let i = hist.length - 1; i >= 0 && botChecked < lookbackMsgs; i--) {
+    const h = hist[i];
+    if (!h?.fromMe) continue;
+    const ts = h.time ? new Date(h.time).getTime() : 0;
+    if (ts && (now - ts) > windowMs) break;
+    botChecked++;
+    if (rx.test(String(h.text || ''))) return true;
+  }
+  return false;
+}
+
+function stripRedundantRepeatedGuestName(replyText, guestFirstName, allowName) {
+  let out = String(replyText || '');
+  if (!out || allowName || !guestFirstName || guestFirstName.length < 2) return out;
+  const esc = guestFirstName.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+  out = out
+    .replace(new RegExp(`^(Namaste|Hi|Hello|Ji|Haanji|Bilkul|Zaroor|Theek hai|Dhanyava?ad|Shukriya|Most welcome)\\s+${esc}(?:\\s+ji)?([,!.]?)\\s*`, 'i'), '$1$2 ')
+    .replace(new RegExp(`\\b(?:Ji|Haanji)\\s+${esc}(?:\\s+ji)?\\b`, 'gi'), 'Ji')
+    .replace(new RegExp(`\\b${esc}\\s+ji\\b`, 'gi'), 'ji')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([,!.?])/g, '$1')
+    .trim();
+  return out;
+}
+
 function getGuestAddressing(crmCtx, chat) {
   const booking = crmCtx?.primaryBooking || null;
   const past = crmCtx?.pastBooking || null;
   const rawProfileName = chat?.inquiryProfile?.guestName || '';
   const profileName = isPlausibleHumanName(rawProfileName) ? rawProfileName : '';
   const chatSafeName = (chat?.name && isPlausibleHumanName(chat.name)) ? String(chat.name) : '';
-  const first = extractCleanGuestFirst(booking?.guest_name)
+  const rawFirst = extractCleanGuestFirst(booking?.guest_name)
     || extractCleanGuestFirst(profileName)
     || extractCleanGuestFirst(past?.guest_name)
     || extractCleanGuestFirst(chatSafeName)
     || '';
+  const useName = Boolean(rawFirst) && !hasAddressedGuestByNameRecently(chat, rawFirst, 3, 2 * 3600 * 1000);
+  const first = useName ? rawFirst : '';
   return {
     booking,
     past,
     first,
+    rawFirst,
+    useName,
     jiName: first ? `${first} ji` : 'ji',
-    jiOpen: first ? `Ji ${first} ji` : 'Ji',
-    haanjiOpen: first ? `Haanji ${first} ji!` : 'Haanji!'
+    jiOpen: first ? `Ji ${first}` : 'Ji',
+    haanjiOpen: first ? `Haanji ${first},` : 'Haanji,'
   };
 }
 
@@ -3343,7 +3414,10 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
 
   const finalizeDecision = (rawDecision) => {
     const guarded = enforceLiveAvailabilityGuard(rawDecision, userText, crmCtx, chat);
-    if (guarded && guarded.reply) guarded.reply = sanitizeGuestReplyText(guarded.reply);
+    const addrMeta = getGuestAddressing(crmCtx, chat);
+    if (guarded && guarded.reply) {
+      guarded.reply = stripRedundantRepeatedGuestName(sanitizeGuestReplyText(guarded.reply), addrMeta.rawFirst, addrMeta.useName);
+    }
     if (guarded?.availabilityBlocked) return applyInquiryOnboardingIfNeeded(guarded, userText, crmCtx, chat, opts);
     return applyInquiryOnboardingIfNeeded(enforceRichMediaDecision(guarded, userText, crmCtx, chat), userText, crmCtx, chat, opts);
   };
@@ -3361,13 +3435,18 @@ Write EXACTLY like a warm, everyday Indian host typing naturally on WhatsApp —
 CRITICAL STYLE RULES (MUST FOLLOW 100%):
 A. ZERO EMOJIS ANYWHERE: Never use ANY emoji, smiley, hand gesture, heart, pin, icon, star, or decorative symbol in your reply. Use plain text only.
 B. NEVER MENTION INTERNAL TOOLS OR SYSTEM: Never write "CRM", "CRM tariff", "CRM se data", "database", "Supabase", "record se pick", "AI", "bot", or "system". Sound completely natural as a person texting.
-C. MIRROR GUEST'S LANGUAGE & NATURAL HUMAN TYPING: Match the guest's language naturally — if the guest writes in English (e.g. "Hello", "I booked this place for a small get together"), reply in crisp, warm, natural English (1-2 short sentences like "Hi Charu ji, how can I help you?" or "No issue at all, please enjoy your stay cleanly without disturbing neighbours and let us know if you need anything else."). If they write in Hinglish/Hindi, reply in casual everyday Hinglish (like "Namaste ji, batayein kaise help karoon?" / "Bilkul ji, bhej raha hoon"). NEVER dump scripted menus or repeat full booking confirmations ("aapki booking confirmed hai, location, Wi-Fi ya caretaker me se kya chahiye") on a casual "Hello" or remark. NEVER use over-dramatic phrases like "Haath jod kar maafi chahte hain!" or "**double asterisks**".
+C. CONCISE REAL HUMAN TYPING & NO NAME/JI SPAM:
+   - Keep replies SHORT and natural (1 to 3 crisp lines, just like how a busy host texts on WhatsApp). Write "₹7,560/night" — NEVER write "7,560 rupees per night".
+   - DO NOT repeat the guest's name if you already used their name in the previous turn(s). Use a guest's name at most ONCE when first greeting or confirming.
+   - DO NOT overuse "ji" twice in the same message (never "available hai ji ... karwa sakte hain ji").
+   - Match the guest's language naturally — crisp casual English for English messages, natural everyday Hinglish for Hinglish/Hindi messages. Never write scripted menus or "**double asterisks**".
 
 Functional Rules:
 0. STRICT LIVE AVAILABILITY & PROPERTY FACTS (ZERO MISTAKES — NON-NEGOTIABLE):
    - ALWAYS check "LIVE CALENDAR AVAILABILITY" and "BOOKED / BLOCKED / UNAVAILABLE" in REFERENCE CONTEXT BEFORE telling any guest whether a property is available, offering to book/block, or asking for advance/UPI/QR payment!
    - NEVER claim a booked or blocked unit is available, NEVER quote payment/UPI/QR to book an unavailable room for those dates, and NEVER recommend a sub-area (e.g., Vikalp Khand) as available if ALL its units are listed under BOOKED / UNAVAILABLE!
    - If the requested property or area is booked/unavailable for the requested date (or today if no date given), politely inform the guest that it is already booked till its check-out date, tell them the exact "Next check-in free" date, and offer ONLY properties actually shown under "AVAILABLE" on that date!
+   - GEYSER RULE (STRICT ASK-ONLY): NEVER mention geyser or hot water on your own in property summaries! ONLY when a guest explicitly asks about geyser / garam pani / hot water, answer in 1 short line that maximum 2 rooms/bathrooms per property have a geyser installed ("Har property me maximum 2 rooms me hi geyser laga hai ji.").
    - EXACT BEDROOM (BHK) & BED SPECS: State BHK and total Beds accurately:
      • GOM-501 Starlight Blue PentHouse = 3BHK Top-Floor Penthouse with 4 Beds (3 King + 1 Lounge Bed) & Private Open Terrace (NEVER call it 4BHK!).
      • LUL-402 Celebrity Garden = 4BHK Luxury Flat with Private Lawn & 5 Beds (4 King + 1 Lounge Bed) (NEVER call it 5BHK!).
@@ -3375,7 +3454,7 @@ Functional Rules:
      • VIL-103 The Pink House = 5BHK Duplex Villa with 6 Beds (offline floor split: Pink 3 BHK 2nd Floor & Whitehouse 2 BHK 3rd Floor).
      • VIL-106 Green Forest, VIL-107 The Velvet House, VIL-108 Pink Paradise = 3BHK with 3 King Beds.
      • LUL-101 The Luxe Haven = 1BHK with 2 Beds (Queen + Sofa-Bed).
-     • VIL-110 The Spacious Royal Villa (Indira Nagar, Bhoothnath Market, B-1023 Opp. Gurukul Academy) = 3BHK Independent Estate Villa with 3 Beds & 3 Baths (up to 10 guests, Rs 6,500/night).
+     • VIL-110 The Spacious Royal Villa (Indira Nagar, Bhoothnath Market, B-1023 Opp. Gurukul Academy) = 3BHK Independent Estate Villa with 3 Beds & 3 Baths (up to 10 guests, ₹7,800/night).
      • Vikalp Khand 3BHK flats (Flat 402, GOM-101..GOM-502 except GOM-501) & Vishesh Khand VIL-104/VIL-105 = 3BHK with 4 Beds (3 King + 1 Living Bed).
 1. NEVER send "Reply 1, 2, 3" menus! Talk warmly and directly in Hinglish/English.
 1B. GENERAL CONVERSATION & SMALL TALK:
@@ -3386,7 +3465,7 @@ Functional Rules:
    - If the guest asks for photos/images/PDF/brochure of ONE SPECIFIC property by name (or confirms the property from the prior turn without switching area): set action="send_pdf" and roomId="<exact roomId>". Keep "reply" short & human like "Bilkul ji, <Property Name> ki photos aur details wali PDF abhi bhej raha hoon."
    - CLUSTER / AREA RULE (CRITICAL): Never confuse clusters or reuse a previous property when the guest asks about a different area:
      • Madhav Kunj ("madhavkunj" / "madhav kunj", Near Lulu Mall) = ONLY VIL-106 Green Forest, VIL-107 The Velvet House, VIL-108 Pink Paradise.
-     • Indira Nagar / Bhoothnath / Munshipulia ("indira nagar", "bhoothnath", "munshipulia", "munshipullia", "polytechnic", "lekhraj", "gurukul") = VIL-110 The Spacious Royal Villa (3BHK Independent Villa, 3 Beds, 3 Baths, B-1023 Indira Nagar Opp. Gurukul Academy, 5 mins from Munshipulia & Bhoothnath Market, ₹6,500/night). NEVER tell any guest we don't have a property in Indira Nagar, Bhoothnath, or near Munshipulia!
+     • Indira Nagar / Bhoothnath / Munshipulia ("indira nagar", "bhoothnath", "munshipulia", "munshipullia", "polytechnic", "lekhraj", "gurukul") = VIL-110 The Spacious Royal Villa (3BHK Independent Villa, 3 Beds, 3 Baths, B-1023 Indira Nagar Opp. Gurukul Academy, 5 mins from Munshipulia & Bhoothnath Market, ₹7,800/night). NEVER tell any guest we don't have a property in Indira Nagar, Bhoothnath, or near Munshipulia!
      • Vishesh Khand 3 ("visheshkhand") = VIL-103 The Pink House (5BHK Duplex, 6 Beds — also bookable direct in 2 parts: Whitehouse 2 BHK on 3rd Floor & Pink 3 BHK on 2nd Floor), VIL-104 The Green House (3BHK, 4 Beds), VIL-105 The Yellow House (3BHK, 4 Beds).
      • CRITICAL 2BHK RULE: If ANY guest asks for 2 BHK / 2BHK (especially in Vishesh Khand or Gomti Nagar), NEVER say 2BHK nahi hai! Tell them clearly in natural Hinglish: "Haan bilkul ji, Vishesh Khand 3 me The Pink House ka 3rd floor part Whitehouse 2 BHK naam se 2BHK mil jata hai direct booking par, aur 2nd floor Pink 3 BHK hai. Batayein iski photos bhejoon ya check-in date dekhni hai?" Never send Yellow House PDF for 2BHK!
      • Vikalp Khand / Blossom Skyline = Flat 402 Tehzeeb Nest & GOM-101..GOM-502 (RedRose, Black Beauty, Dark Blue, Brown, Light Green, Unique, Nawabi, Starlight, Sukoon).
@@ -3402,11 +3481,10 @@ Functional Rules:
      • Madhav Kunj, Golf City, Luxe Haven & Celebrity Garden (VIL-106, VIL-107, VIL-108, LUL-101, LUL-402): Shrwan / Sarvan (+91 88580 34382)
      • Royal White House (VIL-102): Kanchan (+91 73980 04157 / +91 73072 98408)
    - Always share verified Caretaker phone / Wi-Fi from the tables below when asked.
-6. RATES & DISCOUNT RULE:
-   - Quote ONLY the exact ₹/night rate shown for each room below. NEVER quote older rates or invent any "15-20% discount".
-   - If a guest asks for a discount ("discount milega kya", "kam kar do", "less kar do"), reply warmly explaining rates are already direct (no Airbnb extra fees) AND ALWAYS share Owner Mr. Firoz Khan's direct number (+91 82996 00709) so they can speak with Mr. Firoz Khan directly for any discount request.
-   - If they need further owner assistance, you may also mention Mr. Shahanshah (+91 94500 55554).
-   - BOOKING PROGRESSION: When a guest wants to proceed for booking / confirm a stay (and property/dates are available), provide BOTH the pre-filled Direct Website Booking link (https://uniquehavenhomesstay.com/book.html?property=<roomId>) so their request enters CRM Approvals immediately, AND offer instant token payment via QR (+91 82996 00709).
+6. FESTIVE RATES & NEGOTIATION RULE:
+   - Quote ONLY the exact ₹/night festive rate shown for each room below (do NOT invent discounts or say "discount nahi hota").
+   - NEGOTIATION / DISCOUNT -> FIROZ KHAN: Whenever a guest asks for a discount, price/payment negotiation, bargain, "kam kar do", or "best price" (during property details or booking flow), reply briefly and ALWAYS share Owner Mr. Firoz Khan's direct number (+91 82996 00709) for rate negotiation.
+   - WEBSITE BOOKING INQUIRY / PROCEEDING TO BOOK: When a guest sends a booking inquiry or dates ("Please share live availability & next steps to confirm" or booking form), reply in 2-3 short human lines confirming availability, ₹/night rate, max guests, and the pre-filled Direct Booking link (https://uniquehavenhomesstay.com/book.html?property=<roomId>) — NEVER dump payment QR / UPI unasked on initial inquiry!
 7. FUNNEL FLOW:
    - New greeting: warmly welcome and ask what they are looking for (Luxury Flats, Private Villas, or 1BHK near Lulu Mall) with clean starting rates.
    - Ask preferred area (Gomti Nagar vs Lulu Mall / Medanta / Ekana), share 3-4 AVAILABLE options with rates, offer PDF photos or date check / site visit.
@@ -3414,7 +3492,7 @@ Functional Rules:
 8. ESCALATION / CALL NOT PICKED & PAYMENT QR / GST RULES:
    - Guests are already messaging +91 9194109911, so NEVER give +91 9194109911 back when calls aren't answered.
    - Share Owners' direct numbers (Firoz first, Shahanshah second): Mr. Firoz Khan (+91 82996 00709), Mr. Shahanshah (+91 94500 55554) and set action="human_handover".
-   - PAYMENT QR / MOBILE NO: ONLY if requested unit/date is AVAILABLE (or guest has an active booking), set action="send_payment_qr" and share mobile number +91 82996 00709 (UPI ID: 8299600709@ybl, Account: Firoz Ahmad) for PhonePe/GPay/Paytm.
+   - PAYMENT QR / MOBILE NO (ASK-ONLY): Set action="send_payment_qr" ONLY when the guest explicitly asks for QR, UPI, scanner, payment link, or says they want to pay advance/token right now (and property/date is available). When sending QR, share +91 82996 00709 (UPI ID: 8299600709@ybl, Account: Firoz Ahmad).
    - ONLINE GST BILL: Do NOT send Firoz's personal QR for GST bill requests; mention GST applies on Company account payment and connect Owners (+91 82996 00709 / +91 94500 55554) unless Company QR is active.
    - RETURNING GUEST CONFIDENTIALITY: If returning guest is recognized, NEVER reveal any previous booking tariff/paid amount to the guest; just welcome them back warmly confirming they stayed before.
 9. Always respond ONLY with valid JSON (no markdown code fence, ZERO emojis inside reply):
@@ -3992,11 +4070,11 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   const flatRents = liveRooms.filter(r => r.roomId.startsWith('GOM-') || r.roomId === 'Flat 402').map(r => Number(r.rent || 0)).filter(n => n > 0);
   const villaRents = liveRooms.filter(r => r.roomId.startsWith('VIL-') || r.roomId === 'LUL-402').map(r => Number(r.rent || 0)).filter(n => n > 0);
   const studioRoom = liveRooms.find(r => r.roomId === 'LUL-101');
-  const flatMin = flatRents.length ? Math.min(...flatRents) : 5200;
-  const flatMax = flatRents.length ? Math.max(...flatRents) : 6900;
-  const villaMin = villaRents.length ? Math.min(...villaRents) : 5200;
-  const villaMax = villaRents.length ? Math.max(...villaRents) : 13800;
-  const studioRate = studioRoom ? Number(studioRoom.rent || 2650) : 2650;
+  const flatMin = flatRents.length ? Math.min(...flatRents) : 6240;
+  const flatMax = flatRents.length ? Math.max(...flatRents) : 8280;
+  const villaMin = villaRents.length ? Math.min(...villaRents) : 6240;
+  const villaMax = villaRents.length ? Math.max(...villaRents) : 16560;
+  const studioRate = studioRoom ? Number(studioRoom.rent || 3180) : 3180;
   const fmtR = (n) => '₹' + Number(n).toLocaleString('en-IN');
   const catPref = detectCategoryPreference(userText);
   const locPref = detectLocationPreference(userText);
@@ -4013,11 +4091,11 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
     const stP = crmCtx?.hasLiveCalendarData ? getRoomAvailabilityForRange(prop.roomId, reqP.checkIn, reqP.checkOut, crmCtx) : null;
     const availNote = stP
       ? (stP.available
-          ? `Status (${reqP.label}): Available`
-          : `Status (${reqP.label}): Already booked till ${fmtShortDate(stP.nextAvailableDate)} (next check-in ${fmtShortDate(stP.nextAvailableDate)} 2:00 PM)`)
+          ? `${reqP.label} ke liye available hai`
+          : `${reqP.label} ke liye booked hai (next free ${fmtShortDate(stP.nextAvailableDate)})`)
       : '';
     return {
-      reply: `Bilkul ${jiName}, yeh rahi ${prop.name} (${prop.roomId}) ki details:\n\nType: ${prop.type} (Max ${prop.maxGuests} Guests)\nLocation: ${prop.address || prop.area}\nRate: ₹${prop.rent.toLocaleString('en-IN')}/night (Direct booking - no extra platform fee)\nHighlights: ${prop.features}\nWi-Fi: ${prop.wifi?.ssid || 'UniqueHaven'} | Caretaker: ${prop.caretaker?.name || 'Staff'}${availNote ? '\n' + availNote : ''}\n\nSaare rooms ki photos & details wali PDF abhi bhej raha hoon.\n\nAgar koi aur option ya date check karni ho toh bata dein.`,
+      reply: `${jiOpen}, ${prop.name} (${prop.type}, Max ${prop.maxGuests} guests) - ${prop.area}.\nRate: ₹${prop.rent.toLocaleString('en-IN')}/night${availNote ? ` (${availNote})` : ''}.\nPhotos & details wali PDF abhi bhej raha hoon. Rate negotiation ke liye Mr. Firoz Khan (+91 82996 00709) se baat kar sakte hain.`,
       action: 'send_pdf',
       roomId: prop.roomId,
       funnelMeta: { pendingIntent: 'reel_next_step', leadStage: 'pdf_sent' }
@@ -4286,7 +4364,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
         };
       }
     }
-    const wantsProceedBook = !lower.includes('visit') && /\b(proceed\s*(?:for|to|with)?\s*book|book\s*(?:karna|karni|kar\s*do|confirm)|confirm\s*book|finalize\s*book|lock\s*(?:this|kar)|reserve\s*kar|how\s*to\s*book|kaise\s*book)\b/i.test(lower);
+    const wantsProceedBook = !lower.includes('visit') && /\b(proceed\s*(?:for|to|with)?\s*book|book\s*(?:karna|karni|kar\s*do|confirm)|confirm\s*book|finalize\s*book|lock\s*(?:this|kar)|reserve\s*kar|how\s*to\s*book|kaise\s*book|next\s*steps\s*to\s*confirm)\b/i.test(lower);
     if (wantsProceedBook && visitProp) {
       const bp = new URLSearchParams();
       bp.set('property', visitProp.roomId);
@@ -4295,7 +4373,7 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
       if (chat?.lastGuestsCount) bp.set('guests', String(chat.lastGuestsCount));
       const directBookLink = `https://uniquehavenhomesstay.com/book.html?${bp.toString()}`;
       return {
-        reply: `${haanjiOpen} ${visitProp.name} (${visitProp.roomId}) booking proceed karne ke liye aapke paas 2 easy options hain:\n\n1. *Online Direct Booking Form (30 sec):*\n${directBookLink}\n(Form submit karte hi hamare CRM me aapki request aa jayegi aur bina Airbnb extra fee ke direct rate confirm ho jayega.)\n\n2. *WhatsApp Token Advance:* Agar abhi confirm karna hai toh *"QR bhejo"* likh dein ya Mr. Firoz Khan (+91 82996 00709) se baat kar lein.`,
+        reply: `${haanjiOpen} ${visitProp.name} ${reqV?.label || 'aapke dates'} ke liye available hai (₹${Number(visitProp.rent || 0).toLocaleString('en-IN')}/night, max ${visitProp.maxGuests || 10} guests).\nConfirm karne ke liye is link par request bhej dein: ${directBookLink}\nKoi negotiation ya question ho toh bata dein.`,
         action: 'none',
         roomId: visitProp.roomId,
         funnelMeta: { pendingIntent: 'reel_choose_property', pendingDate: reqV?.label || extractedDate || null, leadStage: 'visit_or_booking_requested' }
@@ -4452,14 +4530,23 @@ function buildSmartHumanFallback(userText, crmCtx = null, chat = {}) {
   }
 
   // 10b. Discount / Rate Negotiation inquiry -> Always share Owner Mr. Firoz Khan's direct number (+91 82996 00709)
-  const wantsDiscount = /\b(discount|discound|bargain|negotiate|negotiation|kam\s*kar|thoda\s*kam|rate\s*kam|price\s*kam|less\s*kar|chhoot|concession|final\s*rate|final\s*price|best\s*price|best\s*rate|offer\s*rate)\b/i.test(lower);
+  const wantsDiscount = /\b(discount|discound|bargain|negotiate|negotiation|kam\s*kar|thoda\s*kam|kuch\s*kam|rate\s*kam|price\s*kam|payment\s*kam|less\s*kar|adjust|chhoot|concession|final\s*rate|final\s*price|best\s*price|best\s*rate|offer\s*rate)\b/i.test(lower);
   if (wantsDiscount) {
     const propMention = propForVisit ? ` (${propForVisit.name})` : '';
     return {
-      reply: `${jiOpen}, hamare direct booking rates already best fixed rates par hain aur inme Airbnb wali extra service fee nahi lagti${propMention}.\n\nAgar aapko kisi bhi tarah ke discount ya special rate ke liye baat karni hai toh aap direct hamare Owner *Mr. Firoz Khan* (+91 82996 00709) se call ya WhatsApp par baat kar sakte hain, woh best help kar denge.`,
+      reply: `${jiOpen}, direct booking par koi extra Airbnb fee nahi lagti${propMention}.\nRate ya payment negotiation ke liye aap direct hamare Owner Mr. Firoz Khan (+91 82996 00709) se call ya WhatsApp par baat kar sakte hain, woh best help kar denge.`,
       action: 'none',
       roomId: propForVisit?.roomId || null,
       funnelMeta: { leadStage: 'negotiating' }
+    };
+  }
+
+  // 10c. Geyser / Hot Water inquiry (Ask-only rule: max 2 rooms per property have geyser installed)
+  if (/\b(g[ey]+s[ea]r|g[ey]+z[ea]r|gyser|hot\s*water|garam\s*pani|gram\s*pani|water\s*heater)\b/i.test(lower)) {
+    return {
+      reply: `${jiOpen}, har property me maximum 2 rooms/bathrooms me hi geyser installed hai.`,
+      action: 'none',
+      roomId: propForVisit?.roomId || null
     };
   }
 
@@ -4885,7 +4972,46 @@ async function ensurePropertyPdfPath(prop) {
 }
 
 // ─── TYPING INDICATOR + HUMAN CONCIERGE DISPATCHER ───
-async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction, channel, chat) {
+function startTypingPulse(jidTargets = []) {
+  if (!sock || connectionStatus !== 'connected') return { stop: async () => {} };
+  const jids = [...new Set(
+    (Array.isArray(jidTargets) ? jidTargets : [jidTargets])
+      .map(j => String(j || '').trim())
+      .filter(j => j && (j.endsWith('@s.whatsapp.net') || j.endsWith('@lid')))
+  )];
+  if (!jids.length) return { stop: async () => {} };
+
+  let stopped = false;
+  const sendComposing = async () => {
+    if (stopped || !sock || connectionStatus !== 'connected') return;
+    try { await sock.sendPresenceUpdate('available'); } catch {}
+    for (const j of jids) {
+      try { await sock.presenceSubscribe(j); } catch {}
+      try { await sock.sendPresenceUpdate('composing', j); } catch {}
+    }
+  };
+  sendComposing();
+  const interval = setInterval(sendComposing, 3000);
+  const safetyTimer = setTimeout(() => {
+    if (!stopped) { stopped = true; clearInterval(interval); }
+  }, 25000);
+
+  return {
+    stop: async (sendPaused = true) => {
+      if (stopped) return;
+      stopped = true;
+      clearInterval(interval);
+      clearTimeout(safetyTimer);
+      if (sendPaused && sock && connectionStatus === 'connected') {
+        for (const j of jids) {
+          try { await sock.sendPresenceUpdate('paused', j); } catch {}
+        }
+      }
+    }
+  };
+}
+
+async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction, channel, chat, opts = {}) {
   let sentId = null;
   const now = Date.now();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -4900,7 +5026,7 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
   const preResolvedPdfPath = wantsPdfPreCheck ? await ensurePropertyPdfPath(extraAction.prop) : null;
   if (wantsPdfPreCheck && !preResolvedPdfPath && !extraAction.prop?.driveUrl && /\b(pdf|brochure)\b/i.test(replyText)) {
     const p = extraAction.prop;
-    replyText = `Ji, ${p.name} (${p.area || 'Lucknow'}) ke details: ${p.type || ''}, Rate ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night. Photos abhi direct bhejwa rahe hain, urgent view ke liye +91 82996 00709 par call/WhatsApp kar sakte hain.`;
+    replyText = `Ji, ${p.name} (${p.area || 'Lucknow'}) ke details: ${p.type || ''}, Rate ₹${Number(p.rent || 0).toLocaleString('en-IN')}/night. Photos abhi direct bhejwa rahe hain, rate negotiation ya urgent help ke liye Mr. Firoz Khan (+91 82996 00709) se baat kar sakte hain.`;
   }
 
   if (channel === 'meta') {
@@ -4934,19 +5060,26 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
     }
   } else if (sock) {
     let activeJid = fromJid;
+    const pnJid = formatJid(phone);
+    const presenceJids = [...new Set([fromJid, opts?.rawRemoteJid, pnJid].filter(j => j && (j.endsWith('@s.whatsapp.net') || j.endsWith('@lid'))))];
     if (!duplicateText) {
-      // Show realistic human typing indicator ("typing...")
-      try { await sock.presenceSubscribe(fromJid); } catch {}
-      try { await sock.sendPresenceUpdate('composing', fromJid); } catch {}
-      const typingDelayMs = Math.min(3200, Math.max(1400, 950 + Math.round(String(replyText || '').length * 14)));
+      // Keep realistic human typing indicator visible across primary & LID/PN JIDs right up to dispatch
+      try { await sock.sendPresenceUpdate('available'); } catch {}
+      for (const j of presenceJids) {
+        try { await sock.presenceSubscribe(j); } catch {}
+        try { await sock.sendPresenceUpdate('composing', j); } catch {}
+      }
+      const typingDelayMs = Math.min(2800, Math.max(1200, 800 + Math.round(String(replyText || '').length * 12)));
       await sleep(typingDelayMs);
-      try { await sock.sendPresenceUpdate('paused', fromJid); } catch {}
+      for (const j of presenceJids) {
+        try { await sock.sendPresenceUpdate('paused', j); } catch {}
+      }
 
       let sent = null;
       try {
         sent = await sock.sendMessage(activeJid, { text: replyText });
       } catch (sendErr) {
-        const fallbackJid = formatJid(phone);
+        const fallbackJid = pnJid;
         if (fallbackJid && fallbackJid !== activeJid) {
           activeJid = fallbackJid;
           sent = await sock.sendMessage(activeJid, { text: replyText });
@@ -5065,19 +5198,21 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
 }
 
 // Shared Baileys + Meta voice note pipeline -> transcribes Hindi/English audio then routes through Concierge
-async function handleIncomingVoiceNoteBuffer(fromJid, phone, name, audioBuf, mimeType, msgTime, channel = 'baileys') {
+async function handleIncomingVoiceNoteBuffer(fromJid, phone, name, audioBuf, mimeType, msgTime, channel = 'baileys', rawRemoteJid = null) {
   if (!Buffer.isBuffer(audioBuf) || audioBuf.length === 0) {
     await handleGuestMessage(fromJid, phone, name, '', msgTime, channel, {
       isVoiceNote: true,
       voiceUnclear: true,
-      voiceReason: 'empty_buffer'
+      voiceReason: 'empty_buffer',
+      rawRemoteJid
     });
     return { ok: false, reason: 'empty_buffer' };
   }
   if (audioBuf.length > 12 * 1024 * 1024) {
     await handleGuestMessage(fromJid, phone, name, '', msgTime, channel, {
       isVoiceNote: true,
-      voiceTooLong: true
+      voiceTooLong: true,
+      rawRemoteJid
     });
     return { ok: false, reason: 'audio_too_large' };
   }
@@ -5086,7 +5221,8 @@ async function handleIncomingVoiceNoteBuffer(fromJid, phone, name, audioBuf, mim
     console.log(`🎤 [Voice Note (${tr.language})] ${phone}: "${tr.transcript}"`);
     await handleGuestMessage(fromJid, phone, name, tr.transcript, msgTime, channel, {
       isVoiceNote: true,
-      voiceLanguage: tr.language
+      voiceLanguage: tr.language,
+      rawRemoteJid
     });
     return { ok: true, ...tr };
   }
@@ -5094,7 +5230,8 @@ async function handleIncomingVoiceNoteBuffer(fromJid, phone, name, audioBuf, mim
   await handleGuestMessage(fromJid, phone, name, '', msgTime, channel, {
     isVoiceNote: true,
     voiceUnclear: true,
-    voiceReason: tr?.reason || 'inaudible'
+    voiceReason: tr?.reason || 'inaudible',
+    rawRemoteJid
   });
   return { ok: false, reason: tr?.reason || 'inaudible' };
 }
@@ -5210,40 +5347,64 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
     return;
   }
 
+  // Capture any explicit structured/conversational guest name immediately (e.g. "• Name: Priyanshi Singh")
+  const explicitMsgName = extractGuestNameFromText(queryText, { allowBareName: false });
+  if (explicitMsgName) {
+    if (!chat.inquiryProfile || typeof chat.inquiryProfile !== 'object') chat.inquiryProfile = {};
+    chat.inquiryProfile.guestName = explicitMsgName;
+    chat.name = explicitMsgName;
+    chat.nameVerified = true;
+  }
+  const explicitGuestCnt = queryText.match(/\bguests?\s*[:\-]\s*(\d{1,2})\b/i);
+  if (explicitGuestCnt) chat.lastGuestsCount = parseInt(explicitGuestCnt[1], 10) || chat.lastGuestsCount;
+
   // 3.5 Handle unclear / overly long voice note gracefully in natural Hinglish
   if (opts?.voiceTooLong || opts?.voiceUnclear || !queryText) {
     const clarifyReply = opts?.voiceTooLong
       ? 'Ji aapka voice note thoda lamba tha, kya aap chhota voice note ya message me likh kar bata denge kya help chahiye?'
       : 'Ji aapka voice note clear nahi sun paya, kya aap dobara bol kar ya type karke bata denge?';
     try {
-      await sendHumanWhatsAppReply(fromJid, phone, clarifyReply, null, channel, chat);
+      await sendHumanWhatsAppReply(fromJid, phone, clarifyReply, null, channel, chat, opts);
     } catch (err) {
       console.error(`❌ Failed to send voice clarification to ${phone}:`, err.message);
     }
     return;
   }
 
-  // 4. CRM LOOKUP + LIVE AVAILABILITY + CONCIERGE REASONING
+  // Start immediate live "typing..." presence pulse while checking calendar & crafting reply
+  const typingPulse = (channel === 'baileys')
+    ? startTypingPulse([fromJid, opts?.rawRemoteJid, formatJid(phone)])
+    : null;
+
   let crmCtx = null;
+  let decision = null;
   try {
-    crmCtx = await fetchGuestCrmContext(phone);
-    if (crmCtx?.primaryBooking?.guest_name && isPlausibleHumanName(crmCtx.primaryBooking.guest_name)) {
-      chat.name = crmCtx.primaryBooking.guest_name;
-      chat.nameVerified = true;
-    } else if (crmCtx?.pastBooking?.guest_name && isPlausibleHumanName(crmCtx.pastBooking.guest_name)) {
-      chat.name = crmCtx.pastBooking.guest_name;
-      chat.nameVerified = true;
+    // 4. CRM LOOKUP + LIVE AVAILABILITY + CONCIERGE REASONING
+    try {
+      crmCtx = await fetchGuestCrmContext(phone);
+      if (crmCtx?.primaryBooking?.guest_name && isPlausibleHumanName(crmCtx.primaryBooking.guest_name)) {
+        chat.name = crmCtx.primaryBooking.guest_name;
+        chat.nameVerified = true;
+      } else if (crmCtx?.pastBooking?.guest_name && isPlausibleHumanName(crmCtx.pastBooking.guest_name)) {
+        chat.name = crmCtx.pastBooking.guest_name;
+        chat.nameVerified = true;
+      }
+    } catch (err) {
+      console.warn('⚠️ CRM lookup failed during incoming message:', err.message);
     }
-  } catch (err) {
-    console.warn('⚠️ CRM lookup failed during incoming message:', err.message);
+
+    decision = await generateTuhhConciergeDecision(queryText, chat.history.slice(0, -1), crmCtx, chat, { phone, dryRun: false, hasImage: Boolean(opts?.hasImage) });
+  } finally {
+    if (typingPulse) await typingPulse.stop(false).catch(() => {});
   }
 
-  const decision = await generateTuhhConciergeDecision(queryText, chat.history.slice(0, -1), crmCtx, chat, { phone, dryRun: false, hasImage: Boolean(opts?.hasImage) });
   if (chat.inquiryProfile?.guestName && isPlausibleHumanName(chat.inquiryProfile.guestName)) {
     chat.name = chat.inquiryProfile.guestName;
     chat.nameVerified = true;
   }
-  const replyText = sanitizeGuestReplyText(decision?.reply || 'Namaste ji, The Unique Haven Homes me aapka swagat hai. Batayein kaise help kar sakta hoon?');
+  const addrFinal = getGuestAddressing(crmCtx, chat);
+  const rawFinalReply = sanitizeGuestReplyText(decision?.reply || 'Namaste ji, The Unique Haven Homes me aapka swagat hai. Batayein kaise help kar sakta hoon?');
+  const replyText = stripRedundantRepeatedGuestName(rawFinalReply, addrFinal.rawFirst, addrFinal.useName);
   const action = decision?.action || 'none';
   const targetRoomId = decision?.roomId || null;
 
@@ -5281,7 +5442,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
 
   // 5. Send Human-Style Reply with Typing Indicator & Rich Media
   try {
-    await sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, channel, chat);
+    await sendHumanWhatsAppReply(fromJid, phone, replyText, extraAction, channel, chat, opts);
     console.log(`🤖 Human Concierge replied to ${phone} [${action}${targetProp ? ':' + targetProp.roomId : ''}] via ${channel.toUpperCase()}`);
     if (decision?.funnelMeta?.leadStage === 'payment_proof_received') {
       sendBackgroundWebPush({

@@ -7,17 +7,21 @@ description: >-
 # TUHH WhatsApp Gateway & Automation Ops
 
 ## 1. Guest Tone, Style & Truthfulness Rules (Non-Negotiable)
-1. **No Emojis in Guest Replies**: Keep automated guest replies natural plain Hinglish/English without emojis, robotic IVR menus (`Reply 1, 2, 3`), or dramatic filler.
-2. **Never Leak Internal Tools**: Never mention `"CRM"`, `"Supabase"`, `"database"`, `"AI"`, `"bot"`, or `"record"` to guests.
-3. **Verified Property Specs & Calendar First**:
+1. **No Emojis & Short Human Replies**: Keep automated guest replies natural plain Hinglish/English (typically **1–3 crisp human lines**), without emojis, robotic IVR menus (`Reply 1, 2, 3`), `"rupees"` wording (`₹/night` instead), doubled `"ji"`, or dramatic filler.
+2. **Never Repeat Guest Name & Never Leak Tools**: Address the guest by name at most **once** on initial greeting/confirmation (`hasAddressedGuestByNameRecently`), omitting repeated names in ongoing turns; never mention `"CRM"`, `"Supabase"`, `"database"`, `"AI"`, `"bot"`, or `"record"` to guests.
+3. **Structured Name Capture & Live Typing**: Extract names accurately from multi-line website booking forms (`• Name: ...`) up to 1,500 chars and maintain live Baileys `composing` presence across PN & LID JIDs (`startTypingPulse`) while fetching availability and crafting replies.
+4. **Ask-Only Geyser Rule**: Never mention geysers unasked; only when a guest asks about geyser / hot water, confirm concisely that maximum **2 rooms/bathrooms per property** have a geyser installed.
+5. **Verified Property Specs, Calendar & Festive Tariffs**:
    - Check live `guest_register` availability before confirming a stay or sharing any payment QR.
    - `GOM-501` Starlight Blue PentHouse = `3BHK` with `4 Beds` (never `4BHK`).
    - `LUL-402` Celebrity Garden = `4BHK` with `5 Beds` (never `5BHK`).
    - `VIL-103` The Pink House = `5BHK Duplex` (`Pink 3 BHK` 2nd floor + `Whitehouse 2 BHK` 3rd floor direct split).
    - Wi-Fi password fallback across all properties is `Airbnb.in1`.
-4. **Escalations & Discounts**:
+   - Festive session tariffs (+20% across `rooms.rent_per_night`, website static files, and `knowledge-rag.js`) are quoted directly without double-multiplying.
+6. **Escalations, Discounts & Ask-Only Payment QR**:
    - Guests message `+91 9194109911`, so never send `+91 9194109911` back on unanswered-call escalation — share **Mr. Firoz Khan (`+91 82996 00709`)** and **Mr. Shahanshah (`+91 94500 55554`)**.
-   - Discount/negotiation queries always route to Owner **Mr. Firoz Khan (`+91 82996 00709`)**.
+   - Rate/payment negotiation & discount queries (including alongside property details) always route to Owner **Mr. Firoz Khan (`+91 82996 00709`)**.
+   - Never send an unsolicited Payment QR on initial availability/booking-form inquiries (`"next steps to confirm"`); trigger `send_payment_qr` only when the guest explicitly asks for QR/scanner/UPI/account details to pay.
 
 ---
 

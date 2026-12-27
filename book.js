@@ -5,29 +5,29 @@
 'use strict';
 
 const PROPERTIES = [
-  {id:'VIL-102',name:'Royal White House',type:'Grand Palace Villa',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/royal-white-house/cover.jpg',price:13800,airbnb:16284,guests:18,wa:'919450055554'},
-  {id:'VIL-101',name:'Gomti Grand Villa',type:'Private Luxury Villa',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/gomti-grand-villa/cover.jpg',price:9200,airbnb:10856,guests:14,wa:'919450055554'},
-  {id:'LUL-402',name:'Celebrity Garden',type:'5-Bed Grand Homestay',area:'lulu',areaLabel:'Celebrity Gardens / Sushant Golf City',img:'assets/properties/celebrity-garden/cover.jpg',price:11500,airbnb:13570,guests:16,wa:'919450055554'},
-  {id:'LUL-101',name:'The Luxe Haven',type:'1BHK Luxury Flat',area:'lulu',areaLabel:'Near Lulu Mall & Medanta',img:'assets/properties/the-luxe-haven/cover.jpg',price:2650,airbnb:3127,guests:3,wa:'919450055554'},
-  {id:'VIL-107',name:'The Velvet House',type:'3BHK 1st Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/the-velvet-house/cover.jpg',price:5200,airbnb:6136,guests:8,wa:'919450055554'},
-  {id:'VIL-106',name:'Green Forest',type:'3BHK 2nd Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/green-forest/cover.jpg',price:5200,airbnb:6136,guests:6,wa:'919450055554'},
-  {id:'VIL-108',name:'Pink Paradise',type:'3BHK 3rd Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/pink-paradise/cover.jpg',price:5200,airbnb:6136,guests:6,wa:'919450055554'},
+  {id:'VIL-102',name:'Royal White House',type:'Grand Palace Villa',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/royal-white-house/cover.jpg',price:16560,airbnb:19541,guests:18,wa:'919450055554'},
+  {id:'VIL-101',name:'Gomti Grand Villa',type:'Private Luxury Villa',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/gomti-grand-villa/cover.jpg',price:15360,airbnb:18125,guests:14,wa:'919450055554'},
+  {id:'LUL-402',name:'Celebrity Garden',type:'5-Bed Grand Homestay',area:'lulu',areaLabel:'Celebrity Gardens / Sushant Golf City',img:'assets/properties/celebrity-garden/cover.jpg',price:13800,airbnb:16284,guests:16,wa:'919450055554'},
+  {id:'LUL-101',name:'The Luxe Haven',type:'1BHK Luxury Flat',area:'lulu',areaLabel:'Near Lulu Mall & Medanta',img:'assets/properties/the-luxe-haven/cover.jpg',price:3180,airbnb:3752,guests:3,wa:'919450055554'},
+  {id:'VIL-107',name:'The Velvet House',type:'3BHK 1st Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/the-velvet-house/cover.jpg',price:6240,airbnb:7363,guests:8,wa:'919450055554'},
+  {id:'VIL-106',name:'Green Forest',type:'3BHK 2nd Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/green-forest/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
+  {id:'VIL-108',name:'Pink Paradise',type:'3BHK 3rd Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/pink-paradise/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
 
-  {id:'GOM-101',name:'RedRose Palace',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/redrose-palace/cover.jpg',price:5200,airbnb:6136,guests:6,wa:'919450055554'},
-  {id:'GOM-102',name:'Black Beauty',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/black-beauty/cover.jpg',price:5200,airbnb:6136,guests:6,wa:'919450055554'},
-  {id:'GOM-201',name:'The Dark Blue',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-dark-blue/cover.jpg',price:5200,airbnb:6136,guests:6,wa:'919450055554'},
-  {id:'GOM-202',name:'The Brown',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-brown/cover.jpg',price:5200,airbnb:6136,guests:6,wa:'919450055554'},
-  {id:'GOM-301',name:'The Light Green',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-light-green/cover.jpg',price:5200,airbnb:6136,guests:6,wa:'919450055554'},
-  {id:'GOM-302',name:'The Unique',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-unique/cover.jpg',price:6300,airbnb:7434,guests:8,wa:'919450055554'},
-  {id:'GOM-401',name:'The Nawabi Stay',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-nawabi-stay/cover.jpg',price:5200,airbnb:6136,guests:6,wa:'919450055554'},
-  {id:'GOM-402',slug:'the-tehzeeb-nest',name:'The Tehzeeb Nest (Flat 402)',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Blossom Skyline, Vikalp Khand, Gomti Nagar',img:'assets/properties/the-tehzeeb-nest/cover.jpg',price:5200,airbnb:6136,guests:8,wa:'919450055554'},
-  {id:'GOM-501',name:'Starlight Blue PentHouse',type:'Top-Floor Penthouse',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/starlight-blue/cover.jpg',price:6900,airbnb:8142,guests:10,wa:'919450055554'},
+  {id:'GOM-101',name:'RedRose Palace',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/redrose-palace/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
+  {id:'GOM-102',name:'Black Beauty',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/black-beauty/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
+  {id:'GOM-201',name:'The Dark Blue',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-dark-blue/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
+  {id:'GOM-202',name:'The Brown',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-brown/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
+  {id:'GOM-301',name:'The Light Green',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-light-green/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
+  {id:'GOM-302',name:'The Unique',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-unique/cover.jpg',price:7560,airbnb:8921,guests:8,wa:'919450055554'},
+  {id:'GOM-401',name:'The Nawabi Stay',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-nawabi-stay/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
+  {id:'GOM-402',slug:'the-tehzeeb-nest',name:'The Tehzeeb Nest (Flat 402)',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Blossom Skyline, Vikalp Khand, Gomti Nagar',img:'assets/properties/the-tehzeeb-nest/cover.jpg',price:6240,airbnb:7363,guests:8,wa:'919450055554'},
+  {id:'GOM-501',name:'Starlight Blue PentHouse',type:'Top-Floor Penthouse',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/starlight-blue/cover.jpg',price:8280,airbnb:9770,guests:10,wa:'919450055554'},
 
-  {id:'VIL-103',name:'The Pink House',type:'5BR Duplex Villa',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-pink-house/cover.jpg',price:10350,airbnb:12213,guests:10,wa:'919450055554'},
-  {id:'VIL-104',name:'The Green House',type:'3BHK 1st Floor',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-green-house/cover.jpg',price:6300,airbnb:7434,guests:8,wa:'919450055554'},
-  {id:'VIL-105',name:'The Yellow House',type:'3BHK Ground Floor',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-yellow-house/cover.jpg',price:6300,airbnb:7434,guests:8,wa:'919450055554'},
+  {id:'VIL-103',name:'The Pink House',type:'5BR Duplex Villa',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-pink-house/cover.jpg',price:12420,airbnb:14656,guests:10,wa:'919450055554'},
+  {id:'VIL-104',name:'The Green House',type:'3BHK 1st Floor',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-green-house/cover.jpg',price:7560,airbnb:8921,guests:8,wa:'919450055554'},
+  {id:'VIL-105',name:'The Yellow House',type:'3BHK Ground Floor',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-yellow-house/cover.jpg',price:7560,airbnb:8921,guests:8,wa:'919450055554'},
 
-  {id:'VIL-110',slug:'spacious-royal-villa',name:'The Spacious Royal Villa',type:'3BHK Luxury Villa',area:'indira',areaLabel:'B-1023 Indira Nagar (Opp. Gurukul Academy)',img:'assets/properties/spacious-royal-villa/01_cover.jpg',price:6500,airbnb:7670,guests:10,wa:'919450055554'}
+  {id:'VIL-110',slug:'spacious-royal-villa',name:'The Spacious Royal Villa',type:'3BHK Luxury Villa',area:'indira',areaLabel:'B-1023 Indira Nagar (Opp. Gurukul Academy)',img:'assets/properties/spacious-royal-villa/01_cover.jpg',price:7800,airbnb:9204,guests:10,wa:'919450055554'}
 ];
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];

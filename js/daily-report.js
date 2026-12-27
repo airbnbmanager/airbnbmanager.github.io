@@ -1710,11 +1710,11 @@ window.filterDeskCards = filterDeskCards;
 // ═══════════════════════════════════════════════════════════════════════════════
 function getDeskPngLayout(count, filterMode = 'all') {
   const n = Math.max(0, Number(count || 0));
-  // Vertical A4 Portrait: 210mm x 297mm (3 columns cleanly fit up to 15 cards per page = 3x5)
-  const MAX_PER_PAGE = 15;
+  // Combined Booked + Khali (or <= 24 cards) renders together in ONE single crisp PNG poster without multi-page split
+  const MAX_PER_PAGE = 24;
   const cols = n === 1 ? 1 : (n === 2 ? 2 : 3);
   const totalPages = Math.max(1, Math.ceil(n / MAX_PER_PAGE));
-  // Balance cards cleanly across pages (e.g. 21 rooms -> 2 pages: 12 on Page 1 + 9 on Page 2, all complete 3-col rows)
+  const compactAllMode = n > 15 && totalPages === 1;
   let perPage = MAX_PER_PAGE;
   if (totalPages > 1) {
     const rawEven = Math.ceil(n / totalPages);
@@ -1725,11 +1725,12 @@ function getDeskPngLayout(count, filterMode = 'all') {
     maxPerPage: MAX_PER_PAGE,
     perPage,
     totalPages,
+    compactAllMode,
     sheetWidthMm: 210,
-    sheetHeightCss: '277mm',
+    sheetHeightCss: compactAllMode ? 'auto' : '277mm',
     gridHeightCss: 'auto',
     gridRowsCss: 'auto',
-    cardMinHeightCss: filterMode === 'khali' ? '34mm' : '46mm',
+    cardMinHeightCss: compactAllMode ? '35.5mm' : (filterMode === 'khali' ? '34mm' : '46mm'),
     compactFixed: false
   };
 }
@@ -1765,11 +1766,12 @@ function generateCaretakerDeskSheetHTML(targetDate, modeOrOrientation = 'all', e
   const filteredItems = filterDeskItemsByMode(items, filterMode);
   const layout = getDeskPngLayout(filteredItems.length, filterMode);
 
-  const titleFont = '11.4px';
-  const unitFont = '8.2px';
-  const badgeFont = '7.8px';
-  const detailFont = '9.4px';
-  const detailLine = '1.42';
+  const isDenseSingle = Boolean(layout.compactAllMode);
+  const titleFont = isDenseSingle ? '10.6px' : '11.4px';
+  const unitFont = isDenseSingle ? '7.8px' : '8.2px';
+  const badgeFont = isDenseSingle ? '7.4px' : '7.8px';
+  const detailFont = isDenseSingle ? '8.6px' : '9.4px';
+  const detailLine = isDenseSingle ? '1.30' : '1.42';
 
   const dObj = new Date(repDate);
   const dateFormatted = dObj.toLocaleDateString('en-IN', {
@@ -1909,13 +1911,13 @@ function generateCaretakerDeskSheetHTML(targetDate, modeOrOrientation = 'all', e
         display: grid !important;
         grid-template-columns: repeat(${layout.cols}, minmax(0, 1fr)) !important;
         grid-auto-rows: minmax(${layout.cardMinHeightCss}, auto) !important;
-        gap: 2.6mm !important;
+        gap: ${layout.compactAllMode ? '2mm' : '2.6mm'} !important;
         width: 100% !important;
       }
       .print-room-card {
         border: 1.6px solid #64748B !important;
         border-radius: 6px !important;
-        padding: 2.3mm 2.7mm !important;
+        padding: ${layout.compactAllMode ? '1.8mm 2.2mm' : '2.3mm 2.7mm'} !important;
         background: #FFFFFF !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;

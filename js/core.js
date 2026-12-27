@@ -2117,6 +2117,7 @@ function renderShell(content, activePage = 'dashboard') {
     nav = [
       { section: 'Operations' },
       ['calendar', 'Calendar'],
+      ['menu', 'Notifications & Menu'],
     ];
   } else if (isCheckinMgr || isCheckin) {
     nav = [
@@ -2435,6 +2436,9 @@ function renderShell(content, activePage = 'dashboard') {
 
         <div class="sidebar-footer">
           ${SESSION.role === 'caretaker' ? `
+            <button class="sidebar-action-btn pref-btn" onclick="window.notifSettings && window.notifSettings.openSettings();" title="Notification Preferences &amp; Push" style="display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:8px 12px;">
+              <i class="ti ti-bell-ringing" style="font-size:16px;"></i> Notification Settings
+            </button>
             <button class="sidebar-action-btn logout-btn" id="logoutBtn"><i class="ti ti-logout"></i> Sign Out</button>
           ` : `
             ${showSettings ? `
@@ -2530,15 +2534,15 @@ function renderShell(content, activePage = 'dashboard') {
                   <i class="ti ti-map-pin" style="font-size:1.1rem;color:#E11D48;"></i>
                 </button>
               ` : ''}
-
-              <!-- Notifications Bell -->
-              <button type="button" class="topbar-icon-btn" id="topbarNotifBtn" onclick="window.notifications&&window.notifications.openPanel();" title="Notifications & Alerts" aria-label="Notifications">
-                <i class="ti ti-bell" style="font-size:1.1rem;"></i><span class="notif-bell-badge" style="display:none;"></span>
-              </button>
             ` : ''}
 
+            <!-- Notifications Bell (Visible for ALL roles including Caretaker) -->
+            <button type="button" class="topbar-icon-btn" id="topbarNotifBtn" onclick="window.notifications&&window.notifications.openPanel();" title="Notifications & Alerts" aria-label="Notifications">
+              <i class="ti ti-bell" style="font-size:1.1rem;"></i><span class="notif-bell-badge" style="display:none;"></span>
+            </button>
+
             <!-- User Avatar Pill -->
-            <div class="topbar-avatar-pill" ${SESSION.role !== 'caretaker' ? `onclick="navigate('menu')"` : ''} title="${SESSION.role === 'caretaker' ? 'Caretaker View-Only Access' : 'Account, Role & Preferences'}" style="display:inline-flex;align-items:center;gap:8px;cursor:${SESSION.role === 'caretaker' ? 'default' : 'pointer'};">
+            <div class="topbar-avatar-pill" onclick="navigate('menu')" title="${SESSION.role === 'caretaker' ? 'Account, Notifications & Menu' : 'Account, Role & Preferences'}" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
               ${(shortName.toLowerCase().includes('praveen') || (SESSION.email || '').toLowerCase().includes('praveen')) ? `
                 <img src="assets/founders/praveen-singh.jpg" alt="Praveen Singh" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid #4A1228;flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'user-avatar-mini\\\' style=\\\'width:28px;height:28px;border-radius:50%;background:var(--tuhh-brand);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;\\\'>${shortName.charAt(0).toUpperCase()}</div>'" />
               ` : `
@@ -2629,9 +2633,14 @@ function renderShell(content, activePage = 'dashboard') {
           <span class="pwa-nav-icon"><i class="ti ti-calendar"></i></span>
           <span class="pwa-nav-label">Calendar</span>
         </button>
-        <button type="button" class="pwa-nav-item" onclick="if(confirm('Logout karein?')) logout();">
-          <span class="pwa-nav-icon"><i class="ti ti-logout"></i></span>
-          <span class="pwa-nav-label">Logout</span>
+        <button type="button" class="pwa-nav-item" onclick="window.notifications && window.notifications.openPanel()">
+          <span class="pwa-nav-icon"><i class="ti ti-bell"></i></span>
+          <span class="pwa-nav-label">Alerts</span>
+          <span class="notif-bell-badge" style="display:none;position:absolute;top:4px;right:18px;"></span>
+        </button>
+        <button type="button" class="pwa-nav-item" data-page="menu" onclick="navigate('menu')">
+          <span class="pwa-nav-icon"><i class="ti ti-menu-2"></i></span>
+          <span class="pwa-nav-label">Menu</span>
         </button>
       `;
     } else {
@@ -3196,11 +3205,11 @@ function navigate(page) {
     }
   }
 
-  // 🔒 CARETAKER ROLE PAGE GUARD — Caretakers can STRICTLY view Calendar page ONLY
+  // 🔒 CARETAKER ROLE PAGE GUARD — Caretakers can access Calendar & Menu (including Notification Settings)
   if (SESSION.role === 'caretaker') {
-    const CARETAKER_ALLOWED = ['calendar'];
+    const CARETAKER_ALLOWED = ['calendar', 'menu'];
     if (!CARETAKER_ALLOWED.includes(page)) {
-      console.warn('[Caretaker Guard] Restricting caretaker strictly to calendar view:', page);
+      console.warn('[Caretaker Guard] Restricting caretaker strictly to calendar/menu view:', page);
       navigate('calendar');
       return;
     }
@@ -7811,12 +7820,14 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
 // 📱 HOMEYHUTS SCREENSHOT 1 — MASTER APP MENU RENDERER
 // ═══════════════════════════════════════════════════════════
 function renderAppMenu() {
-  // 🏠 SPECIALIZED MENU FOR CARETAKERS (Direct Access + Big Logout)
+  // 🏠 SPECIALIZED MENU FOR CARETAKERS (Direct Access + Notifications & Push + Big Logout)
   if (SESSION.role === 'caretaker') {
     const assignedRooms = window._myAssignedRooms || [];
     const roomsCount = assignedRooms.length;
     const locNames = (SESSION.caretakerLocations || []).map(k => window.CARETAKER_PROPERTY_GROUPS[k]?.shortLabel || k).filter(Boolean);
     const locStr = locNames.length ? locNames.join(' + ') : 'Assigned Homestays';
+    const ctNotifCount = window.notifications && window.notifications.getUnreadCount ? window.notifications.getUnreadCount() : 0;
+    const ctPerm = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
 
     const ctHtml = `
       <div style="max-width:540px;margin:0 auto;padding:16px 12px;">
@@ -7839,27 +7850,39 @@ function renderAppMenu() {
         </div>
 
         <div class="card" style="padding:16px;margin-bottom:16px;">
+          <h3 style="margin:0 0 12px;font-size:14px;color:#1E293B;font-weight:800;">🔔 Notifications &amp; Push Alerts</h3>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <button type="button" onclick="window.notifications && window.notifications.openPanel();" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:12px;cursor:pointer;text-align:left;width:100%;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <span style="font-size:24px;">🔔</span>
+                <div>
+                  <div style="font-weight:800;font-size:14px;color:#92400E;">Notifications &amp; Alerts ${ctNotifCount > 0 ? `<span style="background:#DC2626;color:#fff;font-size:10.5px;padding:1px 7px;border-radius:99px;margin-left:4px;">${ctNotifCount}</span>` : ''}</div>
+                  <div style="font-size:11.5px;color:#B45309;">Check-in, check-out &amp; task alerts feed</div>
+                </div>
+              </div>
+              <i class="ti ti-chevron-right" style="color:#B45309;"></i>
+            </button>
+            <button type="button" onclick="window.notifSettings && window.notifSettings.openSettings();" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#EEF2FF;border:1.5px solid #C7D2FE;border-radius:12px;cursor:pointer;text-align:left;width:100%;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <span style="font-size:24px;">📲</span>
+                <div>
+                  <div style="font-weight:800;font-size:14px;color:#3730A3;">Notification Settings &amp; Web Push</div>
+                  <div style="font-size:11.5px;color:#4F46E5;">Status: ${ctPerm === 'granted' ? 'Push Active ✓' : (ctPerm === 'denied' ? 'Blocked in Browser' : 'Tap to Enable Push')} · Sound &amp; Categories</div>
+                </div>
+              </div>
+              <i class="ti ti-chevron-right" style="color:#4F46E5;"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="card" style="padding:16px;margin-bottom:16px;">
           <h3 style="margin:0 0 12px;font-size:14px;color:#1E293B;font-weight:800;">📍 Fast Navigation</h3>
           <div style="display:flex;flex-direction:column;gap:10px;">
             <button type="button" onclick="navigate('calendar')" style="display:flex;align-items:center;gap:12px;padding:12px;background:#F0FDF4;border:1.5px solid #BBF7D0;border-radius:12px;cursor:pointer;text-align:left;width:100%;">
               <span style="font-size:24px;">🗓️</span>
               <div>
-                <div style="font-weight:800;font-size:14px;color:#065F46;">Homestay Calendar</div>
-                <div style="font-size:11.5px;color:#047857;">Timeline view of all assigned rooms &amp; bookings</div>
-              </div>
-            </button>
-            <button type="button" onclick="navigate('bookings')" style="display:flex;align-items:center;gap:12px;padding:12px;background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:12px;cursor:pointer;text-align:left;width:100%;">
-              <span style="font-size:24px;">📅</span>
-              <div>
-                <div style="font-weight:800;font-size:14px;color:#3A071E;">Bookings &amp; Stays</div>
-                <div style="font-size:11.5px;color:#3A071E;">Guest register, check-ins &amp; ID proof upload</div>
-              </div>
-            </button>
-            <button type="button" onclick="if(window.renderAddBooking) renderAddBooking();" style="display:flex;align-items:center;gap:12px;padding:12px;background:#FFF1F2;border:1.5px solid #FECDD3;border-radius:12px;cursor:pointer;text-align:left;width:100%;">
-              <span style="font-size:24px;">➕</span>
-              <div>
-                <div style="font-weight:800;font-size:14px;color:#BE123C;">Add New Booking</div>
-                <div style="font-size:11.5px;color:#E11D48;">Direct booking for your assigned homestays</div>
+                <div style="font-weight:800;font-size:14px;color:#065F46;">Homestay Calendar &amp; Desk Sheet</div>
+                <div style="font-size:11.5px;color:#047857;">Timeline view of your assigned rooms &amp; bookings</div>
               </div>
             </button>
           </div>
