@@ -1047,7 +1047,7 @@
       const { amt } = getUpiDetails();
 
       try {
-        let url = `${PAY_SB_URL}/rest/v1/payment_history?select=id,booking_id,amount,paid_at,verification_status,reference_note,received_by&order=id.desc&limit=8`;
+        let url = `${PAY_SB_URL}/rest/v1/payment_history?select=id,booking_id,amount,paid_at,verification_status,notes,received_by&order=id.desc&limit=8`;
         if (activeBookingId) {
           url += `&booking_id=eq.${encodeURIComponent(activeBookingId)}`;
         }
@@ -1098,8 +1098,8 @@
       btn.innerText = 'Checking...';
 
       try {
-        // Query Supabase payment_history for reference_note containing this UTR
-        const res = await fetch(`${PAY_SB_URL}/rest/v1/payment_history?reference_note=ilike.*${encodeURIComponent(utr)}*&select=*`, {
+        // Query Supabase payment_history for notes containing this UTR
+        const res = await fetch(`${PAY_SB_URL}/rest/v1/payment_history?notes=ilike.*${encodeURIComponent(utr)}*&select=*`, {
           headers: {
             'apikey': PAY_SB_KEY,
             'Authorization': `Bearer ${PAY_SB_KEY}`
@@ -1130,7 +1130,7 @@
               paid_at: new Date().toISOString(),
               payment_mode: 'UPI',
               received_by: 'UHHS-OD',
-              reference_note: `Guest Submitted UTR: ${utr} (${guest || 'Guest'} - ${shortRoom})`,
+              notes: `Guest Submitted UTR: ${utr} (${guest || 'Guest'} - ${shortRoom})`,
               verification_status: 'verified'
             })
           });
@@ -1149,7 +1149,7 @@
           onPaymentVerifiedSuccess({
             amount: amt,
             booking_id: activeBookingId,
-            reference_note: `UTR: ${utr}`,
+            notes: `UTR: ${utr}`,
             received_by: PAYEES[currentPayee]?.name || 'TUHH Account'
           });
         } else {
@@ -1174,8 +1174,8 @@
       if (pollTimer) clearInterval(pollTimer);
 
       const { guest, shortRoom, payee } = getUpiDetails();
-      const utrMatch = String(payment.reference_note || '').match(/\b\d{12}\b/);
-      const cleanUtr = utrMatch ? utrMatch[0] : (payment.reference_note || 'Direct Bank Credit');
+      const utrMatch = String(payment.notes || '').match(/\b\d{12}\b/);
+      const cleanUtr = utrMatch ? utrMatch[0] : (payment.notes || 'Direct Bank Credit');
 
       document.querySelector('.pay-body').style.display = 'none';
       const confCard = document.getElementById('confirmedSuccessCard');
@@ -1211,7 +1211,7 @@
       const { guest, shortRoom, amt, payee } = getUpiDetails();
       const payAmt = Number(p.amount) || amt;
       const bId = p.booking_id || activeBookingId || 'Direct';
-      const utr = p.reference_note || 'UPI Settlement';
+      const utr = p.notes || 'UPI Settlement';
 
       const receiptHtml = `
         <!DOCTYPE html>
