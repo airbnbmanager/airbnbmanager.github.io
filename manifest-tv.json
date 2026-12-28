@@ -1,0 +1,38 @@
+{
+  "name": "The Unique Haven Homes — Welcome TV",
+  "short_name": "TUHH Welcome TV",
+  "description": "Smart TV Personalized Guest Welcome Screen, Wi-Fi QR, Stay Guide & Lucknow Concierge for The Unique Haven Homes.",
+  "id": "/tv.html",
+  "start_url": "/tv.html",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "landscape",
+  "background_color": "#1F0A10",
+  "theme_color": "#1F0A10",
+  "lang": "en-IN",
+  "dir": "ltr",
+  "categories": [
+    "hospitality",
+    "lifestyle",
+    "travel"
+  ],
+  "icons": [
+    {
+      "src": "assets/icon-192.png?v=3",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png?v=3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

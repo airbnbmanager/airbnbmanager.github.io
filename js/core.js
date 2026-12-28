@@ -2067,12 +2067,13 @@ function renderShell(content, activePage = 'dashboard') {
       id: 'rooms',
       label: '🏢 Properties',
       page: 'rooms',
-      pages: ['rooms', 'flats', 'showcase-admin', 'airbnb-sync', 'property-setup', 'ical-sync', 'property-report'],
+      pages: ['rooms', 'flats', 'showcase-admin', 'airbnb-sync', 'property-setup', 'ical-sync', 'property-report', 'welcome-tv', 'tv-pair'],
       tabs: [
         { id: 'rooms', label: '🏢 Units & Pricing' },
         { id: 'flats', label: '🛏️ Flat Status' },
         { id: 'showcase-admin', label: '🌐 Website Showcase' },
-        { id: 'airbnb-sync', label: '🔄 Airbnb Sync' }
+        { id: 'airbnb-sync', label: '🔄 Airbnb Sync' },
+        { id: 'welcome-tv', label: '📺 Welcome TV Studio' }
       ]
     },
     {
@@ -2165,6 +2166,8 @@ function renderShell(content, activePage = 'dashboard') {
     'property-setup': 'rooms',
     'ical-sync': 'rooms',
     'property-report': 'rooms',
+    'welcome-tv': 'rooms',
+    'tv-pair': 'rooms',
 
     expenses: 'expenses',
     claims: 'expenses',
@@ -3402,7 +3405,8 @@ function navigate(page) {
     }
   } catch(e) {}
   try {
-    if (window.location.hash !== '#' + page) {
+    const curHashBase = (window.location.hash || '').split('?')[0];
+    if (curHashBase !== '#' + page) {
       window.location.hash = '#' + page;
     }
   } catch(e) {}
@@ -3526,6 +3530,8 @@ function navigate(page) {
     'cleaner-report': () => (window.renderEmployeePayReport || renderEmployeePayReport)(),
     analytics: () => (window.renderExecutiveDashboard || window.renderAnalytics || renderAnalytics)(),
     'whatsapp-hub': () => (window.renderWhatsAppHub || renderWhatsAppHub)(),
+    'welcome-tv': () => (window.renderWelcomeTVManager || renderWelcomeTVManager)(),
+    'tv-pair': () => (window.renderWelcomeTVManager || renderWelcomeTVManager)(),
     settings: () => (window.renderSettings || renderSettings)(),
     maintenance: () => (window.renderMaintenanceLog || renderMaintenanceLog)(),
     'user-mgmt': () => (window.renderUserManagement || renderUserManagement)(),
@@ -3547,7 +3553,7 @@ function navigate(page) {
 
 // Single Page App Hash Router
 window.addEventListener('hashchange', () => {
-  const hashPage = (window.location.hash || '').replace('#', '').trim();
+  const hashPage = (window.location.hash || '').split('?')[0].replace('#', '').trim();
   if (window.SESSION?.role === 'caretaker' && !['calendar', 'menu'].includes(hashPage)) {
     try { history.replaceState({ page: 'calendar' }, '', '#calendar'); } catch(e) {}
     if (SESSION.currentPage !== 'calendar') navigate('calendar');
@@ -8249,6 +8255,14 @@ function renderAppMenu() {
             <div class="tuhh-icon-box" style="background:#FDF4FF;color:#9333EA;"><i class="ti ti-building"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Properties &amp; Units (${totalProps})</div>
+            </div>
+            <i class="ti ti-chevron-right tuhh-chevron"></i>
+          </div>
+
+          <div class="tuhh-menu-row" onclick="navigate('welcome-tv')">
+            <div class="tuhh-icon-box" style="background:#1F0A10;color:#E3B45A;"><i class="ti ti-device-tv"></i></div>
+            <div class="tuhh-row-content">
+              <div class="tuhh-row-title">Welcome TV Studio &amp; Smart TVs</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>

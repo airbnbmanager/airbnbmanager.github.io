@@ -737,6 +737,9 @@ async function renderManageRooms() {
                     👁️ Preview
                   </a>
                 ` : ''}
+                <a href="tv.html?room=${encodeURIComponent(r.room_id)}" target="_blank" class="btn-sm" style="background:#1F0A10;border:1px solid #3A071E;color:#E3B45A;font-weight:800;font-size:11.5px;padding:6px 10px;border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Open Smart TV Welcome Screen for ${escapeHtml(r.nickname || r.room_id)}">
+                  📺 TV
+                </a>
                 ${window.canDelete && window.canDelete() ? `
                   <button class="btn-sm danger" onclick="deleteRoom('${r.room_id}','${r.unit_no}')" style="padding:6px 8px;border-radius:6px;font-size:11px;cursor:pointer;">
                     🗑️

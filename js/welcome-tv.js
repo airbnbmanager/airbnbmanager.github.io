@@ -1,0 +1,1166 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE UNIQUE HAVEN HOMES — SMART TV WELCOME EXPERIENCE (js/welcome-tv.js)
+   Live synced with Supabase (rooms, guest_register non-PII, app_settings)
+   Supports: 6-Char Pairing, Direct ?room=ID, Reception Lobby, Preview Modes,
+   Wi-Fi QR, Stay Lifecycle, Check-Out Countdown, Weather & D-Pad Remote.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+(function (window) {
+  'use strict';
+
+  const PAIR_STORAGE_KEY = 'tuhh_tv_device_code_v1';
+  const SNAPSHOT_STORAGE_KEY = 'tuhh_tv_snapshot_v1';
+  const WEATHER_CACHE_KEY = 'tuhh_tv_weather_v1';
+
+  const DEFAULT_SETTINGS = {
+    theme: 'maroon',
+    layout: 'classic',
+    clockFormat: '12',
+    welcomeHeadline: 'Welcome, {guest}!',
+    welcomeNote: 'Make yourself completely at home at {property}. Message our 24/7 WhatsApp butler anytime for fresh linens, housekeeping, or Lucknow tips.',
+    checkoutHeadline: 'Thank you for staying with us, {guest}!',
+    checkoutNote: 'We hope you felt right at home in Lucknow. Kindly complete these quick steps before check-out.',
+    betweenHeadline: 'A Luxury Sanctuary in Lucknow',
+    betweenNote: 'Zero portal fees when you book your next stay directly at uniquehavenhomesstay.com.',
+    directPromoCode: 'WELCOME10',
+    directPromoSub: 'Book Direct · Zero OTA Fees',
+    googleReviewUrl: 'https://g.page/r/CULu3L6UlTelEBM/review',
+    checkoutCountdownMins: 90,
+    screensaverMins: 30,
+    youtubeUrl: '',
+    youtubeMuted: true,
+    showWeather: true,
+    showReviewFromHour: 18,
+    houseRules: [
+      { icon: '🕒', title: 'Check-In & Check-Out', desc: 'Check-in from 1:00 PM · Check-out strictly by 11:00 AM for housekeeping turnaround.' },
+      { icon: '🤫', title: 'Quiet Hours (10 PM – 8 AM)', desc: 'Please keep music and TV volume gentle at night to respect neighbours.' },
+      { icon: '🚭', title: 'No Indoor Smoking', desc: 'Smoking is only permitted on open balconies. Deep cleaning fee applies indoors.' },
+      { icon: '❄️', title: 'Switch Off AC & Geyser', desc: 'Kindly turn off ACs, lights and geysers when stepping out of the residence.' },
+      { icon: '🪪', title: 'Govt ID Registration', desc: 'All staying guests must complete digital ID check-in via the Stay Pass QR.' },
+      { icon: '🛋️', title: 'Visitors & Gatherings', desc: 'No unregistered overnight visitors or loud parties inside the property.' }
+    ],
+    checkoutSteps: [
+      { icon: '❄️', text: 'Switch off all ACs, ceiling fans, geysers & lights' },
+      { icon: '🧳', text: 'Check wardrobes, chargers & bathrooms for personal items' },
+      { icon: '🚪', text: 'Close balcony doors and main windows securely' },
+      { icon: '🔑', text: 'Hand keys to Caretaker or message on WhatsApp before leaving' }
+    ],
+    overrides: {}
+  };
+
+  const CLUSTER_TIPS = {
+    vikalpkhand: [
+      { icon: '🏥', title: 'Max Super Speciality Hospital', desc: 'Vibhuti Khand, Gomti Nagar · ~10 mins drive' },
+      { icon: '🛍️', title: 'Wave Mall & Cinepolis', desc: 'Gomti Nagar · ~10 mins · Cinema, groceries & cafes' },
+      { icon: '🍽️', title: 'Dastarkhwan & Royal Sky', desc: 'Authentic Awadhi kebabs & rooftop dining nearby' },
+      { icon: '🌳', title: 'Janeshwar Mishra Park', desc: 'Asia’s lush urban park for morning walks · ~12 mins' }
+    ],
+    visheshkhand: [
+      { icon: '🌳', title: 'Janeshwar Mishra Park & Riverfront', desc: '5 mins away · Jogging track, cycling & evening promenade' },
+      { icon: '🍽️', title: 'Gomti Nagar Fine Dining Hub', desc: 'Tunday Kababi, Moti Mahal Delux & chic cafes nearby' },
+      { icon: '🏥', title: 'Sahara & Max Hospital', desc: 'Fast 8–10 mins connectivity via Lohia Path' },
+      { icon: '🏏', title: 'Ekana Cricket Stadium & Palassio', desc: '8–10 mins straight down Amar Shaheed Path' }
+    ],
+    madhavkunj: [
+      { icon: '🛍️', title: 'Lulu Mall Lucknow (Hypermarket & Dining)', desc: '3–5 mins away · India’s flagship mall & food court' },
+      { icon: '🏥', title: 'Medanta Super Speciality Hospital', desc: '5 mins via Shaheed Path · 24/7 emergency access' },
+      { icon: '🏏', title: 'BRSABV Ekana Cricket Stadium & Palassio', desc: '7–8 mins drive along Amar Shaheed Path' },
+      { icon: '✈️', title: 'Chaudhary Charan Singh Airport (LKO)', desc: 'Direct 15 mins drive via Shaheed Path Expressway' }
+    ],
+    khargapur: [
+      { icon: '🛍️', title: 'Phoenix Palassio & Ekana Stadium', desc: '6 mins away · Luxury retail, dining & sports arena' },
+      { icon: '🛍️', title: 'Lulu Mall & Medanta Hospital', desc: '8–10 mins via Shaheed Path Expressway' },
+      { icon: '🌳', title: 'Gomti Riverfront & Marine Drive', desc: '10 mins · Scenic evening drive & local street food' },
+      { icon: '🍽️', title: 'Awadhi Classics (Aminabad / Gomti Nagar)', desc: 'Try Galouti Kebab, Kulcha Nihari & Makhan Malai' }
+    ],
+    omaxecity: [
+      { icon: '✈️', title: 'CCS International Airport (LKO)', desc: 'Just 12–15 mins via Raebareli Rd / Shaheed Path' },
+      { icon: '🛍️', title: 'Lulu Mall & Medanta Hospital', desc: '10–12 mins direct drive along Shaheed Path' },
+      { icon: '🏥', title: 'SGPGI Medical Institute', desc: 'Quick 8–10 mins access on Raebareli Road' },
+      { icon: '🕌', title: 'Bara Imambara & Hazratganj Heritage', desc: '25 mins · Iconic Nawabi architecture & chikankari markets' }
+    ],
+    indiranagar: [
+      { icon: '🚇', title: 'Bhootnath Metro Station', desc: '2 mins walk · Rapid Red Line access to Hazratganj & Charbagh' },
+      { icon: '🛍️', title: 'Bhootnath & Munshipulia Market', desc: 'Daily essentials, sweet shops, pharmacies & boutiques steps away' },
+      { icon: '☕', title: 'Hazratganj Heritage District', desc: '12 mins · Vintage bookshops, Chappan Bhog & Royal Cafe' },
+      { icon: '🕌', title: 'Old Lucknow Heritage Trail', desc: '20 mins to Rumi Darwaza, Bara Imambara & Chowk' }
+    ]
+  };
+
+  let state = {
+    sb: null,
+    deviceCode: '',
+    roomId: '',
+    tvName: 'Main Living Room TV',
+    modeOverride: '', // 'reception' | ''
+    previewOverride: '', // 'staying' | 'checkout' | 'between' | 'reception' | ''
+    activeTab: 'welcome', // 'welcome' | 'guide' | 'lucknow' | 'checkout'
+    focusedTabIdx: 0,
+    room: null,
+    allRooms: [],
+    activeBooking: null,
+    allActiveBookings: [],
+    settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+    brandSettings: {},
+    weather: null,
+    slideIndex: 0,
+    pairStatusTimer: null,
+    refreshTimer: null,
+    clockTimer: null,
+    slideTimer: null,
+    idleTimer: null,
+    isAsleep: false,
+    lastActivityAt: Date.now()
+  };
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function normRoom(rid) {
+    const clean = String(rid || '').replace(/[\s\-_]/g, '').toUpperCase();
+    if (!clean) return '';
+    if (clean === 'FLAT402' || clean === 'GOM402' || clean === '402') return 'GOM402';
+    if (clean === 'FLAT101' || clean === 'GOM101' || clean === '101') return 'GOM101';
+    if (clean === 'FLAT102' || clean === 'GOM102' || clean === '102') return 'GOM102';
+    if (clean === 'FLAT201' || clean === 'GOM201' || clean === '201') return 'GOM201';
+    if (clean === 'FLAT202' || clean === 'GOM202' || clean === '202') return 'GOM202';
+    if (clean === 'FLAT301' || clean === 'GOM301' || clean === '301') return 'GOM301';
+    if (clean === 'FLAT302' || clean === 'GOM302' || clean === '302') return 'GOM302';
+    if (clean === 'FLAT401' || clean === 'GOM401' || clean === '401') return 'GOM401';
+    if (clean === 'FLAT501' || clean === 'GOM501' || clean === '501') return 'GOM501';
+    if (clean === 'FLAT502' || clean === 'GOM502' || clean === '502') return 'GOM502';
+    return clean;
+  }
+
+  function getIstParts() {
+    const now = new Date();
+    const istDate = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const istHourStr = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false });
+    const istMinStr = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', minute: '2-digit' });
+    const hour = Number(istHourStr) || 0;
+    const minute = Number(istMinStr) || 0;
+    return { now, date: istDate, hour, minute };
+  }
+
+  function addDays(dateStr, days) {
+    try {
+      const d = new Date(dateStr + 'T12:00:00Z');
+      d.setUTCDate(d.getUTCDate() + days);
+      return d.toISOString().slice(0, 10);
+    } catch (e) { return dateStr; }
+  }
+
+  function fmtShortDate(dateStr) {
+    try {
+      return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-IN', {
+        weekday: 'short', day: 'numeric', month: 'short'
+      });
+    } catch (e) { return dateStr || '-'; }
+  }
+
+  function firstNameOnly(fullName) {
+    const raw = String(fullName || '').trim();
+    if (!raw || /^(blocked|🔒|airbnb\s*\(|guest$)/i.test(raw)) return 'Guest';
+    const first = raw.replace(/^(mr\.?|mrs\.?|ms\.?|dr\.?)\s+/i, '').split(/\s+/)[0] || 'Guest';
+    return first.charAt(0).toUpperCase() + first.slice(1);
+  }
+
+  function inferCluster(roomId, roomObj) {
+    const k = normRoom(roomId);
+    if (k.startsWith('GOM')) return 'vikalpkhand';
+    if (['VIL103', 'VIL104', 'VIL105'].includes(k)) return 'visheshkhand';
+    if (k === 'VIL101') return 'khargapur';
+    if (k === 'VIL102') return 'omaxecity';
+    if (k === 'VIL110') return 'indiranagar';
+    return 'madhavkunj';
+  }
+
+  function getOrCreateDeviceCode() {
+    try {
+      let saved = localStorage.getItem(PAIR_STORAGE_KEY);
+      if (saved && /^[A-Z0-9]{6}$/.test(saved)) return saved;
+      const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+      let code = '';
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      localStorage.setItem(PAIR_STORAGE_KEY, code);
+      return code;
+    } catch (e) {
+      return 'TUHH01';
+    }
+  }
+
+  function wifiQrData(ssid, pass) {
+    const escQr = s => String(s || '').replace(/([\\;,:"])/g, '\\$1');
+    const cleanSsid = escQr(ssid || 'UniqueHaven');
+    const cleanPass = escQr(pass || 'Airbnb.in1');
+    return `WIFI:T:WPA;S:${cleanSsid};P:${cleanPass};;`;
+  }
+
+  function qrImgUrl(data, size = 240) {
+    return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&margin=4&color=1F0A10&bgcolor=FFFFFF&data=${encodeURIComponent(data)}`;
+  }
+
+  function extractYoutubeId(url) {
+    const m = String(url || '').trim().match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : '';
+  }
+
+  function initSupabase() {
+    try {
+      const factory = window.supabase || (typeof supabase !== 'undefined' ? supabase : null);
+      if (factory && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
+        state.sb = factory.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function getEffectiveConfig() {
+    const base = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+    const globalSaved = state.settings || {};
+    const ov = (state.roomId && globalSaved.overrides && globalSaved.overrides[normRoom(state.roomId)]) || {};
+    return {
+      ...base,
+      ...globalSaved,
+      ...ov,
+      houseRules: Array.isArray(ov.houseRules) && ov.houseRules.length ? ov.houseRules : (Array.isArray(globalSaved.houseRules) && globalSaved.houseRules.length ? globalSaved.houseRules : base.houseRules),
+      checkoutSteps: Array.isArray(ov.checkoutSteps) && ov.checkoutSteps.length ? ov.checkoutSteps : (Array.isArray(globalSaved.checkoutSteps) && globalSaved.checkoutSteps.length ? globalSaved.checkoutSteps : base.checkoutSteps)
+    };
+  }
+
+  function getPropertyPhotos() {
+    const photos = [];
+    const sc = window.ShowcaseData?.getProperty?.(state.roomId);
+    if (state.room?.notes) {
+      const cm = String(state.room.notes).match(/\[COVER_IMG:\s*([^\]]+)\]/i);
+      if (cm && cm[1]) photos.push(cm[1].trim());
+    }
+    if (state.room?.floor_info) {
+      try {
+        const fi = typeof state.room.floor_info === 'string' ? JSON.parse(state.room.floor_info) : state.room.floor_info;
+        if (fi?.photos) {
+          const all = fi.photos.all || [].concat(fi.photos.bedrooms || [], fi.photos.living_hall || []);
+          all.forEach(u => { if (u && !photos.includes(u)) photos.push(u); });
+        }
+      } catch (e) {}
+    }
+    if (sc) {
+      if (sc.cover_image && !photos.includes(sc.cover_image)) photos.push(sc.cover_image);
+      const gal = sc.photos?.all || [].concat(sc.photos?.bedrooms || [], sc.photos?.living_hall || []);
+      gal.slice(0, 12).forEach(u => { if (u && !photos.includes(u)) photos.push(u); });
+    }
+    if (!photos.length) photos.push('assets/properties/cover-fallback.jpg', 'assets/logo-emblem.png');
+    return photos.slice(0, 12);
+  }
+
+  function resolvePropertyDetails() {
+    const dbRoom = (state.allRooms || []).find(r => normRoom(r.room_id) === normRoom(state.roomId)) || state.room || {};
+    const sc = window.ShowcaseData?.getProperty?.(dbRoom.room_id || state.roomId) || {};
+    const cluster = inferCluster(state.roomId, dbRoom);
+    const nick = dbRoom.nickname || sc.name || state.roomId || 'Luxury Residence';
+    const cleanSsid = dbRoom.wifi_ssid || ('UniqueHaven_' + nick.replace(/[^A-Za-z0-9]/g, '').slice(0, 14));
+    const cleanPass = dbRoom.wifi_password || 'Airbnb.in1';
+    const ctPhone = dbRoom.caretaker_phone || state.brandSettings.manager_phone || '9194109911';
+    const ctName = dbRoom.caretaker_name || 'Guest Concierge';
+    const clusterLabelMap = {
+      vikalpkhand: 'Vikalp Khand, Gomti Nagar',
+      visheshkhand: 'Vishesh Khand, Gomti Nagar',
+      madhavkunj: 'Golf City · Near Lulu Mall',
+      khargapur: 'Khargapur, Gomti Nagar Ext.',
+      omaxecity: 'Omaxe City · Shaheed Path',
+      indiranagar: 'Indira Nagar · Bhootnath'
+    };
+    return {
+      roomId: dbRoom.room_id || state.roomId,
+      nickname: nick,
+      subtitle: sc.type || dbRoom.unit_type || 'Curated Residence',
+      areaLabel: sc.area_name || clusterLabelMap[cluster] || 'Lucknow',
+      address: (dbRoom.address && dbRoom.address !== 'TBD') ? dbRoom.address : (sc.address || 'Lucknow, Uttar Pradesh'),
+      unitNo: dbRoom.unit_no || '',
+      wifiSsid: cleanSsid,
+      wifiPass: cleanPass,
+      caretakerName: ctName,
+      caretakerPhone: ctPhone,
+      lockType: dbRoom.lock_type || 'Key Check-In',
+      mapLink: dbRoom.map_link || sc.map_link || 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9',
+      slug: sc.slug || '',
+      amenities: sc.amenities || ['High-Speed 5G Wi-Fi', 'Full Air-Conditioning', 'Smart TV & Streaming', 'Kitchen Essentials', '24/7 Host Care', 'Power Backup'],
+      landmarks: CLUSTER_TIPS[cluster] || CLUSTER_TIPS.vikalpkhand
+    };
+  }
+
+  function applyThemeAndLayout(cfg) {
+    document.body.setAttribute('data-theme', cfg.theme || 'maroon');
+    document.body.setAttribute('data-layout', cfg.layout || 'classic');
+  }
+
+  async function fetchWeather(force) {
+    try {
+      const cachedRaw = localStorage.getItem(WEATHER_CACHE_KEY);
+      if (!force && cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && (Date.now() - (cached.ts || 0) < 20 * 60 * 1000)) {
+          state.weather = cached.data;
+          return;
+        }
+      }
+      const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=26.8467&longitude=80.9462&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FKolkata&forecast_days=3');
+      if (res.ok) {
+        const json = await res.json();
+        state.weather = json;
+        localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: json }));
+      }
+    } catch (e) {}
+  }
+
+  function weatherVisual(code, isDay = 1) {
+    if (code === 0) return { icon: isDay ? '☀️' : '🌙', label: 'Clear Sky' };
+    if (code <= 3) return { icon: isDay ? '⛅' : '☁️', label: 'Partly Cloudy' };
+    if (code === 45 || code === 48) return { icon: '🌫️', label: 'Light Mist' };
+    if (code >= 51 && code <= 67) return { icon: '🌦️', label: 'Drizzle / Showers' };
+    if (code >= 80 && code <= 99) return { icon: '⛈️', label: 'Thunderstorms' };
+    return { icon: '🌤️', label: 'Pleasant Weather' };
+  }
+
+  function computeDisplayMode() {
+    if (state.previewOverride && ['staying', 'checkout', 'between', 'reception'].includes(state.previewOverride)) {
+      return state.previewOverride;
+    }
+    if (state.modeOverride === 'reception' || normRoom(state.roomId) === 'RECEPTION') return 'reception';
+    if (!state.activeBooking) return 'between';
+    const { date: today } = getIstParts();
+    if (state.activeBooking.check_out === today) return 'checkout';
+    return 'staying';
+  }
+
+  function getSampleOrLiveBooking(mode) {
+    if (state.previewOverride) {
+      const { date: today } = getIstParts();
+      if (mode === 'between') return null;
+      if (mode === 'checkout') {
+        return {
+          booking_id: 'PREVIEW-CO',
+          guest_name: 'Priya Sharma',
+          check_in: addDays(today, -2),
+          check_out: today,
+          check_in_time: '1:00 PM',
+          check_out_time: '11:00 AM',
+          guests: 4
+        };
+      }
+      return {
+        booking_id: 'PREVIEW-STAY',
+        guest_name: 'Priya Sharma',
+        check_in: today,
+        check_out: addDays(today, 2),
+        check_in_time: '1:00 PM',
+        check_out_time: '11:00 AM',
+        guests: 4
+      };
+    }
+    return state.activeBooking;
+  }
+
+  function pickCurrentStayBooking(bookings, targetRoomId) {
+    const { date: today } = getIstParts();
+    const targetKey = normRoom(targetRoomId);
+    const valid = (bookings || []).filter(b => {
+      if (!b || b.is_cancelled === true) return false;
+      const vst = String(b.verification_status || '').trim().toLowerCase();
+      if (vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') return false;
+      if (String(b.booking_id || '').startsWith('BLK_') || b.booking_mode === 'Offline-Blocked') return false;
+      if (/^(blocked|🔒)/i.test(String(b.guest_name || '').trim())) return false;
+      return normRoom(b.room_id) === targetKey;
+    });
+
+    // Priority 1: Staying right now (check_in <= today < check_out, or same-day stay)
+    const inHouse = valid.find(b => b.check_in <= today && (b.check_out > today || (b.check_in === today && b.check_out === today)));
+    if (inHouse) return inHouse;
+
+    // Priority 2: Departing today before 1:00 PM
+    const { hour } = getIstParts();
+    const departingToday = valid.find(b => b.check_out === today);
+    if (departingToday && hour < 14) return departingToday;
+
+    return null;
+  }
+
+  function parseCheckoutMinutesRemaining(checkoutTimeStr) {
+    const { hour, minute } = getIstParts();
+    const nowMins = hour * 60 + minute;
+    let targetMins = 11 * 60; // Default 11:00 AM
+    const m = String(checkoutTimeStr || '11:00 AM').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    if (m) {
+      let h = Number(m[1]);
+      const min = Number(m[2]) || 0;
+      const mer = (m[3] || '').toUpperCase();
+      if (mer === 'PM' && h < 12) h += 12;
+      if (mer === 'AM' && h === 12) h = 0;
+      targetMins = h * 60 + min;
+    }
+    return targetMins - nowMins;
+  }
+
+  function fmtTokenText(tpl, guestName, propName) {
+    return String(tpl || '')
+      .replace(/\{guest\}/gi, guestName || 'Guest')
+      .replace(/\{property\}/gi, propName || 'The Unique Haven Homes');
+  }
+
+  async function loadLiveData() {
+    if (!state.sb) {
+      restoreSnapshot();
+      render();
+      return;
+    }
+
+    try {
+      const [roomsRes, settingsRes] = await Promise.all([
+        state.sb.from('rooms')
+          .select('room_id,nickname,property_name,unit_no,unit_type,wifi_ssid,wifi_password,caretaker_name,caretaker_phone,map_link,address,directions,landmarks,lock_type,rent_per_night,max_guests,notes,floor_info')
+          .order('unit_no'),
+        state.sb.from('app_settings')
+          .select('key,value')
+          .in('key', ['tv_welcome_devices', 'tv_welcome_settings', 'brand_name', 'google_review_link', 'checkin_time', 'checkout_time', 'manager_phone', 'owner_phone_1', 'website_url'])
+      ]);
+
+      if (Array.isArray(roomsRes.data) && roomsRes.data.length) {
+        state.allRooms = roomsRes.data;
+      }
+
+      const settingMap = {};
+      (settingsRes.data || []).forEach(row => { settingMap[row.key] = row.value; });
+
+      state.brandSettings = {
+        brand_name: settingMap.brand_name || 'The Unique Haven Homes',
+        google_review_link: settingMap.google_review_link || 'https://g.page/r/CULu3L6UlTelEBM/review',
+        checkin_time: settingMap.checkin_time || '1:00 PM',
+        checkout_time: settingMap.checkout_time || '11:00 AM',
+        manager_phone: settingMap.manager_phone || '9194109911',
+        website_url: settingMap.website_url || 'https://uniquehavenhomesstay.com'
+      };
+
+      if (settingMap.tv_welcome_settings) {
+        try {
+          const parsedSettings = typeof settingMap.tv_welcome_settings === 'string'
+            ? JSON.parse(settingMap.tv_welcome_settings)
+            : settingMap.tv_welcome_settings;
+          state.settings = { ...DEFAULT_SETTINGS, ...parsedSettings };
+        } catch (e) {}
+      }
+
+      // Check paired TV devices if no forced ?room= query parameter was provided
+      const params = new URLSearchParams(window.location.search);
+      const forcedRoom = params.get('room');
+      if (!forcedRoom && state.modeOverride !== 'reception') {
+        let devices = [];
+        try {
+          const rawDev = settingMap.tv_welcome_devices;
+          const parsedDev = typeof rawDev === 'string' ? JSON.parse(rawDev) : rawDev;
+          devices = Array.isArray(parsedDev?.devices) ? parsedDev.devices : (Array.isArray(parsedDev) ? parsedDev : []);
+        } catch (e) {}
+
+        const matchedDevice = devices.find(d => String(d.code || '').toUpperCase() === state.deviceCode);
+        if (matchedDevice && matchedDevice.room_id) {
+          state.roomId = matchedDevice.room_id;
+          state.tvName = matchedDevice.tv_name || 'Living Room TV';
+          if (state.pairStatusTimer) {
+            clearInterval(state.pairStatusTimer);
+            state.pairStatusTimer = null;
+          }
+        } else if (!forcedRoom && state.roomId && devices.length && !devices.some(d => String(d.code || '').toUpperCase() === state.deviceCode)) {
+          // Device was unpaired remotely
+          state.roomId = '';
+        }
+      }
+
+      if (state.roomId) {
+        state.room = (state.allRooms || []).find(r => normRoom(r.room_id) === normRoom(state.roomId)) || null;
+        const { date: today } = getIstParts();
+        const { data: bks } = await state.sb.from('guest_register')
+          .select('booking_id,room_id,guest_name,check_in,check_out,check_in_time,check_out_time,guests,booking_mode,is_cancelled,verification_status')
+          .lte('check_in', addDays(today, 1))
+          .gte('check_out', today)
+          .neq('is_cancelled', true)
+          .limit(80);
+
+        state.allActiveBookings = bks || [];
+        if (state.modeOverride !== 'reception' && normRoom(state.roomId) !== 'RECEPTION') {
+          state.activeBooking = pickCurrentStayBooking(state.allActiveBookings, state.roomId);
+        }
+        saveSnapshot();
+      }
+    } catch (e) {
+      console.warn('[WelcomeTV] Live fetch fallback to cached snapshot:', e);
+      restoreSnapshot();
+    }
+
+    render();
+  }
+
+  function saveSnapshot() {
+    try {
+      localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify({
+        ts: Date.now(),
+        roomId: state.roomId,
+        tvName: state.tvName,
+        room: state.room,
+        allRooms: state.allRooms,
+        activeBooking: state.activeBooking,
+        settings: state.settings,
+        brandSettings: state.brandSettings
+      }));
+    } catch (e) {}
+  }
+
+  function restoreSnapshot() {
+    try {
+      const raw = localStorage.getItem(SNAPSHOT_STORAGE_KEY);
+      if (!raw) return;
+      const snap = JSON.parse(raw);
+      if (!state.roomId && snap.roomId) state.roomId = snap.roomId;
+      if (snap.room) state.room = snap.room;
+      if (Array.isArray(snap.allRooms)) state.allRooms = snap.allRooms;
+      if (snap.activeBooking) state.activeBooking = snap.activeBooking;
+      if (snap.settings) state.settings = { ...DEFAULT_SETTINGS, ...snap.settings };
+      if (snap.brandSettings) state.brandSettings = snap.brandSettings;
+    } catch (e) {}
+  }
+
+  function renderTopBar(prop, mode) {
+    const { now } = getIstParts();
+    const cfg = getEffectiveConfig();
+    const timeStr = now.toLocaleTimeString('en-US', {
+      timeZone: 'Asia/Kolkata',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: cfg.clockFormat !== '24'
+    });
+    const dateStr = now.toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+
+    let weatherHtml = '';
+    if (cfg.showWeather !== false && state.weather?.current) {
+      const wv = weatherVisual(state.weather.current.weather_code, state.weather.current.is_day);
+      const temp = Math.round(state.weather.current.temperature_2m);
+      weatherHtml = `
+        <div class="tv-weather-pill">
+          <div class="tv-weather-icon">${wv.icon}</div>
+          <div>
+            <div class="tv-weather-temp">${temp}°C</div>
+            <div class="tv-weather-meta">Lucknow · ${esc(wv.label)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    const kickerLabel = mode === 'reception'
+      ? 'RECEPTION DESK · LIVE PORTFOLIO STATUS'
+      : `THE UNIQUE HAVEN HOMES · ${prop.areaLabel.toUpperCase()}`;
+
+    return `
+      <header class="tv-topbar">
+        <div class="tv-top-left">
+          <img src="assets/logo-emblem.png" alt="TUHH" class="tv-crest-logo">
+          <div style="min-width:0;">
+            <div class="tv-kicker">${esc(kickerLabel)}</div>
+            <div class="tv-prop-chip">${mode === 'reception' ? 'All 21 Curated Residences · Lucknow' : `${esc(prop.nickname)}${prop.unitNo ? ' · ' + esc(prop.unitNo) : ''}`}</div>
+          </div>
+        </div>
+        <div class="tv-top-right">
+          ${weatherHtml}
+          <div class="tv-clock-box">
+            <div class="tv-clock-time" id="tvClockTime">${esc(timeStr)}</div>
+            <div class="tv-clock-date" id="tvClockDate">${esc(dateStr)}</div>
+          </div>
+        </div>
+      </header>
+    `;
+  }
+
+  function renderPairingScreen() {
+    const pairAdminUrl = `https://uniquehavenhomesstay.com/admin.html#welcome-tv?pair=${encodeURIComponent(state.deviceCode)}`;
+    const qrSrc = qrImgUrl(pairAdminUrl, 260);
+    const chars = String(state.deviceCode || 'TUHH01').split('');
+
+    return `
+      <div class="tv-pair-screen">
+        <div class="tv-pair-card">
+          <div>
+            <div class="tv-brand-pill">
+              <img src="assets/logo-emblem.png" alt="TUHH">
+              <span>TUHH Welcome TV · Device Setup</span>
+            </div>
+            <h1 style="font-family:var(--tv-font-display);font-size:clamp(28px,3vw,46px);font-weight:700;line-height:1.12;color:var(--tv-ink);">
+              Pair this TV with a <em>residence</em>
+            </h1>
+            <p style="font-size:clamp(14px,1.15vw,18px);color:var(--tv-muted);margin-top:10px;line-height:1.5;">
+              Open <strong>CRM → Welcome TV Studio → Pair New TV</strong> on your phone and enter this 6-character code, or simply scan the QR code on the right.
+            </p>
+            <div class="tv-pair-code-box" aria-label="Pairing code ${esc(state.deviceCode)}">
+              ${chars.map(ch => `<div class="tv-pair-char">${esc(ch)}</div>`).join('')}
+            </div>
+            <div style="font-size:13px;color:var(--tv-soft);display:flex;align-items:center;gap:8px;">
+              <span>⏳ Waiting for CRM pairing...</span>
+              <span>·</span>
+              <span>Or launch directly via <code>?room=GOM-501</code></span>
+            </div>
+          </div>
+          <div style="text-align:center;">
+            <div class="tv-qr-frame" style="width:210px;height:210px;margin:0 auto 10px;padding:10px;border-radius:18px;">
+              <img src="${qrSrc}" alt="Scan to Pair TV in CRM">
+            </div>
+            <div style="font-size:13px;font-weight:800;color:var(--tv-accent);">Scan to Pair Instantly</div>
+            <div style="font-size:11.5px;color:var(--tv-muted);margin-top:2px;">Opens TUHH Admin with code ready</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderReceptionScreen(cfg) {
+    const { date: today } = getIstParts();
+    const rooms = state.allRooms || [];
+    const bks = (state.allActiveBookings || []).filter(b =>
+      !b.is_cancelled &&
+      !String(b.booking_id || '').startsWith('BLK_') &&
+      b.booking_mode !== 'Offline-Blocked' &&
+      !['rejected', 'pending', 'phone_verified'].includes(String(b.verification_status || '').toLowerCase())
+    );
+
+    const arrivals = bks.filter(b => b.check_in === today);
+    const departures = bks.filter(b => b.check_out === today);
+    const inHouse = bks.filter(b => b.check_in < today && b.check_out > today);
+    const busyKeys = new Set(bks.filter(b => b.check_in <= today && b.check_out > today).map(b => normRoom(b.room_id)));
+    const vacant = rooms.filter(r => !busyKeys.has(normRoom(r.room_id)));
+
+    const renderList = (list, emptyTxt, isRoomOnly) => {
+      if (!list.length) return `<div style="font-size:12.5px;color:var(--tv-soft);padding:12px 0;">${emptyTxt}</div>`;
+      return list.slice(0, 7).map(item => {
+        if (isRoomOnly) {
+          return `<div class="tv-rec-row"><strong>${esc(item.nickname || item.room_id)}</strong><div style="font-size:11px;color:var(--tv-muted);">${esc(item.unit_no || item.room_id)} · Ready for guests</div></div>`;
+        }
+        const room = rooms.find(r => normRoom(r.room_id) === normRoom(item.room_id));
+        return `<div class="tv-rec-row"><strong>${esc(room?.nickname || item.room_id)}</strong><div style="font-size:11px;color:var(--tv-muted);">${esc(firstNameOnly(item.guest_name))} · ${item.check_in === today ? 'In ' + esc(item.check_in_time || '1:00 PM') : (item.check_out === today ? 'Out ' + esc(item.check_out_time || '11:00 AM') : 'Staying')}</div></div>`;
+      }).join('');
+    };
+
+    const dummyProp = { nickname: 'TUHH Operations Reception', unitNo: 'Lucknow Portfolio', areaLabel: 'Lucknow Desk', wifiSsid: 'UniqueHaven', wifiPass: 'Airbnb.in1' };
+
+    return `
+      <div class="tv-stage" style="grid-template-columns:1fr;">
+        <div class="tv-content-pane">
+          ${renderTopBar(dummyProp, 'reception')}
+          <div class="tv-body" style="justify-content:flex-start;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+              <div>
+                <h1 class="tv-welcome-h1" style="font-size:clamp(26px,2.8vw,42px);">Front Desk Live <em>Turnovers</em></h1>
+                <div style="font-size:14px;color:var(--tv-muted);">Real-time property readiness &amp; guest privacy view (first names only)</div>
+              </div>
+              <div style="display:flex;gap:10px;">
+                <span class="tv-chip">📥 Arrivals: ${arrivals.length}</span>
+                <span class="tv-chip">🏡 In-House: ${inHouse.length}</span>
+                <span class="tv-chip">📤 Departures: ${departures.length}</span>
+                <span class="tv-chip" style="border-color:rgba(52,211,153,0.45);color:#6EE7B7;">✅ Vacant: ${vacant.length}</span>
+              </div>
+            </div>
+            <div class="tv-reception-grid" style="flex:1;">
+              <div class="tv-rec-col">
+                <div class="tv-card-label">📥 Today's Arrivals (${arrivals.length})</div>
+                ${renderList(arrivals, 'No new check-ins scheduled')}
+              </div>
+              <div class="tv-rec-col">
+                <div class="tv-card-label">🏡 Staying In-House (${inHouse.length})</div>
+                ${renderList(inHouse, 'No continuing multi-night stays')}
+              </div>
+              <div class="tv-rec-col">
+                <div class="tv-card-label">📤 Check-Outs Today (${departures.length})</div>
+                ${renderList(departures, 'No departures scheduled')}
+              </div>
+              <div class="tv-rec-col">
+                <div class="tv-card-label">✅ Ready / Available (${vacant.length})</div>
+                ${renderList(vacant, 'All units occupied today!', true)}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMainTabBody(prop, bk, mode, cfg) {
+    const guestFirst = bk ? firstNameOnly(bk.guest_name) : 'Guest';
+    const wifiQr = qrImgUrl(wifiQrData(prop.wifiSsid, prop.wifiPass), 240);
+    const stayPassUrl = bk && !String(bk.booking_id || '').startsWith('PREVIEW')
+      ? `https://uniquehavenhomesstay.com/guest.html?bookingId=${encodeURIComponent(bk.booking_id)}`
+      : `https://uniquehavenhomesstay.com/properties.html`;
+    const bookDirectUrl = `https://uniquehavenhomesstay.com/book.html${prop.roomId ? '?property=' + encodeURIComponent(prop.roomId) : ''}`;
+    const reviewUrl = cfg.googleReviewUrl || state.brandSettings.google_review_link || 'https://g.page/r/CULu3L6UlTelEBM/review';
+    const stayPassQr = qrImgUrl(stayPassUrl, 220);
+    const bookQr = qrImgUrl(bookDirectUrl, 220);
+    const revQr = qrImgUrl(reviewUrl, 220);
+
+    // TAB 1: WELCOME (Adapts cleanly between Staying, Checkout Day, Between Guests)
+    if (state.activeTab === 'welcome') {
+      if (mode === 'between') {
+        return `
+          <div class="tv-hero-greeting">
+            <span class="tv-status-badge is-between">✨ Showcase · Prepared &amp; Sanitized</span>
+            <h1 class="tv-welcome-h1">${esc(cfg.betweenHeadline)}</h1>
+            <p class="tv-welcome-note">${esc(fmtTokenText(cfg.betweenNote, guestFirst, prop.nickname))}</p>
+          </div>
+          <div class="tv-cards-grid three-col">
+            <div class="tv-card highlight">
+              <div class="tv-card-label">📶 Residence Wi-Fi</div>
+              <div class="tv-wifi-row">
+                <div class="tv-qr-frame"><img src="${wifiQr}" alt="Wi-Fi QR Code"></div>
+                <div class="tv-wifi-meta">
+                  <div class="tv-wifi-field"><div class="tv-wifi-key">Network</div><div class="tv-wifi-val">${esc(prop.wifiSsid)}</div></div>
+                  <div class="tv-wifi-field"><div class="tv-wifi-key">Password</div><div class="tv-wifi-val pass">${esc(prop.wifiPass)}</div></div>
+                </div>
+              </div>
+            </div>
+            <div class="tv-card">
+              <div class="tv-card-label">💎 Residence Highlights</div>
+              <div class="tv-chips-wrap">
+                ${(prop.amenities || []).slice(0, 5).map(a => `<span class="tv-chip">✓ ${esc(a)}</span>`).join('')}
+              </div>
+            </div>
+            <div class="tv-card">
+              <div class="tv-card-label">📲 Book Direct · Save More</div>
+              <div class="tv-wifi-row">
+                <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${bookQr}" alt="Book Direct QR"></div>
+                <div class="tv-wifi-meta">
+                  <div style="font-size:15px;font-weight:800;color:var(--tv-ink);">Code: ${esc(cfg.directPromoCode)}</div>
+                  <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">${esc(cfg.directPromoSub)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (mode === 'checkout') {
+        const minsLeft = parseCheckoutMinutesRemaining(bk?.check_out_time || state.brandSettings.checkout_time || '11:00 AM');
+        const showCountdown = minsLeft > 0 && minsLeft <= Number(cfg.checkoutCountdownMins || 90);
+        const hrsText = minsLeft >= 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${Math.max(1, minsLeft)} min`;
+
+        return `
+          <div class="tv-hero-greeting">
+            <span class="tv-status-badge is-checkout">🧳 Check-Out Day · ${esc(fmtShortDate(bk.check_out))}</span>
+            <h1 class="tv-welcome-h1">Thank you, <em>${esc(guestFirst)}!</em></h1>
+            <p class="tv-welcome-note">${esc(fmtTokenText(cfg.checkoutNote, guestFirst, prop.nickname))}</p>
+          </div>
+          ${showCountdown ? `
+            <div class="tv-countdown-bar">
+              <div>
+                <div class="tv-card-label">⏰ Check-Out Time Remaining</div>
+                <div style="font-size:14px;color:var(--tv-ink);margin-top:2px;">Check-out by <strong>${esc(bk?.check_out_time || '11:00 AM')}</strong> · Need extra hours? Message host on WhatsApp.</div>
+              </div>
+              <div class="tv-countdown-timer">${hrsText}</div>
+            </div>
+          ` : ''}
+          <div class="tv-cards-grid three-col">
+            <div class="tv-card highlight">
+              <div class="tv-card-label">✅ Quick Check-Out Steps</div>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px;">
+                ${(cfg.checkoutSteps || []).slice(0, 4).map(st => `<div style="font-size:13.5px;color:var(--tv-ink);display:flex;gap:8px;"><span>${esc(st.icon || '✓')}</span><span>${esc(st.text || st)}</span></div>`).join('')}
+              </div>
+            </div>
+            <div class="tv-card">
+              <div class="tv-card-label">⭐ Share a 5-Star Review</div>
+              <div class="tv-wifi-row">
+                <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${revQr}" alt="Google Review QR"></div>
+                <div class="tv-wifi-meta">
+                  <div style="font-size:14.5px;font-weight:800;color:var(--tv-ink);">Scan with Camera</div>
+                  <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Your review helps our Lucknow hospitality team grow.</div>
+                </div>
+              </div>
+            </div>
+            <div class="tv-card">
+              <div class="tv-card-label">💎 Book Direct Next Visit</div>
+              <div class="tv-wifi-row">
+                <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${bookQr}" alt="Book Direct QR"></div>
+                <div class="tv-wifi-meta">
+                  <div style="font-size:14.5px;font-weight:800;color:var(--tv-accent);">Zero OTA Fees</div>
+                  <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Use code <strong>${esc(cfg.directPromoCode)}</strong> at uniquehavenhomesstay.com</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Default active Staying view
+      const { date: today, hour } = getIstParts();
+      const showEveningReviewNudge = bk && addDays(bk.check_out, -1) === today && hour >= Number(cfg.showReviewFromHour || 18);
+      const nights = bk ? Math.max(1, Math.round((new Date(bk.check_out) - new Date(bk.check_in)) / 86400000)) : 1;
+
+      return `
+        <div class="tv-hero-greeting">
+          <span class="tv-status-badge">🏡 Welcome Home · Private Residence</span>
+          <h1 class="tv-welcome-h1">Welcome, <em>${esc(guestFirst)}!</em></h1>
+          <p class="tv-welcome-note">${esc(fmtTokenText(cfg.welcomeNote, guestFirst, prop.nickname))}</p>
+        </div>
+
+        <div class="tv-cards-grid">
+          <div class="tv-card highlight">
+            <div class="tv-card-label">📶 Scan Phone Camera to Join Wi-Fi</div>
+            <div class="tv-wifi-row">
+              <div class="tv-qr-frame">
+                <img src="${wifiQr}" alt="Wi-Fi QR Code">
+              </div>
+              <div class="tv-wifi-meta">
+                <div class="tv-wifi-field">
+                  <div class="tv-wifi-key">Network (SSID)</div>
+                  <div class="tv-wifi-val">${esc(prop.wifiSsid)}</div>
+                </div>
+                <div class="tv-wifi-field">
+                  <div class="tv-wifi-key">Password</div>
+                  <div class="tv-wifi-val pass">${esc(prop.wifiPass)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tv-card">
+            <div class="tv-card-label">📅 Your Stay Overview</div>
+            <div>
+              <div class="tv-stay-dates">${esc(fmtShortDate(bk.check_in))} → ${esc(fmtShortDate(bk.check_out))}</div>
+              <div class="tv-stay-sub">${nights} ${nights === 1 ? 'Night' : 'Nights'} · Check-out strictly by <strong>${esc(bk.check_out_time || state.brandSettings.checkout_time || '11:00 AM')}</strong></div>
+            </div>
+            <div style="padding-top:8px;border-top:1px solid var(--tv-border);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div>
+                <div style="font-size:11px;text-transform:uppercase;color:var(--tv-soft);font-weight:700;">24/7 Host Caretaker</div>
+                <div style="font-size:14px;font-weight:800;color:var(--tv-ink);">${esc(prop.caretakerName)} · ${esc(prop.caretakerPhone)}</div>
+              </div>
+              ${showEveningReviewNudge ? `<span class="tv-chip" style="border-color:var(--tv-accent);color:var(--tv-accent);">⭐ Check-out tomorrow · Press ▶</span>` : `<span class="tv-chip">🛎️ Press ▶ for Guide</span>`}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // TAB 2: HOUSE RULES & HOME GUIDE
+    if (state.activeTab === 'guide') {
+      return `
+        <div>
+          <span class="tv-status-badge">📜 Residence Guidelines &amp; Care</span>
+          <h1 class="tv-welcome-h1" style="font-size:clamp(28px,3vw,44px);margin-top:8px;">House Rules &amp; <em>Home Guide</em></h1>
+        </div>
+        <div class="tv-list-grid">
+          ${(cfg.houseRules || []).slice(0, 6).map(rule => `
+            <div class="tv-list-item">
+              <div class="tv-list-icon">${esc(rule.icon || '•')}</div>
+              <div>
+                <div class="tv-list-title">${esc(rule.title)}</div>
+                <div class="tv-list-desc">${esc(rule.desc)}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // TAB 3: LUCKNOW CONCIERGE & PHONE STAY PASS QR
+    if (state.activeTab === 'lucknow') {
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;">
+          <div>
+            <span class="tv-status-badge">🕌 Curated City Picks</span>
+            <h1 class="tv-welcome-h1" style="font-size:clamp(28px,3vw,44px);margin-top:8px;">Explore <em>Lucknow</em></h1>
+          </div>
+          <div class="tv-card" style="flex-direction:row;align-items:center;padding:10px 14px;gap:12px;">
+            <div class="tv-qr-frame" style="width:74px;height:74px;padding:4px;"><img src="${stayPassQr}" alt="Phone Stay Pass QR"></div>
+            <div>
+              <div class="tv-card-label">📱 Digital Stay Pass</div>
+              <div style="font-size:13px;font-weight:700;color:var(--tv-ink);">Maps, Wi-Fi &amp; WhatsApp Butler</div>
+              <div style="font-size:11.5px;color:var(--tv-muted);">Scan to open on your phone</div>
+            </div>
+          </div>
+        </div>
+        <div class="tv-list-grid">
+          ${(prop.landmarks || []).map(l => `
+            <div class="tv-list-item">
+              <div class="tv-list-icon">${esc(l.icon || '📍')}</div>
+              <div>
+                <div class="tv-list-title">${esc(l.title)}</div>
+                <div class="tv-list-desc">${esc(l.desc)}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // TAB 4: CHECK-OUT, REVIEW & BOOK DIRECT PERK
+    return `
+      <div>
+        <span class="tv-status-badge">💎 Departure, Review &amp; Member Rate</span>
+        <h1 class="tv-welcome-h1" style="font-size:clamp(28px,3vw,44px);margin-top:8px;">Check-Out &amp; <em>Direct Perks</em></h1>
+      </div>
+      <div class="tv-cards-grid three-col">
+        <div class="tv-card highlight">
+          <div class="tv-card-label">✅ Check-Out Checklist</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${(cfg.checkoutSteps || []).map(st => `<div style="font-size:13.5px;color:var(--tv-ink);display:flex;gap:8px;"><span>${esc(st.icon || '✓')}</span><span>${esc(st.text || st)}</span></div>`).join('')}
+          </div>
+        </div>
+        <div class="tv-card">
+          <div class="tv-card-label">⭐ Rate Your Stay</div>
+          <div class="tv-wifi-row">
+            <div class="tv-qr-frame" style="width:104px;height:104px;"><img src="${revQr}" alt="Review QR"></div>
+            <div class="tv-wifi-meta">
+              <div style="font-size:15px;font-weight:800;color:var(--tv-ink);">Leave a Google Review</div>
+              <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Takes 20 seconds and helps fellow Lucknow travellers find us.</div>
+            </div>
+          </div>
+        </div>
+        <div class="tv-card">
+          <div class="tv-card-label">💎 Book Direct Next Stay</div>
+          <div class="tv-wifi-row">
+            <div class="tv-qr-frame" style="width:104px;height:104px;"><img src="${bookQr}" alt="Direct Booking QR"></div>
+            <div class="tv-wifi-meta">
+              <div style="font-size:15px;font-weight:800;color:var(--tv-accent);">Zero Airbnb Markup</div>
+              <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Direct WhatsApp Concierge &amp; priority late check-out on repeat visits.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function render() {
+    const cfg = getEffectiveConfig();
+    applyThemeAndLayout(cfg);
+
+    const root = document.getElementById('tvMainView');
+    const bgEl = document.getElementById('tvFullphotoBg');
+    if (!root) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const showPreviewBar = params.has('preview') || params.get('qa') === '1';
+
+    const previewStrip = showPreviewBar ? `
+      <div class="tv-preview-bar">
+        <span style="font-size:11px;font-weight:800;color:#E3B45A;padding:0 6px;">TV PREVIEW:</span>
+        <button type="button" class="${computeDisplayMode() === 'staying' ? 'active' : ''}" onclick="window.TUHHWelcomeTV.setPreview('staying')">Guest Arrives</button>
+        <button type="button" class="${computeDisplayMode() === 'checkout' ? 'active' : ''}" onclick="window.TUHHWelcomeTV.setPreview('checkout')">Check-Out Day</button>
+        <button type="button" class="${computeDisplayMode() === 'between' ? 'active' : ''}" onclick="window.TUHHWelcomeTV.setPreview('between')">Between Guests</button>
+        <button type="button" class="${computeDisplayMode() === 'reception' ? 'active' : ''}" onclick="window.TUHHWelcomeTV.setPreview('reception')">Reception</button>
+      </div>
+    ` : '';
+
+    if (!state.roomId && state.modeOverride !== 'reception' && state.previewOverride !== 'reception') {
+      root.innerHTML = previewStrip + renderPairingScreen();
+      if (bgEl) bgEl.style.backgroundImage = '';
+      return;
+    }
+
+    const mode = computeDisplayMode();
+    if (mode === 'reception') {
+      if (bgEl) bgEl.style.backgroundImage = '';
+      root.innerHTML = previewStrip + renderReceptionScreen(cfg);
+      return;
+    }
+
+    const prop = resolvePropertyDetails();
+    const bk = getSampleOrLiveBooking(mode);
+    const photos = getPropertyPhotos();
+    const activePhoto = photos[state.slideIndex % photos.length] || photos[0];
+    if (bgEl) bgEl.style.backgroundImage = `url("${activePhoto}")`;
+
+    const ytId = mode === 'between' ? extractYoutubeId(cfg.youtubeUrl) : '';
+    const mediaLayer = ytId
+      ? `<div class="tv-yt-wrap"><iframe src="https://www.youtube.com/embed/${ytId}?autoplay=1&mute=${cfg.youtubeMuted !== false ? '1' : '0'}&loop=1&playlist=${ytId}&controls=0&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>`
+      : `<div class="tv-photo-layer is-zooming" id="tvSlidePhoto" style="background-image:url('${esc(activePhoto)}');"></div>`;
+
+    const tabs = [
+      { id: 'welcome', label: '🏡 Welcome' },
+      { id: 'guide', label: '📜 House Rules' },
+      { id: 'lucknow', label: '🕌 Lucknow Guide' },
+      { id: 'checkout', label: '🧳 Check-Out & Perks' }
+    ];
+
+    root.innerHTML = `
+      ${previewStrip}
+      <div class="tv-stage">
+        <aside class="tv-media-pane">
+          ${mediaLayer}
+          <div class="tv-media-scrim">
+            <div class="tv-brand-pill">
+              <img src="assets/logo-emblem.png" alt="TUHH">
+              <span>${esc(state.brandSettings.brand_name || 'The Unique Haven Homes')}</span>
+            </div>
+            <div class="tv-prop-title">${esc(prop.nickname)}</div>
+            <div class="tv-prop-sub">${esc(prop.subtitle)} · ${esc(prop.areaLabel)}</div>
+            ${!ytId && photos.length > 1 ? `
+              <div class="tv-slide-dots">
+                ${photos.slice(0, 6).map((_, i) => `<div class="tv-slide-dot ${i === (state.slideIndex % Math.min(photos.length, 6)) ? 'active' : ''}"></div>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </aside>
+
+        <main class="tv-content-pane">
+          ${renderTopBar(prop, mode)}
+          <section class="tv-body">
+            ${renderMainTabBody(prop, bk, mode, cfg)}
+          </section>
+        </main>
+      </div>
+
+      <footer class="tv-bottom-dock">
+        <div class="tv-tabs" role="tablist">
+          ${tabs.map((t, idx) => `
+            <button type="button"
+              role="tab"
+              aria-selected="${state.activeTab === t.id}"
+              class="tv-tab-btn ${state.activeTab === t.id ? 'active' : ''} ${state.focusedTabIdx === idx ? 'is-focused' : ''}"
+              onclick="window.TUHHWelcomeTV.setTab('${t.id}', ${idx})">
+              ${t.label}
+            </button>
+          `).join('')}
+        </div>
+        <div class="tv-dock-right">
+          <div class="tv-remote-hint">
+            <span class="tv-kbd">◀ ▶</span> Switch Screens
+            <span class="tv-kbd">OK</span> Select
+            <span class="tv-kbd">Back</span> Sleep
+          </div>
+          <div>${esc(state.brandSettings.website_url ? state.brandSettings.website_url.replace(/^https?:\/\//, '') : 'uniquehavenhomesstay.com')}</div>
+        </div>
+      </footer>
+    `;
+
+    // Update screensaver labels
+    const ssProp = document.getElementById('tvSsProperty');
+    const ssWifi = document.getElementById('tvSsWifi');
+    if (ssProp) ssProp.textContent = `${prop.nickname} · ${state.brandSettings.brand_name || 'The Unique Haven Homes'}`;
+    if (ssWifi) ssWifi.textContent = `Wi-Fi: ${prop.wifiSsid} · Press any remote key to wake`;
+  }
+
+  function updateClock() {
+    const { now } = getIstParts();
+    const cfg = getEffectiveConfig();
+    const timeStr = now.toLocaleTimeString('en-US', {
+      timeZone: 'Asia/Kolkata',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: cfg.clockFormat !== '24'
+    });
+    const dateStr = now.toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+    const cEl = document.getElementById('tvClockTime');
+    const dEl = document.getElementById('tvClockDate');
+    const ssEl = document.getElementById('tvSsClock');
+    if (cEl) cEl.textContent = timeStr;
+    if (dEl) dEl.textContent = dateStr;
+    if (ssEl) ssEl.textContent = timeStr;
+  }
+
+  function resetIdleTimer() {
+    state.lastActivityAt = Date.now();
+    if (state.isAsleep) {
+      state.isAsleep = false;
+      document.getElementById('tvScreensaver')?.classList.remove('active');
+    }
+    if (state.idleTimer) clearTimeout(state.idleTimer);
+    const cfg = getEffectiveConfig();
+    const mins = Math.max(5, Number(cfg.screensaverMins || 30));
+    state.idleTimer = setTimeout(() => {
+      state.isAsleep = true;
+      document.getElementById('tvScreensaver')?.classList.add('active');
+    }, mins * 60 * 1000);
+  }
+
+  function handleRemoteKey(e) {
+    resetIdleTimer();
+    const tabIds = ['welcome', 'guide', 'lucknow', 'checkout'];
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      state.focusedTabIdx = (state.focusedTabIdx + 1) % tabIds.length;
+      state.activeTab = tabIds[state.focusedTabIdx];
+      render();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      state.focusedTabIdx = (state.focusedTabIdx - 1 + tabIds.length) % tabIds.length;
+      state.activeTab = tabIds[state.focusedTabIdx];
+      render();
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      state.activeTab = tabIds[state.focusedTabIdx] || 'welcome';
+      render();
+    } else if (e.key === 'Escape' || e.key === 'Backspace') {
+      state.isAsleep = !state.isAsleep;
+      document.getElementById('tvScreensaver')?.classList.toggle('active', state.isAsleep);
+    }
+  }
+
+  async function boot() {
+    initSupabase();
+    state.deviceCode = getOrCreateDeviceCode();
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('room')) state.roomId = params.get('room').trim();
+    if (params.get('mode')) state.modeOverride = params.get('mode').trim().toLowerCase();
+    if (params.get('preview')) state.previewOverride = params.get('preview').trim().toLowerCase();
+    if (params.get('theme')) state.settings.theme = params.get('theme').trim().toLowerCase();
+    if (params.get('layout')) state.settings.layout = params.get('layout').trim().toLowerCase();
+
+    await Promise.all([loadLiveData(), fetchWeather(false)]);
+
+    if (!state.roomId && state.modeOverride !== 'reception') {
+      state.pairStatusTimer = setInterval(loadLiveData, 4000);
+    }
+    state.refreshTimer = setInterval(loadLiveData, 45000);
+    state.clockTimer = setInterval(updateClock, 15000);
+    state.slideTimer = setInterval(() => {
+      state.slideIndex = (state.slideIndex + 1) % 12;
+      if (state.roomId && !state.isAsleep && computeDisplayMode() !== 'reception') render();
+    }, 6500);
+    setInterval(() => fetchWeather(true), 20 * 60 * 1000);
+
+    window.addEventListener('keydown', handleRemoteKey);
+    ['mousemove', 'mousedown', 'touchstart'].forEach(ev => window.addEventListener(ev, resetIdleTimer, { passive: true }));
+    resetIdleTimer();
+  }
+
+  window.TUHHWelcomeTV = {
+    setTab(id, idx) {
+      resetIdleTimer();
+      state.activeTab = id;
+      state.focusedTabIdx = idx;
+      render();
+    },
+    setPreview(mode) {
+      resetIdleTimer();
+      state.previewOverride = mode;
+      if (!state.roomId && mode !== 'reception') state.roomId = 'GOM-501';
+      render();
+    },
+    wake() { resetIdleTimer(); },
+    reload() { return loadLiveData(); }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})(window);

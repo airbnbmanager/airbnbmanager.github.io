@@ -369,6 +369,16 @@
       action: () => window.navigate('analytics')
     },
     {
+      id: 'welcome-tv',
+      type: 'menu',
+      group: 'Hospitality Experience',
+      icon: '📺',
+      title: 'Welcome TV Studio & Smart TVs',
+      sub: 'Pair in-room Smart TVs, customize themes, Wi-Fi QR & live welcome screens',
+      keywords: ['tv', 'welcome tv', 'smart tv', 'pair tv', 'television', 'wifi qr', 'reception display', 'android tv'],
+      action: () => window.navigate('welcome-tv')
+    },
+    {
       id: 'property-report',
       type: 'menu',
       group: 'Reports & Analytics',
