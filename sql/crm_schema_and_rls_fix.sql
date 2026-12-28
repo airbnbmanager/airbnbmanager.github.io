@@ -31,10 +31,10 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT EXISTS (
+  SELECT (SELECT auth.uid()) IS NOT NULL AND EXISTS (
     SELECT 1
     FROM public.profiles p
-    WHERE p.user_id = auth.uid()
+    WHERE p.user_id = (SELECT auth.uid())
       AND COALESCE(p.is_approved, false) = true
       AND lower(split_part(split_part(COALESCE(p.role, ''), ':', 1), '|', 1))
           IN ('developer', 'owner', 'admin', 'moderator', 'subowner', 'manager')
@@ -48,15 +48,21 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT EXISTS (
+  SELECT (SELECT auth.uid()) IS NOT NULL AND EXISTS (
     SELECT 1
     FROM public.profiles p
-    WHERE p.user_id = auth.uid()
+    WHERE p.user_id = (SELECT auth.uid())
       AND COALESCE(p.is_approved, false) = true
       AND lower(split_part(split_part(COALESCE(p.role, ''), ':', 1), '|', 1))
           IN ('developer', 'owner', 'admin', 'moderator', 'subowner', 'manager', 'caretaker', 'investor')
   );
 $$;
+
+REVOKE ALL ON FUNCTION public.is_tuhh_crm_manager() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_tuhh_crm_manager() TO authenticated;
+
+REVOKE ALL ON FUNCTION public.is_tuhh_crm_staff() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_tuhh_crm_staff() TO authenticated;
 
 -- 3. Ensure approved CRM managers/admins (including role='manager' & 'developer')
 --    can update rooms, pricing settings, guest bookings, and ledger tables cleanly
@@ -213,6 +219,11 @@ CREATE POLICY tuhh_public_insert_reviews ON public.guest_reviews FOR INSERT TO a
 DROP POLICY IF EXISTS tuhh_public_insert_leads ON public.leads;
 CREATE POLICY tuhh_public_insert_leads ON public.leads FOR INSERT TO anon, authenticated
   WITH CHECK (COALESCE(phone, '') <> '' OR COALESCE(email, '') <> '' OR COALESCE(guest_name, name, '') <> '');
+
+GRANT SELECT, INSERT ON public.guest_reviews TO anon, authenticated;
+GRANT INSERT ON public.leads TO anon;
+GRANT SELECT ON public.coupon_codes TO anon, authenticated;
+GRANT ALL ON public.coupon_codes, public.gst_invoices, public.guest_reviews, public.leads TO authenticated;
 
 -- Refresh PostgREST schema cache immediately
 NOTIFY pgrst, 'reload schema';
