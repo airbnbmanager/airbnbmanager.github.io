@@ -486,56 +486,109 @@ html, body {
   color: var(--tv-accent);
 }
 
-/* Wi-Fi QR Card */
+/* Mobile Wi-Fi Share Card Style */
+.tv-wifi-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tv-wifi-share-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--tv-border);
+  font-size: clamp(9.5px, 0.72vw, 11px);
+  font-weight: 700;
+  color: var(--tv-muted);
+}
 .tv-wifi-row {
   display: flex;
   align-items: center;
   gap: clamp(12px, 1.3vw, 20px);
 }
 .tv-qr-frame {
-  width: clamp(86px, 8vw, 126px);
-  height: clamp(86px, 8vw, 126px);
+  position: relative;
+  width: clamp(92px, 8.6vw, 134px);
+  height: clamp(92px, 8.6vw, 134px);
   padding: 6px;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #FFFFFF;
   flex-shrink: 0;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  border: 2px solid rgba(227, 180, 90, 0.5);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 .tv-qr-frame img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  border-radius: 8px;
   display: block;
 }
 
 .tv-wifi-meta {
   min-width: 0;
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
 .tv-wifi-field {
-  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  padding: 6px 10px;
+  margin-bottom: 0;
 }
-.tv-wifi-field:last-child { margin-bottom: 0; }
 .tv-wifi-key {
-  font-size: clamp(10px, 0.78vw, 11.5px);
+  font-size: clamp(9.5px, 0.74vw, 11px);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--tv-soft);
   font-weight: 700;
 }
 .tv-wifi-val {
-  font-size: clamp(15px, 1.35vw, 21px);
+  font-size: clamp(13.5px, 1.25vw, 19px);
   font-weight: 800;
   color: var(--tv-ink);
   word-break: break-word;
   letter-spacing: 0.01em;
+  line-height: 1.2;
+  margin-top: 2px;
 }
 .tv-wifi-val.pass {
   color: var(--tv-accent);
   font-family: ui-monospace, SFMono-Regular, monospace;
+}
+.tv-wifi-ping-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 7px;
+  border-top: 1px solid var(--tv-border);
+}
+.tv-wifi-ping-mini {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  padding: 3px;
+  flex-shrink: 0;
+}
+.tv-wifi-ping-mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 /* Stay Meta Card */
@@ -853,6 +906,27 @@ html, body {
 .tv-preview-bar button.active {
   background: var(--tv-accent);
   color: var(--tv-accent-ink);
+}
+
+@media (max-width: 1220px) {
+  .tv-bottom-dock {
+    padding: 9px 18px;
+    gap: 10px;
+  }
+  .tv-tabs {
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tv-tabs::-webkit-scrollbar { display: none; }
+  .tv-tab-btn {
+    padding: 6px 12px;
+    font-size: 11.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .tv-remote-hint { display: none; }
 }
 
 /* Mobile / Narrow Window Graceful Fallback */

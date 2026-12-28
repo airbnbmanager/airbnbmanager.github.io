@@ -56,6 +56,8 @@
     showReviewAndDirect: true,
     showCaretakerContact: true,
     showScreensaver: true,
+    showConnectPingQr: false,
+    connectAlertWhatsapp: true,
     showReviewFromHour: 18,
     houseRules: [
       { icon: '🕒', title: 'Check-In & Check-Out', desc: 'Check-in from 1:00 PM · Check-out strictly by 11:00 AM for housekeeping turnaround.' },
@@ -104,20 +106,179 @@
     return ovMap[normRoom(roomId)] || ovMap[String(roomId || '').trim().toUpperCase()] || {};
   }
 
+  function getWtvGatewayUrl() {
+    return (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+  }
+
+  function ensureStudioStyles() {
+    if (document.getElementById('wtvStudioScopedStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'wtvStudioScopedStyles';
+    style.textContent = `
+      .wtv-palette-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      .wtv-palette-btn {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 10px !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        min-height: 50px !important;
+        padding: 10px 12px !important;
+        border-radius: 12px !important;
+        white-space: normal !important;
+        text-align: left !important;
+        cursor: pointer !important;
+        box-shadow: none !important;
+        overflow: hidden !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+      }
+      .wtv-palette-btn > span:last-child {
+        min-width: 0;
+        flex: 1;
+        white-space: normal !important;
+        word-break: break-word;
+      }
+      .wtv-layout-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      .wtv-layout-btn {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        justify-content: flex-start !important;
+        gap: 4px !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        min-height: 76px !important;
+        padding: 12px 14px !important;
+        border-radius: 12px !important;
+        white-space: normal !important;
+        text-align: left !important;
+        cursor: pointer !important;
+        box-shadow: none !important;
+        overflow: hidden !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+      }
+      .wtv-layout-btn > div {
+        width: 100%;
+        white-space: normal !important;
+        word-break: break-word;
+      }
+      .wtv-mode-pill {
+        display: inline-flex;
+        background: #F1F5F9;
+        padding: 4px;
+        border-radius: 10px;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .wtv-mode-pill button {
+        min-height: 30px !important;
+        padding: 5px 11px !important;
+        border-radius: 7px !important;
+        box-shadow: none !important;
+        font-size: 11.5px !important;
+        white-space: nowrap !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function mergeSettingsWithOverrides(baseObj, nextObj) {
+    const base = baseObj && typeof baseObj === 'object' ? baseObj : {};
+    const next = nextObj && typeof nextObj === 'object' ? nextObj : {};
+    const bOv = base.overrides && typeof base.overrides === 'object' ? base.overrides : {};
+    const nOv = next.overrides && typeof next.overrides === 'object' ? next.overrides : {};
+    return {
+      ...base,
+      ...next,
+      overrides: { ...bOv, ...nOv }
+    };
+  }
+
   async function saveSettingKey(key, valObj) {
     const valStr = typeof valObj === 'string' ? valObj : JSON.stringify(valObj);
     const nowIso = new Date().toISOString();
-    let { error } = await sb.from('app_settings').upsert({ key, value: valStr, updated_at: nowIso }, { onConflict: 'key' });
-    if (error) {
-      const upd = await sb.from('app_settings').update({ value: valStr, updated_at: nowIso }).eq('key', key);
-      if (upd.error) throw upd.error;
+    let vpsSaved = false;
+    let vpsErrMsg = '';
+    let sbSaved = false;
+    let sbErrMsg = '';
+
+    // 1. Primary persistent store via authenticated VPS gateway (survives app_settings RLS restrictions)
+    try {
+      const sessRes = await sb.auth.getSession();
+      const token = sessRes?.data?.session?.access_token || '';
+      if (token) {
+        const res = await fetch(`${getWtvGatewayUrl()}/api/public/tv-settings`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ key, value: valObj })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (res.ok && d && d.ok) {
+          vpsSaved = true;
+          if (d.persisted === 'vps_and_supabase') sbSaved = true;
+        } else {
+          vpsErrMsg = d?.error || `HTTP ${res.status}`;
+        }
+      }
+    } catch (e) {
+      vpsErrMsg = e.message || String(e);
+    }
+
+    // 2. Also sync directly to Supabase app_settings if permitted by RLS (verify row count cleanly)
+    if (!sbSaved) {
+      try {
+        const up = await sb.from('app_settings')
+          .upsert({ key, value: valStr, updated_at: nowIso }, { onConflict: 'key' })
+          .select('key');
+        if (!up.error && Array.isArray(up.data) && up.data.length > 0) {
+          sbSaved = true;
+        } else {
+          const upd = await sb.from('app_settings')
+            .update({ value: valStr, updated_at: nowIso })
+            .eq('key', key)
+            .select('key');
+          if (!upd.error && Array.isArray(upd.data) && upd.data.length > 0) {
+            sbSaved = true;
+          } else {
+            sbErrMsg = (upd.error || up.error)?.message || 'No app_settings row updated';
+          }
+        }
+      } catch (e) {
+        sbErrMsg = e.message || String(e);
+      }
+    }
+
+    if (!vpsSaved && !sbSaved) {
+      throw new Error(vpsErrMsg || sbErrMsg || 'Could not persist Welcome TV setting');
     }
   }
 
   async function fetchStudioData() {
-    const [roomsRes, setRes] = await Promise.all([
+    ensureStudioStyles();
+    const [roomsRes, setRes, vpsRes] = await Promise.all([
       sb.from('rooms').select('room_id,nickname,property_name,unit_no,unit_type,wifi_ssid,wifi_password,caretaker_name,caretaker_phone').order('unit_no'),
-      sb.from('app_settings').select('key,value').in('key', ['tv_welcome_devices', 'tv_welcome_settings', 'google_review_link'])
+      sb.from('app_settings').select('key,value').in('key', ['tv_welcome_devices', 'tv_welcome_settings', 'google_review_link']),
+      fetch(`${getWtvGatewayUrl()}/api/public/tv-studio-config`, { mode: 'cors' })
+        .then(r => (r.ok ? r.json() : null))
+        .catch(() => null)
     ]);
 
     adminState.rooms = Array.isArray(roomsRes.data) ? roomsRes.data : [];
@@ -126,21 +287,30 @@
 
     if (sMap.google_review_link) adminState.brandReviewUrl = sMap.google_review_link;
 
+    let sbDevices = [];
     try {
       const parsedDev = typeof sMap.tv_welcome_devices === 'string' ? JSON.parse(sMap.tv_welcome_devices) : sMap.tv_welcome_devices;
-      adminState.devices = Array.isArray(parsedDev?.devices) ? parsedDev.devices : (Array.isArray(parsedDev) ? parsedDev : []);
-    } catch (e) {
-      adminState.devices = [];
-    }
+      sbDevices = Array.isArray(parsedDev?.devices) ? parsedDev.devices : (Array.isArray(parsedDev) ? parsedDev : []);
+    } catch (e) {}
 
+    let vpsDevices = null;
+    if (vpsRes && vpsRes.ok && vpsRes.tv_welcome_devices !== null && vpsRes.tv_welcome_devices !== undefined) {
+      const vd = vpsRes.tv_welcome_devices;
+      vpsDevices = Array.isArray(vd?.devices) ? vd.devices : (Array.isArray(vd) ? vd : []);
+    }
+    adminState.devices = vpsDevices !== null ? vpsDevices : sbDevices;
+
+    let mergedSet = JSON.parse(JSON.stringify(DEFAULT_CFG));
     try {
       const parsedSet = typeof sMap.tv_welcome_settings === 'string' ? JSON.parse(sMap.tv_welcome_settings) : sMap.tv_welcome_settings;
       if (parsedSet && typeof parsedSet === 'object') {
-        adminState.settings = { ...DEFAULT_CFG, ...parsedSet };
+        mergedSet = mergeSettingsWithOverrides(mergedSet, parsedSet);
       }
-    } catch (e) {
-      adminState.settings = JSON.parse(JSON.stringify(DEFAULT_CFG));
+    } catch (e) {}
+    if (vpsRes && vpsRes.ok && vpsRes.tv_welcome_settings && typeof vpsRes.tv_welcome_settings === 'object') {
+      mergedSet = mergeSettingsWithOverrides(mergedSet, vpsRes.tv_welcome_settings);
     }
+    adminState.settings = mergedSet;
 
     if (!adminState.settings.googleReviewUrl) {
       adminState.settings.googleReviewUrl = adminState.brandReviewUrl;
@@ -318,9 +488,9 @@
                 <select onchange="window.wtvSetPreviewProp(this.value)" style="padding:7px 10px;border-radius:8px;border:1px solid #CBD5E1;font-size:12px;font-weight:700;">
                   ${propOptionsHtml(adminState.previewRoomId, false)}
                 </select>
-                <div style="display:inline-flex;background:#F1F5F9;padding:3px;border-radius:8px;gap:4px;">
+                <div class="wtv-mode-pill">
                   ${['staying', 'checkout', 'between', 'reception'].map(m => `
-                    <button type="button" onclick="window.wtvSetPreviewMode('${m}')" style="border:none;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;background:${adminState.previewMode === m ? '#0F172A' : 'transparent'};color:${adminState.previewMode === m ? '#fff' : '#475569'};">
+                    <button type="button" onclick="window.wtvSetPreviewMode('${m}')" style="border:none;cursor:pointer;background:${adminState.previewMode === m ? '#0F172A' : 'transparent'};color:${adminState.previewMode === m ? '#fff' : '#475569'};">
                       ${m === 'staying' ? 'Guest Arrives' : m === 'checkout' ? 'Check-Out Day' : m === 'between' ? 'Between Guests' : 'Reception'}
                     </button>
                   `).join('')}
@@ -335,22 +505,22 @@
 
             <!-- 8 Color Theme Swatches -->
             <div style="font-size:12.5px;font-weight:800;color:#1E293B;margin-bottom:8px;">1. Select Color Palette</div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;margin-bottom:16px;">
+            <div class="wtv-palette-grid">
               ${TV_THEMES.map(th => `
-                <button type="button" onclick="window.wtvSelectTheme('${th.id}')" style="display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:10px;border:2px solid ${cfg.theme === th.id ? '#3A071E' : '#E2E8F0'};background:${cfg.theme === th.id ? '#FAF2F5' : '#fff'};cursor:pointer;text-align:left;">
+                <button type="button" class="wtv-palette-btn" onclick="window.wtvSelectTheme('${th.id}')" style="border:2px solid ${cfg.theme === th.id ? '#3A071E' : '#E2E8F0'} !important;background:${cfg.theme === th.id ? '#FAF2F5' : '#FFFFFF'} !important;">
                   <span style="width:24px;height:24px;border-radius:50%;background:${th.bg};border:2px solid ${th.accent};flex-shrink:0;"></span>
-                  <span style="font-size:11.5px;font-weight:800;color:#0F172A;line-height:1.2;">${esc(th.label)}</span>
+                  <span style="font-size:12px;font-weight:800;color:#0F172A;line-height:1.25;">${esc(th.label)}</span>
                 </button>
               `).join('')}
             </div>
 
             <!-- 5 Layout Options -->
             <div style="font-size:12.5px;font-weight:800;color:#1E293B;margin-bottom:8px;">2. Select TV Screen Layout</div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px;margin-bottom:16px;">
+            <div class="wtv-layout-grid">
               ${TV_LAYOUTS.map(ly => `
-                <button type="button" onclick="window.wtvSelectLayout('${ly.id}')" style="padding:10px 12px;border-radius:10px;border:2px solid ${cfg.layout === ly.id ? '#3A071E' : '#E2E8F0'};background:${cfg.layout === ly.id ? '#FAF2F5' : '#fff'};cursor:pointer;text-align:left;">
-                  <div style="font-size:12.5px;font-weight:800;color:#0F172A;">${esc(ly.label)}</div>
-                  <div style="font-size:11px;color:#64748B;margin-top:2px;">${esc(ly.desc)}</div>
+                <button type="button" class="wtv-layout-btn" onclick="window.wtvSelectLayout('${ly.id}')" style="border:2px solid ${cfg.layout === ly.id ? '#3A071E' : '#E2E8F0'} !important;background:${cfg.layout === ly.id ? '#FAF2F5' : '#FFFFFF'} !important;">
+                  <div style="font-size:13px;font-weight:900;color:#0F172A;line-height:1.2;">${esc(ly.label)}</div>
+                  <div style="font-size:11.5px;color:#64748B;line-height:1.35;">${esc(ly.desc)}</div>
                 </button>
               `).join('')}
             </div>
@@ -427,13 +597,17 @@
                   { id: 'wtvShowHouseRules', key: 'showHouseRules', label: '📜 House Rules Tab' },
                   { id: 'wtvShowLucknowGuide', key: 'showLucknowGuide', label: '🕌 Lucknow City Guide Tab' },
                   { id: 'wtvShowReviewAndDirect', key: 'showReviewAndDirect', label: '⭐ Review & Direct Promo Perks' },
-                  { id: 'wtvShowScreensaver', key: 'showScreensaver', label: '🔒 Idle Home / Lock Screensaver' }
+                  { id: 'wtvShowScreensaver', key: 'showScreensaver', label: '🔒 Idle Home / Lock Screensaver' },
+                  { id: 'wtvShowConnectPing', key: 'showConnectPingQr', label: '📲 Arrival / Connect Host Ping QR' }
                 ].map(sw => `
                   <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:10px;border:1px solid #E2E8F0;background:#F8FAFC;font-size:12px;font-weight:700;color:#1E293B;cursor:pointer;">
                     <span>${sw.label}</span>
-                    <input type="checkbox" id="${sw.id}" ${cfg[sw.key] !== false ? 'checked' : ''} style="width:16px;height:16px;accent-color:#3A071E;cursor:pointer;">
+                    <input type="checkbox" id="${sw.id}" ${sw.key === 'showConnectPingQr' ? (cfg.showConnectPingQr === true ? 'checked' : '') : (cfg[sw.key] !== false ? 'checked' : '')} style="width:16px;height:16px;accent-color:#3A071E;cursor:pointer;">
                   </label>
                 `).join('')}
+              </div>
+              <div style="font-size:11.5px;color:#64748B;margin-top:8px;">
+                ℹ️ Normal Wi-Fi QR phone se router pe direct connect hota hai (internet trigger possible nahi hota router level par). Agar aap chaahte hain ki guest scan karke aapko instant WhatsApp / CRM arrival alert de sake, toh <strong>Arrival / Connect Host Ping QR</strong> ON karein.
               </div>
             </div>
 
@@ -647,6 +821,7 @@
     adminState.settings.showLucknowGuide = Boolean(document.getElementById('wtvShowLucknowGuide')?.checked);
     adminState.settings.showReviewAndDirect = Boolean(document.getElementById('wtvShowReviewAndDirect')?.checked);
     adminState.settings.showScreensaver = Boolean(document.getElementById('wtvShowScreensaver')?.checked);
+    adminState.settings.showConnectPingQr = Boolean(document.getElementById('wtvShowConnectPing')?.checked);
     await window.wtvSaveSettings();
     renderStudioUI();
   };
@@ -677,7 +852,7 @@
         const img = new Image();
         img.onerror = () => reject(new Error('Invalid image format.'));
         img.onload = () => {
-          const maxDim = 360;
+          const maxDim = 480;
           const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
           const w = Math.max(64, Math.round((img.width || maxDim) * scale));
           const h = Math.max(64, Math.round((img.height || maxDim) * scale));
@@ -821,6 +996,10 @@
             <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Caretaker Contact Box</label>
             <select id="wtvEdOvCaretaker" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">${triOpt(ov.showCaretakerContact)}</select>
           </div>
+          <div>
+            <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Arrival / Host Connect Ping QR</label>
+            <select id="wtvEdOvConnectPing" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">${triOpt(ov.showConnectPingQr)}</select>
+          </div>
         </div>
 
         <div style="display:flex;justify-content:flex-end;gap:8px;">
@@ -898,6 +1077,7 @@
       const sLucknow = parseTri('wtvEdOvLucknow');
       const sReview = parseTri('wtvEdOvReview');
       const sCaretaker = parseTri('wtvEdOvCaretaker');
+      const sConnectPing = parseTri('wtvEdOvConnectPing');
       if (sQr !== 'inherit') ovObj.showWifiQr = sQr;
       if (sPass !== 'inherit') ovObj.showWifiPassword = sPass;
       if (sGuest !== 'inherit') ovObj.showGuestName = sGuest;
@@ -906,6 +1086,7 @@
       if (sLucknow !== 'inherit') ovObj.showLucknowGuide = sLucknow;
       if (sReview !== 'inherit') ovObj.showReviewAndDirect = sReview;
       if (sCaretaker !== 'inherit') ovObj.showCaretakerContact = sCaretaker;
+      if (sConnectPing !== 'inherit') ovObj.showConnectPingQr = sConnectPing;
 
       if (Object.keys(ovObj).length === 1 && ovObj.useCustomWifiQr === false && !ovObj.customWifiQr) {
         delete adminState.settings.overrides[key];

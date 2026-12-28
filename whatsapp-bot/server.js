@@ -123,6 +123,7 @@ const DAILY_DISPATCH_FILE = path.join(AUTH_FOLDER, 'daily_1pm_sent.json');
 const DISPATCHED_BOOKINGS_FILE = path.join(AUTH_FOLDER, 'dispatched_bookings.json');
 const STAY_SUPPORT_GROUPS_FILE = path.join(AUTH_FOLDER, 'stay_support_groups.json');
 const LEADS_FILE = path.join(AUTH_FOLDER, 'leads_store.json');
+const TV_STORE_FILE = path.join(AUTH_FOLDER, 'tv_welcome_store.json');
 const RUNTIME_LOG_FILE = path.join(AUTH_FOLDER, 'bot_runtime.log');
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
@@ -217,6 +218,7 @@ function clearBaileysAuthKeysOnly() {
       'stay_support_groups.json',
       'leads_store.json',
       'live_locations.json',
+      'tv_welcome_store.json',
       'vapid_keys.json',
       'bot_runtime.log'
     ]);
@@ -7287,6 +7289,225 @@ function normTvRoomKey(rid) {
   return clean;
 }
 
+function loadTvWelcomeStore() {
+  try {
+    if (fs.existsSync(TV_STORE_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(TV_STORE_FILE, 'utf8'));
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {}
+  return {
+    tv_welcome_settings: null,
+    tv_welcome_devices: null,
+    settings_updated_at: null,
+    devices_updated_at: null
+  };
+}
+
+function saveTvWelcomeStore(store) {
+  try {
+    if (!fs.existsSync(AUTH_FOLDER)) fs.mkdirSync(AUTH_FOLDER, { recursive: true });
+    fs.writeFileSync(TV_STORE_FILE, JSON.stringify(store, null, 2));
+    return true;
+  } catch (err) {
+    console.warn('⚠️ Could not save TV welcome store:', err.message);
+    return false;
+  }
+}
+
+function parseMaybeJsonObj(raw, fallback = null) {
+  if (!raw) return fallback;
+  if (typeof raw === 'object') return raw;
+  try {
+    return JSON.parse(String(raw));
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function mergeTvSettingsLayers(sbSettingsRaw, vpsSettingsRaw) {
+  const sbSet = parseMaybeJsonObj(sbSettingsRaw, {}) || {};
+  const vpsSet = parseMaybeJsonObj(vpsSettingsRaw, {}) || {};
+  const sbOv = (sbSet.overrides && typeof sbSet.overrides === 'object') ? sbSet.overrides : {};
+  const vpsOv = (vpsSet.overrides && typeof vpsSet.overrides === 'object') ? vpsSet.overrides : {};
+  return {
+    ...sbSet,
+    ...vpsSet,
+    overrides: { ...sbOv, ...vpsOv }
+  };
+}
+
+function resolveMergedTvDevices(sbDevicesRaw, vpsDevicesRaw) {
+  const sbParsed = parseMaybeJsonObj(sbDevicesRaw, null);
+  const vpsParsed = parseMaybeJsonObj(vpsDevicesRaw, null);
+  const extractList = (d) => Array.isArray(d?.devices) ? d.devices : (Array.isArray(d) ? d : []);
+  if (vpsParsed !== null) return extractList(vpsParsed);
+  return extractList(sbParsed);
+}
+
+async function verifyCrmStaffBearer(req) {
+  const adminSecret = String(req.headers['x-admin-secret'] || '').trim();
+  if (process.env.ADMIN_SECRET && adminSecret && adminSecret === process.env.ADMIN_SECRET) {
+    return { ok: true, token: null, role: 'admin', uid: 'secret' };
+  }
+  const authHeader = String(req.headers.authorization || '').trim();
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (!token) return { ok: false, status: 401, error: 'Missing CRM session token.' };
+
+  try {
+    const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` }
+    });
+    if (!userRes.ok) {
+      return { ok: false, status: 401, error: 'Expired or invalid CRM session.' };
+    }
+    const user = await userRes.json();
+    if (!user || !user.id) {
+      return { ok: false, status: 401, error: 'Invalid user session.' };
+    }
+    const profRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role,name&limit=1`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` }
+    });
+    const profRows = profRes.ok ? await profRes.json().catch(() => []) : [];
+    const role = String(profRows?.[0]?.role || user.user_metadata?.role || '').toLowerCase().trim();
+    if (!role || role === 'caretaker' || role === 'guest') {
+      return { ok: false, status: 403, error: 'Staff manager/admin permission required.' };
+    }
+    return { ok: true, token, role, uid: user.id, name: profRows?.[0]?.name || user.email || 'CRM Staff' };
+  } catch (err) {
+    return { ok: false, status: 500, error: err.message || 'Auth verification error' };
+  }
+}
+
+app.get('/api/public/tv-studio-config', (req, res) => {
+  const store = loadTvWelcomeStore();
+  return res.json({
+    ok: true,
+    tv_welcome_settings: store.tv_welcome_settings || null,
+    tv_welcome_devices: store.tv_welcome_devices || null,
+    settings_updated_at: store.settings_updated_at || null,
+    devices_updated_at: store.devices_updated_at || null
+  });
+});
+
+app.post('/api/public/tv-settings', async (req, res) => {
+  try {
+    const auth = await verifyCrmStaffBearer(req);
+    if (!auth.ok) {
+      return res.status(auth.status || 401).json({ ok: false, error: auth.error });
+    }
+    const key = String(req.body?.key || '').trim();
+    if (!['tv_welcome_settings', 'tv_welcome_devices'].includes(key)) {
+      return res.status(400).json({ ok: false, error: 'Invalid setting key.' });
+    }
+    const parsedVal = parseMaybeJsonObj(req.body?.value, null);
+    if (!parsedVal || typeof parsedVal !== 'object') {
+      return res.status(400).json({ ok: false, error: 'Invalid JSON setting payload.' });
+    }
+
+    const store = loadTvWelcomeStore();
+    const nowIso = new Date().toISOString();
+    store[key] = parsedVal;
+    if (key === 'tv_welcome_settings') store.settings_updated_at = nowIso;
+    if (key === 'tv_welcome_devices') store.devices_updated_at = nowIso;
+    saveTvWelcomeStore(store);
+
+    // Best-effort sync to Supabase app_settings using staff JWT or service_role
+    let supabaseSynced = false;
+    try {
+      const valStr = JSON.stringify(parsedVal);
+      const bearer = process.env.SUPABASE_SERVICE_ROLE_KEY ? SUPABASE_KEY : (auth.token || SUPABASE_KEY);
+      const sbUp = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?on_conflict=key`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${bearer}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=representation'
+        },
+        body: JSON.stringify({ key, value: valStr, updated_at: nowIso })
+      });
+      if (sbUp.ok) {
+        const rows = await sbUp.json().catch(() => []);
+        if (Array.isArray(rows) && rows.length > 0) supabaseSynced = true;
+      }
+    } catch (e) {}
+
+    return res.json({
+      ok: true,
+      key,
+      persisted: supabaseSynced ? 'vps_and_supabase' : 'vps_only',
+      updated_at: nowIso
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'TV settings save error' });
+  }
+});
+
+const _tvConnectedPingThrottle = new Map();
+async function handleTvConnectedPing(req, res) {
+  try {
+    const rawRoom = String((req.query?.room || req.body?.room || req.body?.room_id || '')).trim();
+    const targetNorm = normTvRoomKey(rawRoom);
+    const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+    const [roomsRows, bksRows] = await Promise.all([
+      fetchSupabaseJson('rooms?select=room_id,nickname,unit_no,wifi_ssid,wifi_password,caretaker_name,caretaker_phone').catch(() => []),
+      fetchSupabaseJson(`guest_register?select=booking_id,room_id,guest_name,check_in,check_out,is_cancelled,verification_status&check_in=lte.${todayIst}&check_out=gte.${todayIst}&is_cancelled=neq.true&limit=60`).catch(() => [])
+    ]);
+
+    const room = (Array.isArray(roomsRows) ? roomsRows : []).find(r => normTvRoomKey(r.room_id) === targetNorm) || null;
+    const roomId = room ? room.room_id : (rawRoom || 'TUHH Property');
+    const propLabel = room ? `${room.nickname || room.room_id}${room.unit_no ? ` (${room.unit_no})` : ''}` : roomId;
+    const bk = (Array.isArray(bksRows) ? bksRows : []).find(b =>
+      normTvRoomKey(b.room_id) === targetNorm &&
+      !['rejected', 'pending'].includes(String(b.verification_status || '').toLowerCase())
+    ) || null;
+    const guestFirst = bk ? sanitizeFirstName(bk.guest_name) : 'Guest';
+
+    const tvStore = loadTvWelcomeStore();
+    const tvCfg = parseMaybeJsonObj(tvStore.tv_welcome_settings, {}) || {};
+    const throttleKey = targetNorm || 'GLOBAL';
+    const lastPingAt = _tvConnectedPingThrottle.get(throttleKey) || 0;
+    const nowMs = Date.now();
+    let pingSent = false;
+
+    if (nowMs - lastPingAt > 15 * 60 * 1000) {
+      _tvConnectedPingThrottle.set(throttleKey, nowMs);
+      pingSent = true;
+
+      sendBackgroundWebPush({
+        title: `📶 Room Arrival / Connect Alert · ${propLabel}`,
+        body: `${guestFirst} scanned the room Welcome / Check-In QR in ${propLabel}.`,
+        category: 'booking',
+        roomId: room ? room.room_id : null,
+        page: 'welcome-tv',
+        tag: `tv-connect-${throttleKey}`
+      }).catch(() => {});
+
+      const cfg = loadPersistentConfig() || {};
+      if (tvCfg.connectAlertWhatsapp !== false && connectionStatus === 'connected' && sock) {
+        const alertMsg = `*📶 Room Connect / Arrival Ping*\n🏠 *Property:* ${propLabel}\n👤 *Guest:* ${guestFirst}\n🕒 *Time:* ${new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })} IST\n\n_Guest scanned the TV Welcome Connect QR inside the room._`;
+        const targetJid = formatJid(cfg.booking_group_id || '120363425834560086@g.us');
+        sock.sendMessage(targetJid, { text: alertMsg }).catch(() => {});
+      }
+    }
+
+    const wantsJson = req.method === 'POST' || String(req.query?.format || '').toLowerCase() === 'json' || /application\/json/i.test(String(req.headers.accept || ''));
+    if (wantsJson) {
+      return res.json({ ok: true, roomId, property: propLabel, guest: guestFirst, pingSent });
+    }
+
+    const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const waUrl = `https://wa.me/919194109911?text=${encodeURIComponent(`Hi! We have arrived & connected in ${propLabel}.`)}`;
+    return res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connected · The Unique Haven Homes</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#1F0A10;color:#FBF7EF;font-family:system-ui,-apple-system,sans-serif;} .card{max-width:400px;width:100%;background:rgba(255,255,255,0.08);border:1px solid rgba(227,180,90,0.4);border-radius:20px;padding:26px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.4);} h1{font-size:22px;margin:10px 0 6px;color:#E3B45A;} p{font-size:14px;line-height:1.5;color:rgba(251,247,239,0.86);margin:0 0 18px;} .pill{display:inline-block;padding:8px 14px;border-radius:10px;background:rgba(16,185,129,0.16);border:1px solid rgba(110,231,183,0.4);color:#6EE7B7;font-weight:700;font-size:13px;margin-bottom:16px;} a.btn{display:block;padding:12px 16px;border-radius:12px;background:#16A34A;color:#fff;font-weight:800;text-decoration:none;font-size:14px;margin-bottom:10px;} a.sub{display:block;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,0.1);color:#FBF7EF;font-weight:700;text-decoration:none;font-size:13px;}</style></head><body><div class="card"><div class="pill">✅ Host Notified Successfully</div><h1>Welcome, ${escHtml(guestFirst)}!</h1><p>Our 24/7 host team knows you are settled into <strong>${escHtml(propLabel)}</strong>. Need fresh towels, water, or help anytime?</p><a class="btn" href="${escHtml(waUrl)}">💬 Message 24/7 WhatsApp Butler</a><a class="sub" href="https://uniquehavenhomesstay.com/guest.html">🪪 Open Digital Stay Pass</a></div></body></html>`);
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Connect ping error' });
+  }
+}
+app.get('/api/public/tv-connected-ping', handleTvConnectedPing);
+app.post('/api/public/tv-connected-ping', handleTvConnectedPing);
+
 app.get('/api/public/tv-screen', async (req, res) => {
   try {
     const reqRoom = String(req.query?.room || '').trim();
@@ -7303,27 +7524,20 @@ app.get('/api/public/tv-screen', async (req, res) => {
 
     const sMap = {};
     (Array.isArray(setRows) ? setRows : []).forEach(r => { sMap[r.key] = r.value; });
+    const tvStore = loadTvWelcomeStore();
 
     let pairedRoomId = '';
     let tvName = '';
-    if (reqCode && sMap.tv_welcome_devices) {
-      try {
-        const parsedDev = typeof sMap.tv_welcome_devices === 'string' ? JSON.parse(sMap.tv_welcome_devices) : sMap.tv_welcome_devices;
-        const devList = Array.isArray(parsedDev?.devices) ? parsedDev.devices : (Array.isArray(parsedDev) ? parsedDev : []);
-        const hit = devList.find(d => String(d.code || '').toUpperCase() === reqCode);
-        if (hit && hit.room_id) {
-          pairedRoomId = hit.room_id;
-          tvName = hit.tv_name || 'Living Room TV';
-        }
-      } catch (e) {}
+    const mergedDevices = resolveMergedTvDevices(sMap.tv_welcome_devices, tvStore.tv_welcome_devices);
+    if (reqCode && mergedDevices.length) {
+      const hit = mergedDevices.find(d => String(d.code || '').toUpperCase() === reqCode);
+      if (hit && hit.room_id) {
+        pairedRoomId = hit.room_id;
+        tvName = hit.tv_name || 'Living Room TV';
+      }
     }
 
-    let settings = {};
-    if (sMap.tv_welcome_settings) {
-      try {
-        settings = typeof sMap.tv_welcome_settings === 'string' ? JSON.parse(sMap.tv_welcome_settings) : sMap.tv_welcome_settings;
-      } catch (e) {}
-    }
+    const settings = mergeTvSettingsLayers(sMap.tv_welcome_settings, tvStore.tv_welcome_settings);
 
     const allRooms = Array.isArray(roomsRows) ? roomsRows : [];
     const targetRoomId = reqRoom || pairedRoomId;

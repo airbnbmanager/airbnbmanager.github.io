@@ -6,13 +6,13 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#1F0A10">
   <title>The Unique Haven Homes — Welcome TV</title>
-  <link rel="icon" href="favicon.ico?v=678">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=678">
-  <link rel="manifest" href="manifest-tv.json?v=678">
+  <link rel="icon" href="favicon.ico?v=682">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=682">
+  <link rel="manifest" href="manifest-tv.json?v=682">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/welcome-tv.css?v=679">
+  <link rel="stylesheet" href="css/welcome-tv.css?v=682">
 </head>
 <body data-theme="maroon" data-layout="classic">
   <div id="tvApp" class="tv-shell">
@@ -27,7 +27,7 @@
   </div>
 
   <!-- Anti Burn-In Screensaver Layer -->
-  <div id="tvScreensaver" class="tv-screensaver" onclick="window.TUHHWelcomeTV?.wake()">
+  <div id="tvScreensaver" class="tv-screensaver" onclick="if (window.TUHHWelcomeTV && window.TUHHWelcomeTV.wake) window.TUHHWelcomeTV.wake();">
     <div class="tv-ss-float">
       <div id="tvSsClock" style="font-size:clamp(42px,5vw,76px);font-weight:800;font-variant-numeric:tabular-nums;color:#FBF7EF;">12:00 PM</div>
       <div id="tvSsProperty" style="font-family:var(--tv-font-display);font-size:clamp(20px,2vw,30px);color:#E3B45A;margin-top:8px;">The Unique Haven Homes</div>
@@ -35,9 +35,8 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
-  <script src="js/showcase-data.js?v=674"></script>
-  <script src="js/welcome-tv.js?v=679"></script></script>
+  <script src="config.js?v=682"></script>
+  <script src="js/showcase-data.js?v=682"></script>
+  <script src="js/welcome-tv.js?v=682"></script>
 </body>
 </html>

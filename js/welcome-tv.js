@@ -42,6 +42,8 @@
     showReviewAndDirect: true,
     showCaretakerContact: true,
     showScreensaver: true,
+    showConnectPingQr: false,
+    connectAlertWhatsapp: true,
     showReviewFromHour: 18,
     houseRules: [
       { icon: '🕒', title: 'Check-In & Check-Out', desc: 'Check-in from 1:00 PM · Check-out strictly by 11:00 AM for housekeeping turnaround.' },
@@ -235,13 +237,19 @@
     return m ? m[1] : '';
   }
 
-  function initSupabase() {
+  function applyQueryOverridesToSettings(targetCfg) {
     try {
-      const factory = window.supabase || (typeof supabase !== 'undefined' ? supabase : null);
-      if (factory && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
-        state.sb = factory.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
-      }
+      const p = new URLSearchParams(window.location.search);
+      const qTheme = String(p.get('theme') || '').trim().toLowerCase();
+      const qLayout = String(p.get('layout') || '').trim().toLowerCase();
+      if (qTheme) targetCfg.theme = qTheme;
+      if (qLayout) targetCfg.layout = qLayout;
     } catch (e) {}
+    return targetCfg;
+  }
+
+  function initSupabase() {
+    state.sb = null;
   }
 
   function getEffectiveConfig() {
@@ -249,53 +257,55 @@
     const globalSaved = state.settings || {};
     const rawOv = (state.roomId && globalSaved.overrides && globalSaved.overrides[normRoom(state.roomId)]) || {};
     const cleanOv = {};
-    Object.keys(rawOv).forEach(k => {
+    Object.keys(rawOv).forEach(function (k) {
       const v = rawOv[k];
       if (v !== '' && v !== 'inherit' && v !== null && v !== undefined) {
         cleanOv[k] = v;
       }
     });
-    return {
-      ...base,
-      ...globalSaved,
-      ...cleanOv,
-      houseRules: Array.isArray(rawOv.houseRules) && rawOv.houseRules.length ? rawOv.houseRules : (Array.isArray(globalSaved.houseRules) && globalSaved.houseRules.length ? globalSaved.houseRules : base.houseRules),
-      checkoutSteps: Array.isArray(rawOv.checkoutSteps) && rawOv.checkoutSteps.length ? rawOv.checkoutSteps : (Array.isArray(globalSaved.checkoutSteps) && globalSaved.checkoutSteps.length ? globalSaved.checkoutSteps : base.checkoutSteps)
-    };
+    const merged = Object.assign({}, base, globalSaved, cleanOv);
+    merged.houseRules = Array.isArray(rawOv.houseRules) && rawOv.houseRules.length ? rawOv.houseRules : (Array.isArray(globalSaved.houseRules) && globalSaved.houseRules.length ? globalSaved.houseRules : base.houseRules);
+    merged.checkoutSteps = Array.isArray(rawOv.checkoutSteps) && rawOv.checkoutSteps.length ? rawOv.checkoutSteps : (Array.isArray(globalSaved.checkoutSteps) && globalSaved.checkoutSteps.length ? globalSaved.checkoutSteps : base.checkoutSteps);
+    return merged;
   }
 
   function getPropertyPhotos() {
     const photos = [];
-    const sc = window.ShowcaseData?.getProperty?.(state.roomId);
-    if (state.room?.notes) {
+    const sc = (window.ShowcaseData && typeof window.ShowcaseData.getProperty === 'function')
+      ? window.ShowcaseData.getProperty(state.roomId)
+      : null;
+    if (state.room && state.room.notes) {
       const cm = String(state.room.notes).match(/\[COVER_IMG:\s*([^\]]+)\]/i);
       if (cm && cm[1]) photos.push(cm[1].trim());
     }
-    if (state.room?.floor_info) {
+    if (state.room && state.room.floor_info) {
       try {
         const fi = typeof state.room.floor_info === 'string' ? JSON.parse(state.room.floor_info) : state.room.floor_info;
-        if (fi?.photos) {
+        if (fi && fi.photos) {
           const all = fi.photos.all || [].concat(fi.photos.bedrooms || [], fi.photos.living_hall || []);
-          all.forEach(u => { if (u && !photos.includes(u)) photos.push(u); });
+          all.forEach(function (u) { if (u && photos.indexOf(u) === -1) photos.push(u); });
         }
       } catch (e) {}
     }
     if (sc) {
-      if (sc.cover_image && !photos.includes(sc.cover_image)) photos.push(sc.cover_image);
-      const gal = sc.photos?.all || [].concat(sc.photos?.bedrooms || [], sc.photos?.living_hall || []);
-      gal.slice(0, 12).forEach(u => { if (u && !photos.includes(u)) photos.push(u); });
+      if (sc.cover_image && photos.indexOf(sc.cover_image) === -1) photos.push(sc.cover_image);
+      const scPhotos = sc.photos || {};
+      const gal = scPhotos.all || [].concat(scPhotos.bedrooms || [], scPhotos.living_hall || []);
+      gal.slice(0, 12).forEach(function (u) { if (u && photos.indexOf(u) === -1) photos.push(u); });
     }
     if (!photos.length) photos.push('assets/properties/cover-fallback.jpg', 'assets/logo-emblem.png');
     return photos.slice(0, 12);
   }
 
   function resolvePropertyDetails(cfg) {
-    const dbRoom = (state.allRooms || []).find(r => normRoom(r.room_id) === normRoom(state.roomId)) || state.room || {};
-    const sc = window.ShowcaseData?.getProperty?.(dbRoom.room_id || state.roomId) || {};
+    const dbRoom = (state.allRooms || []).find(function (r) { return normRoom(r.room_id) === normRoom(state.roomId); }) || state.room || {};
+    const sc = (window.ShowcaseData && typeof window.ShowcaseData.getProperty === 'function')
+      ? (window.ShowcaseData.getProperty(dbRoom.room_id || state.roomId) || {})
+      : {};
     const cluster = inferCluster(state.roomId, dbRoom);
     const nick = dbRoom.nickname || sc.name || state.roomId || 'Luxury Residence';
     const cleanSsid = dbRoom.wifi_ssid || ('UniqueHaven_' + nick.replace(/[^A-Za-z0-9]/g, '').slice(0, 14));
-    const defaultPass = String(cfg?.defaultWifiPassword || state.settings?.defaultWifiPassword || 'Airbnb.in1').trim() || 'Airbnb.in1';
+    const defaultPass = String((cfg && cfg.defaultWifiPassword) || (state.settings && state.settings.defaultWifiPassword) || 'Airbnb.in1').trim() || 'Airbnb.in1';
     const cleanPass = String(dbRoom.wifi_password || defaultPass).trim() || defaultPass;
     const ctPhone = dbRoom.caretaker_phone || state.brandSettings.manager_phone || '9194109911';
     const ctName = dbRoom.caretaker_name || 'Guest Concierge';
@@ -418,7 +428,7 @@
   function pickCurrentStayBooking(bookings, targetRoomId) {
     const { date: today, hour, minute } = getIstParts();
     const nowMins = (typeof window._tvTestNowMins === 'number') ? window._tvTestNowMins : (hour * 60 + minute);
-    const defaultCoMins = parseTimeMins(state.brandSettings?.checkout_time || '11:00 AM', 11 * 60);
+    const defaultCoMins = parseTimeMins((state.brandSettings && state.brandSettings.checkout_time) || '11:00 AM', 11 * 60);
     const targetKey = normRoom(targetRoomId);
     if (!targetKey || targetKey === 'RECEPTION') return null;
 
@@ -478,20 +488,26 @@
       if (isOfficeReceptionTv()) q.set('mode', 'reception');
       else if (state.roomId) q.set('room', state.roomId);
       if (state.deviceCode) q.set('code', state.deviceCode);
-      const res = await fetch(`${gwUrl}/api/public/tv-screen?${q.toString()}`, { mode: 'cors' });
+      const res = await fetch(gwUrl + '/api/public/tv-screen?' + q.toString(), { mode: 'cors', cache: 'no-store' });
       if (!res.ok) return false;
       const d = await res.json();
       if (!d || d.ok !== true) return false;
       if (Array.isArray(d.rooms) && d.rooms.length) state.allRooms = d.rooms;
       if (d.brandSettings) state.brandSettings = d.brandSettings;
-      if (d.settings) state.settings = { ...DEFAULT_SETTINGS, ...d.settings };
+      if (d.settings) {
+        state.settings = applyQueryOverridesToSettings(Object.assign({}, DEFAULT_SETTINGS, d.settings));
+      }
       if (!state.roomId && d.pairedRoomId) {
         state.roomId = d.pairedRoomId;
         state.tvName = d.tvName || state.tvName;
+        if (state.pairStatusTimer) {
+          clearInterval(state.pairStatusTimer);
+          state.pairStatusTimer = null;
+        }
       }
       if (state.roomId && !isOfficeReceptionTv()) {
         const key = normRoom(state.roomId);
-        state.allRooms = (state.allRooms || []).filter(r => normRoom(r.room_id) === key);
+        state.allRooms = (state.allRooms || []).filter(function (r) { return normRoom(r.room_id) === key; });
         state.room = state.allRooms[0] || d.room || null;
       }
       if (Array.isArray(d.activeBookings)) {
@@ -511,112 +527,92 @@
     }
   }
 
+  async function sbRestSelect(relUrl) {
+    if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) return [];
+    const res = await fetch(window.SUPABASE_URL + '/rest/v1/' + relUrl, {
+      headers: {
+        apikey: window.SUPABASE_ANON_KEY,
+        Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY
+      }
+    });
+    if (!res.ok) throw new Error('Supabase REST ' + res.status);
+    return await res.json();
+  }
+
   async function loadLiveData() {
-    if (!state.sb) {
-      const ok = await fetchPublicTvFallback();
-      if (!ok) restoreSnapshot();
-      render();
-      return;
-    }
-
-    try {
-      const [roomsRes, settingsRes] = await Promise.all([
-        state.sb.from('rooms')
-          .select('room_id,nickname,property_name,unit_no,unit_type,wifi_ssid,wifi_password,caretaker_name,caretaker_phone,map_link,address,directions,landmarks,lock_type,rent_per_night,max_guests,notes,floor_info')
-          .order('unit_no'),
-        state.sb.from('app_settings')
-          .select('key,value')
-          .in('key', ['tv_welcome_devices', 'tv_welcome_settings', 'brand_name', 'google_review_link', 'checkin_time', 'checkout_time', 'manager_phone', 'owner_phone_1', 'website_url'])
-      ]);
-
-      if (roomsRes.error || settingsRes.error) {
-        const ok = await fetchPublicTvFallback();
-        if (ok) { render(); return; }
-      }
-
-      if (Array.isArray(roomsRes.data) && roomsRes.data.length) {
-        state.allRooms = roomsRes.data;
-      }
-
-      const settingMap = {};
-      (settingsRes.data || []).forEach(row => { settingMap[row.key] = row.value; });
-
-      state.brandSettings = {
-        brand_name: settingMap.brand_name || 'The Unique Haven Homes',
-        google_review_link: settingMap.google_review_link || 'https://g.page/r/CULu3L6UlTelEBM/review',
-        checkin_time: settingMap.checkin_time || '1:00 PM',
-        checkout_time: settingMap.checkout_time || '11:00 AM',
-        manager_phone: settingMap.manager_phone || '9194109911',
-        website_url: settingMap.website_url || 'https://uniquehavenhomesstay.com'
-      };
-
-      if (settingMap.tv_welcome_settings) {
-        try {
-          const parsedSettings = typeof settingMap.tv_welcome_settings === 'string'
-            ? JSON.parse(settingMap.tv_welcome_settings)
-            : settingMap.tv_welcome_settings;
-          state.settings = { ...DEFAULT_SETTINGS, ...parsedSettings };
-        } catch (e) {}
-      }
-
-      // Check paired TV devices if no forced ?room= query parameter was provided
-      const params = new URLSearchParams(window.location.search);
-      const forcedRoom = params.get('room');
-      if (!forcedRoom && state.modeOverride !== 'reception') {
-        let devices = [];
-        try {
-          const rawDev = settingMap.tv_welcome_devices;
-          const parsedDev = typeof rawDev === 'string' ? JSON.parse(rawDev) : rawDev;
-          devices = Array.isArray(parsedDev?.devices) ? parsedDev.devices : (Array.isArray(parsedDev) ? parsedDev : []);
-        } catch (e) {}
-
-        const matchedDevice = devices.find(d => String(d.code || '').toUpperCase() === state.deviceCode);
-        if (matchedDevice && matchedDevice.room_id) {
-          state.roomId = matchedDevice.room_id;
-          state.tvName = matchedDevice.tv_name || 'Living Room TV';
-          if (state.pairStatusTimer) {
-            clearInterval(state.pairStatusTimer);
-            state.pairStatusTimer = null;
+    // 1. Primary path: VPS public endpoint (merges live Supabase + VPS persisted custom QRs, settings & pairings, and zero CDN ES2020 dependency)
+    const vpsOk = await fetchPublicTvFallback();
+    if (!vpsOk) {
+      // 2. Fallback: Direct Supabase REST fetch (compatible with old Android TV WebViews)
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const forcedRoom = params.get('room');
+        const results = await Promise.all([
+          sbRestSelect('rooms?select=room_id,nickname,property_name,unit_no,unit_type,wifi_ssid,wifi_password,caretaker_name,caretaker_phone,map_link,address,directions,landmarks,lock_type,rent_per_night,max_guests,notes,floor_info&order=unit_no'),
+          sbRestSelect('app_settings?select=key,value&key=in.(tv_welcome_devices,tv_welcome_settings,brand_name,google_review_link,checkin_time,checkout_time,manager_phone,website_url)')
+        ]);
+        const roomsData = results[0];
+        const setRows = results[1];
+        if (Array.isArray(roomsData) && roomsData.length) state.allRooms = roomsData;
+        const settingMap = {};
+        (Array.isArray(setRows) ? setRows : []).forEach(function (row) { settingMap[row.key] = row.value; });
+        state.brandSettings = {
+          brand_name: settingMap.brand_name || 'The Unique Haven Homes',
+          google_review_link: settingMap.google_review_link || 'https://g.page/r/CULu3L6UlTelEBM/review',
+          checkin_time: settingMap.checkin_time || '1:00 PM',
+          checkout_time: settingMap.checkout_time || '11:00 AM',
+          manager_phone: settingMap.manager_phone || '9194109911',
+          website_url: settingMap.website_url || 'https://uniquehavenhomesstay.com'
+        };
+        if (settingMap.tv_welcome_settings) {
+          try {
+            const parsedSettings = typeof settingMap.tv_welcome_settings === 'string'
+              ? JSON.parse(settingMap.tv_welcome_settings)
+              : settingMap.tv_welcome_settings;
+            state.settings = applyQueryOverridesToSettings(Object.assign({}, DEFAULT_SETTINGS, parsedSettings));
+          } catch (e) {}
+        }
+        if (!forcedRoom && state.modeOverride !== 'reception') {
+          let devices = [];
+          try {
+            const rawDev = settingMap.tv_welcome_devices;
+            const parsedDev = typeof rawDev === 'string' ? JSON.parse(rawDev) : rawDev;
+            devices = Array.isArray(parsedDev && parsedDev.devices) ? parsedDev.devices : (Array.isArray(parsedDev) ? parsedDev : []);
+          } catch (e) {}
+          const matchedDevice = devices.find(function (d) { return String(d.code || '').toUpperCase() === state.deviceCode; });
+          if (matchedDevice && matchedDevice.room_id) {
+            state.roomId = matchedDevice.room_id;
+            state.tvName = matchedDevice.tv_name || 'Living Room TV';
+            if (state.pairStatusTimer) {
+              clearInterval(state.pairStatusTimer);
+              state.pairStatusTimer = null;
+            }
           }
-        } else if (!forcedRoom && state.roomId && devices.length && !devices.some(d => String(d.code || '').toUpperCase() === state.deviceCode)) {
-          // Device was unpaired remotely
-          state.roomId = '';
         }
-      }
-
-      if (state.roomId || isOfficeReceptionTv()) {
-        if (!isOfficeReceptionTv() && state.roomId) {
-          const targetKey = normRoom(state.roomId);
-          state.room = (state.allRooms || []).find(r => normRoom(r.room_id) === targetKey) || null;
-          state.allRooms = state.room ? [state.room] : [];
-        }
-        const { date: today } = getIstParts();
-        const bksRes = await state.sb.from('guest_register')
-          .select('booking_id,room_id,guest_name,check_in,check_out,check_in_time,check_out_time,guests,booking_mode,is_cancelled,verification_status')
-          .lte('check_in', addDays(today, 1))
-          .gte('check_out', today)
-          .neq('is_cancelled', true)
-          .limit(80);
-
-        if (bksRes.error) {
-          await fetchPublicTvFallback();
-        } else {
-          const rawBks = bksRes.data || [];
-          if (isOfficeReceptionTv()) {
-            state.allActiveBookings = rawBks;
-            state.activeBooking = null;
-          } else {
-            const picked = pickCurrentStayBooking(rawBks, state.roomId);
-            state.activeBooking = picked;
-            state.allActiveBookings = picked ? [picked] : [];
+        if (state.roomId || isOfficeReceptionTv()) {
+          if (!isOfficeReceptionTv() && state.roomId) {
+            const targetKey = normRoom(state.roomId);
+            state.room = (state.allRooms || []).find(function (r) { return normRoom(r.room_id) === targetKey; }) || null;
+            state.allRooms = state.room ? [state.room] : [];
           }
-          saveSnapshot();
+          const today = getIstParts().date;
+          const rawBks = await sbRestSelect('guest_register?select=booking_id,room_id,guest_name,check_in,check_out,check_in_time,check_out_time,guests,booking_mode,is_cancelled,verification_status&check_in=lte.' + addDays(today, 1) + '&check_out=gte.' + today + '&is_cancelled=neq.true&limit=80');
+          if (Array.isArray(rawBks)) {
+            if (isOfficeReceptionTv()) {
+              state.allActiveBookings = rawBks;
+              state.activeBooking = null;
+            } else {
+              const picked = pickCurrentStayBooking(rawBks, state.roomId);
+              state.activeBooking = picked;
+              state.allActiveBookings = picked ? [picked] : [];
+            }
+            saveSnapshot();
+          }
         }
+      } catch (e) {
+        console.warn('[WelcomeTV] Direct REST fallback failed, using snapshot:', e);
+        restoreSnapshot();
       }
-    } catch (e) {
-      console.warn('[WelcomeTV] Live fetch fallback to cached snapshot:', e);
-      const ok = await fetchPublicTvFallback();
-      if (!ok) restoreSnapshot();
     }
 
     const nextSig = JSON.stringify({
@@ -656,7 +652,7 @@
       if (snap.room) state.room = snap.room;
       if (Array.isArray(snap.allRooms)) state.allRooms = snap.allRooms;
       if (snap.activeBooking) state.activeBooking = snap.activeBooking;
-      if (snap.settings) state.settings = { ...DEFAULT_SETTINGS, ...snap.settings };
+      if (snap.settings) state.settings = applyQueryOverridesToSettings(Object.assign({}, DEFAULT_SETTINGS, snap.settings));
       if (snap.brandSettings) state.brandSettings = snap.brandSettings;
     } catch (e) {}
   }
@@ -679,7 +675,7 @@
     });
 
     let weatherHtml = '';
-    if (cfg.showWeather !== false && state.weather?.current) {
+    if (cfg.showWeather !== false && state.weather && state.weather.current) {
       const wv = weatherVisual(state.weather.current.weather_code, state.weather.current.is_day);
       const temp = Math.round(state.weather.current.temperature_2m);
       weatherHtml = `
@@ -787,7 +783,7 @@
           return `<div class="tv-rec-row"><strong>${esc(item.nickname || item.room_id)}</strong><div style="font-size:11px;color:var(--tv-muted);">${esc(item.unit_no || item.room_id)} · Ready for guests</div></div>`;
         }
         const room = rooms.find(r => normRoom(r.room_id) === normRoom(item.room_id));
-        return `<div class="tv-rec-row"><strong>${esc(room?.nickname || item.room_id)}</strong><div style="font-size:11px;color:var(--tv-muted);">${esc(firstNameOnly(item.guest_name))} · ${item.check_in === today ? 'In ' + esc(item.check_in_time || '1:00 PM') : (item.check_out === today ? 'Out ' + esc(item.check_out_time || '11:00 AM') : 'Staying')}</div></div>`;
+        return `<div class="tv-rec-row"><strong>${esc((room && room.nickname) || item.room_id)}</strong><div style="font-size:11px;color:var(--tv-muted);">${esc(firstNameOnly(item.guest_name))} · ${item.check_in === today ? 'In ' + esc(item.check_in_time || '1:00 PM') : (item.check_out === today ? 'Out ' + esc(item.check_out_time || '11:00 AM') : 'Staying')}</div></div>`;
       }).join('');
     };
 
@@ -972,16 +968,17 @@
   }
 
   function getWifiQrSource(prop, cfg) {
-    const customUrl = String(cfg?.customWifiQr || '').trim();
+    const customUrl = String((cfg && cfg.customWifiQr) || '').trim();
     if (customUrl && getTvBool(cfg, 'useCustomWifiQr', true) && /^(data:image\/|https?:\/\/|assets\/)/i.test(customUrl)) {
       return customUrl;
     }
-    return qrImgUrl(wifiQrData(prop.wifiSsid, prop.wifiPass), 240);
+    return qrImgUrl(wifiQrData(prop.wifiSsid, prop.wifiPass), 260);
   }
 
   function renderWifiCardHtml(prop, cfg, isBetween = false) {
     const showQr = getTvBool(cfg, 'showWifiQr', true);
     const showPass = getTvBool(cfg, 'showWifiPassword', true);
+    const showPingQr = getTvBool(cfg, 'showConnectPingQr', false);
     if (!showQr && !showPass) {
       const promoCode = cfg.directPromoCode || 'WELCOME10';
       return `
@@ -993,14 +990,22 @@
       `;
     }
     const wifiQr = getWifiQrSource(prop, cfg);
+    const hasCustomUploadedQr = !!(cfg && cfg.customWifiQr && getTvBool(cfg, 'useCustomWifiQr', true));
+    const gwUrl = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+    const pingUrl = `${gwUrl}/api/public/tv-connected-ping?room=${encodeURIComponent(prop.roomId || '')}`;
+    const pingQrImg = showPingQr ? qrImgUrl(pingUrl, 160) : '';
+
     return `
       <div class="tv-card highlight">
-        <div class="tv-card-label">📶 ${showQr ? (isBetween ? 'Residence Wi-Fi' : 'Scan Phone Camera to Join Wi-Fi') : 'Residence Wi-Fi'}</div>
+        <div class="tv-wifi-card-head">
+          <div class="tv-card-label">📶 ${showQr ? (isBetween ? 'Residence Wi-Fi' : 'Scan to Connect Wi-Fi') : 'Residence Wi-Fi'}</div>
+          ${showQr ? `<span class="tv-wifi-share-badge">📱 ${hasCustomUploadedQr ? 'Host Verified QR' : 'Mobile Wi-Fi Share'}</span>` : ''}
+        </div>
         <div class="tv-wifi-row">
           ${showQr ? `<div class="tv-qr-frame"><img src="${esc(wifiQr)}" alt="Wi-Fi QR Code"></div>` : ''}
           <div class="tv-wifi-meta">
             <div class="tv-wifi-field">
-              <div class="tv-wifi-key">Network${isBetween ? '' : ' (SSID)'}</div>
+              <div class="tv-wifi-key">Network Name (SSID)</div>
               <div class="tv-wifi-val">${esc(prop.wifiSsid)}</div>
             </div>
             ${showPass ? `
@@ -1010,12 +1015,21 @@
               </div>
             ` : `
               <div class="tv-wifi-field">
-                <div class="tv-wifi-key">Instant Connect</div>
-                <div style="font-size:12.5px;color:var(--tv-muted);font-weight:600;">Scan QR code · Ask host if password needed</div>
+                <div class="tv-wifi-key">Quick Access</div>
+                <div style="font-size:12px;color:var(--tv-muted);font-weight:600;margin-top:2px;">Scan QR with camera to join Wi-Fi</div>
               </div>
             `}
           </div>
         </div>
+        ${showPingQr ? `
+          <div class="tv-wifi-ping-strip">
+            <div style="min-width:0;">
+              <div style="font-size:11px;font-weight:800;color:var(--tv-accent);text-transform:uppercase;letter-spacing:0.06em;">📲 Arrival &amp; Host Help Ping</div>
+              <div style="font-size:11.5px;color:var(--tv-muted);">Scan to notify host you settled in or open 24/7 WhatsApp butler</div>
+            </div>
+            <div class="tv-wifi-ping-mini"><img src="${esc(pingQrImg)}" alt="Notify Host QR"></div>
+          </div>
+        ` : ''}
       </div>
     `;
   }
@@ -1076,13 +1090,13 @@
       }
 
       if (mode === 'checkout') {
-        const minsLeft = parseCheckoutMinutesRemaining(bk?.check_out_time || state.brandSettings.checkout_time || '11:00 AM');
+        const minsLeft = parseCheckoutMinutesRemaining((bk && bk.check_out_time) || state.brandSettings.checkout_time || '11:00 AM');
         const showCdBar = showCountdown && minsLeft > 0 && minsLeft <= Number(cfg.checkoutCountdownMins || 90);
         const hrsText = minsLeft >= 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${Math.max(1, minsLeft)} min`;
 
         return `
           <div class="tv-hero-greeting">
-            <span class="tv-status-badge is-checkout">🧳 Check-Out Day${showStayDates && bk?.check_out ? ' · ' + esc(fmtShortDate(bk.check_out)) : ''}</span>
+            <span class="tv-status-badge is-checkout">🧳 Check-Out Day${showStayDates && bk && bk.check_out ? ' · ' + esc(fmtShortDate(bk.check_out)) : ''}</span>
             <h1 class="tv-welcome-h1">${showGuestName && bk ? `Thank you, <em>${esc(guestFirst)}!</em>` : 'Thank you for <em>staying with us!</em>'}</h1>
             <p class="tv-welcome-note">${esc(fmtTokenText(cfg.checkoutNote, guestFirst, prop.nickname))}</p>
           </div>
@@ -1090,7 +1104,7 @@
             <div class="tv-countdown-bar">
               <div>
                 <div class="tv-card-label">⏰ Check-Out Time Remaining</div>
-                <div style="font-size:14px;color:var(--tv-ink);margin-top:2px;">Check-out by <strong>${esc(bk?.check_out_time || '11:00 AM')}</strong> · Need extra hours? Message host on WhatsApp.</div>
+                <div style="font-size:14px;color:var(--tv-ink);margin-top:2px;">Check-out by <strong>${esc((bk && bk.check_out_time) || '11:00 AM')}</strong> · Need extra hours? Message host on WhatsApp.</div>
               </div>
               <div class="tv-countdown-timer">${hrsText}</div>
             </div>
@@ -1458,15 +1472,17 @@
     if (state.isAsleep || state.dreamMode) {
       state.isAsleep = false;
       state.dreamMode = false;
-      document.getElementById('tvScreensaver')?.classList.remove('active');
+      const ssEl = document.getElementById('tvScreensaver');
+      if (ssEl) ssEl.classList.remove('active');
     }
     if (state.idleTimer) clearTimeout(state.idleTimer);
     const cfg = getEffectiveConfig();
     if (!getTvBool(cfg, 'showScreensaver', true)) return;
     const mins = Math.max(5, Number(cfg.screensaverMins || 30));
-    state.idleTimer = setTimeout(() => {
+    state.idleTimer = setTimeout(function () {
       state.isAsleep = true;
-      document.getElementById('tvScreensaver')?.classList.add('active');
+      const ssEl = document.getElementById('tvScreensaver');
+      if (ssEl) ssEl.classList.add('active');
     }, mins * 60 * 1000);
   }
 
@@ -1505,7 +1521,8 @@
       render();
     } else if (e.key === 'Escape' || e.key === 'Backspace') {
       state.isAsleep = !state.isAsleep;
-      document.getElementById('tvScreensaver')?.classList.toggle('active', state.isAsleep);
+      const ssEl = document.getElementById('tvScreensaver');
+      if (ssEl) ssEl.classList.toggle('active', state.isAsleep);
     }
   }
 
@@ -1538,7 +1555,18 @@
       state.isAsleep = true;
     }
 
+    const watchdog = setTimeout(function () {
+      if (!state.lastRenderSig) {
+        restoreSnapshot();
+        render();
+      }
+    }, 6500);
+
     await Promise.all([loadLiveData(), fetchWeather(false)]);
+    clearTimeout(watchdog);
+    if (!state.lastRenderSig) {
+      render();
+    }
 
     if (!state.roomId && state.modeOverride !== 'reception') {
       state.pairStatusTimer = setInterval(loadLiveData, 4000);
