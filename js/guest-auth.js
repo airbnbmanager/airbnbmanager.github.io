@@ -755,7 +755,6 @@
             </div>
             <a class="tga-menu-item" href="guest.html">🎟️ My Bookings &amp; Stay Pass</a>
             <a class="tga-menu-item" href="book.html">📅 Book Another Stay</a>
-            <a class="tga-menu-item" href="pay.html">💳 Direct UPI / Balance Payment</a>
             <button type="button" class="tga-menu-item danger" onclick="window.TUHHGuestAuth.clearSession()">🚪 Sign Out</button>
           </div>
         `;
