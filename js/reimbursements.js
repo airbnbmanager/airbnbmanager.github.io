@@ -372,9 +372,7 @@ window.saveReimbursement = async function() {
           account_type: 'UHHS_OD',
           transaction_type: 'EXPENSE',
           amount: amt,
-          txn_date: date,
-          description: `Expense: ${desc} (${cat})`,
-          created_by: SESSION.displayName || 'Operations'
+          description: `Expense (${date}): ${desc} (${cat}) · by ${SESSION.displayName || 'Operations'}`
         });
       } catch (e) {
         console.warn('account_transactions view insert skipped/unsupported:', e);

@@ -45,7 +45,7 @@ async function renderExpenses() {
       sb.from('maintenance_log').select('*').gt('cost', 0).order('reported_date', { ascending: false }),
       sb.from('laundry_payments').select('*, laundry_records(vendor_name, room_id)').order('payment_date', { ascending: false }),
       sb.from('advance_tracker').select('*, employees(name, role)').order('date_given', { ascending: false }),
-      sb.from('employees').select('emp_id, name, role, phone, salary').order('name')
+      sb.from('employees').select('emp_id, name, role, phone, monthly_salary').order('name')
     ]);
 
     const cats = catsRes?.data || [];
@@ -840,7 +840,7 @@ window.resetExpenseFilters = function() {
 // 🎁 QUICK STAFF ADVANCE MODAL (SALARY LINKED DEDUCTION)
 // ═══════════════════════════════════════════════════════════
 window.openStaffAdvanceModal = async function(preselectedEmpId = '') {
-  const { data: emps } = await sb.from('employees').select('emp_id, name, role, salary').eq('status', 'Active').order('name');
+  const { data: emps } = await sb.from('employees').select('emp_id, name, role, monthly_salary').eq('status', 'Active').order('name');
   const modalId = 'staffAdvanceModal';
   const existing = document.getElementById(modalId);
   if (existing) existing.remove();
@@ -2428,8 +2428,8 @@ async function saveDefaultExpense() {
     room_id: roomId,
     expense_name: name,
     default_amount: amount,
-    payment_source: expSource,
-    is_fixed: isFixed
+    is_fixed: isFixed,
+    notes: `[SOURCE: ${expSource}]`
   });
 
   if (error) {
@@ -2507,8 +2507,8 @@ async function updateDefaultExpense(id) {
     room_id: roomId,
     expense_name: name,
     default_amount: amount,
-    payment_source: expSource,
-    is_fixed: isFixed
+    is_fixed: isFixed,
+    notes: `[SOURCE: ${expSource}]`
   }).eq('id', id);
 
   if (error) {

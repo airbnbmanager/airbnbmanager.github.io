@@ -1988,10 +1988,6 @@ window.showTaskNotificationDetail = async function(taskId, notifFallback) {
     try {
       const res = await sb.from('employee_tasks').select('*, employees(name)').eq('id', taskId).maybeSingle();
       t = res.data || null;
-      if (!t) {
-        const res2 = await sb.from('employee_tasks').select('*, employees(name)').eq('task_id', taskId).maybeSingle();
-        t = res2.data || null;
-      }
     } catch(e) {}
   }
   if (!t) {

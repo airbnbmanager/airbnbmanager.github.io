@@ -2761,9 +2761,9 @@ window.saveInlineInvestorExpense = async function(investorId, roomId, selMonth, 
   }
 
   try {
-    const { data: cats } = await sb.from('expense_categories').select('id, category_name');
+    const { data: cats } = await sb.from('expense_categories').select('category_id, category_name');
     const matchedCat = (cats || []).find(c => c.category_name.toLowerCase().includes(cat.toLowerCase()));
-    const catId = matchedCat?.id || cats?.[0]?.id || 1;
+    const catId = matchedCat?.category_id || cats?.[0]?.category_id || 1;
 
     const { error } = await sb.from('expenses').insert({
       room_id: roomId,

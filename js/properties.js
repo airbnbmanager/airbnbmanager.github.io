@@ -1213,8 +1213,12 @@ async function updateRoom(id) {
   const o = collectRoomForm();
   delete o.room_id;
   if (!o.unit_no) { document.getElementById('editErr').innerHTML = '<div class="error">Unit No required</div>'; return; }
-  const { error } = await sb.from('rooms').update(o).eq('room_id', id);
+  const { data: updatedRows, error } = await sb.from('rooms').update(o).eq('room_id', id).select('room_id');
   if (error) { document.getElementById('editErr').innerHTML = `<div class="error">${error.message}</div>`; return; }
+  if (!updatedRows || updatedRows.length === 0) {
+    document.getElementById('editErr').innerHTML = '<div class="error">Permission denied (RLS): Your role could not update rooms in database.</div>';
+    return;
+  }
   await syncRoomToWebsiteShowcase(o, id);
   window._calDataCache = null;
   renderManageRooms();
@@ -3576,6 +3580,15 @@ window.openBulkDynamicPricingModal = async function () {
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok || !d.ok) throw new Error(d.error || `HTTP ${res.status}`);
+    if (d.persisted !== 'vps_and_supabase' && window.sb) {
+      try {
+        await sb.from('app_settings').upsert({
+          key: 'tuhh_pricing_rules',
+          value: JSON.stringify(workingCfg),
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'key' });
+      } catch (_) {}
+    }
     if (window.UHH_SEASONAL?.setRulesConfig) window.UHH_SEASONAL.setRulesConfig(workingCfg);
     try {
       sessionStorage.removeItem('uhh_price_cache');
@@ -3824,13 +3837,26 @@ window.openBulkDynamicPricingModal = async function () {
       });
       if (!confirm(`Update permanent base nightly tariff by ${pct > 0 ? '+' : ''}${pct}% for ${matchedRooms.length} properties?`)) return;
       try {
+        let updatedCount = 0;
         for (const r of matchedRooms) {
           const oldRate = Number(r.rent_per_night || 4500);
           const nextRate = Math.max(500, Math.round((oldRate * (1 + pct / 100)) / 50) * 50);
-          await sb.from('rooms').update({ rent_per_night: nextRate }).eq('room_id', r.room_id);
+          const { data: upData, error: upErr } = await sb.from('rooms')
+            .update({ rent_per_night: nextRate })
+            .eq('room_id', r.room_id)
+            .select('room_id, rent_per_night');
+          if (upErr) throw upErr;
+          if (!upData || upData.length === 0) {
+            throw new Error(`Supabase RLS blocked updating ${r.room_id}. Run sql/crm_schema_and_rls_fix.sql in Supabase SQL Editor.`);
+          }
           r.rent_per_night = nextRate;
+          updatedCount++;
         }
-        window.fsn?.success?.('Base Rates Updated!', `✅ Updated ${matchedRooms.length} rooms by ${pct > 0 ? '+' : ''}${pct}%.`);
+        try {
+          sessionStorage.removeItem('uhh_price_cache');
+          localStorage.setItem('uhh_price_sync_trigger', Date.now().toString());
+        } catch (_) {}
+        window.fsn?.success?.('Base Rates Updated!', `✅ Updated ${updatedCount} rooms by ${pct > 0 ? '+' : ''}${pct}%.`);
         renderModal();
         if (typeof window.renderProperties === 'function') window.renderProperties();
       } catch (e) {

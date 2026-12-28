@@ -445,10 +445,12 @@
 
     const nights = diffNights(b.check_in, b.check_out);
     const roomPaid = Number((window._dashboardPaidMap && window._dashboardPaidMap[b.booking_id]) || b.paid_amount || 0);
+    const _discNoteMatch = String(b.notes || '').match(/\[🏷️[^:\]]+:\s*-₹([\d,]+)/);
+    const _parsedNoteDisc = _discNoteMatch ? Number(String(_discNoteMatch[1]).replace(/,/g, '')) : 0;
     const state = {
       folioTab: 'extras', // 'extras' | 'settlement'
       extras: loadExtras(b.booking_id),
-      discount: Number(b.discount_amount || 0),
+      discount: Number(b.discount_amount || _parsedNoteDisc || 0),
       paid: roomPaid,
       gstMode: 'no_gst', // 'no_gst' | 'inclusive' | 'exclusive'
       gstRate: (Number(b.total_amount || 0) / nights) <= 7500 ? 5 : 18,
@@ -926,10 +928,13 @@
         if (typeof sb !== 'undefined' && sb) {
           const [sRes, eRes] = await Promise.all([
             sb.from('payment_history').select('amount,payment_date,payment_mode,notes,verification_status').gte('payment_date', startDate).lt('payment_date', endDate),
-            sb.from('expenses').select('amount,expense_date,category,description,room_id').gte('expense_date', startDate).lt('expense_date', endDate)
+            sb.from('expenses').select('amount,entry_date,notes,category_id,room_id,expense_categories(category_name)').gte('entry_date', startDate).lt('entry_date', endDate)
           ]);
           salesRows = (sRes.data || []).filter(r => String(r.verification_status || '').toLowerCase() !== 'rejected');
-          expRows = (eRes.data || []).filter(r => !/auto-generated|system entry/i.test(String(r.description || '') + ' ' + String(r.category || '')));
+          expRows = (eRes.data || []).filter(r => {
+            const catName = r.expense_categories?.category_name || 'General';
+            return !/auto-generated|system entry/i.test(String(r.notes || '') + ' ' + String(catName));
+          });
         }
       } catch (e) {}
 
@@ -944,7 +949,7 @@
       // Group expenses by category
       const catTotals = {};
       expRows.forEach(x => {
-        const c = (x.category || 'General').trim();
+        const c = (x.expense_categories?.category_name || 'General').trim();
         catTotals[c] = (catTotals[c] || 0) + Number(x.amount || 0);
       });
       const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);

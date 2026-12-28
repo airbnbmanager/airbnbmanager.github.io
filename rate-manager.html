@@ -812,7 +812,7 @@ function getSB() {
 }
 
 // ── AUTH ──────────────────────────────────────────────────
-const ALLOWED_RATE_ROLES = new Set(['developer', 'admin', 'owner', 'moderator', 'subowner']);
+const ALLOWED_RATE_ROLES = new Set(['developer', 'admin', 'owner', 'moderator', 'subowner', 'manager']);
 
 async function verifyApprovedRateAdmin() {
   try {
@@ -910,18 +910,10 @@ async function loadRates() {
     .select('room_id, unit_no, nickname, property_name, rent_per_night, max_guests')
     .order('room_id');
 
-  if (roomErr && !roomData) {
-    // Fallback: try property_rates if rooms query errored
-    const { data: prData, error: prErr } = await getSB()
-      .from('property_rates')
-      .select('*')
-      .order('room_id');
-    if (prErr) {
-      document.getElementById('rate-rows').innerHTML =
-        `<div class="loading-state" style="color:#ef4444">❌ ${roomErr.message || prErr.message}</div>`;
-      return;
-    }
-    _rates = prData;
+  if (roomErr || !roomData) {
+    document.getElementById('rate-rows').innerHTML =
+      `<div class="loading-state" style="color:#ef4444">❌ ${roomErr?.message || 'Unable to load rooms table'}</div>`;
+    return;
   } else {
     _rates = (roomData || []).map(r => ({
       room_id: r.room_id,
@@ -1031,20 +1023,16 @@ async function saveRow(roomId) {
 
   let updateError = null;
   if (Object.keys(roomUpdate).length > 0) {
-    const { error: rErr } = await getSB()
+    const { data: updatedRows, error: rErr } = await getSB()
       .from('rooms')
       .update(roomUpdate)
-      .eq('room_id', roomId);
+      .eq('room_id', roomId)
+      .select('room_id');
     if (rErr) updateError = rErr;
+    else if (!updatedRows || updatedRows.length === 0) {
+      updateError = new Error('Permission denied (RLS): role could not update rooms.');
+    }
   }
-
-  // 2. Also try updating property_rates if table exists
-  try {
-    await getSB()
-      .from('property_rates')
-      .update({ ...changes, updated_at: new Date().toISOString(), updated_by: 'admin-crm' })
-      .eq('room_id', roomId);
-  } catch (e) {}
 
   if (updateError) {
     btn.textContent = '❌ Error';
@@ -1106,19 +1094,16 @@ async function saveAll() {
 
     let err = null;
     if (Object.keys(roomUpdate).length > 0) {
-      const { error: rErr } = await getSB()
+      const { data: updatedRows, error: rErr } = await getSB()
         .from('rooms')
         .update(roomUpdate)
-        .eq('room_id', roomId);
+        .eq('room_id', roomId)
+        .select('room_id');
       if (rErr) err = rErr;
+      else if (!updatedRows || updatedRows.length === 0) {
+        err = new Error('Permission denied (RLS): role could not update rooms.');
+      }
     }
-
-    try {
-      await getSB()
-        .from('property_rates')
-        .update({ ...changes, updated_at: new Date().toISOString(), updated_by: 'admin-crm' })
-        .eq('room_id', roomId);
-    } catch (e) {}
 
     if (err) {
       failed++;

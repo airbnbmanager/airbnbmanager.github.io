@@ -4724,14 +4724,9 @@ window.exportActivityLogsCSV = async function(dateStr) {
 // ============ ROLE PICKER MODAL (3 CORE ROLES & MULTI-LOCATION CARETAKER) ============
 async function showRolePickerModal(userId, name, callback) {
   let currentRole = '';
-  let dbAssignedRooms = '';
   try {
     const { data: prof } = await sb.from('profiles').select('role').eq('user_id', userId).single();
     if (prof) currentRole = prof.role || '';
-  } catch(e) {}
-  try {
-    const { data: profEx } = await sb.from('profiles').select('assigned_rooms').eq('user_id', userId).single();
-    if (profEx?.assigned_rooms) dbAssignedRooms = profEx.assigned_rooms;
   } catch(e) {}
 
   const normKey = r => (typeof window.normalizeRoomKey === 'function' ? window.normalizeRoomKey(r) : String(r || '').trim().toUpperCase());
@@ -4988,7 +4983,6 @@ async function confirmRolePicker(userId, name, callbackFn) {
     assignedRoomsStr = [...new Set(checkedRooms)].join(',');
 
     try { await sb.from('profiles').update({ role: finalRole }).eq('user_id', userId); } catch(e) {}
-    try { await sb.from('profiles').update({ assigned_rooms: assignedRoomsStr }).eq('user_id', userId); } catch(e) {}
 
     try {
       const { data: prof } = await sb.from('profiles').select('emp_id').eq('user_id', userId).single();

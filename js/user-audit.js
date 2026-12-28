@@ -1733,9 +1733,9 @@
       try {
         if (window.sb) {
           const { data: advs } = await window.sb.from('advance_tracker')
-            .select('id, emp_id, advance_amount, payment_mode, paid_by, reason, date_given, created_at, employees(name, role)')
+            .select('id, emp_id, advance_amount, payment_mode, paid_by, reason, date_given, employees(name, role)')
             .eq('date_given', targetDate)
-            .order('created_at', { ascending: false });
+            .order('id', { ascending: false });
 
           (advs || []).forEach(adv => {
             const aId = `db_adv_${adv.id}`;
@@ -1777,9 +1777,9 @@
       try {
         if (window.sb) {
           const { data: exps } = await window.sb.from('expenses')
-            .select('id, amount, paid_by, payment_mode, notes, room_id, entry_date, created_at, created_by, expense_categories(category_name), rooms(nickname)')
+            .select('id, amount, paid_by, payment_mode, notes, room_id, entry_date, created_by, expense_categories(category_name), rooms(nickname)')
             .eq('entry_date', targetDate)
-            .order('created_at', { ascending: false });
+            .order('id', { ascending: false });
 
           (exps || []).forEach(exp => {
             const eId = `db_exp_${exp.id}`;
@@ -1969,7 +1969,7 @@
       try {
         if (window.sb) {
           const { data: exps } = await window.sb.from('expenses')
-            .select('id, amount, paid_by, payment_mode, notes, room_id, entry_date, created_at, created_by, expense_categories(category_name), rooms(nickname)')
+            .select('id, amount, paid_by, payment_mode, notes, room_id, entry_date, created_by, expense_categories(category_name), rooms(nickname)')
             .gte('entry_date', `${monthStr}-01`)
             .lte('entry_date', `${monthStr}-31`)
             .order('entry_date', { ascending: false });
@@ -2016,7 +2016,7 @@
       try {
         if (window.sb) {
           const { data: advs } = await window.sb.from('advance_tracker')
-            .select('id, emp_id, advance_amount, payment_mode, paid_by, reason, date_given, created_at, employees(name, role)')
+            .select('id, emp_id, advance_amount, payment_mode, paid_by, reason, date_given, employees(name, role)')
             .gte('date_given', `${monthStr}-01`)
             .lte('date_given', `${monthStr}-31`)
             .order('date_given', { ascending: false });

@@ -7235,11 +7235,11 @@ app.post('/api/otp/verify', async (req, res) => {
             found = true;
             guest = { guest_name: mgmtNames[last10], phone: last10, city: 'Lucknow', country: 'India', purpose: 'business', last_stay: '' };
           } else {
-            const empRows = await fetchSupabaseJson(`employees?select=emp_name,phone,role&phone=ilike.*${last10}&limit=3`).catch(() => []);
-            const empMatch = (Array.isArray(empRows) ? empRows : []).find(e => e?.emp_name && isPlausibleHumanName(e.emp_name));
+            const empRows = await fetchSupabaseJson(`employees?select=name,phone,role&phone=ilike.*${last10}&limit=3`).catch(() => []);
+            const empMatch = (Array.isArray(empRows) ? empRows : []).find(e => e?.name && isPlausibleHumanName(e.name));
             if (empMatch) {
               found = true;
-              guest = { guest_name: String(empMatch.emp_name).trim(), phone: last10, city: 'Lucknow', country: 'India', purpose: 'business', last_stay: '' };
+              guest = { guest_name: String(empMatch.name).trim(), phone: last10, city: 'Lucknow', country: 'India', purpose: 'business', last_stay: '' };
             } else {
               const chatEntry = findChatEntryByPhone(last10);
               if (chatEntry?.name && isPlausibleHumanName(chatEntry.name)) {
@@ -7411,15 +7411,24 @@ async function verifyCrmStaffBearer(req) {
     if (!user || !user.id) {
       return { ok: false, status: 401, error: 'Invalid user session.' };
     }
-    const profRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role,name&limit=1`, {
+    const profRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles?user_id=eq.${encodeURIComponent(user.id)}&select=role,display_name,is_approved&limit=1`, {
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` }
     });
-    const profRows = profRes.ok ? await profRes.json().catch(() => []) : [];
-    const role = String(profRows?.[0]?.role || user.user_metadata?.role || '').toLowerCase().trim();
-    if (!role || role === 'caretaker' || role === 'guest') {
+    if (!profRes.ok) {
+      const errTxt = await profRes.text().catch(() => '');
+      return { ok: false, status: profRes.status === 401 ? 401 : 403, error: `Profile role check failed (${profRes.status}): ${errTxt || 'RLS or schema error'}` };
+    }
+    const profRows = await profRes.json().catch(() => []);
+    const prof = profRows?.[0] || null;
+    if (prof && prof.is_approved === false) {
+      return { ok: false, status: 403, error: 'Account pending approval.' };
+    }
+    const rawRole = String(prof?.role || user.user_metadata?.role || '').toLowerCase().trim();
+    const baseRole = rawRole.split(':')[0].split('|')[0].trim();
+    if (!baseRole || !['owner', 'admin', 'developer', 'manager', 'moderator', 'subowner'].includes(baseRole)) {
       return { ok: false, status: 403, error: 'Staff manager/admin permission required.' };
     }
-    return { ok: true, token, role, uid: user.id, name: profRows?.[0]?.name || user.email || 'CRM Staff' };
+    return { ok: true, token, role: baseRole, uid: user.id, name: prof?.display_name || user.email || 'CRM Staff' };
   } catch (err) {
     return { ok: false, status: 500, error: err.message || 'Auth verification error' };
   }
@@ -7919,11 +7928,34 @@ app.get('/api/public/guest-bookings', async (req, res) => {
     }
     const p10 = decoded.p;
     const rows = await fetchSupabaseJson(
-      `guest_register?select=booking_id,room_id,guest_name,check_in,check_out,check_in_time,check_out_time,guests,booking_amount,amount_paid,balance_due,payment_status,booking_mode,verification_status,is_cancelled,id_front_url,notes&phone=ilike.*${encodeURIComponent(p10)}&is_cancelled=neq.true&order=check_in.desc&limit=25`
+      `guest_register?select=booking_id,room_id,guest_name,check_in,check_out,check_in_time,check_out_time,guests,per_day_rate,total_amount,payment_status,booking_mode,verification_status,is_cancelled,id_proof_front_paths,id_proof_photo_paths,id_proof_photo_path,notes&phone=ilike.*${encodeURIComponent(p10)}&is_cancelled=neq.true&order=check_in.desc&limit=25`
     );
-    const bookings = (Array.isArray(rows) ? rows : []).filter(r =>
+    const filtered = (Array.isArray(rows) ? rows : []).filter(r =>
       !/^offline-blocked$/i.test(r.booking_mode || '') && !/blocked slot|🔒/i.test(r.guest_name || '')
     );
+    const paidByBk = {};
+    const ids = filtered.map(b => b.booking_id).filter(Boolean);
+    if (ids.length > 0) {
+      const inList = ids.map(id => encodeURIComponent(id)).join(',');
+      const payRows = await fetchSupabaseJson(
+        `payment_history?select=booking_id,amount,verification_status&booking_id=in.(${inList})&verification_status=neq.rejected`
+      ).catch(() => []);
+      (Array.isArray(payRows) ? payRows : []).forEach(p => {
+        if (p?.booking_id) paidByBk[p.booking_id] = (paidByBk[p.booking_id] || 0) + (Number(p.amount) || 0);
+      });
+    }
+    const bookings = filtered.map(r => {
+      const tot = Number(r.total_amount || 0);
+      const paid = Number(paidByBk[r.booking_id] || 0);
+      const frontPath = r.id_proof_front_paths || r.id_proof_photo_paths || r.id_proof_photo_path || null;
+      return {
+        ...r,
+        booking_amount: tot,
+        amount_paid: paid,
+        balance_due: Math.max(0, tot - paid),
+        id_front_url: Array.isArray(frontPath) ? (frontPath[0] || null) : frontPath
+      };
+    });
     return res.json({ ok: true, phone: p10, bookings });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message || 'Guest booking lookup failed' });
@@ -14011,7 +14043,7 @@ async function runCrmEventsPushWatcherTick() {
     const todayStr = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
     const nowIso = new Date().toISOString();
     const [pays, tasks, atts, advs, maints, rems, stays] = await Promise.all([
-      fetchSupabaseJson('payment_history?select=id,booking_id,amount,payment_mode,received_by,created_at&order=id.desc&limit=30').catch(() => []),
+      fetchSupabaseJson('payment_history?select=id,booking_id,amount,payment_mode,received_by&order=id.desc&limit=30').catch(() => []),
       fetchSupabaseJson('employee_tasks?select=id,emp_id,room_id,task_type,task_description,priority,status&order=id.desc&limit=30').catch(() => []),
       fetchSupabaseJson(`attendance_log?select=id,emp_id,att_date,status&att_date=eq.${todayStr}&limit=60`).catch(() => []),
       fetchSupabaseJson('advance_tracker?select=id,emp_id,advance_amount,reason,paid_by&order=id.desc&limit=25').catch(() => []),

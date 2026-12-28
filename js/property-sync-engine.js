@@ -301,8 +301,7 @@
             lock_type: 'Smart Lock',
             mode: 'Active',
             bookable: true,
-            cover_image: cover,
-            notes: '[AUTO_SYNCED_FROM_WEBSITE]'
+            notes: `[AUTO_SYNCED_FROM_WEBSITE] [COVER_IMG: ${cover}]`
           };
 
           const { error: roomErr } = await window.sb.from('rooms').upsert(roomRecord, { onConflict: 'room_id' });
@@ -361,8 +360,7 @@
           lock_type: 'Smart Lock',
           mode: 'Active',
           bookable: true,
-          cover_image: p.cover_image || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80',
-          notes: '[AUTO_SYNCED_FROM_WEBSITE]'
+          notes: `[AUTO_SYNCED_FROM_WEBSITE] [COVER_IMG: ${p.cover_image || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80'}]`
         };
 
         await window.sb.from('rooms').upsert(roomRecord, { onConflict: 'room_id' });
@@ -816,7 +814,6 @@
             lock_type: 'Smart Lock',
             mode: item.status?.toLowerCase() === 'unlisted' ? 'Off' : 'Active',
             bookable: item.status?.toLowerCase() !== 'unlisted',
-            cover_image: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80',
             notes: '[BULK_IMPORTED_FROM_AIRBNB]'
           };
 

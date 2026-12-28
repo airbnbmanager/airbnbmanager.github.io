@@ -186,17 +186,6 @@
         }
       } catch (_) {}
 
-      // 2. Secondary fallback: property_rates if available
-      if (!rates || rates.length === 0) {
-        try {
-          const { data, error } = await sb
-            .from('property_rates')
-            .select('room_id, slug, property_name, base_price, airbnb_price, max_guests, updated_at')
-            .eq('is_active', true);
-          if (!error && data && data.length > 0) rates = data;
-        } catch (_) {}
-      }
-
       if (!rates || rates.length === 0) return;
 
       // Save to cache

@@ -458,25 +458,10 @@ function extractSecurityDeposit(b) {
     return null;
 }
 
-let _hasNativeSecDepCols = null;
-
 async function fetchRawSecurityDepositBookings(client) {
     if (!client) return [];
     try {
-        if (_hasNativeSecDepCols !== false) {
-            try {
-                const { data, error } = await client.from('guest_register')
-                    .select('booking_id, guest_name, room_id, check_in, check_out, notes, security_deposit_amount, security_deposit_status, security_deposit_mode, security_deposit_received_by, security_deposit_received_date, security_deposit_refund_date, security_deposit_refund_amount, security_deposit_refund_mode, security_deposit_refunded_by, security_deposit_deducted_amount, rooms(nickname, unit_no)')
-                    .or('security_deposit_received_by.ilike.%OD%,security_deposit_received_by.ilike.%UHHS%,security_deposit_received_by.ilike.%TUHH%,security_deposit_refunded_by.ilike.%OD%,security_deposit_refunded_by.ilike.%UHHS%,security_deposit_refunded_by.ilike.%TUHH%,notes.ilike.%[SECURITY_DEPOSIT:%');
-                if (!error && Array.isArray(data)) {
-                    _hasNativeSecDepCols = true;
-                    return data;
-                }
-                _hasNativeSecDepCols = false;
-            } catch (e) {
-                _hasNativeSecDepCols = false;
-            }
-        }
+        // Store & read security deposits via [SECURITY_DEPOSIT:...] JSON tag in guest_register.notes
         const { data: fbData, error: fbErr } = await client.from('guest_register')
             .select('booking_id, guest_name, room_id, check_in, check_out, notes, rooms(nickname, unit_no)')
             .ilike('notes', '%[SECURITY_DEPOSIT:%');

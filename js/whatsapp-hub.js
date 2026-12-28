@@ -828,6 +828,12 @@
       sent_at: new Date().toISOString()
     };
 
+    const toDbLogRow = (entry) => {
+      if (!entry || typeof entry !== 'object') return entry;
+      const { gateway_used: _gw, ...dbRow } = entry;
+      return dbRow;
+    };
+
     // 3. LIVE SEND TO META CLOUD API OR RENDER / BAILEYS GATEWAY
     if (HUB.config.gateway_type === 'meta_cloud_api' && HUB.config.meta_phone_number_id && HUB.config.meta_access_token) {
       try {
@@ -852,7 +858,7 @@
         logEntry.status = 'sent';
         logEntry.api_response = metaRes;
         appendLocalLog(logEntry);
-        try { if (window.sb) await sb.from('whatsapp_log').insert(logEntry); } catch (e) {}
+        try { if (window.sb) await sb.from('whatsapp_log').insert(toDbLogRow(logEntry)); } catch (e) {}
 
         console.log('✅ [WhatsApp Hub Meta API] Dispatched to:', targetPhone);
         if (window.fsn) fsn.success('Official WhatsApp Sent', `Delivered via Meta API to ${targetPhone}`);
@@ -861,7 +867,7 @@
         logEntry.status = 'failed';
         logEntry.error_message = err.message;
         appendLocalLog(logEntry);
-        try { if (window.sb) await sb.from('whatsapp_log').insert(logEntry); } catch (e) {}
+        try { if (window.sb) await sb.from('whatsapp_log').insert(toDbLogRow(logEntry)); } catch (e) {}
         console.warn('❌ [WhatsApp Hub Meta API] Failed:', err.message);
         if (window.fsn) fsn.error('Meta API Error', err.message);
         return { ok: false, error: err.message };
@@ -904,7 +910,7 @@
           logEntry.gateway_used = gwUrl;
           logEntry.api_response = data;
           appendLocalLog(logEntry);
-          try { if (window.sb) await sb.from('whatsapp_log').insert(logEntry); } catch (e) {}
+          try { if (window.sb) await sb.from('whatsapp_log').insert(toDbLogRow(logEntry)); } catch (e) {}
 
           console.log(`✅ [WhatsApp Hub via ${gwUrl}] Dispatched successfully to:`, targetPhone);
           if (window.fsn) fsn.success('WhatsApp Sent', `Delivered to ${targetPhone} (${formatGatewayBadgeText(gwUrl)})`);
@@ -922,7 +928,7 @@
     logEntry.status = 'failed';
     logEntry.error_message = lastError ? lastError.message : 'All gateways unreachable';
     appendLocalLog(logEntry);
-    try { if (window.sb) await sb.from('whatsapp_log').insert(logEntry); } catch (e) {}
+    try { if (window.sb) await sb.from('whatsapp_log').insert(toDbLogRow(logEntry)); } catch (e) {}
 
     console.warn('❌ [WhatsApp Hub] All gateways failed:', lastError?.message);
     if (window.fsn) fsn.warn('WhatsApp Gateway Notice', `Could not reach WhatsApp Gateway. Error: ${lastError?.message}`);

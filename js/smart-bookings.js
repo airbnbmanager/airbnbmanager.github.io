@@ -4795,9 +4795,8 @@ window.saveMultiSmartBooking = async function() {
       try {
         await sb.from('flats_status').upsert({
           room_id: r.room_id,
-          status: 'Booked',
-          updated_at: new Date().toISOString()
-        });
+          status: 'Booked'
+        }, { onConflict: 'room_id' });
       } catch (fsErr) {
         console.warn('Flats status update warning:', fsErr);
       }

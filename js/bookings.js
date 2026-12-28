@@ -102,11 +102,8 @@ window.dispatchWhatsAppAfterBookingApproval = async function(bkIds) {
         try {
           await sb.from('flats_status').upsert({
             room_id: b.room_id,
-            status: 'Booked',
-            active_booking_id: b.booking_id,
-            guest_name: b.guest_name,
-            updated_at: new Date().toISOString()
-          });
+            status: 'Booked'
+          }, { onConflict: 'room_id' });
         } catch (fsErr) { console.warn('flats_status post-approve sync error:', fsErr); }
       }
       if (b.phone && typeof window.triggerGuestBookingPass === 'function') {
@@ -435,8 +432,7 @@ window.submitFounderDiscount = async function(bkId, origTotal, andApprove) {
   const customNote = document.getElementById('fdNote')?.value?.trim() || `Special Founder Discount approved by ${auth}`;
 
   const updatePayload = {
-    total_amount: finalTotal,
-    discount_amount: discountAmt
+    total_amount: finalTotal
   };
 
   if (andApprove) {
@@ -448,7 +444,7 @@ window.submitFounderDiscount = async function(bkId, origTotal, andApprove) {
 
   // Fetch current notes to append
   const { data: cur } = await sb.from('guest_register').select('notes').eq('booking_id', bkId).single();
-  const existingNotes = cur?.notes || '';
+  const existingNotes = (cur?.notes || '').replace(/\s*\|\s*\[🏷️[^\]]*\]/g, '').replace(/\[🏷️[^\]]*\]\s*/g, '').trim();
   const discountStamp = `[🏷️ ${auth}: -₹${discountAmt.toLocaleString('en-IN')} | Final ₹${finalTotal.toLocaleString('en-IN')} | Note: ${customNote}]`;
   updatePayload.notes = existingNotes ? `${existingNotes} | ${discountStamp}` : discountStamp;
 
@@ -4677,30 +4673,11 @@ async function saveBooking() {
       hide_reason: hideReason
     };
 
-    if (secData && secData.status !== 'none') {
-      insertObj.security_deposit_amount = secData.amount || 0;
-      insertObj.security_deposit_status = secData.status;
-      insertObj.security_deposit_mode = secData.mode;
-      insertObj.security_deposit_received_by = secData.receivedBy;
-      insertObj.security_deposit_received_date = secData.receivedDate;
-      insertObj.security_deposit_notes = secData.notes;
-    }
-
+    // Security deposit details are persisted in `notes` via encodeSecurityDepositInNotes (zero missing-column 400 errors)
     window._localBookingSavingIds = window._localBookingSavingIds || new Set();
     window._localBookingSavingIds.add(bkId);
 
-    let { error } = await sb.from('guest_register').insert(insertObj);
-    if (isMissingColumnError(error)) {
-      console.warn('Native security deposit columns not yet migrated in Supabase, falling back to notes tag:', error.message);
-      delete insertObj.security_deposit_amount;
-      delete insertObj.security_deposit_status;
-      delete insertObj.security_deposit_mode;
-      delete insertObj.security_deposit_received_by;
-      delete insertObj.security_deposit_received_date;
-      delete insertObj.security_deposit_notes;
-      const retry = await sb.from('guest_register').insert(insertObj);
-      error = retry.error;
-    }
+    const { error } = await sb.from('guest_register').insert(insertObj);
 
 
     if (error) {
@@ -5735,16 +5712,11 @@ window.syncBookingEditRealtime = async function(bkId, updatedObj = {}, origObj =
         if (realActive) {
           await sb.from('flats_status').upsert({
             room_id: rId,
-            status: 'Booked',
-            active_booking_id: realActive.booking_id,
-            guest_name: realActive.guest_name,
-            updated_at: new Date().toISOString()
-          });
+            status: 'Booked'
+          }, { onConflict: 'room_id' });
         } else {
           await sb.from('flats_status').update({
-            status: 'Free',
-            active_booking_id: null,
-            updated_at: new Date().toISOString()
+            status: 'Free'
           }).eq('room_id', rId);
         }
       } catch (fsErr) { console.warn('flats_status real-time sync warning:', fsErr); }
@@ -10129,31 +10101,9 @@ window.calcModalSecRefund = function() {
 };
 
 window.saveSecurityDeposit = async function(bkId, secData) {
-  const updatePayload = {
-    security_deposit_amount: secData.amount || 0,
-    security_deposit_status: secData.status || 'none',
-    security_deposit_mode: secData.mode || null,
-    security_deposit_received_by: secData.receivedBy || null,
-    security_deposit_received_date: secData.receivedDate || null,
-    security_deposit_refund_date: secData.refundDate || null,
-    security_deposit_refund_amount: secData.refundAmount || 0,
-    security_deposit_refund_mode: secData.refundMode || null,
-    security_deposit_refunded_by: secData.refundedBy || null,
-    security_deposit_deducted_amount: secData.deductedAmount || 0,
-    security_deposit_deduction_reason: secData.deductionReason || null,
-    security_deposit_notes: secData.notes || null
-  };
-
   const { data: currBk } = await sb.from('guest_register').select('notes').eq('booking_id', bkId).single();
   const updatedNotes = encodeSecurityDepositInNotes(currBk?.notes || '', secData);
-  updatePayload.notes = updatedNotes;
-
-  let { error } = await sb.from('guest_register').update(updatePayload).eq('booking_id', bkId);
-  if (isMissingColumnError(error)) {
-    console.warn('Native security deposit columns missing, updating notes fallback:', error.message);
-    const retry = await sb.from('guest_register').update({ notes: updatedNotes }).eq('booking_id', bkId);
-    error = retry.error;
-  }
+  const { error } = await sb.from('guest_register').update({ notes: updatedNotes }).eq('booking_id', bkId);
   return error;
 };
 
