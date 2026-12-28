@@ -124,8 +124,18 @@ async function renderExpenses() {
     return false;
   }
 
-  // Helper: Granular 7-category operational classifier (Electricity, Staff, Petrol, Laundry, Wi-Fi, Maintenance, General)
+  // Helper: Granular 7-category operational classifier (Respects explicit category first, then keyword fallback)
   function classifySpendBucket(rawCat = '', title = '', notes = '', baseChannel = 'general') {
+    const cLow = String(rawCat || '').toLowerCase();
+    if (cLow && !['general', 'other', 'reimbursements', 'uncategorized', 'operational'].includes(cLow.replace(/[^\w\s]/g, '').trim())) {
+      if (/\b(electric|electricity|bijli)\b/.test(cLow)) return 'electricity';
+      if (/\b(wi-?fi|internet|broadband)\b/.test(cLow)) return 'wifi';
+      if (/\b(petrol|travel|fuel|transport|delivery)\b/.test(cLow)) return 'petrol';
+      if (/\b(laundry|wash|linen)\b/.test(cLow)) return 'laundry';
+      if (/\b(staff|salary|advance)\b/.test(cLow)) return 'staff';
+      if (/\b(maint|maintenance|repair)\b/.test(cLow)) return 'maintenance';
+      if (/\b(clean|suppl|grocery|food|rent|fixed|general|other)\b/.test(cLow)) return 'general';
+    }
     const hay = `${rawCat} ${title} ${notes}`.toLowerCase();
     if (baseChannel === 'laundry' || /\b(laundry|bedsheet|linen|dhobi|towel|pressing)\b/.test(hay)) return 'laundry';
     if (/\b(wi-?fi|broadband|internet|jio\s*fiber|airtel\s*xstream|recharge\b.*net)\b/.test(hay)) return 'wifi';
@@ -326,8 +336,8 @@ async function renderExpenses() {
       date: dStr,
       month: mLabel,
       monthYm: mYm,
-      roomId: r.room_id || null,
-      roomLabel: r.room_id ? (window.getRoomNickname ? window.getRoomNickname(r.room_id) : r.room_id) : 'General Operations',
+      roomId: r.room_id || r.from_property || null,
+      roomLabel: r.room_id ? (window.getRoomNickname ? window.getRoomNickname(r.room_id) : r.room_id) : (r.from_property || r.to_property || 'General Operations'),
       staffName: resolved.staffName,
       empId: resolved.empId,
       paidBy: reimbSrc,
@@ -729,6 +739,9 @@ function applyExpenseFilters() {
                   </td>
                   <td data-label="Action" style="text-align:center;white-space:nowrap;">
                     ${item.id ? `
+                      <button type="button" class="btn-sm" onclick="window.openEditUnifiedExpense('${item.uniqId}')" title="Modify / Edit Expense, Channel & Account" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:6px;padding:4px 8px;cursor:pointer;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:3px;margin-right:4px;">
+                        <span>✏️</span>
+                      </button>
                       ${(item.channel === 'staff_spend' || (item.channel === 'advance' && !item.raw?.is_deducted && (String(item.notes || '').toUpperCase().includes('[RAPIDO') || String(item.notes || '').toUpperCase().includes('[PETROL]') || String(item.notes || '').toUpperCase().includes('[ITEMS]') || String(item.notes || '').toUpperCase().includes('NON-DEDUCTIBLE')))) ? `
                         <button type="button" class="btn-sm" onclick="window.openSwitchRapidoDeductibleModal('${item.uniqId}')" title="Switch Salary Deductible / Non-Deductible" style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;border-radius:6px;padding:4px 7px;cursor:pointer;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:2px;margin-right:4px;">
                           <span>⇄</span>
@@ -3665,3 +3678,232 @@ window.applySwitchRapidoDeductible = async function(uniqId) {
 };
 
 console.log('✅ Expenses Wi-Fi & Transport modules loaded');
+
+// ═══════════════════════════════════════════════════════════
+// ✏️ UNIFIED EXPENSE MODIFY / EDIT MODAL (All 5 Channels)
+// ═══════════════════════════════════════════════════════════
+window.openEditUnifiedExpense = async function(uniqId) {
+  const item = (window._masterExpensesList || []).find(x => x.uniqId === uniqId) ||
+               (window._allExpensesIncludingInvestor || []).find(x => x.uniqId === uniqId);
+  if (!item) {
+    window.fsn?.error?.('Not Found', 'Expense entry not found. Please refresh.');
+    return;
+  }
+
+  document.getElementById('editUnifiedExpOverlay')?.remove();
+  const rooms = window._expRooms || [];
+  const cats = window._expCats || [];
+  const emps = window._allEmployeesList || [];
+  const raw = item.raw || {};
+  const isReimb = uniqId.startsWith('reimb_');
+  const isExp = uniqId.startsWith('exp_');
+  const isMaint = uniqId.startsWith('maint_');
+  const isLaundry = uniqId.startsWith('laundry_');
+  const isAdv = uniqId.startsWith('adv_');
+
+  const reimbCats = (Array.isArray(window.TUHH_REIMB_CATEGORIES) && window.TUHH_REIMB_CATEGORIES.length)
+    ? window.TUHH_REIMB_CATEGORIES
+    : [
+        '🧹 Cleaning / General Supplies',
+        '🔧 Maintenance',
+        '⚡ Electricity',
+        '📶 Internet & Wi-Fi Recharge',
+        '⛽ Petrol / Travel',
+        '👷 Staff / Salary',
+        '🧺 Laundry',
+        '🛒 Grocery / Kitchen',
+        '🏠 Rent / Fixed Operations',
+        '📦 Other'
+      ];
+  const curCat = isReimb ? (raw.category || item.category || '') : (isExp ? (raw.category_id || '') : (isMaint ? (raw.issue_type || 'Maintenance') : item.category));
+  const curSource = isAdv
+    ? (String(raw.paid_by || 'COMPANY').toUpperCase().includes('OD') ? 'UHHS-OD' : 'COMPANY')
+    : (String(raw.payment_source || raw.paid_by || 'COMPANY').toUpperCase().includes('OD') ? 'UHHS-OD' : (String(raw.payment_source || '').toUpperCase() === 'FIROZ' ? 'FIROZ' : 'COMPANY'));
+
+  const modal = document.createElement('div');
+  modal.id = 'editUnifiedExpOverlay';
+  modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.62);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+  modal.innerHTML = `
+    <div class="card" style="max-width:560px;width:100%;max-height:92vh;overflow-y:auto;border-radius:18px;padding:22px;background:#fff;box-shadow:0 24px 60px rgba(0,0,0,0.32);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid #E2E8F0;">
+        <div>
+          <div style="font-size:11px;font-weight:800;color:#1D4ED8;text-transform:uppercase;letter-spacing:0.08em;">Modify Expense Entry</div>
+          <h2 style="margin:2px 0 0;font-size:18px;font-weight:900;color:#0F172A;">✏️ Edit Expense / Channel</h2>
+        </div>
+        <button type="button" onclick="document.getElementById('editUnifiedExpOverlay')?.remove()" style="border:none !important;background:#F1F5F9 !important;color:#334155 !important;padding:0 !important;width:32px;height:32px;min-height:32px !important;border-radius:50%;font-size:17px;font-weight:800;cursor:pointer;box-shadow:none !important;">×</button>
+      </div>
+
+      <form id="editUnifiedExpForm">
+        <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+          <div class="form-group">
+            <label style="font-size:12px;font-weight:800;">Date *</label>
+            <input id="ueDate" type="date" required value="${escapeHtml(item.date || new Date().toISOString().slice(0, 10))}" style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:9px;font-weight:700;">
+          </div>
+          <div class="form-group">
+            <label style="font-size:12px;font-weight:800;">Amount (₹) *</label>
+            <input id="ueAmount" type="number" step="1" min="1" required value="${Number(item.amount || 0)}" style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:9px;font-weight:800;font-size:15px;color:#DC2626;">
+          </div>
+        </div>
+
+        ${isReimb ? `
+          <div class="form-group" style="margin-bottom:12px;">
+            <label style="font-size:12px;font-weight:800;color:#3A071E;">Channel / Category *</label>
+            <select id="ueReimbCat" required style="width:100%;padding:9px 10px;border:1.5px solid #3A071E;border-radius:9px;font-weight:800;background:#FAF5EF;">
+              ${!reimbCats.includes(curCat) && curCat ? `<option value="${escapeHtml(curCat)}" selected>${escapeHtml(curCat)}</option>` : ''}
+              ${reimbCats.map(c => `<option value="${escapeHtml(c)}" ${c === curCat ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+            </select>
+          </div>
+        ` : isExp ? `
+          <div class="form-group" style="margin-bottom:12px;">
+            <label style="font-size:12px;font-weight:800;color:#3A071E;">Channel / Category *</label>
+            <select id="ueExpCatId" required style="width:100%;padding:9px 10px;border:1.5px solid #3A071E;border-radius:9px;font-weight:800;background:#FAF5EF;">
+              ${cats.map(c => `<option value="${escapeHtml(c.category_id)}" ${c.category_id === curCat ? 'selected' : ''}>${escapeHtml(c.category_name)}</option>`).join('')}
+            </select>
+          </div>
+        ` : isMaint ? `
+          <div class="form-group" style="margin-bottom:12px;">
+            <label style="font-size:12px;font-weight:800;">Issue / Repair Type *</label>
+            <input id="ueMaintType" value="${escapeHtml(raw.issue_type || 'Maintenance')}" style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:9px;font-weight:700;">
+          </div>
+        ` : ''}
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label style="font-size:12px;font-weight:800;">Description / Purpose *</label>
+          <textarea id="ueDesc" rows="2" required style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:9px;font-weight:600;">${escapeHtml(isReimb ? (raw.description || item.title) : (isExp ? (raw.notes || item.title) : (isMaint ? (raw.description || '') : (isAdv ? (raw.reason || '') : (raw.notes || '')))))}</textarea>
+        </div>
+
+        <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+          ${!isAdv ? `
+            <div class="form-group">
+              <label style="font-size:12px;font-weight:800;">Property / Flat</label>
+              <select id="ueProperty" style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:9px;font-weight:700;">
+                <option value="">General Operations</option>
+                ${rooms.map(r => {
+                  const pLbl = propLabel(r);
+                  const selected = isReimb
+                    ? (raw.from_property === pLbl || raw.from_property === r.room_id || raw.room_id === r.room_id)
+                    : (raw.room_id === r.room_id);
+                  return `<option value="${escapeHtml(isReimb ? pLbl : r.room_id)}" ${selected ? 'selected' : ''}>${escapeHtml(pLbl)}</option>`;
+                }).join('')}
+              </select>
+            </div>
+          ` : `
+            <div class="form-group">
+              <label style="font-size:12px;font-weight:800;">Employee *</label>
+              <select id="ueEmpId" style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:9px;font-weight:700;">
+                ${emps.map(e => `<option value="${escapeHtml(e.emp_id)}" ${e.emp_id === raw.emp_id ? 'selected' : ''}>${escapeHtml(e.name)}</option>`).join('')}
+              </select>
+            </div>
+          `}
+          <div class="form-group">
+            <label style="font-size:12px;font-weight:800;">Account (Source) *</label>
+            <select id="ueSource" style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:9px;font-weight:700;">
+              <option value="COMPANY" ${curSource === 'COMPANY' ? 'selected' : ''}>🏢 COMPANY (Firoz / Cash)</option>
+              <option value="UHHS-OD" ${curSource === 'UHHS-OD' ? 'selected' : ''}>🏦 TUHH-OD</option>
+              ${isReimb ? `<option value="FIROZ" ${curSource === 'FIROZ' ? 'selected' : ''}>👤 FIROZ (Personal)</option>` : ''}
+            </select>
+          </div>
+        </div>
+
+        ${(isReimb || isMaint) ? `
+          <div class="form-group" style="margin-bottom:14px;">
+            <label style="font-size:12px;font-weight:800;">Notes (Optional)</label>
+            <input id="ueNotes" value="${escapeHtml(raw.notes || '')}" placeholder="Additional remarks" style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:9px;">
+          </div>
+        ` : ''}
+
+        <div id="ueModalErr" style="margin-bottom:8px;"></div>
+        <div style="display:flex;gap:10px;">
+          <button type="button" class="secondary" onclick="document.getElementById('editUnifiedExpOverlay')?.remove()" style="flex:1;">Cancel</button>
+          <button type="submit" id="ueSaveBtn" style="flex:2;background:#1D4ED8;color:#fff;font-weight:800;border:none;border-radius:10px;padding:10px;">💾 Save Modifications</button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  document.getElementById('editUnifiedExpForm')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const saveBtn = document.getElementById('ueSaveBtn');
+    const errEl = document.getElementById('ueModalErr');
+    const newDate = document.getElementById('ueDate').value;
+    const newAmt = parseFloat(document.getElementById('ueAmount').value) || 0;
+    const newDesc = document.getElementById('ueDesc').value.trim();
+    const newSource = document.getElementById('ueSource').value;
+    const newProp = document.getElementById('ueProperty')?.value || null;
+    const newNotes = document.getElementById('ueNotes')?.value?.trim() ?? null;
+
+    if (!newDate || newAmt <= 0 || !newDesc) {
+      if (errEl) errEl.innerHTML = '<div class="error">Date, Description and positive Amount are required.</div>';
+      return;
+    }
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '⏳ Saving...'; }
+
+    try {
+      let upRes = null;
+      if (isReimb) {
+        const nextCat = document.getElementById('ueReimbCat').value;
+        upRes = await sb.from('reimbursements').update({
+          expense_date: newDate,
+          category: nextCat,
+          description: newDesc,
+          amount: newAmt,
+          payment_source: newSource,
+          from_property: newProp || null,
+          notes: newNotes
+        }).eq('id', item.id);
+      } else if (isExp) {
+        const nextCid = document.getElementById('ueExpCatId').value;
+        const mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const nextMo = `${mNames[parseInt(newDate.slice(5, 7), 10) - 1]}-${newDate.slice(0, 4)}`;
+        upRes = await sb.from('expenses').update({
+          category_id: nextCid,
+          room_id: newProp || null,
+          month: nextMo,
+          entry_date: newDate,
+          amount: newAmt,
+          paid_by: newSource === 'UHHS-OD' ? 'UHHS-OD' : 'COMPANY',
+          notes: newDesc
+        }).eq('id', item.id);
+      } else if (isMaint) {
+        const nextType = document.getElementById('ueMaintType')?.value.trim() || 'Maintenance';
+        upRes = await sb.from('maintenance_log').update({
+          reported_date: newDate,
+          issue_type: nextType,
+          description: newDesc,
+          cost: newAmt,
+          room_id: newProp || null,
+          payment_source: newSource,
+          notes: newNotes
+        }).eq('id', item.id);
+      } else if (isLaundry) {
+        upRes = await sb.from('laundry_payments').update({
+          payment_date: newDate,
+          amount: newAmt,
+          payment_source: newSource,
+          notes: newDesc
+        }).eq('id', item.id);
+      } else if (isAdv) {
+        const nextEmpId = document.getElementById('ueEmpId').value;
+        upRes = await sb.from('advance_tracker').update({
+          emp_id: nextEmpId,
+          date_given: newDate,
+          advance_amount: newAmt,
+          paid_by: newSource,
+          reason: newDesc
+        }).eq('id', item.id);
+      }
+
+      if (upRes && upRes.error) throw upRes.error;
+      document.getElementById('editUnifiedExpOverlay')?.remove();
+      window.fsn?.success?.('Expense Updated!', '✅ Entry channel, description & details updated.');
+      if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
+      renderExpenses();
+    } catch (e) {
+      if (errEl) errEl.innerHTML = `<div class="error">❌ ${escapeHtml(e.message || 'Save failed')}</div>`;
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '💾 Save Modifications'; }
+    }
+  });
+};

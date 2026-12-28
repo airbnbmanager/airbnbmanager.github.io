@@ -3,16 +3,18 @@
 // ═══════════════════════════════════════════════════════════
 
 const REIMB_CATEGORIES = [
-  '⚡ Electricity',
-  '⛽ Petrol / Travel',
-  '👷 Staff',
-  '🧺 Laundry',
-  '📶 Internet & Wi-Fi Recharge',
-  '🔧 Maintenance',
   '🧹 Cleaning / General Supplies',
-  '🛒 Grocery / Food',
+  '🔧 Maintenance',
+  '⚡ Electricity',
+  '📶 Internet & Wi-Fi Recharge',
+  '⛽ Petrol / Travel',
+  '👷 Staff / Salary',
+  '🧺 Laundry',
+  '🛒 Grocery / Kitchen',
+  '🏠 Rent / Fixed Operations',
   '📦 Other'
 ];
+window.TUHH_REIMB_CATEGORIES = REIMB_CATEGORIES;
 
 window.goBackFromReimbursement = function() {
   if (window._reimbReturnTarget === 'reimbursements' && typeof window.renderReimbursements === 'function') {
@@ -158,8 +160,9 @@ window.renderAddReimbursement = async function(returnTo) {
             <input id="rDate" type="date" value="${new Date().toISOString().slice(0,10)}" style="font-weight:600;">
           </div>
           <div class="form-group">
-            <label style="font-weight:700;">Category *</label>
-            <select id="rCat" style="font-weight:700;">
+            <label style="font-weight:700;">Category / Channel *</label>
+            <select id="rCat" required style="font-weight:700;">
+              <option value="">-- Select Channel / Category (Required) --</option>
               ${REIMB_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}
             </select>
           </div>
@@ -173,8 +176,8 @@ window.renderAddReimbursement = async function(returnTo) {
           <div class="form-group">
             <label style="font-weight:700;">💳 Payment Source / Account *</label>
             <select id="rPaymentSource" style="width:100%;padding:9px 12px;font-size:13.5px;font-weight:700;border:1.5px solid #3A071E;border-radius:8px;background:#ffffff;color:#0f172a;">
-              <option value="UHHS-OD" selected>🏦 TUHH-OD (Overdraft Account)</option>
-              <option value="COMPANY">🏢 COMPANY (Guest Rent / Cash in Hand)</option>
+              <option value="COMPANY" selected>🏢 COMPANY (Firoz / Cash / Guest Rent)</option>
+              <option value="UHHS-OD">🏦 TUHH-OD (Overdraft Account)</option>
               <option value="FIROZ">👤 FIROZ (Direct Personal)</option>
             </select>
           </div>
@@ -284,7 +287,8 @@ window.saveReimbursement = async function() {
   const paymentSource = document.getElementById('rPaymentSource')?.value || 'UHHS-OD';
 
   if (!date || !cat || !desc || amt <= 0) {
-    document.getElementById('rErr').innerHTML = '<div class="error">Date, Category, Description, Amount required</div>';
+    document.getElementById('rErr').innerHTML = '<div class="error">⚠️ Please select Category / Channel, Date, Description and Amount!</div>';
+    if (!cat) document.getElementById('rCat')?.focus();
     if (btn) { btn.disabled = false; btn.textContent = '💾 Save Expense'; }
     window._isSavingReimb = false;
     return;
