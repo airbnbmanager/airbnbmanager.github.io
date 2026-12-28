@@ -177,13 +177,13 @@ class MainActivity : Activity() {
             setPadding(48, 32, 48, 16)
         }
 
-        val hint = TextView(this).apply {
+        val helperLabel = TextView(this).apply {
             text = "Enter Residence Code (e.g. GOM-501, VIL-105) or leave empty to pair using 6-character code from CRM Welcome TV Studio."
             textSize = 14f
         }
         val roomInput = EditText(this).apply {
             setText(currentRoom)
-            hint = "GOM-501 (Optional)"
+            setHint("GOM-501 (Optional)")
             isSingleLine = true
         }
         val bootCb = CheckBox(this).apply {
@@ -191,7 +191,7 @@ class MainActivity : Activity() {
             isChecked = currentBoot
         }
 
-        layout.addView(hint)
+        layout.addView(helperLabel)
         layout.addView(roomInput)
         layout.addView(bootCb)
 
