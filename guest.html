@@ -7,8 +7,9 @@
     /* Build 635 Multi-Device Force-Sync */
     (function () {
       try {
-        var TARGET = '646';
-        if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
+        var TARGET = '692';
+        var prevBuild = localStorage.getItem('tuhh_synced_build');
+        if (prevBuild && prevBuild !== TARGET) {
           localStorage.setItem('tuhh_synced_build', TARGET);
           var tasks = [];
           if (window.caches && caches.keys) {
@@ -29,6 +30,8 @@
               }
             });
           }
+        } else if (!prevBuild) {
+          localStorage.setItem('tuhh_synced_build', TARGET);
         }
       } catch (e) { }
     })();

@@ -139,8 +139,11 @@ CREATE TABLE IF NOT EXISTS public.guest_reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   booking_id text,
   room_id text,
+  property_slug text,
   guest_name text,
   guest_phone text,
+  city text,
+  mention text,
   rating integer CHECK (rating BETWEEN 1 AND 5),
   comment text,
   is_public boolean DEFAULT true,
@@ -150,10 +153,12 @@ CREATE TABLE IF NOT EXISTS public.guest_reviews (
 CREATE TABLE IF NOT EXISTS public.leads (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text,
+  guest_name text,
   phone text,
   email text,
   source text DEFAULT 'website',
   preferred_room_id text,
+  interested_property text,
   check_in date,
   check_out date,
   guests integer DEFAULT 2,
@@ -161,6 +166,15 @@ CREATE TABLE IF NOT EXISTS public.leads (
   notes text,
   created_at timestamptz DEFAULT now()
 );
+
+ALTER TABLE IF EXISTS public.guest_reviews
+  ADD COLUMN IF NOT EXISTS property_slug text,
+  ADD COLUMN IF NOT EXISTS city text,
+  ADD COLUMN IF NOT EXISTS mention text;
+
+ALTER TABLE IF EXISTS public.leads
+  ADD COLUMN IF NOT EXISTS guest_name text,
+  ADD COLUMN IF NOT EXISTS interested_property text;
 
 ALTER TABLE public.coupon_codes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.gst_invoices ENABLE ROW LEVEL SECURITY;
@@ -191,6 +205,14 @@ CREATE POLICY tuhh_public_read_coupons ON public.coupon_codes FOR SELECT TO anon
 DROP POLICY IF EXISTS tuhh_public_read_reviews ON public.guest_reviews;
 CREATE POLICY tuhh_public_read_reviews ON public.guest_reviews FOR SELECT TO anon, authenticated
   USING (is_public = true);
+
+DROP POLICY IF EXISTS tuhh_public_insert_reviews ON public.guest_reviews;
+CREATE POLICY tuhh_public_insert_reviews ON public.guest_reviews FOR INSERT TO anon, authenticated
+  WITH CHECK (rating BETWEEN 1 AND 5);
+
+DROP POLICY IF EXISTS tuhh_public_insert_leads ON public.leads;
+CREATE POLICY tuhh_public_insert_leads ON public.leads FOR INSERT TO anon, authenticated
+  WITH CHECK (COALESCE(phone, '') <> '' OR COALESCE(email, '') <> '' OR COALESCE(guest_name, name, '') <> '');
 
 -- Refresh PostgREST schema cache immediately
 NOTIFY pgrst, 'reload schema';

@@ -40,17 +40,18 @@
 <!-- Editorial Serif + Geometric Sans -->
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'"/>
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/></noscript>
 
 <!-- Unified Public Hospitality System -->
-<link href="css/tuhh-public.css?v=689" rel="stylesheet"/>
+<link href="css/tuhh-public.css?v=692" rel="stylesheet"/>
 
 <!-- Leaflet Map CSS (for #propertyMap) -->
 <link crossorigin="" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet"/>
 
 <!-- Supabase & Config -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=640"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="config.js?v=640"></script>
 
 <!-- Structured Data -->
 <script type="application/ld+json">
@@ -65,6 +66,11 @@
       "identifier": "U55101UP2026PTC244637",
       "taxID": "09AAMCT8448C1ZX",
       "url": "https://uniquehavenhomesstay.com/properties.html",
+      "image": [
+        "https://uniquehavenhomesstay.com/assets/og-tuhh-preview.jpg?v=2",
+        "https://uniquehavenhomesstay.com/assets/properties/royal-white-house/cover.jpg",
+        "https://uniquehavenhomesstay.com/assets/properties/starlight-blue/cover.jpg"
+      ],
       "logo": { "@type": "ImageObject", "url": "https://uniquehavenhomesstay.com/assets/logo.png?v=625" },
       "telephone": ["+91-9450055554", "+91-8299600709", "+91-9194109911"],
       "priceRange": "₹3,180 - ₹16,560",
@@ -706,7 +712,7 @@
       if (yr) yr.textContent = new Date().getFullYear();
 
       // Live Supabase Sync: rooms table + tuhh_showcase_data (dynamic properties, live rates & Google Maps pin)
-      (async function syncDirectoryFromCrm() {
+      window.addEventListener('DOMContentLoaded', async function syncDirectoryFromCrm() {
         try {
           let sbClient = window.sb;
           if (!sbClient && typeof supabase !== 'undefined' && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
@@ -781,7 +787,7 @@
         } catch (err) {
           console.warn('Directory CRM sync skipped:', err);
         }
-      })();
+      });
     })();
   </script>
   <script defer src="js/wa-concierge-widget.js?v=677"></script>

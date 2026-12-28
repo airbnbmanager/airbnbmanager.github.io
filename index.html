@@ -6,8 +6,9 @@
   /* Build 646 Multi-Device Force-Sync */
   (function () {
     try {
-      var TARGET = '668';
-      if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
+      var TARGET = '692';
+      var prevBuild = localStorage.getItem('tuhh_synced_build');
+      if (prevBuild && prevBuild !== TARGET) {
         localStorage.setItem('tuhh_synced_build', TARGET);
         var tasks = [];
         if (window.caches && caches.keys) {
@@ -28,6 +29,8 @@
             }
           });
         }
+      } else if (!prevBuild) {
+        localStorage.setItem('tuhh_synced_build', TARGET);
       }
     } catch (e) { }
   })();
@@ -71,14 +74,15 @@
 <!-- Editorial Serif + Clean Geometric Sans -->
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'"/>
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/></noscript>
 
 <!-- Unified Public Hospitality System -->
-<link href="css/tuhh-public.css?v=689" rel="stylesheet"/>
+<link href="css/tuhh-public.css?v=692" rel="stylesheet"/>
 
 <!-- Supabase Client & Config -->
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=640"></script>
+<script defer src="config.js?v=640"></script>
 
 <!-- Schema.org Structured Data -->
 <script type="application/ld+json">
@@ -93,6 +97,11 @@
       "identifier": "U55101UP2026PTC244637",
       "taxID": "09AAMCT8448C1ZX",
       "url": "https://uniquehavenhomesstay.com",
+      "image": [
+        "https://uniquehavenhomesstay.com/assets/og-tuhh-preview.jpg?v=2",
+        "https://uniquehavenhomesstay.com/assets/properties/royal-white-house/cover.jpg",
+        "https://uniquehavenhomesstay.com/assets/tuhh-office-board-contact.jpg"
+      ],
       "logo": { "@type": "ImageObject", "url": "https://uniquehavenhomesstay.com/assets/logo.png?v=625" },
       "description": "Lucknow's curated collection of luxury 1BHK boutique studios, 3BHK & 4BHK serviced apartments, private villas & estates up to 10BHK across Gomti Nagar, Lulu Mall, Phoenix Palassio Mall, Omaxe City & Indira Nagar.",
       "email": "hello@uniquehavenhomes.com",
@@ -255,6 +264,7 @@
   </nav>
 
   <!-- ─── BAND 1: EDITORIAL ASYMMETRIC HERO ─── -->
+  <main id="mainContent">
   <section class="pub-hero">
     <div class="pub-container">
       <div class="pub-hero-grid">
@@ -280,7 +290,7 @@
           </a>
 
           <a class="pub-fan-card pub-fan-center" href="royal-white-house.html">
-            <img src="assets/properties/royal-white-house/cover.jpg" alt="Royal White House Villa near Lulu Mall"/>
+            <img src="assets/properties/royal-white-house/cover.jpg" alt="Royal White House Villa near Lulu Mall" fetchpriority="high" decoding="async"/>
             <div class="pub-fan-card-body">
               <strong>Royal White House</strong>
               <div class="pub-fan-meta">
@@ -475,7 +485,7 @@
         <a class="pub-btn-outline" href="properties.html">Open Full Catalog &amp; Filters →</a>
       </div>
 
-      <div class="pub-filter-tabs" role="tablist" aria-label="Filter Stays">
+      <div class="pub-filter-tabs" role="group" aria-label="Filter Stays">
         <button type="button" class="pub-filter-tab active" data-filter="all">Featured (21)</button>
         <button type="button" class="pub-filter-tab" data-filter="villa">Private Villas</button>
         <button type="button" class="pub-filter-tab" data-filter="flat">3BHK Suites</button>
@@ -760,6 +770,7 @@
       </div>
     </div>
   </section>
+  </main>
 
   <!-- ─── ESPRESSO FOOTER & CONTACT HUB ─── -->
   <footer class="pub-footer" id="contact">
