@@ -7317,7 +7317,9 @@ app.get('/api/public/tv-screen', async (req, res) => {
       } catch (e) {}
     }
 
-    const sanitizedBookings = (Array.isArray(bksRows) ? bksRows : []).map(b => ({
+    const sanitizedBookings = (Array.isArray(bksRows) ? bksRows : [])
+      .filter(b => !['rejected', 'pending', 'phone_verified'].includes(String(b.verification_status || '').toLowerCase()))
+      .map(b => ({
       booking_id: b.booking_id,
       room_id: b.room_id,
       guest_name: sanitizeFirstName(b.guest_name),
