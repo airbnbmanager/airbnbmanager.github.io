@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#1F0A10">
   <title>Welcome Home — The Unique Haven Homes</title>
-  <link rel="icon" href="favicon.ico?v=687">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=687">
+  <link rel="icon" href="favicon.ico?v=688">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=688">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -236,14 +236,14 @@
     .wm-wifi-row {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     .wm-qr-tile {
-      width: 96px;
-      height: 96px;
+      width: 84px;
+      height: 84px;
       background: #fff;
       border-radius: 12px;
-      padding: 5px;
+      padding: 4px;
       border: 2px solid rgba(227, 180, 90, 0.6);
       flex-shrink: 0;
     }
@@ -264,17 +264,18 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 10px;
-      padding: 7px 10px;
+      padding: 7px 9px;
     }
     .wm-field-val {
-      font-size: 13.5px;
+      font-size: clamp(11px, 3vw, 13px);
       font-weight: 800;
+      line-height: 1.25;
       color: #fff;
-      word-break: break-word;
+      overflow-wrap: anywhere;
     }
     .wm-field-val.mono {
       color: var(--gold);
@@ -285,7 +286,7 @@
       background: rgba(227, 180, 90, 0.2);
       color: var(--gold);
       border: 1px solid rgba(227, 180, 90, 0.45);
-      padding: 4px 9px;
+      padding: 4px 8px;
       border-radius: 7px;
       font-size: 11px;
       font-weight: 800;
@@ -303,10 +304,11 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 11px 12px;
+      padding: 11px 10px;
       border-radius: 12px;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 800;
+      white-space: nowrap;
       text-decoration: none;
       border: 1px solid transparent;
       cursor: pointer;
@@ -363,8 +365,8 @@
     </div>
   </div>
 
-  <script src="config.js?v=687"></script>
-  <script src="js/showcase-data.js?v=687"></script>
+  <script src="config.js?v=688"></script>
+  <script src="js/showcase-data.js?v=688"></script>
   <script>
     (function () {
       'use strict';
@@ -456,6 +458,7 @@
         const ct = (data && Array.isArray(data.clusterCaretakers) && data.clusterCaretakers[0]) || null;
         const ctName = (room && room.caretaker_name) || (ct && ct.name) || 'Caretaker Desk';
         const ctPhone = (room && room.caretaker_phone) || (ct && ct.phone) || '9194109911';
+        const ctPrimaryTel = String(ctPhone).split(/[\/,|]+/)[0].replace(/[^0-9+]/g, '') || '9194109911';
         const mapLink = (room && room.map_link) || sc.map_link || 'https://maps.app.goo.gl/8KWwtV4m2SuKoK7Y9';
         const lockType = (room && room.lock_type) || 'Key Check-In';
         const keyNo = (room && room.key_number) || 'With Caretaker';
@@ -577,8 +580,8 @@
               Host Desk (10 AM–9 PM): Praveen Singh (9194109911) · Owners: Shahanshah &amp; Firoz
             </div>
             <div class="wm-btn-grid">
-              <a href="${esc(mapLink)}" target="_blank" rel="noopener" class="wm-btn gold">🗺️ Open Google Maps</a>
-              <a href="tel:${esc(String(ctPhone).replace(/[^0-9+]/g, ''))}" class="wm-btn glass">📞 Call Caretaker</a>
+              <a href="${esc(mapLink)}" target="_blank" rel="noopener" class="wm-btn gold">🗺️ Google Maps</a>
+              <a href="tel:${esc(ctPrimaryTel)}" class="wm-btn glass">📞 Call Caretaker</a>
               <a href="${esc(stayPassUrl)}" class="wm-btn glass">🪪 Upload Govt ID</a>
               <a href="${esc(reviewUrl)}" target="_blank" rel="noopener" class="wm-btn glass">⭐ Google Review</a>
             </div>
