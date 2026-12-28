@@ -621,6 +621,13 @@ function populateGuestCountSelect(maxOverride) {
   const capLbl = document.getElementById('guestCapLabel');
   if (capLbl) capLbl.textContent = `(Max ${maxG})`;
 
+  const guestHintEl = document.getElementById('guestRuleHint');
+  if (guestHintEl) {
+    guestHintEl.textContent = (maxG <= includedG)
+      ? `Maximum limit: ${maxG} guests allowed · Base rate covers ${includedG} guests (+₹${extraRate.toLocaleString('en-IN')}/extra guest/night)`
+      : `Max ${maxG} guests allowed · Base rate covers ${includedG} guests (+₹${extraRate.toLocaleString('en-IN')}/extra guest/night)`;
+  }
+
   return clamped;
 }
 

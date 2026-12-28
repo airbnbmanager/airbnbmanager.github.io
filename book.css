@@ -35,6 +35,11 @@
   min-width: 0;
 }
 
+.book-phone-otp-row .phone-input-field {
+  min-width: 0;
+  width: 100%;
+}
+
 .book-otp-send-btn {
   background: #16A34A;
   color: #FFFFFF;
@@ -1763,14 +1768,21 @@ input, select, textarea {
     gap: 10px;
   }
 
-  /* Keep Residence Switcher visible & ergonomic on Mobile! */
-  .nav-capsule-switcher {
+  /* Keep Residence Switcher visible & compact pill on Mobile (fix flex-basis vertical stretch + select width clip) */
+  .book-bar-top-row .nav-capsule-switcher {
     display: flex;
+    flex: 0 0 auto;
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    padding: 7px 10px 7px 14px;
+    height: auto;
+    min-height: 46px;
+    padding: 6px 8px 6px 14px;
     gap: 8px;
+  }
+
+  .nav-capsule-switcher .capsule-item {
+    flex-shrink: 0;
   }
 
   .nav-capsule-switcher .capsule-divider,
@@ -1779,9 +1791,13 @@ input, select, textarea {
   }
 
   .capsule-select {
+    width: 100%;
     max-width: 100%;
-    flex: 1;
+    flex: 1 1 0%;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 13.5px;
     min-height: 36px;
   }
@@ -1962,6 +1978,12 @@ input, select, textarea {
   .book-phone-otp-row {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .book-phone-otp-row .form-input-phone-wrap {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 48px;
   }
 
   .book-otp-send-btn {
