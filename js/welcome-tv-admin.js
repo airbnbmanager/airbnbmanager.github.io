@@ -489,7 +489,7 @@
                 </div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <a href="https://github.com/airbnbmanager/airbnbmanager.github.io/releases/latest" target="_blank" class="btn-sm" style="background:#3A071E;color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:800;font-size:12.5px;text-decoration:none;">⬇️ Download Latest TV APK</a>
+                <a href="https://github.com/airbnbmanager/airbnbmanager.github.io/releases/download/tv-app-latest/TUHH-WelcomeTV.apk" target="_blank" class="btn-sm" style="background:#3A071E;color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:800;font-size:12.5px;text-decoration:none;">⬇️ Download Latest TV APK</a>
                 <a href="https://github.com/airbnbmanager/airbnbmanager.github.io/actions/workflows/build-tv-apk.yml" target="_blank" class="btn-sm" style="background:#fff;color:#0F172A;border:1px solid #CBD5E1;padding:10px 14px;border-radius:10px;font-weight:700;font-size:12.5px;text-decoration:none;">⚙️ GitHub APK Builds</a>
               </div>
             </div>
