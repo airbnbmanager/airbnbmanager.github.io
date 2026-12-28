@@ -60,12 +60,12 @@
     connectAlertWhatsapp: true,
     showReviewFromHour: 18,
     houseRules: [
-      { icon: '🕒', title: 'Check-In & Check-Out', desc: 'Check-in from 1:00 PM · Check-out strictly by 11:00 AM for housekeeping turnaround.' },
-      { icon: '🤫', title: 'Quiet Hours (10 PM – 8 AM)', desc: 'Please keep music and TV volume gentle at night to respect neighbours.' },
-      { icon: '🚭', title: 'No Indoor Smoking', desc: 'Smoking is only permitted on open balconies. Deep cleaning fee applies indoors.' },
-      { icon: '❄️', title: 'Switch Off AC & Geyser', desc: 'Kindly turn off ACs, lights and geysers when stepping out of the residence.' },
-      { icon: '🪪', title: 'Govt ID Registration', desc: 'All staying guests must complete digital ID check-in via the Stay Pass QR.' },
-      { icon: '🛋️', title: 'Visitors & Gatherings', desc: 'No unregistered overnight visitors or loud parties inside the property.' }
+      { icon: '🕒', title: 'Check-In & Check-Out', desc: 'Check-in from 1:00–2:00 PM · Check-out strictly by 11:00 AM for housekeeping turnaround.' },
+      { icon: '🎶', title: 'Music Till 11 PM · Soft After', desc: 'Moderate indoor music welcome until 11:00 PM; strictly soft/low indoor volume afterwards. Zero loud speakers.' },
+      { icon: '🍷', title: 'Responsible Stay & Smoking (18+)', desc: 'Private drinks & smoking permitted responsibly with ashtrays/coasters. Any burn, stain or deep clean deducts from deposit.' },
+      { icon: '🛡️', title: 'Refundable Security Deposit', desc: '₹2,000 refundable deposit for standard peaceful stays · ₹5,000 for celebrations/gatherings (returned at check-out).' },
+      { icon: '🪪', title: 'Govt ID & Verified Guests', desc: 'Govt Photo ID mandatory for all staying guests via Stay Pass. No unregistered overnight visitors or nuisance.' },
+      { icon: '❄️', title: 'Energy & Property Care', desc: 'Switch off ACs, geysers & lights when stepping out and close balcony doors securely.' }
     ],
     checkoutSteps: [
       { icon: '❄️', text: 'Switch off all ACs, ceiling fans, geysers & lights' },

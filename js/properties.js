@@ -564,6 +564,9 @@ async function renderManageRooms() {
 
         ${isO ? `
           <div class="units-action-grid">
+            <button onclick="window.openBulkDynamicPricingModal()" style="background:linear-gradient(135deg, #3A071E 0%, #6B1237 100%);color:#FFF8F2;border:1px solid rgba(227,180,90,0.45);border-radius:8px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 8px rgba(58,7,30,0.28);" title="Select date range for % rate increase/decrease and extra guest pricing">
+              <span>📊</span> Date-Range &amp; Guest Pricing
+            </button>
             <button onclick="window.openPropertyAutoSyncModal()" style="background:linear-gradient(135deg, #10B981 0%, #059669 100%);color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 8px rgba(16,185,129,0.35);" title="Website ya Airbnb par nayi property list hote hi 1-Click me auto-fill karein">
               <span>⚡</span> Fetch Properties
             </button>
@@ -3485,4 +3488,344 @@ window._pdfCreatorGeneratePdf = async function(directDownload = true) {
     w.document.write(`<!DOCTYPE html><html><head><title>${esc(title)}</title></head><body>${html}<script>window.print();<\/script></body></html>`);
     w.document.close();
   }
+};
+
+// ═══════════════════════════════════════════════════════════
+// 📊 DYNAMIC DATE-RANGE % PRICING & EXTRA GUEST STUDIO MODAL
+// ═══════════════════════════════════════════════════════════
+window.openBulkDynamicPricingModal = async function () {
+  if (!['owner', 'admin', 'developer', 'manager'].includes(window.SESSION?.role)) {
+    window.fsn?.error?.('Access Denied', 'Only admin/manager can modify pricing rules.');
+    return;
+  }
+
+  document.getElementById('tuhhPricingRulesOverlay')?.remove();
+  const gwUrl = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+  let cfg = (window.UHH_SEASONAL && typeof window.UHH_SEASONAL.getConfig === 'function')
+    ? window.UHH_SEASONAL.getConfig()
+    : { extraGuestDefaultRate: 700, oneBhkIncludedGuests: 2, multiBhkIncludedGuests: 6, staySecurityDeposit: 2000, partySecurityDeposit: 5000, rules: [] };
+
+  let roomsList = [];
+  try {
+    const [prRes, rmRes] = await Promise.all([
+      fetch(`${gwUrl}/api/public/pricing-rules`, { mode: 'cors', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+      sb.from('rooms').select('room_id,nickname,unit_no,unit_type,rent_per_night,max_guests').order('unit_no')
+    ]);
+    if (prRes && prRes.ok) {
+      cfg = { ...cfg, ...prRes, rules: Array.isArray(prRes.rules) ? prRes.rules : [] };
+      if (window.UHH_SEASONAL?.setRulesConfig) window.UHH_SEASONAL.setRulesConfig(cfg);
+    }
+    roomsList = Array.isArray(rmRes?.data) ? rmRes.data : [];
+  } catch (e) {}
+
+  let workingCfg = JSON.parse(JSON.stringify(cfg));
+  const esc = s => (typeof window.escapeHtml === 'function')
+    ? window.escapeHtml(s)
+    : String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const overlay = document.createElement('div');
+  overlay.id = 'tuhhPricingRulesOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
+  document.body.appendChild(overlay);
+
+  const monthOptions = (() => {
+    const out = ['<option value="">-- Optional: Fill Full Month --</option>'];
+    const now = new Date();
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const lastDay = new Date(y, d.getMonth() + 1, 0).getDate();
+      const label = d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+      out.push(`<option value="${y}-${m}-01|${y}-${m}-${String(lastDay).padStart(2, '0')}|${esc(label)}">${esc(label)}</option>`);
+    }
+    return out.join('');
+  })();
+
+  const scopeOptions = [
+    `<option value="ALL">All ${roomsList.length || 21} TUHH Properties (Everyone)</option>`,
+    `<option value="CLUSTER:vikalp">Vikalp Khand (Blossom Skyline Flats)</option>`,
+    `<option value="CLUSTER:vishesh">Vishesh Khand 3 (Pink / Green / Yellow House)</option>`,
+    `<option value="CLUSTER:lulu">Madhav Kunj &amp; Golf City (Lulu Mall Area)</option>`,
+    `<option value="CLUSTER:villas">Estate Villas (Gomti Grand, Royal White, Indira Nagar)</option>`,
+    ...roomsList.map(r => `<option value="${esc(r.room_id)}">${esc(r.nickname || r.room_id)} (${esc(r.room_id)} · ₹${Number(r.rent_per_night || 0).toLocaleString('en-IN')})</option>`)
+  ].join('');
+
+  async function persistPricingRules() {
+    const { data: { session } } = await sb.auth.getSession();
+    const token = session?.access_token || '';
+    const res = await fetch(`${gwUrl}/api/public/pricing-rules`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify(workingCfg)
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok || !d.ok) throw new Error(d.error || `HTTP ${res.status}`);
+    if (window.UHH_SEASONAL?.setRulesConfig) window.UHH_SEASONAL.setRulesConfig(workingCfg);
+    try {
+      sessionStorage.removeItem('uhh_price_cache');
+      localStorage.setItem('uhh_price_sync_trigger', Date.now().toString());
+    } catch (_) {}
+  }
+
+  function renderModal() {
+    const rules = Array.isArray(workingCfg.rules) ? workingCfg.rules : [];
+    const todayIso = new Date().toISOString().slice(0, 10);
+    overlay.innerHTML = `
+      <div style="background:#fff;border-radius:18px;max-width:860px;width:100%;max-height:92vh;overflow-y:auto;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.34);border:1px solid #E2E8F0;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #E2E8F0;">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#B45309;text-transform:uppercase;letter-spacing:0.1em;">Website, CRM &amp; WhatsApp Live Pricing Engine</div>
+            <h2 style="margin:2px 0 4px;font-size:20px;font-weight:900;color:#0F172A;">📊 Date-Range % Rates, Extra Guests &amp; Deposit Policy</h2>
+            <div style="font-size:12px;color:#64748B;">Changes apply live across Website Booking, Property Pages, CRM Bookings, and WhatsApp AI quotes.</div>
+          </div>
+          <button type="button" onclick="document.getElementById('tuhhPricingRulesOverlay')?.remove()" style="border:none !important;background:#F1F5F9 !important;color:#334155 !important;padding:0 !important;min-height:34px !important;width:34px;height:34px;border-radius:50%;font-size:18px;font-weight:800;cursor:pointer;box-shadow:none !important;">×</button>
+        </div>
+
+        <!-- 1. Global Extra Guest & Deposit Defaults -->
+        <div style="background:#FAF5EF;border:1.5px solid #EAE0D2;border-radius:14px;padding:14px;margin-bottom:16px;">
+          <div style="font-size:13.5px;font-weight:900;color:#3A071E;margin-bottom:10px;">👥 Default Extra Guest Surcharge &amp; Refundable Security Deposit</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;">
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">1 BHK Base Guests</label>
+              <input id="prOneBhkIncl" type="number" min="1" max="10" value="${Number(workingCfg.oneBhkIncludedGuests ?? 2)}" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-weight:800;">
+              <small style="font-size:10px;color:#64748B;">The Luxe Haven (2 default)</small>
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">2/3/4/5 BHK Base Guests</label>
+              <input id="prMultiBhkIncl" type="number" min="1" max="20" value="${Number(workingCfg.multiBhkIncludedGuests ?? 6)}" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-weight:800;">
+              <small style="font-size:10px;color:#64748B;">Same rate up to 6 guests</small>
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Extra Guest ₹ / Night</label>
+              <input id="prExtraRate" type="number" min="0" step="50" value="${Number(workingCfg.extraGuestDefaultRate ?? 700)}" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-weight:800;color:#059669;">
+              <small style="font-size:10px;color:#64748B;">₹700 default per added guest</small>
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Stay Security (₹)</label>
+              <input id="prStayDep" type="number" min="0" step="500" value="${Number(workingCfg.staySecurityDeposit ?? 2000)}" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-weight:800;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Party / Event Security (₹)</label>
+              <input id="prPartyDep" type="number" min="0" step="500" value="${Number(workingCfg.partySecurityDeposit ?? 5000)}" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-weight:800;">
+            </div>
+          </div>
+          <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+            <button type="button" id="prSaveDefaultsBtn" style="background:#3A071E;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;">💾 Save Defaults</button>
+          </div>
+        </div>
+
+        <!-- 2. Add New Date Range Rule (% Increase / Decrease + Date Extra Guest Rate) -->
+        <div style="background:#F0FDF4;border:1.5px solid #BBF7D0;border-radius:14px;padding:14px;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <div style="font-size:13.5px;font-weight:900;color:#065F46;">📅 Add Date-Range or Festival Rate Rule (% Increase / Decrease)</div>
+            <select id="prMonthPreset" style="padding:5px 9px;border:1px solid #86EFAC;border-radius:7px;font-size:11.5px;font-weight:700;background:#fff;">${monthOptions}</select>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;">
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#334155;display:block;margin-bottom:3px;">Rule Label *</label>
+              <input id="prRuleLabel" placeholder="e.g. New Year / Holi / Off-Peak" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;font-weight:700;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#334155;display:block;margin-bottom:3px;">From Date *</label>
+              <input id="prFromDate" type="date" value="${todayIso}" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;font-weight:700;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#334155;display:block;margin-bottom:3px;">To Date *</label>
+              <input id="prToDate" type="date" value="${todayIso}" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;font-weight:700;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#334155;display:block;margin-bottom:3px;">Room Rate Change (%)</label>
+              <input id="prPctChange" type="number" step="5" min="-80" max="300" value="20" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-size:13px;font-weight:800;">
+              <small style="font-size:10px;color:#475569;">e.g. 20 = +20%, -15 = -15%</small>
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#334155;display:block;margin-bottom:3px;">Extra Guest ₹ on Dates</label>
+              <input id="prRuleExtraRate" type="number" step="50" min="0" placeholder="Default ₹${Number(workingCfg.extraGuestDefaultRate ?? 700)}" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;font-weight:800;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#334155;display:block;margin-bottom:3px;">Apply Scope</label>
+              <select id="prScope" style="width:100%;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-size:12px;font-weight:700;background:#fff;">${scopeOptions}</select>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              ${[-15, -10, 10, 15, 25, 40].map(p => `<button type="button" onclick="document.getElementById('prPctChange').value=${p}" style="background:#fff;border:1px solid #CBD5E1;color:#0F172A;padding:4px 9px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;box-shadow:none !important;min-height:28px !important;">${p > 0 ? '+' : ''}${p}%</button>`).join('')}
+            </div>
+            <button type="button" id="prAddRuleBtn" style="background:#059669;color:#fff;border:none;padding:9px 18px;border-radius:9px;font-size:12.5px;font-weight:800;cursor:pointer;">➕ Add Date Rule &amp; Publish Live</button>
+          </div>
+        </div>
+
+        <!-- 3. Active Date Rules List -->
+        <div style="border:1px solid #E2E8F0;border-radius:14px;padding:14px;margin-bottom:16px;">
+          <div style="font-size:13.5px;font-weight:900;color:#0F172A;margin-bottom:10px;">📋 Active Date-Range &amp; Seasonal Rules (${rules.length})</div>
+          ${rules.length === 0 ? `
+            <div style="padding:18px;text-align:center;color:#64748B;font-size:12.5px;background:#F8FAFC;border-radius:10px;border:1px dashed #CBD5E1;">
+              Abhi koi custom date-range rule active nahi hai. Upar date range select karke % rate rule add karein.
+            </div>
+          ` : `
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${rules.map((r, idx) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px solid ${r.active !== false ? '#CBD5E1' : '#E2E8F0'};background:${r.active !== false ? '#fff' : '#F8FAFC'};border-radius:10px;opacity:${r.active !== false ? '1' : '0.65'};">
+                  <div>
+                    <div style="font-weight:800;font-size:13px;color:#0F172A;">
+                      ${esc(r.label || 'Date Rule')}
+                      <span style="margin-left:6px;font-size:11px;padding:2px 7px;border-radius:99px;background:${Number(r.pctChange) >= 0 ? '#FEF3C7' : '#DBEAFE'};color:${Number(r.pctChange) >= 0 ? '#92400E' : '#1E40AF'};font-weight:800;">
+                        ${Number(r.pctChange) >= 0 ? '+' : ''}${Number(r.pctChange || 0)}%
+                      </span>
+                    </div>
+                    <div style="font-size:11.5px;color:#475569;margin-top:2px;">
+                      📅 <strong>${esc(r.startDate)}</strong> → <strong>${esc(r.endDate)}</strong> ·
+                      👥 Extra Guest: <strong>${r.extraGuestRate !== '' && r.extraGuestRate != null ? '₹' + Number(r.extraGuestRate).toLocaleString('en-IN') : 'Default ₹' + Number(workingCfg.extraGuestDefaultRate || 700)}</strong> ·
+                      🏠 Scope: <strong>${esc((r.roomIds || ['ALL']).join(', '))}</strong>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" data-pr-toggle="${idx}" style="background:${r.active !== false ? '#ECFDF5' : '#F1F5F9'};color:${r.active !== false ? '#065F46' : '#475569'};border:1px solid #CBD5E1;padding:5px 10px;border-radius:7px;font-size:11px;font-weight:800;cursor:pointer;box-shadow:none !important;">${r.active !== false ? 'ON' : 'OFF'}</button>
+                    <button type="button" data-pr-del="${idx}" style="background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;padding:5px 10px;border-radius:7px;font-size:11px;font-weight:800;cursor:pointer;box-shadow:none !important;">Delete</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+
+        <!-- 4. One-Click Permanent Base Rate Adjuster (rooms.rent_per_night) -->
+        <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:14px;padding:14px;">
+          <div style="font-size:13px;font-weight:900;color:#0F172A;margin-bottom:4px;">⚡ Permanent Bulk Base Rate Adjustment (All / Cluster Rooms)</div>
+          <div style="font-size:11.5px;color:#64748B;margin-bottom:10px;">Agar aap permanently <code>rooms.rent_per_night</code> ko sabhi units par % badhana ya ghatana chaahte hain (non-date-range), toh yahan se 1-click me update karein.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="prBulkBaseScope" style="flex:1;min-width:190px;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-size:12px;font-weight:700;background:#fff;">${scopeOptions}</select>
+            <input id="prBulkBasePct" type="number" step="5" min="-50" max="150" value="10" style="width:95px;padding:7px 9px;border:1px solid #CBD5E1;border-radius:8px;font-weight:800;">
+            <span style="font-size:12px;font-weight:700;color:#334155;">%</span>
+            <button type="button" id="prBulkBaseBtn" style="background:#0F172A;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;">Update Base Room Rates</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Bind events cleanly
+    document.getElementById('prMonthPreset')?.addEventListener('change', function () {
+      if (!this.value) return;
+      const parts = this.value.split('|');
+      if (parts[0]) document.getElementById('prFromDate').value = parts[0];
+      if (parts[1]) document.getElementById('prToDate').value = parts[1];
+      if (parts[2] && !document.getElementById('prRuleLabel').value.trim()) {
+        document.getElementById('prRuleLabel').value = parts[2] + ' Rate';
+      }
+    });
+
+    document.getElementById('prSaveDefaultsBtn')?.addEventListener('click', async () => {
+      try {
+        workingCfg.oneBhkIncludedGuests = Math.max(1, parseInt(document.getElementById('prOneBhkIncl').value, 10) || 2);
+        workingCfg.multiBhkIncludedGuests = Math.max(1, parseInt(document.getElementById('prMultiBhkIncl').value, 10) || 6);
+        workingCfg.extraGuestDefaultRate = Math.max(0, Number(document.getElementById('prExtraRate').value || 700));
+        workingCfg.staySecurityDeposit = Math.max(0, Number(document.getElementById('prStayDep').value || 2000));
+        workingCfg.partySecurityDeposit = Math.max(0, Number(document.getElementById('prPartyDep').value || 5000));
+        await persistPricingRules();
+        window.fsn?.success?.('Saved!', '✅ Extra guest & deposit defaults synced live.');
+        renderModal();
+      } catch (e) {
+        window.fsn?.error?.('Save Failed', e.message || String(e));
+      }
+    });
+
+    document.getElementById('prAddRuleBtn')?.addEventListener('click', async () => {
+      const label = document.getElementById('prRuleLabel').value.trim() || 'Seasonal Rate';
+      const startDate = document.getElementById('prFromDate').value;
+      const endDate = document.getElementById('prToDate').value;
+      const pctChange = Number(document.getElementById('prPctChange').value || 0);
+      const exRaw = document.getElementById('prRuleExtraRate').value.trim();
+      const extraGuestRate = exRaw === '' ? null : Math.max(0, Number(exRaw));
+      const scope = document.getElementById('prScope').value || 'ALL';
+      if (!startDate || !endDate || endDate < startDate) {
+        window.fsn?.error?.('Invalid Dates', 'Please choose a valid From Date and To Date.');
+        return;
+      }
+      workingCfg.rules = Array.isArray(workingCfg.rules) ? workingCfg.rules : [];
+      workingCfg.rules.push({
+        id: 'rule_' + Date.now(),
+        label,
+        startDate,
+        endDate,
+        pctChange,
+        extraGuestRate,
+        roomIds: [scope],
+        active: true
+      });
+      try {
+        await persistPricingRules();
+        window.fsn?.success?.('Date Rule Added!', `✅ "${label}" (${pctChange >= 0 ? '+' : ''}${pctChange}%) is now live.`);
+        renderModal();
+      } catch (e) {
+        window.fsn?.error?.('Save Failed', e.message || String(e));
+      }
+    });
+
+    overlay.querySelectorAll('[data-pr-toggle]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const idx = Number(btn.getAttribute('data-pr-toggle'));
+        if (workingCfg.rules[idx]) {
+          workingCfg.rules[idx].active = workingCfg.rules[idx].active === false;
+          try {
+            await persistPricingRules();
+            renderModal();
+          } catch (e) { window.fsn?.error?.('Update Failed', e.message); }
+        }
+      });
+    });
+
+    overlay.querySelectorAll('[data-pr-del]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const idx = Number(btn.getAttribute('data-pr-del'));
+        workingCfg.rules.splice(idx, 1);
+        try {
+          await persistPricingRules();
+          window.fsn?.info?.('Deleted', 'Pricing rule removed.');
+          renderModal();
+        } catch (e) { window.fsn?.error?.('Delete Failed', e.message); }
+      });
+    });
+
+    document.getElementById('prBulkBaseBtn')?.addEventListener('click', async () => {
+      const pct = Number(document.getElementById('prBulkBasePct').value || 0);
+      const scope = document.getElementById('prBulkBaseScope').value || 'ALL';
+      if (!pct || isNaN(pct)) {
+        window.fsn?.error?.('Enter %', 'Please enter non-zero % adjustment.');
+        return;
+      }
+      const normK = s => String(s || '').replace(/[\s\-_]/g, '').toUpperCase();
+      const clusterOf = rid => {
+        const k = normK(rid);
+        if (k.startsWith('GOM') || k === 'FLAT402' || k === 'FLAT502') return 'vikalp';
+        if (['VIL103', 'VIL104', 'VIL105'].includes(k)) return 'vishesh';
+        if (['VIL106', 'VIL107', 'VIL108', 'LUL101', 'LUL402'].includes(k)) return 'lulu';
+        return 'villas';
+      };
+      const matchedRooms = roomsList.filter(r => {
+        if (scope === 'ALL') return true;
+        if (scope.startsWith('CLUSTER:')) return clusterOf(r.room_id) === scope.slice(8);
+        return r.room_id === scope;
+      });
+      if (!confirm(`Update permanent base nightly tariff by ${pct > 0 ? '+' : ''}${pct}% for ${matchedRooms.length} properties?`)) return;
+      try {
+        for (const r of matchedRooms) {
+          const oldRate = Number(r.rent_per_night || 4500);
+          const nextRate = Math.max(500, Math.round((oldRate * (1 + pct / 100)) / 50) * 50);
+          await sb.from('rooms').update({ rent_per_night: nextRate }).eq('room_id', r.room_id);
+          r.rent_per_night = nextRate;
+        }
+        window.fsn?.success?.('Base Rates Updated!', `✅ Updated ${matchedRooms.length} rooms by ${pct > 0 ? '+' : ''}${pct}%.`);
+        renderModal();
+        if (typeof window.renderProperties === 'function') window.renderProperties();
+      } catch (e) {
+        window.fsn?.error?.('Bulk Update Failed', e.message || String(e));
+      }
+    });
+  }
+
+  renderModal();
 };

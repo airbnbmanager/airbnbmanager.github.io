@@ -720,60 +720,37 @@
       </div>
     </div>
 
-    <!-- Monthly Rate Adjustment & Real-Time Sync Panel -->
+    <!-- Dynamic Date-Range Adjustment & Real-Time Sync Panel -->
     <div class="seasonal-panel" id="seasonal-panel">
       <div class="seasonal-head">
         <div class="seasonal-title-wrap">
           <div class="seasonal-icon">📊</div>
           <div>
-            <div class="seasonal-title">Monthly Rate Adjustment &amp; Live Sync</div>
-            <div class="seasonal-subtitle">Real-time sync between Website (direct booking, single villas) and CRM (smart-bookings, rooms table)</div>
+            <div class="seasonal-title">Dynamic Rate Adjustment &amp; Live Sync</div>
+            <div class="seasonal-subtitle">Real-time sync between Website, CRM Bookings &amp; rooms table. Use CRM Properties → Date-Range &amp; Guest Pricing for seasonal rules.</div>
           </div>
         </div>
         <div class="seasonal-pills">
-          <div class="season-pill active-oct">
-            <span class="pulsing-dot"></span>
-            <span>October (+10%) Active</span>
-          </div>
-          <div class="season-pill ready-nov">
-            <span>November (+15%) Ready</span>
-          </div>
+          <div class="season-pill active-oct"><span class="pulsing-dot"></span><span>Dynamic Date Rules Active</span></div>
+          <div class="season-pill ready-nov"><span>1BHK: 2 Guests · Others: 6 (+₹700/extra)</span></div>
         </div>
       </div>
-
       <div class="seasonal-actions-grid">
-        <button class="surge-btn oct-surge" onclick="applySeasonalSurge(10)">
-          <div class="surge-btn-title">
-            <span>⚡ Apply +10% (October Rates)</span>
-          </div>
-          <div class="surge-btn-sub">
-            Sets all properties to October rates (e.g. ₹4,500 → ₹4,950, ₹12,000 → ₹13,200). Ready to sync.
-          </div>
+        <a href="admin.html#properties" class="surge-btn oct-surge" style="text-decoration:none;display:block;">
+          <div class="surge-btn-title"><span>📅 Date-Range % &amp; Guest Pricing Studio →</span></div>
+          <div class="surge-btn-sub">Select any date range to increase/decrease rates in % and set custom per-extra-guest charges.</div>
+        </a>
+        <button class="surge-btn nov-surge" onclick="applyCustomSurge()">
+          <div class="surge-btn-title"><span>⚡ Apply Custom % to Listed Rates</span></div>
+          <div class="surge-btn-sub">Uses the Custom % input below (positive or negative) across loaded properties.</div>
         </button>
-
-        <button class="surge-btn nov-surge" onclick="applySeasonalSurge(11)">
-          <div class="surge-btn-title">
-            <span>⚡ Apply +15% (November Rates)</span>
-          </div>
-          <div class="surge-btn-sub">
-            Sets all properties to November rates (e.g. ₹4,500 → ₹5,200, ₹12,000 → ₹13,800). Ready to sync.
-          </div>
-        </button>
-
         <button class="surge-btn reset-surge" onclick="resetToBaselineRates()">
-          <div class="surge-btn-title">
-            <span>🔄 Revert to Baseline Rates</span>
-          </div>
-          <div class="surge-btn-sub">
-            Restores standard baseline prices for all 17 properties.
-          </div>
+          <div class="surge-btn-title"><span>🔄 Revert to Baseline Rates</span></div>
+          <div class="surge-btn-sub">Restores standard baseline prices across loaded properties.</div>
         </button>
       </div>
-
       <div class="seasonal-footer-info">
-        <div>
-          <span>🛡️ <strong>Live Sync Active:</strong> Date-based booking engine automatically calculates Oct nights at +10% and Nov nights at +15%.</span>
-        </div>
+        <div><span>🛡️ <strong>Live Sync Active:</strong> Website &amp; CRM apply your Date-Range % rules + Extra Guest charges automatically.</span></div>
         <div class="custom-surge-wrap">
           <span>Custom %:</span>
           <input type="number" id="customSurgePct" class="custom-surge-input" value="10" min="-50" max="100" step="5" />
@@ -817,7 +794,7 @@
 <!-- Supabase SDK -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="js/seasonal-pricing.js"></script>
+<script src="js/seasonal-pricing.js?v=684"></script>
 
 <script>
 // ═══════════════════════════════════════════════════════════
@@ -1247,14 +1224,13 @@ function applyCustomSurge() {
   const inp = document.getElementById('customSurgePct');
   const pct = parseFloat(inp ? inp.value : 0);
   if (isNaN(pct) || pct === 0) {
-    toast('Please enter a valid percentage (e.g. 10 or 15).', 'error');
+    toast('Please enter a valid percentage (e.g. 10 or -15).', 'error');
     return;
   }
   let count = 0;
   _rates.forEach(r => {
-    const baseObj = (window.UHH_SEASONAL && window.UHH_SEASONAL.BASELINE_RATES[r.room_id]) || null;
-    const stdBase = baseObj ? baseObj.base : (Number(r.base_price) || 4500);
-    const newBase = Math.round((stdBase * (1 + pct / 100)) / 50) * 50;
+    const stdBase = Number(r.base_price) || 4500;
+    const newBase = Math.max(500, Math.round((stdBase * (1 + pct / 100)) / 50) * 50);
     const newAirbnb = Math.round(newBase * 1.22);
 
     const baseInp = document.getElementById('base_' + r.room_id);

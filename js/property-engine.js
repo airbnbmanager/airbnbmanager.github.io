@@ -261,7 +261,7 @@
       this.renderInteractiveCalendar();
       if (!window.UHH_SEASONAL && typeof document !== 'undefined') {
         const s = document.createElement('script');
-        s.src = 'js/seasonal-pricing.js';
+        s.src = 'js/seasonal-pricing.js?v=684';
         s.onload = () => {
           if (this.checkIn && this.checkOut) {
             this.renderBookingCard();
@@ -269,6 +269,14 @@
           }
         };
         document.head.appendChild(s);
+      }
+      if (typeof window !== 'undefined' && !window._luxePricingRulesBound) {
+        window._luxePricingRulesBound = true;
+        window.addEventListener('tuhh-pricing-rules-loaded', () => {
+          if (this.checkIn && this.checkOut) {
+            this.updatePriceCalculations();
+          }
+        });
       }
       this.renderBookingCard();
       this.renderMobileBar();
@@ -703,12 +711,22 @@
     updatePriceCalculations() {
       const p = this.prop;
       const base = p.base_price || 3499;
-      const baseTotal = base * this.nights;
+      let pricing = null;
+      if (window.UHH_SEASONAL && typeof window.UHH_SEASONAL.calculateStayPricing === 'function' && this.checkIn && this.checkOut) {
+        pricing = window.UHH_SEASONAL.calculateStayPricing(base, this.checkIn, this.checkOut, {
+          roomId: p.id,
+          roomType: p.type,
+          bedrooms: p.bedrooms,
+          guests: this.guests || 2
+        });
+      }
+      const baseTotal = pricing ? pricing.totalBase : (base * this.nights);
+      const effectiveRate = pricing ? pricing.effectiveNightlyRate : base;
 
       // Indian GST Council Rules (SAC 996311 - Accommodation Services):
       // Per night rate <= 7500 -> 5% GST (2.5% CGST + 2.5% SGST)
       // Per night rate > 7500 -> 18% GST (9% CGST + 9% SGST)
-      const gstRate = base <= 7500 ? 5 : 18;
+      const gstRate = effectiveRate <= 7500 ? 5 : 18;
       const gstAmount = Math.round(baseTotal * (gstRate / 100));
       const cgstAmount = Math.round(gstAmount / 2);
       const sgstAmount = gstAmount - cgstAmount;
@@ -742,7 +760,22 @@
       if (nightsDetail) nightsDetail.textContent = `${this.nights} Night${this.nights > 1 ? 's' : ''}`;
 
       const baseDetail = document.getElementById('luxe-calc-base');
-      if (baseDetail) baseDetail.textContent = `₹${baseTotal.toLocaleString('en-IN')}`;
+      if (baseDetail) baseDetail.textContent = `₹${(pricing ? pricing.roomBaseTotal : baseTotal).toLocaleString('en-IN')}`;
+      const extraRow = document.getElementById('luxe-calc-extra-row');
+      const extraVal = document.getElementById('luxe-calc-extra');
+      if (extraRow && extraVal) {
+        if (pricing && pricing.extraGuestTotal > 0) {
+          extraRow.style.display = 'flex';
+          extraVal.textContent = `+₹${pricing.extraGuestTotal.toLocaleString('en-IN')} (${pricing.extraGuests} extra)`;
+        } else {
+          extraRow.style.display = 'none';
+        }
+      }
+      const bookLinkQuery = `book.html?property=${encodeURIComponent(p.id)}&ci=${encodeURIComponent(this.checkIn || '')}&co=${encodeURIComponent(this.checkOut || '')}&guests=${encodeURIComponent(this.guests || 2)}`;
+      const deskBookBtn = document.getElementById('luxe-btn-book-primary');
+      if (deskBookBtn) deskBookBtn.href = bookLinkQuery;
+      const mobBookBtn = document.getElementById('luxe-mobile-btn-wa');
+      if (mobBookBtn) mobBookBtn.href = bookLinkQuery;
 
       const gstDetail = document.getElementById('luxe-calc-gst');
       if (gstDetail) gstDetail.textContent = `+₹${gstAmount.toLocaleString('en-IN')}`;
@@ -1095,6 +1128,7 @@
 
     onGuestsChange(val) {
       this.guests = Number(val) || 2;
+      this.updatePriceCalculations();
     }
 
     renderMetaHeader() {
@@ -1793,7 +1827,12 @@
 
       let pricing = null;
       if (window.UHH_SEASONAL && typeof window.UHH_SEASONAL.calculateStayPricing === 'function' && this.checkIn && this.checkOut) {
-        pricing = window.UHH_SEASONAL.calculateStayPricing(basePrice, this.checkIn, this.checkOut);
+        pricing = window.UHH_SEASONAL.calculateStayPricing(basePrice, this.checkIn, this.checkOut, {
+          roomId: p.id,
+          roomType: p.type,
+          bedrooms: p.bedrooms,
+          guests: this.guests || 2
+        });
       }
 
       const baseTotal = pricing ? pricing.totalBase : (basePrice * this.nights);
@@ -1845,6 +1884,12 @@
                 <input type="date" id="sidebar-co" min="${todayIso}" value="${this.checkOut}" onchange="window.luxeEngine.onDateChange('co', this.value)" />
               </div>
             </div>
+            <div style="margin-top:8px;">
+              <label style="font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;display:block;margin-bottom:3px;">Guests</label>
+              <select id="sidebar-guests" onchange="window.luxeEngine.onGuestsChange(this.value)" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700;color:#0f172a;background:#fff;">
+                ${Array.from({ length: Math.min(18, Math.max(4, Number(p.max_guests || 10))) }, (_, idx) => idx + 1).map(n => `<option value="${n}" ${(this.guests || 2) === n ? 'selected' : ''}>${n} Guest${n > 1 ? 's' : ''}</option>`).join('')}
+              </select>
+            </div>
 
             <div id="luxe-date-conflict" class="luxe-date-conflict-alert"></div>
             <div id="luxe-date-success" class="luxe-date-success-alert"></div>
@@ -1855,7 +1900,11 @@
             </div>
             <div class="luxe-nights-calc">
               <span>Base Room Tariff:</span>
-              <b id="luxe-calc-base">₹${baseTotal.toLocaleString('en-IN')}</b>
+              <b id="luxe-calc-base">₹${(pricing ? pricing.roomBaseTotal : baseTotal).toLocaleString('en-IN')}</b>
+            </div>
+            <div class="luxe-nights-calc" id="luxe-calc-extra-row" style="display:${pricing && pricing.extraGuestTotal > 0 ? 'flex' : 'none'};">
+              <span>Extra Guests:</span>
+              <b id="luxe-calc-extra">${pricing && pricing.extraGuestTotal > 0 ? '+₹' + pricing.extraGuestTotal.toLocaleString('en-IN') + ' (' + pricing.extraGuests + ' extra)' : '+₹0'}</b>
             </div>
             <div class="luxe-nights-calc" style="color:#5E1438;">
               <span id="luxe-calc-gst-label">GST (${gstRate}% · SAC 996311):</span>
@@ -1925,7 +1974,12 @@
 
       let pricing = null;
       if (window.UHH_SEASONAL && typeof window.UHH_SEASONAL.calculateStayPricing === 'function' && this.checkIn && this.checkOut) {
-        pricing = window.UHH_SEASONAL.calculateStayPricing(basePrice, this.checkIn, this.checkOut);
+        pricing = window.UHH_SEASONAL.calculateStayPricing(basePrice, this.checkIn, this.checkOut, {
+          roomId: this.prop.id,
+          roomType: this.prop.type,
+          bedrooms: this.prop.bedrooms,
+          guests: this.guests || 2
+        });
       }
 
       const baseTotal = pricing ? pricing.totalBase : (basePrice * this.nights);

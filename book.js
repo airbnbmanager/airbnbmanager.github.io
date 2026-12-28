@@ -346,7 +346,7 @@ function init() {
   // Parse Guests from URL
   const guestsParam = params.get('guests') || params.get('guest') || params.get('g');
   if (guestsParam) {
-    const guestsSelect = document.getElementById('numGuests');
+    const guestsSelect = document.getElementById('guestCount') || document.getElementById('numGuests');
     if (guestsSelect) {
       guestsSelect.value = guestsParam;
     }
@@ -569,6 +569,13 @@ async function fetchLiveDbPrices() {
       updateSummary();
     }
   } catch(e) { console.warn('fetchLiveDbPrices error:', e); }
+}
+
+if (typeof window !== 'undefined' && !window._bookPricingRulesBound) {
+  window._bookPricingRulesBound = true;
+  window.addEventListener('tuhh-pricing-rules-loaded', () => {
+    if (typeof updateSummary === 'function') updateSummary();
+  });
 }
 
 // ─── FETCH BOOKED DATES ───
@@ -1015,13 +1022,25 @@ function updateSummary() {
     calSub.textContent = `${fmtIn} – ${fmtOut} · Direct Host Best Price Guarantee`;
   }
 
-  // Calculate pricing
+  // Calculate pricing (Date-Range % + Extra Guests above 2 for 1BHK / 6 for others)
+  const guestSelVal = parseInt(document.getElementById('guestCount')?.value || '2', 10) || 2;
+  const purposeVal = document.getElementById('stayPurpose')?.value || 'leisure';
   let pricing = null;
   if (window.UHH_SEASONAL && typeof window.UHH_SEASONAL.calculateStayPricing === 'function') {
-    pricing = window.UHH_SEASONAL.calculateStayPricing(selectedProp.price, ci, co);
+    pricing = window.UHH_SEASONAL.calculateStayPricing(selectedProp.price, ci, co, {
+      roomId: selectedProp.id,
+      roomType: selectedProp.type,
+      guests: guestSelVal
+    });
   }
 
+  const roomBaseTotal = pricing ? pricing.roomBaseTotal : (selectedProp.price * nights);
+  const extraGuestTotal = pricing ? (pricing.extraGuestTotal || 0) : 0;
+  const extraGuests = pricing ? (pricing.extraGuests || 0) : 0;
+  const extraGuestRate = pricing ? (pricing.extraGuestRateUsed || 700) : 700;
+  const includedGuests = pricing ? (pricing.includedGuests || 6) : 6;
   const baseTotal = pricing ? pricing.totalBase : (selectedProp.price * nights);
+  const effectiveRoomRate = pricing ? (pricing.effectiveRoomRate || selectedProp.price) : selectedProp.price;
   const effectiveRate = pricing ? pricing.effectiveNightlyRate : selectedProp.price;
   const gstRate = effectiveRate <= 7500 ? 5 : 18;
   const gstAmt = Math.round(baseTotal * (gstRate / 100));
@@ -1035,16 +1054,42 @@ function updateSummary() {
   const discountAmt = (appliedCoupon && couponDiscount > 0) ? Math.round(grossWithGst * (couponDiscount / 100)) : 0;
   const finalTotal = grossWithGst - discountAmt;
 
+  // Update guest policy hint & security deposit note
+  const guestHintEl = document.getElementById('guestRuleHint');
+  if (guestHintEl) {
+    guestHintEl.textContent = `Base rate includes ${includedGuests} guests (+₹${extraGuestRate.toLocaleString('en-IN')}/extra guest/night above ${includedGuests})`;
+  }
+  const secNoteEl = document.getElementById('sumSecurityDepositNote');
+  if (secNoteEl && window.UHH_SEASONAL && typeof window.UHH_SEASONAL.getSecurityDeposit === 'function') {
+    const dep = window.UHH_SEASONAL.getSecurityDeposit(purposeVal);
+    const isParty = dep >= 5000;
+    secNoteEl.innerHTML = isParty
+      ? `🛡️ Refundable Security Deposit (Celebration / Gathering): <strong>₹${dep.toLocaleString('en-IN')}</strong> at Check-In`
+      : `🛡️ Refundable Security Deposit (Standard Stay): <strong>₹${dep.toLocaleString('en-IN')}</strong> at Check-In (₹5,000 for celebrations)`;
+  }
+
   // Populate DOM breakdown
   const sumNightsEl = document.getElementById('sumNightsBreakdown');
   const sumNightlyTotalEl = document.getElementById('sumNightlyTotal');
+  const extraRowEl = document.getElementById('sumExtraGuestRow');
+  const extraLabelEl = document.getElementById('sumExtraGuestLabel');
+  const extraAmtEl = document.getElementById('sumExtraGuestAmt');
   const sumGstLabelEl = document.getElementById('sumGstLabel');
   const sumGstEl = document.getElementById('sumGst');
   const sumFeeStrikeEl = document.getElementById('sumAirbnbFeeStrike');
   const sumTotalEl = document.getElementById('sumTotal');
 
-  if (sumNightsEl) sumNightsEl.textContent = `₹${effectiveRate.toLocaleString('en-IN')} x ${nights} night${nights > 1 ? 's' : ''}`;
-  if (sumNightlyTotalEl) sumNightlyTotalEl.textContent = `₹${baseTotal.toLocaleString('en-IN')}`;
+  if (sumNightsEl) sumNightsEl.textContent = `₹${effectiveRoomRate.toLocaleString('en-IN')} x ${nights} night${nights > 1 ? 's' : ''}`;
+  if (sumNightlyTotalEl) sumNightlyTotalEl.textContent = `₹${roomBaseTotal.toLocaleString('en-IN')}`;
+  if (extraRowEl) {
+    if (extraGuests > 0 && extraGuestTotal > 0) {
+      extraRowEl.style.display = 'flex';
+      if (extraLabelEl) extraLabelEl.textContent = `Extra Guests (${extraGuests} × ₹${extraGuestRate.toLocaleString('en-IN')} × ${nights}N)`;
+      if (extraAmtEl) extraAmtEl.textContent = `+₹${extraGuestTotal.toLocaleString('en-IN')}`;
+    } else {
+      extraRowEl.style.display = 'none';
+    }
+  }
   if (sumGstLabelEl) sumGstLabelEl.textContent = `Taxes & GST (${gstRate}% · SAC 996311)`;
   if (sumGstEl) sumGstEl.textContent = `+₹${gstAmt.toLocaleString('en-IN')}`;
   if (sumFeeStrikeEl) sumFeeStrikeEl.textContent = `₹${airbnbGuestFee.toLocaleString('en-IN')}`;
@@ -1545,11 +1590,19 @@ async function submitBookingRequest() {
   btn.innerHTML = '<span class="spin"></span> Submitting Reservation…';
 
   let pricing = null;
+  const guestInt = parseInt(guests, 10) || 2;
   if (window.UHH_SEASONAL && typeof window.UHH_SEASONAL.calculateStayPricing === 'function') {
-    pricing = window.UHH_SEASONAL.calculateStayPricing(selectedProp.price, ci, co);
+    pricing = window.UHH_SEASONAL.calculateStayPricing(selectedProp.price, ci, co, {
+      roomId: selectedProp.id,
+      roomType: selectedProp.type,
+      guests: guestInt
+    });
   }
 
   const baseTotal = pricing ? pricing.totalBase : (selectedProp.price * nights);
+  const extraGuestNote = (pricing && pricing.extraGuestTotal > 0)
+    ? ` + Extra Guests (${pricing.extraGuests} pax: +₹${pricing.extraGuestTotal})`
+    : '';
   const effectiveRate = pricing ? pricing.effectiveNightlyRate : selectedProp.price;
   const gstRate = effectiveRate <= 7500 ? 5 : 18;
   const gstAmt = Math.round(baseTotal * (gstRate / 100));
@@ -1559,12 +1612,17 @@ async function submitBookingRequest() {
   const finalTotal = grossWithGst - discountAmt;
   const bookingId = 'BK-' + Date.now();
   const phone91 = rawPhone.length === 10 ? '91' + rawPhone : rawPhone;
+  const secDep = (window.UHH_SEASONAL && typeof window.UHH_SEASONAL.getSecurityDeposit === 'function')
+    ? window.UHH_SEASONAL.getSecurityDeposit(purpose)
+    : 2000;
 
   const noteParts = [
     `Direct Website Booking (WhatsApp OTP Verified)`,
     `Property: ${selectedProp.name} (${selectedProp.id})`,
+    `Guests: ${guestInt}${extraGuestNote}`,
     `Guest Location: ${city}, ${country}`,
     `Tariff: ₹${baseTotal} (${nights} nts @ ₹${effectiveRate}/nt) + ${gstRate}% GST (₹${gstAmt}) = Gross ₹${grossWithGst}`,
+    `Refundable Security Deposit: ₹${secDep}`,
     `Payment Mode: ${payMode === 'full_100' ? 'Pay 100% Online' : (payMode === 'advance_50' ? '50% Advance / 50% at Check-in' : 'Reserve Request (Pay After Approval)')}`,
     `Purpose: ${purpose || 'Holiday/Leisure'}`
   ];

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tuhh-live-v683';
-const RUNTIME_CACHE = 'tuhh-runtime-v683';
+const CACHE_NAME = 'tuhh-live-v684';
+const RUNTIME_CACHE = 'tuhh-runtime-v684';
 const SW_PREFS_CACHE = 'tuhh-prefs-v1';
 
 const CORE_ASSETS = [
@@ -13,6 +13,7 @@ const CORE_ASSETS = [
   '/staff.html',
   '/vendors.html',
   '/guest.html',
+  '/welcome.html',
   '/manifest-guest.json',
   '/tv.html',
   '/manifest-tv.json',

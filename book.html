@@ -23,7 +23,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="js/showcase-data.js?v=646"></script>
-  <script src="js/seasonal-pricing.js"></script>
+  <script src="js/seasonal-pricing.js?v=684"></script>
   <script src="js/glassy-otp.js?v=635"></script>
   <script src="js/sms-service.js?v=677"></script>
   <script src="js/guest-auth.js?v=681"></script>
@@ -378,12 +378,13 @@
             </div>
             <div class="form-field-group">
               <label class="form-label" for="stayPurpose">Trip Purpose</label>
-              <select id="stayPurpose" class="form-input" style="cursor:pointer;">
-                <option value="leisure" selected>Holiday / Leisure</option>
-                <option value="family">Family Get-together</option>
-                <option value="business">Corporate / Business Trip</option>
-                <option value="wedding">Wedding / Function</option>
-                <option value="medical">Medical / Hospital Visit</option>
+              <select id="stayPurpose" class="form-input" style="cursor:pointer;" onchange="if(window.updateSummary) window.updateSummary()">
+                <option value="leisure" selected>Holiday / Leisure (₹2,000 Refundable Deposit)</option>
+                <option value="family">Family Stay (₹2,000 Refundable Deposit)</option>
+                <option value="business">Corporate / Business Trip (₹2,000 Refundable Deposit)</option>
+                <option value="celebration">Celebration / Private Gathering (₹5,000 Refundable Deposit)</option>
+                <option value="wedding">Wedding / Group Event (₹5,000 Refundable Deposit)</option>
+                <option value="medical">Medical / Hospital Visit (₹2,000 Refundable Deposit)</option>
                 <option value="other">Other</option>
               </select>
             </div>
@@ -457,7 +458,7 @@
             </label>
             <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
               <input type="checkbox" id="chkTermsAccept" checked style="margin-top:3px;accent-color:#4A1228;" />
-              <span>I agree to The Unique Haven Homes stay policies (2:00 PM Check-in / 11:00 AM Check-out, zero portal surcharge). *</span>
+              <span>I agree to The Unique Haven Homes stay policies (2:00 PM Check-in / 11:00 AM Check-out, moderate music till 11 PM &amp; soft indoor volume after, responsible care using ashtrays/coasters, and refundable security deposit of ₹2,000 for stays / ₹5,000 for celebrations). *</span>
             </label>
           </div>
         </div>
@@ -502,14 +503,21 @@
             <select id="guestCount" onchange="updateSummary()">
               <option value="1">1 guest</option>
               <option value="2" selected>2 guests</option>
+              <option value="3">3 guests</option>
               <option value="4">4 guests</option>
+              <option value="5">5 guests</option>
               <option value="6">6 guests</option>
-              <option value="8">8 guests</option>
-              <option value="10">10+ guests</option>
-              <option value="14">14+ guests</option>
+              <option value="7">7 guests (+1 extra)</option>
+              <option value="8">8 guests (+2 extra)</option>
+              <option value="9">9 guests (+3 extra)</option>
+              <option value="10">10 guests</option>
+              <option value="12">12 guests</option>
+              <option value="14">14 guests</option>
+              <option value="16">16 guests</option>
               <option value="18">18 guests (Entire Estate)</option>
             </select>
           </div>
+          <div id="guestRuleHint" style="font-size:11px;color:#5A4E47;padding:4px 10px;background:#FAF5EF;border-top:1px solid #EAE0D2;">Base rate covers up to 6 guests (+₹700/extra guest/night)</div>
         </div>
 
         <!-- Availability Indicator -->
@@ -530,6 +538,10 @@
             <span id="sumNightsBreakdown">₹12,000 x 2 nights</span>
             <span id="sumNightlyTotal">₹24,000</span>
           </div>
+          <div class="breakdown-row" id="sumExtraGuestRow" style="display:none;">
+            <span id="sumExtraGuestLabel">Extra Guests</span>
+            <span id="sumExtraGuestAmt">+₹0</span>
+          </div>
           <div class="breakdown-row">
             <span id="sumGstLabel">Taxes &amp; GST (SAC 996311)</span>
             <span id="sumGst">+₹2,880</span>
@@ -546,6 +558,9 @@
           <div class="breakdown-total-row">
             <span>Estimated Direct Total</span>
             <span id="sumTotal">₹26,880</span>
+          </div>
+          <div id="sumSecurityDepositNote" style="font-size:11.5px;color:#5A4E47;background:#FAF5EF;border:1px solid #EAE0D2;border-radius:8px;padding:7px 10px;margin-top:6px;">
+            🛡️ Refundable Security Deposit at Check-In: <strong>₹2,000</strong> (Stay) · <strong>₹5,000</strong> (Celebration/Gathering)
           </div>
         </div>
 
@@ -657,7 +672,7 @@
     d.setAttribute("aria-hidden", next ? "false" : "true");
   };
 </script>
-<script src="book.js?v=677"></script>
+<script src="book.js?v=684"></script>
   <script defer src="js/wa-concierge-widget.js?v=677"></script>
 </body>
 </html>

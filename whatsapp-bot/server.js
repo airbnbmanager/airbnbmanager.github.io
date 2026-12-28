@@ -124,6 +124,7 @@ const DISPATCHED_BOOKINGS_FILE = path.join(AUTH_FOLDER, 'dispatched_bookings.jso
 const STAY_SUPPORT_GROUPS_FILE = path.join(AUTH_FOLDER, 'stay_support_groups.json');
 const LEADS_FILE = path.join(AUTH_FOLDER, 'leads_store.json');
 const TV_STORE_FILE = path.join(AUTH_FOLDER, 'tv_welcome_store.json');
+const PRICING_RULES_FILE = path.join(AUTH_FOLDER, 'pricing_rules.json');
 const RUNTIME_LOG_FILE = path.join(AUTH_FOLDER, 'bot_runtime.log');
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
@@ -219,6 +220,7 @@ function clearBaileysAuthKeysOnly() {
       'leads_store.json',
       'live_locations.json',
       'tv_welcome_store.json',
+      'pricing_rules.json',
       'vapid_keys.json',
       'bot_runtime.log'
     ]);
@@ -1819,14 +1821,22 @@ function buildCrmContextPrompt(crmCtx, chat = {}, userText = '') {
   }
 
   const req = parseStayDateRange(userText, crmCtx, chat);
+  const pricingStore = loadPricingRulesStore();
+  const guestsMentionedM = String(userText || '').match(/\b(\d{1,2})\s*(?:guests?|pax|people|log|members?|adults?|persons?)\b/i);
+  const reqGuestsCount = guestsMentionedM ? Math.min(30, Math.max(1, parseInt(guestsMentionedM[1], 10))) : null;
+
   if (crmCtx.hasLiveCalendarData) {
     const reqAvail = [];
     const reqBooked = [];
     for (const r of (crmCtx.allRooms || [])) {
       const st = getRoomAvailabilityForRange(r.roomId, req.checkIn, req.checkOut, crmCtx);
       const spec = `${r.bedrooms || 3}BHK/${r.beds || 3}Beds`;
+      const q = calculateStayQuoteWithRules(r.rent, r.roomId, r.type, req.checkIn, req.checkOut, reqGuestsCount, pricingStore);
+      const rateBadge = q.nights > 1 || q.extraGuests > 0 || q.effectiveNightlyRate !== r.rent
+        ? `Base ₹${r.rent} | Est. ₹${q.effectiveNightlyRate}/nt${q.extraGuests > 0 ? ` incl ${q.extraGuests} extra guest @ ₹${q.extraGuestRateUsed}` : ''}`
+        : `₹${r.rent}`;
       if (st.available) {
-        reqAvail.push(`${r.roomId} ${r.name} [${spec}, ₹${r.rent}, ${r.area}]`);
+        reqAvail.push(`${r.roomId} ${r.name} [${spec}, ${rateBadge}, ${r.area}]`);
       } else {
         reqBooked.push(`${r.roomId} ${r.name} [${spec}] -> BOOKED/UNAVAILABLE till ${fmtShortDate(st.occupiedUntil)} (Next check-in free: ${fmtShortDate(st.nextAvailableDate)})`);
       }
@@ -1852,6 +1862,13 @@ function buildCrmContextPrompt(crmCtx, chat = {}, userText = '') {
   if (chat?.lastPropertyId || chat?.pendingIntent || chat?.pendingCheckIn) {
     lines.push(`Conversation Memory: lastPropertyId=${chat.lastPropertyId || 'none'}, pendingIntent=${chat.pendingIntent || 'none'}, pendingCheckIn=${chat.pendingCheckIn || 'none'}, pendingCheckOut=${chat.pendingCheckOut || 'none'}`);
   }
+  lines.push(
+    `[TUHH STAY POLICIES & DYNAMIC PRICING]:\n` +
+    `• Included Base Occupancy: 1BHK (LUL-101) includes up to ${pricingStore.oneBhkIncludedGuests} guests; all 2/3/4/5/6BHK flats & villas include up to ${pricingStore.multiBhkIncludedGuests} guests.\n` +
+    `• Extra Guest Surcharge: Above included guests, ₹${pricingStore.extraGuestDefaultRate}/guest/night default applies (or seasonal custom rate on peak dates).\n` +
+    `• Security Deposit (Refundable at Check-Out): ₹${pricingStore.staySecurityDeposit} for peaceful stays · ₹${pricingStore.partySecurityDeposit} for celebrations/gatherings.\n` +
+    `• Music & Drinks/Smoking Etiquette: Moderate indoor music allowed till 11:00 PM in Vikalp Khand & residential flats, soft low volume only after 11:00 PM (loud speakers strictly disallowed). Responsible smoking/drinking permitted indoors with ashtrays/coasters & zero linen/furniture damage — never sound lax or invite nuisance.`
+  );
   const addrMeta = getGuestAddressing(crmCtx, chat);
   if (addrMeta.rawFirst && !addrMeta.useName) {
     lines.push(`Addressing Note: Guest name "${addrMeta.rawFirst}" was ALREADY used in a recent reply — DO NOT start this reply with their name or repeat "${addrMeta.rawFirst}" again.`);
@@ -3499,8 +3516,9 @@ Functional Rules:
      • Madhav Kunj, Golf City, Luxe Haven & Celebrity Garden (VIL-106, VIL-107, VIL-108, LUL-101, LUL-402): Shrwan / Sarvan (+91 88580 34382)
      • Royal White House (VIL-102): Kanchan (+91 73980 04157 / +91 73072 98408)
    - Always share verified Caretaker phone / Wi-Fi from the tables below when asked.
-6. FESTIVE RATES & NEGOTIATION RULE:
-   - Quote ONLY the exact ₹/night festive rate shown for each room below (do NOT invent discounts or say "discount nahi hota").
+6. FESTIVE RATES, EXTRA GUESTS, SECURITY DEPOSIT & HOUSE RULES:
+   - Quote ONLY the exact ₹/night rate (and extra guest fee when asked for >6 guests on 2/3/4/5BHK or >2 guests on 1BHK @ ₹700/guest/night default or seasonal rate) shown in REFERENCE CONTEXT.
+   - SECURITY DEPOSIT & STAY RULES: Refundable Security Deposit is ₹2,000 for normal stays and ₹5,000 for celebrations/gatherings. Drinking & smoking are permitted responsibly indoors (use ashtrays, zero damage/stains). In Vikalp Khand & residential flats, music is allowed till 11:00 PM and only soft indoor volume after 11:00 PM (no loud speakers). Frame policies calmly & respectfully without inviting ruckus.
    - NEGOTIATION / DISCOUNT -> FIROZ KHAN: Whenever a guest asks for a discount, price/payment negotiation, bargain, "kam kar do", or "best price" (during property details or booking flow), reply briefly and ALWAYS share Owner Mr. Firoz Khan's direct number (+91 82996 00709) for rate negotiation.
    - WEBSITE BOOKING INQUIRY / PROCEEDING TO BOOK: When a guest sends a booking inquiry or dates ("Please share live availability & next steps to confirm" or booking form), reply in 2-3 short human lines confirming availability, ₹/night rate, max guests, and the pre-filled Direct Booking link (https://uniquehavenhomesstay.com/book.html?property=<roomId>) — NEVER dump payment QR / UPI unasked on initial inquiry!
 7. FUNNEL FLOW:
@@ -7325,16 +7343,44 @@ function parseMaybeJsonObj(raw, fallback = null) {
   }
 }
 
+function sanitizeHouseRulesList(list) {
+  if (!Array.isArray(list)) return list;
+  return list.map(rule => {
+    if (!rule || typeof rule !== 'object') return rule;
+    const t = String(rule.title || '');
+    const d = String(rule.desc || '');
+    if (/no\s*indoor\s*smoking/i.test(t) || /smoking is only permitted on open balconies/i.test(d)) {
+      return {
+        icon: '🍷',
+        title: 'Responsible Stay & Smoking (18+)',
+        desc: 'Private drinks & smoking permitted responsibly with ashtrays/coasters. Damage or stains are billed to deposit.'
+      };
+    }
+    if (/quiet hours/i.test(t) && !/11/i.test(t)) {
+      return {
+        icon: '🎶',
+        title: 'Music Till 11 PM · Soft Volume After',
+        desc: 'Moderate indoor music welcome until 11:00 PM; strictly soft/low indoor volume afterwards. Zero loud speakers.'
+      };
+    }
+    return rule;
+  });
+}
+
 function mergeTvSettingsLayers(sbSettingsRaw, vpsSettingsRaw) {
   const sbSet = parseMaybeJsonObj(sbSettingsRaw, {}) || {};
   const vpsSet = parseMaybeJsonObj(vpsSettingsRaw, {}) || {};
   const sbOv = (sbSet.overrides && typeof sbSet.overrides === 'object') ? sbSet.overrides : {};
   const vpsOv = (vpsSet.overrides && typeof vpsSet.overrides === 'object') ? vpsSet.overrides : {};
-  return {
+  const merged = {
     ...sbSet,
     ...vpsSet,
     overrides: { ...sbOv, ...vpsOv }
   };
+  if (Array.isArray(merged.houseRules)) {
+    merged.houseRules = sanitizeHouseRulesList(merged.houseRules);
+  }
+  return merged;
 }
 
 function resolveMergedTvDevices(sbDevicesRaw, vpsDevicesRaw) {
@@ -7586,6 +7632,257 @@ app.get('/api/public/tv-screen', async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message || 'TV screen data error' });
+  }
+});
+
+// ─── 9D. DYNAMIC PRICING RULES & MOBILE WELCOME SCREEN API ───
+const DEFAULT_PRICING_RULES_STORE = {
+  extraGuestDefaultRate: 700,
+  oneBhkIncludedGuests: 2,
+  multiBhkIncludedGuests: 6,
+  staySecurityDeposit: 2000,
+  partySecurityDeposit: 5000,
+  rules: [],
+  updated_at: null
+};
+
+function loadPricingRulesStore() {
+  try {
+    if (fs.existsSync(PRICING_RULES_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(PRICING_RULES_FILE, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        return {
+          ...DEFAULT_PRICING_RULES_STORE,
+          ...parsed,
+          rules: Array.isArray(parsed.rules) ? parsed.rules : []
+        };
+      }
+    }
+  } catch (e) {}
+  return { ...DEFAULT_PRICING_RULES_STORE, rules: [] };
+}
+
+function savePricingRulesStore(store) {
+  try {
+    if (!fs.existsSync(AUTH_FOLDER)) fs.mkdirSync(AUTH_FOLDER, { recursive: true });
+    fs.writeFileSync(PRICING_RULES_FILE, JSON.stringify(store, null, 2));
+    return true;
+  } catch (e) {
+    console.warn('⚠️ Could not save pricing rules store:', e.message);
+    return false;
+  }
+}
+
+function isOneBhkForPricing(roomId, roomType = '') {
+  const idClean = String(roomId || '').trim().toUpperCase();
+  const typeClean = String(roomType || '').trim();
+  if (idClean === 'LUL-101' || idClean === 'LUL101') return true;
+  return /\b1\s*bhk\b/i.test(typeClean);
+}
+
+function pricingClusterOfRoom(roomId) {
+  const k = normTvRoomKey(roomId);
+  if (k.startsWith('GOM') || k === 'FLAT402' || k === 'FLAT502') return 'vikalp';
+  if (['VIL103', 'VIL104', 'VIL105'].includes(k)) return 'vishesh';
+  if (['VIL106', 'VIL107', 'VIL108', 'LUL101', 'LUL402'].includes(k)) return 'lulu';
+  return 'villas';
+}
+
+function ruleMatchesRoomServer(rule, roomId) {
+  const targets = Array.isArray(rule?.roomIds) ? rule.roomIds : ['ALL'];
+  if (!targets.length || targets.includes('ALL')) return true;
+  if (!roomId) return targets.includes('ALL');
+  const normId = normTvRoomKey(roomId);
+  const cluster = pricingClusterOfRoom(roomId);
+  return targets.some(t => {
+    const clean = String(t || '').trim();
+    if (!clean) return false;
+    if (clean === 'CLUSTER:' + cluster) return true;
+    return normTvRoomKey(clean) === normId || clean.toUpperCase() === String(roomId).toUpperCase();
+  });
+}
+
+function calculateStayQuoteWithRules(baseRate, roomId, roomType, checkInStr, checkOutStr, guests, store) {
+  const cfg = store || loadPricingRulesStore();
+  const base = Number(baseRate) || 4500;
+  const oneBhk = isOneBhkForPricing(roomId, roomType);
+  const includedGuests = oneBhk ? Number(cfg.oneBhkIncludedGuests || 2) : Number(cfg.multiBhkIncludedGuests || 6);
+  const gCount = Number(guests || includedGuests);
+  const extraGuests = Math.max(0, gCount - includedGuests);
+
+  const start = checkInStr ? new Date(checkInStr + 'T12:00:00Z') : null;
+  const end = checkOutStr ? new Date(checkOutStr + 'T12:00:00Z') : null;
+  const nights = (start && end && !isNaN(start.getTime()) && !isNaN(end.getTime()))
+    ? Math.max(1, Math.round((end - start) / 86400000))
+    : 1;
+
+  let roomTotal = 0;
+  let extraGuestTotal = 0;
+  let lastExtraRate = Number(cfg.extraGuestDefaultRate || 700);
+  const activeRules = (cfg.rules || []).filter(r => r && r.active !== false);
+
+  for (let i = 0; i < nights; i++) {
+    const dIso = start && !isNaN(start.getTime())
+      ? new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    let pct = 0;
+    let nightExtraRate = Number(cfg.extraGuestDefaultRate || 700);
+    for (const r of activeRules) {
+      if (r.startDate && r.endDate && dIso >= r.startDate && dIso <= r.endDate && ruleMatchesRoomServer(r, roomId)) {
+        pct = Number(r.pctChange || 0);
+        if (r.extraGuestRate !== '' && r.extraGuestRate !== null && r.extraGuestRate !== undefined && !isNaN(Number(r.extraGuestRate))) {
+          nightExtraRate = Number(r.extraGuestRate);
+        }
+      }
+    }
+    const nightRoomRate = pct !== 0 ? Math.round((base * (1 + pct / 100)) / 50) * 50 : base;
+    roomTotal += nightRoomRate;
+    extraGuestTotal += extraGuests * nightExtraRate;
+    lastExtraRate = nightExtraRate;
+  }
+
+  const totalBase = roomTotal + extraGuestTotal;
+  const effectiveNightlyRate = Math.round(totalBase / nights);
+  return {
+    nights,
+    includedGuests,
+    extraGuests,
+    extraGuestRateUsed: lastExtraRate,
+    roomTotal,
+    extraGuestTotal,
+    totalBase,
+    effectiveNightlyRate
+  };
+}
+
+app.get('/api/public/pricing-rules', async (req, res) => {
+  try {
+    let store = loadPricingRulesStore();
+    if ((!store.rules || store.rules.length === 0) && !store.updated_at) {
+      const rows = await fetchSupabaseJson('app_settings?select=key,value&key=eq.tuhh_pricing_rules&limit=1').catch(() => []);
+      if (Array.isArray(rows) && rows[0] && rows[0].value) {
+        const parsed = parseMaybeJsonObj(rows[0].value, null);
+        if (parsed && typeof parsed === 'object') {
+          store = { ...DEFAULT_PRICING_RULES_STORE, ...parsed, rules: Array.isArray(parsed.rules) ? parsed.rules : [] };
+        }
+      }
+    }
+    return res.json({ ok: true, ...store });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Pricing rules fetch error' });
+  }
+});
+
+app.post('/api/public/pricing-rules', async (req, res) => {
+  try {
+    const auth = await verifyCrmStaffBearer(req);
+    if (!auth.ok) return res.status(auth.status || 401).json({ ok: false, error: auth.error });
+    const body = parseMaybeJsonObj(req.body, null);
+    if (!body || typeof body !== 'object') {
+      return res.status(400).json({ ok: false, error: 'Invalid pricing rules payload.' });
+    }
+    const nowIso = new Date().toISOString();
+    const store = {
+      extraGuestDefaultRate: Math.max(0, Number(body.extraGuestDefaultRate ?? 700)),
+      oneBhkIncludedGuests: Math.max(1, Number(body.oneBhkIncludedGuests ?? 2)),
+      multiBhkIncludedGuests: Math.max(1, Number(body.multiBhkIncludedGuests ?? 6)),
+      staySecurityDeposit: Math.max(0, Number(body.staySecurityDeposit ?? 2000)),
+      partySecurityDeposit: Math.max(0, Number(body.partySecurityDeposit ?? 5000)),
+      rules: Array.isArray(body.rules) ? body.rules.slice(0, 60) : [],
+      updated_at: nowIso,
+      updated_by: auth.name || auth.uid
+    };
+    savePricingRulesStore(store);
+
+    let supabaseSynced = false;
+    try {
+      const bearer = process.env.SUPABASE_SERVICE_ROLE_KEY ? SUPABASE_KEY : (auth.token || SUPABASE_KEY);
+      const sbUp = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?on_conflict=key`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${bearer}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=representation'
+        },
+        body: JSON.stringify({ key: 'tuhh_pricing_rules', value: JSON.stringify(store), updated_at: nowIso })
+      });
+      if (sbUp.ok) {
+        const rows = await sbUp.json().catch(() => []);
+        if (Array.isArray(rows) && rows.length > 0) supabaseSynced = true;
+      }
+    } catch (e) {}
+
+    return res.json({ ok: true, persisted: supabaseSynced ? 'vps_and_supabase' : 'vps_only', ...store });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Pricing rules save error' });
+  }
+});
+
+app.get('/api/public/welcome-card', async (req, res) => {
+  try {
+    const reqBookingId = String(req.query?.b || req.query?.bookingId || '').trim();
+    const reqRoom = String(req.query?.room || '').trim();
+    let booking = null;
+    if (reqBookingId) {
+      const bRows = await fetchSupabaseJson(
+        `guest_register?select=booking_id,room_id,guest_name,check_in,check_out,check_in_time,check_out_time,guests,booking_mode,is_cancelled,verification_status&booking_id=eq.${encodeURIComponent(reqBookingId)}&limit=1`
+      ).catch(() => []);
+      if (Array.isArray(bRows) && bRows[0] && bRows[0].is_cancelled !== true) {
+        const raw = bRows[0];
+        booking = {
+          booking_id: raw.booking_id,
+          room_id: raw.room_id,
+          guest_first_name: sanitizeFirstName(raw.guest_name),
+          check_in: raw.check_in,
+          check_out: raw.check_out,
+          check_in_time: raw.check_in_time || '2:00 PM',
+          check_out_time: raw.check_out_time || '11:00 AM',
+          guests: raw.guests || 2
+        };
+      }
+    }
+
+    const targetRoomId = (booking && booking.room_id) || reqRoom || 'GOM-501';
+    const [roomsRows, setRows] = await Promise.all([
+      fetchSupabaseJson('rooms?select=room_id,nickname,property_name,unit_no,unit_type,wifi_ssid,wifi_password,caretaker_name,caretaker_phone,map_link,address,directions,landmarks,lock_type,key_number,notes,floor_info&order=unit_no').catch(() => []),
+      fetchSupabaseJson('app_settings?select=key,value&key=in.(tv_welcome_settings,brand_name,google_review_link,checkin_time,checkout_time,manager_phone,website_url)').catch(() => [])
+    ]);
+
+    const sMap = {};
+    (Array.isArray(setRows) ? setRows : []).forEach(r => { sMap[r.key] = r.value; });
+    const tvStore = loadTvWelcomeStore();
+    const pricingStore = loadPricingRulesStore();
+    const tvSettings = mergeTvSettingsLayers(sMap.tv_welcome_settings, tvStore.tv_welcome_settings);
+    const targetNorm = normTvRoomKey(targetRoomId);
+    const room = (Array.isArray(roomsRows) ? roomsRows : []).find(r => normTvRoomKey(r.room_id) === targetNorm) || null;
+    const cfg = loadPersistentConfig() || {};
+    const cluster = resolveClusterContacts(room ? room.room_id : targetRoomId, room, cfg);
+
+    return res.json({
+      ok: true,
+      booking,
+      room,
+      pricingPolicies: {
+        staySecurityDeposit: pricingStore.staySecurityDeposit || 2000,
+        partySecurityDeposit: pricingStore.partySecurityDeposit || 5000,
+        extraGuestDefaultRate: pricingStore.extraGuestDefaultRate || 700,
+        oneBhkIncludedGuests: pricingStore.oneBhkIncludedGuests || 2,
+        multiBhkIncludedGuests: pricingStore.multiBhkIncludedGuests || 6
+      },
+      clusterCaretakers: cluster ? cluster.caretakers : [],
+      tvSettings,
+      brandSettings: {
+        brand_name: sMap.brand_name || 'The Unique Haven Homes',
+        google_review_link: sMap.google_review_link || 'https://g.page/r/CULu3L6UlTelEBM/review',
+        checkin_time: sMap.checkin_time || '2:00 PM',
+        checkout_time: sMap.checkout_time || '11:00 AM',
+        manager_phone: sMap.manager_phone || '9194109911',
+        website_url: sMap.website_url || 'https://uniquehavenhomesstay.com'
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Welcome card error' });
   }
 });
 
@@ -8908,30 +9205,33 @@ function buildVpsGuestConfirmationText(b, room, cfg) {
     ? ` (${String(room.lock_type).includes('Lock') ? room.lock_type : room.lock_type + ' Lock'})`
     : ' (Physical Lock)';
   const wifiPass = room?.wifi_password || 'Airbnb.in1';
+  const wifiSsid = room?.wifi_ssid || ('UniqueHaven_' + propName.replace(/[^A-Za-z0-9]/g, '').slice(0, 14));
   const guest = (b.guest_name || 'Guest').trim();
+  const pricingStore = loadPricingRulesStore();
+  const mobileWelcomeUrl = b.booking_id
+    ? `https://uniquehavenhomesstay.com/welcome.html?b=${encodeURIComponent(b.booking_id)}`
+    : `https://uniquehavenhomesstay.com/welcome.html?room=${encodeURIComponent(b.room_id || 'GOM-501')}`;
 
   return (
     `*THE UNIQUE HAVEN HOMES*\n` +
     `Namaste ${guest} ji,\n` +
-    `Booking ke liye dhanyawad, aapki stay details neeche hain:\n\n` +
-    `Property: ${propName}\n` +
-    `Flat: ${flatNo}${floorStr}\n` +
-    `Address: ${addr}${mapStr}\n\n` +
-    `Check-in: ${fmtShortDate(b.check_in)} at ${b.check_in_time || '14:00'}\n` +
-    `Check-out: ${fmtShortDate(b.check_out)} at ${b.check_out_time || '11:00'}\n\n` +
-    `Manager: Praveen Singh (9194109911) - 10 AM to 09 PM\n` +
-    `${ctLabel}: ${ctName} (${ctPhone})\n\n` +
-    `Key / Lock: ${keyNo}${lockType}\n` +
-    `WiFi Password: ${wifiPass}\n\n` +
-    `Quick Rules:\n` +
-    `- Check-in ke time Govt ID zaroori rahegi\n` +
-    `- Raat 11 PM ke baad loud music allow nahi hai\n` +
-    `- Early check-in / late check-out availability par depend karta hai\n` +
-    `- Shanti banaye rakhein, koi party ya shor-sharaba allow nahi hai\n\n` +
-    `Kisi bhi help ke liye message ya call kar sakte hain:\n` +
-    `Mr Shahansha: 9450055554\n` +
-    `Mr Firoz Khan: 8299600709\n` +
-    `Website: https://uniquehavenhomesstay.com`
+    `Aapki booking confirm ho gayi hai. Stay ki sabhi details neeche hain:\n\n` +
+    `*Property:* ${propName}\n` +
+    `*Flat / Unit:* ${flatNo}${floorStr}\n` +
+    `*Address:* ${addr}${mapStr}\n\n` +
+    `*Check-In:* ${fmtShortDate(b.check_in)} (${b.check_in_time || '14:00'})\n` +
+    `*Check-Out:* ${fmtShortDate(b.check_out)} (by ${b.check_out_time || '11:00'})\n` +
+    `*Key / Lock:* ${keyNo}${lockType}\n` +
+    `*Wi-Fi:* ${wifiSsid} | Pass: ${wifiPass}\n\n` +
+    `*${ctLabel}:* ${ctName} (${ctPhone})\n` +
+    `*Host Support (10 AM–9 PM):* Praveen Singh (9194109911)\n` +
+    `*Owners:* Shahanshah (9450055554) | Firoz Khan (8299600709)\n\n` +
+    `*Mobile Welcome Card (Photos, Map, Wi-Fi & Guide):*\n${mobileWelcomeUrl}\n\n` +
+    `*Quick House Guidelines:*\n` +
+    `• Check-in par sabhi guests ki Govt Photo ID zaroori hai\n` +
+    `• Raat 11 PM ke baad slow indoor music hi rakhein (loud speakers allow nahi hain)\n` +
+    `• Ashtrays/coasters use karein & furniture clean rakhein\n` +
+    `• Refundable Security Deposit: ₹${Number(pricingStore.staySecurityDeposit || 2000).toLocaleString('en-IN')} (Stay) · ₹${Number(pricingStore.partySecurityDeposit || 5000).toLocaleString('en-IN')} (Celebration/Gathering)`
   );
 }
 

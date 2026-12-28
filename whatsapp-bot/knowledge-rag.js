@@ -510,9 +510,14 @@ const GLOBAL_FAQS = [
     answer: 'ANSWER ONLY WHEN GUEST ASKS ABOUT GEYSER/HOT WATER: Har property me maximum 2 rooms/bathrooms me hi geyser installed hai ji (sabhi rooms me nahi). Keep reply to 1 short casual line and never mention geyser unasked.'
   },
   {
-    topic: 'Direct Booking, Festive Rates & Negotiation',
-    keywords: ['discount', 'less', 'kam', 'save', 'rate', 'price', 'kitna', 'charge', 'rent', 'advance', 'payment', 'direct', 'airbnb', 'book', 'negotiate', 'negotiation', 'bargain'],
-    answer: 'Abhi festive session ki wajah se direct rates +20% revised hain (no extra Airbnb fee). Agar kisi guest ko payment ya rate negotiation/discount ke baare me baat karni ho toh Owner Mr. Firoz Khan (+91 82996 00709) ka number share karein.'
+    topic: 'Direct Booking, Extra Guests, Security Deposit & Negotiation',
+    keywords: ['discount', 'less', 'kam', 'save', 'rate', 'price', 'kitna', 'charge', 'rent', 'advance', 'payment', 'direct', 'airbnb', 'book', 'negotiate', 'negotiation', 'bargain', 'extra guest', 'security', 'deposit', 'caution'],
+    answer: '1BHK flat (The Luxe Haven) me base rate 2 guests tak same hai aur uske baad ₹700/guest/night extra lagta hai; baaki 2/3/4/5/6BHK flats aur villas me 6 guests tak rate same hai aur 6 ke baad ₹700/guest/night (seasonal dates par custom extra guest rate lag sakta hai). Refundable Security Deposit: ₹2,000 normal stay ke liye / ₹5,000 celebration ya party ke liye. Agar rate negotiation ya discount ki baat ho toh Owner Mr. Firoz Khan (+91 82996 00709) ka number share karein.'
+  },
+  {
+    topic: 'Drinks, Smoking & Music House Etiquette',
+    keywords: ['drink', 'alcohol', 'liquor', 'beer', 'wine', 'smoke', 'smoking', 'cigarette', 'hookah', 'music', 'speaker', 'dj', 'sound', 'party', 'gathering', 'loud'],
+    answer: 'Private stay me responsible drinking aur smoking allowed hai (ashtray & coaster use karein, sofa/bedding par stain ya burn damage hone par security deposit se charge katega). Vikalp Khand aur residential properties me 11:00 PM tak moderate music allowed hai, raat 11:00 PM ke baad sirf slow indoor volume hi chalega — loud speakers ya shor-sharaba allow nahi hai.'
   },
   {
     topic: 'Locations & Distance',

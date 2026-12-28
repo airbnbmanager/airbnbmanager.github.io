@@ -3179,7 +3179,7 @@ async function renderSmartAddBooking(prefillOpts) {
             </div>
             <div class="form-group">
               <label style="font-weight:700;">Number of Guests</label>
-              <input id="guests" type="number" min="1" max="50" value="${pre.guests || 2}" onfocus="this.select()" onwheel="this.blur()" />
+              <input id="guests" type="number" min="1" max="50" value="${pre.guests || 2}" onchange="window.suggestDefaultPrice && window.suggestDefaultPrice()" oninput="window.suggestDefaultPrice && window.suggestDefaultPrice()" onfocus="this.select()" onwheel="this.blur()" />
             </div>
           </div>
 
@@ -3707,11 +3707,16 @@ window.suggestDefaultPrice = function(force = false) {
 
   const ci = document.getElementById('checkIn')?.value;
   const co = document.getElementById('checkOut')?.value;
+  const guestsVal = parseInt(document.getElementById('guests')?.value || '2', 10) || 2;
   const nights = (ci && co) ? Math.max(calcNights(ci, co), 1) : 1;
 
   let pricing = null;
   if (window.UHH_SEASONAL && typeof window.UHH_SEASONAL.calculateStayPricing === 'function' && ci && co) {
-    pricing = window.UHH_SEASONAL.calculateStayPricing(baseRate, ci, co);
+    pricing = window.UHH_SEASONAL.calculateStayPricing(baseRate, ci, co, {
+      roomId: room ? room.room_id : roomId,
+      roomType: room ? room.unit_type : '',
+      guests: guestsVal
+    });
   }
   const calcTotal = pricing ? pricing.totalBase : (baseRate * nights);
   const calcPerDay = pricing ? pricing.effectiveNightlyRate : baseRate;
@@ -3719,7 +3724,8 @@ window.suggestDefaultPrice = function(force = false) {
   // Show standard rate hint with 1-click restore button
   const hintEl = document.getElementById('smartStandardRateHint');
   if (hintEl) {
-    hintEl.innerHTML = `Std Rate: <strong>₹${calcTotal.toLocaleString('en-IN')}</strong> (${nights}N @ ₹${calcPerDay}/N) <button type="button" onclick="window.applyStandardPrice(${calcTotal}, ${calcPerDay})" style="background:#F1F5F9;border:1px solid #CBD5E1;color:#3A071E;border-radius:4px;cursor:pointer;font-weight:700;padding:1px 6px;font-size:10.5px;margin-left:4px;">Apply Std</button>`;
+    const extraInfo = (pricing && pricing.extraGuestTotal > 0) ? ` · incl. +₹${pricing.extraGuestTotal.toLocaleString('en-IN')} (${pricing.extraGuests} extra pax)` : '';
+    hintEl.innerHTML = `Std Rate: <strong>₹${calcTotal.toLocaleString('en-IN')}</strong> (${nights}N @ ₹${calcPerDay}/N${extraInfo}) <button type="button" onclick="window.applyStandardPrice(${calcTotal}, ${calcPerDay})" style="background:#F1F5F9;border:1px solid #CBD5E1;color:#3A071E;border-radius:4px;cursor:pointer;font-weight:700;padding:1px 6px;font-size:10.5px;margin-left:4px;">Apply Std</button>`;
   }
 
   const isUserCustomized = totInput.dataset.userCustomized === 'true';
@@ -3814,7 +3820,12 @@ window.recalcSmartPrice = function() {
     const roomId = document.getElementById('roomId')?.value;
     const room = (window._roomsCache || []).find(r => r.room_id === roomId);
     const base = Number(room?.rent_per_night) || 4500;
-    pricing = window.UHH_SEASONAL.calculateStayPricing(base, ci, co);
+    const gVal = parseInt(document.getElementById('guests')?.value || '2', 10) || 2;
+    pricing = window.UHH_SEASONAL.calculateStayPricing(base, ci, co, {
+      roomId: room ? room.room_id : roomId,
+      roomType: room ? room.unit_type : '',
+      guests: gVal
+    });
   }
 
   const tot = parseFloat(document.getElementById('totalAmount')?.value) || 0;
@@ -4962,14 +4973,15 @@ if (typeof window.renderAddBooking === 'function' && !window.renderClassicAddBoo
 window.renderManageBookings = renderSmartManageBookings;
 window.renderAddBooking = renderSmartAddBooking;
 
-// ═══ DIGITAL GUEST PASS MODAL ═══
+// ═══ DIGITAL GUEST PASS & MOBILE WELCOME CARD MODAL ═══
 window.openGuestPassModal = function(bookingId, phone, guestName) {
   const origin = window.location.origin;
+  const welcomeUrl = `${origin}/welcome.html?b=${encodeURIComponent(bookingId)}`;
   const passUrl = `${origin}/guest.html?id=${encodeURIComponent(bookingId)}`;
   const targetWa = (typeof window.toWhatsAppPhone === 'function')
     ? window.toWhatsAppPhone(phone)
     : (() => { const d = String(phone || '').replace(/[^0-9]/g, ''); return d.length === 10 ? '91' + d : d; })();
-  const waMsg = encodeURIComponent(`Namaste ${guestName || 'Guest'}!\n\nHere is your Digital Stay Pass for Unique Haven Homes:\n👉 ${passUrl}\n\n• High-Speed WiFi credentials\n• Live Google Maps navigation\n• 1-Tap Housekeeping concierge\n• Digital Aadhaar / ID check-in\n\nLooking forward to hosting you!`);
+  const waMsg = encodeURIComponent(`Namaste ${guestName || 'Guest'} ji!\n\nWelcome to The Unique Haven Homes. Aapki property & stay welcome card (Photos, 1-Tap Wi-Fi, Google Map, Caretaker, House Rules & ID Check-in) neeche link par open karein:\n${welcomeUrl}\n\nDigital Stay Pass & Receipts:\n${passUrl}`);
   const waLink = targetWa ? `https://wa.me/${targetWa}?text=${waMsg}` : '';
 
   let overlay = document.getElementById('guestPassModalOverlay');
@@ -4981,34 +4993,44 @@ window.openGuestPassModal = function(bookingId, phone, guestName) {
 
   overlay.innerHTML = `
     <div style="position:fixed;inset:0;background:rgba(15,23,42,0.7);backdrop-filter:blur(8px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this)document.getElementById('guestPassModalOverlay').innerHTML=''">
-      <div style="width:100%;max-width:520px;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.3);animation:uhhPageEntrance 0.22s ease-out;">
-        <div style="padding:16px 20px;background:#0F172A;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <div style="width:100%;max-width:540px;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.3);animation:uhhPageEntrance 0.22s ease-out;">
+        <div style="padding:16px 20px;background:#1F0A10;color:#fff;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #E3B45A;">
           <div style="font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px;">
-            <span>🪪</span> Digital Guest Pass
+            <span>📱</span> Mobile Welcome Screen &amp; Stay Pass
           </div>
-          <button onclick="document.getElementById('guestPassModalOverlay').innerHTML=''" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;">✕</button>
+          <button onclick="document.getElementById('guestPassModalOverlay').innerHTML=''" style="background:none !important;border:none !important;color:#fff !important;font-size:20px;cursor:pointer;padding:0 !important;box-shadow:none !important;">✕</button>
         </div>
         <div style="padding:20px;display:flex;flex-direction:column;gap:14px;">
           <div style="font-size:13px;color:#475569;">
-            Send this digital stay pass to <strong>${escapeHtml(guestName || 'Guest')}</strong> (#${bookingId}). They can access WiFi, Google Maps directions, upload ID proofs, and request housekeeping without downloading any app!
+            Send <strong>${escapeHtml(guestName || 'Guest')}</strong> (#${bookingId}) their personalized <strong>TV-Style Mobile Welcome Card</strong> with room photos, 1-tap Wi-Fi, map directions, rules &amp; Stay Pass.
           </div>
 
-          <div style="background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:10px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-            <div style="font-family:monospace;font-size:12.5px;color:#0F172A;word-break:break-all;">
-              ${passUrl}
+          <div style="background:#FAF5EF;border:1px solid #EAE0D2;border-radius:12px;padding:12px;">
+            <div style="font-size:11px;font-weight:800;color:#3A071E;text-transform:uppercase;margin-bottom:4px;">📱 Interactive Mobile Welcome Link (9:16 Card)</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <div style="font-family:monospace;font-size:12px;color:#0F172A;word-break:break-all;">${welcomeUrl}</div>
+              <button class="btn-sm" onclick="navigator.clipboard.writeText('${welcomeUrl}');this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',2000);" style="flex-shrink:0;background:#3A071E;color:#fff;font-weight:700;">Copy</button>
             </div>
-            <button class="btn-sm" onclick="navigator.clipboard.writeText('${passUrl}');this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',2000);" style="flex-shrink:0;background:#0F172A;color:#fff;font-weight:700;">
-              Copy
-            </button>
           </div>
 
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
-            <a href="${passUrl}" target="_blank" class="btn" style="flex:1;background:#3A071E;color:#fff;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;">
-              👁️ Preview Guest Pass
+          <div style="background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:12px;padding:12px;">
+            <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;margin-bottom:4px;">🪪 Digital Stay Pass &amp; GST Receipt</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <div style="font-family:monospace;font-size:12px;color:#0F172A;word-break:break-all;">${passUrl}</div>
+              <button class="btn-sm" onclick="navigator.clipboard.writeText('${passUrl}');this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',2000);" style="flex-shrink:0;background:#0F172A;color:#fff;font-weight:700;">Copy</button>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+            <a href="${welcomeUrl}" target="_blank" class="btn" style="flex:1;background:#3A071E;color:#fff;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;">
+              📱 Preview Mobile Welcome
+            </a>
+            <a href="${passUrl}" target="_blank" class="btn" style="flex:1;background:#0F172A;color:#fff;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;">
+              🪪 Stay Pass
             </a>
             ${waLink ? `
-              <a href="${waLink}" target="_blank" class="btn" style="flex:1;background:#25D366;color:#fff;text-align:center;text-decoration:none;padding:10px;border-radius:10px;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;">
-                💬 Send via WhatsApp
+              <a href="${waLink}" target="_blank" class="btn" style="flex:1 1 100%;background:#16A34A;color:#fff;text-align:center;text-decoration:none;padding:11px;border-radius:10px;font-weight:800;font-size:13.5px;display:flex;align-items:center;justify-content:center;gap:6px;">
+                💬 Send Mobile Welcome Card on WhatsApp
               </a>
             ` : ''}
           </div>
