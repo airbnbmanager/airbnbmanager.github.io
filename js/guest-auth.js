@@ -85,6 +85,9 @@
         if (!list.includes(sess.bookingId)) list.push(sess.bookingId);
         sessionStorage.setItem('tuhh_guest_verified_bids', JSON.stringify(list));
       }
+      if (sess?.guestAuthToken) {
+        localStorage.setItem('tuhh_guest_auth_token_v1', String(sess.guestAuthToken));
+      }
     } catch (_) {}
   }
 
@@ -111,6 +114,7 @@
       country: String(sessObj.country || 'India').trim(),
       purpose: String(sessObj.purpose || 'leisure').trim(),
       bookingId: String(sessObj.bookingId || '').trim(),
+      guestAuthToken: String(sessObj.guestAuthToken || localStorage.getItem('tuhh_guest_auth_token_v1') || '').trim(),
       verifiedAt: sessObj.verifiedAt || Date.now(),
       expiresAt: Date.now() + SESSION_TTL_MS
     };
@@ -125,6 +129,7 @@
   function clearSession() {
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('tuhh_guest_auth_token_v1');
       sessionStorage.removeItem('tuhh_guest_verified_phone');
       sessionStorage.removeItem('tuhh_guest_verified_bids');
     } catch (_) {}
@@ -162,7 +167,8 @@
       city,
       country,
       purpose,
-      bookingId
+      bookingId,
+      guestAuthToken: verifyResult?.guestAuthToken || extra.guestAuthToken || ''
     });
   }
 

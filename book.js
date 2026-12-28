@@ -573,20 +573,34 @@ async function fetchLiveDbPrices() {
 
 // ─── FETCH BOOKED DATES ───
 async function fetchBookedDates() {
-  if (!sb || !selectedProp) return;
+  if (!selectedProp) return;
   try {
     const from = new Date(calViewDate.getFullYear(), calViewDate.getMonth() - 1, 1).toISOString().slice(0, 10);
     const to   = new Date(calViewDate.getFullYear(), calViewDate.getMonth() + 3, 0).toISOString().slice(0, 10);
-    const { data } = await sb.from('guest_register')
-      .select('check_in, check_out, verification_status')
-      .eq('room_id', selectedProp.id)
-      .neq('is_cancelled', true)
-      .gte('check_out', from)
-      .lte('check_in', to);
-    bookedDates = (data || []).filter(b => {
-      const vs = String(b.verification_status || '').trim().toLowerCase();
-      return vs !== 'rejected' && vs !== 'pending' && vs !== 'phone_verified';
-    });
+    let loaded = false;
+    if (sb) {
+      const { data, error } = await sb.from('guest_register')
+        .select('check_in, check_out, verification_status')
+        .eq('room_id', selectedProp.id)
+        .neq('is_cancelled', true)
+        .gte('check_out', from)
+        .lte('check_in', to);
+      if (!error && Array.isArray(data)) {
+        loaded = true;
+        bookedDates = data.filter(b => {
+          const vs = String(b.verification_status || '').trim().toLowerCase();
+          return vs !== 'rejected' && vs !== 'pending' && vs !== 'phone_verified';
+        });
+      }
+    }
+    if (!loaded) {
+      const gwBase = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+      const gr = await fetch(`${gwBase}/api/public/availability?room=${encodeURIComponent(selectedProp.id)}`);
+      if (gr.ok) {
+        const gj = await gr.json();
+        bookedDates = Array.isArray(gj?.bookedRanges) ? gj.bookedRanges : [];
+      }
+    }
   } catch(e) { console.warn('fetchBookedDates error:', e); }
   renderCalendar();
   checkAvailability();

@@ -975,7 +975,7 @@
       };
     }
 
-    // Reminder item click → open target
+    // Reminder item click → open details cleanly (never editBooking)
     o.querySelectorAll('[data-rem-id]').forEach(el => {
       el.onclick = () => {
         close();
@@ -983,8 +983,9 @@
         const bkId = el.dataset.bookingId;
         if (bkId) {
           window.openNotificationTarget({
-            page: 'bookings',
+            page: window.SESSION?.role === 'caretaker' ? 'calendar' : 'reminders',
             entityId: bkId,
+            remId,
             entityType: 'booking'
           });
         } else {
@@ -1817,15 +1818,23 @@ window._handlePendingNotifDeepLink = function() {
     const nPage = sp.get('notifPage');
     const nEnt = sp.get('notifEntity');
     const nType = sp.get('notifType');
+    const nRoom = sp.get('notifRoom');
+    const nTitle = sp.get('notifTitle');
+    const nSub = sp.get('notifSub');
     if (nPage || nEnt) {
-      sp.delete('notifPage');
-      sp.delete('notifEntity');
-      sp.delete('notifType');
+      ['notifPage', 'notifEntity', 'notifType', 'notifRoom', 'notifTitle', 'notifSub'].forEach(k => sp.delete(k));
       const qs = sp.toString();
       const cleanUrl = window.location.pathname + (qs ? '?' + qs : '') + (window.location.hash || '');
       history.replaceState(null, '', cleanUrl);
       if (typeof window.openNotificationTarget === 'function') {
-        window.openNotificationTarget({ page: nPage || undefined, entityId: nEnt || undefined, entityType: nType || undefined });
+        window.openNotificationTarget({
+          page: nPage || undefined,
+          entityId: nEnt || undefined,
+          entityType: nType || undefined,
+          room_id: nRoom || undefined,
+          title: nTitle || undefined,
+          sub: nSub || undefined
+        });
       }
     }
   } catch (e) {}
@@ -1899,8 +1908,9 @@ window.openNotificationTarget = function(n) {
       if (window.SESSION?.currentPage !== targetPage) {
         window.navigate(targetPage);
       } else {
-        // If already on the same page, re-render to reflect cleared search filters
-        if (targetPage === 'bookings' && typeof window.renderManageBookings === 'function') {
+        if (targetPage === 'bookings' && typeof window.renderSmartManageBookings === 'function') {
+          window.renderSmartManageBookings();
+        } else if (targetPage === 'bookings' && typeof window.renderManageBookings === 'function') {
           window.renderManageBookings();
         } else if (targetPage === 'tasks' && typeof window.renderEmployeeTasks === 'function') {
           window.renderEmployeeTasks();
@@ -1909,61 +1919,111 @@ window.openNotificationTarget = function(n) {
     } catch(e) { console.error('Navigation error in openNotificationTarget:', e); }
   }
 
-  // 3. Highlight and open target modal
+  // 3. Highlight and open target DETAILS view (never edit forms directly)
   if (entityId) {
-    // Start highlighting entity
     setTimeout(() => {
       window.highlightEntity(entityId, entityType);
     }, 400);
 
-    // Open corresponding modal/details if applicable
+    const eidStr = String(entityId);
+    if (eidStr.startsWith('del_')) {
+      if (window.fsn?.info) {
+        window.fsn.info(n.title || 'Deleted Booking', (n.message || '') + (n.sub ? ' · ' + n.sub : ''));
+      }
+      return;
+    }
+
     if (entityType === 'payment') {
       let tries = 0;
-      const openPay = () => {
+      const openPayDetails = () => {
         tries++;
-        if (typeof window.showPaymentModal === 'function') {
-          window.showPaymentModal(entityId);
-        } else if (typeof window.openAddPaymentModal === 'function') {
-          window.openAddPaymentModal(entityId);
+        if (typeof window.openBookingDrawer === 'function') {
+          Promise.resolve(window.openBookingDrawer(entityId)).then(() => {
+            setTimeout(() => { if (typeof window.switchDrawerTab === 'function') window.switchDrawerTab('details'); }, 150);
+          });
+        } else if (typeof window.openBookingDetails === 'function') {
+          window.openBookingDetails(entityId);
         } else if (tries < 20) {
-          setTimeout(openPay, 200);
+          setTimeout(openPayDetails, 200);
         }
       };
-      setTimeout(openPay, 600);
+      setTimeout(openPayDetails, 450);
     } else if (entityType === 'booking') {
       let tries = 0;
-      const openBk = () => {
+      const openBkDetails = () => {
         tries++;
-        if (window.SESSION?.role === 'caretaker') {
-          if (typeof window.openBookingDetails === 'function') {
-            window.openBookingDetails(entityId);
-          } else if (typeof window.openBookingDrawer === 'function') {
-            window.openBookingDrawer(entityId);
-          } else if (tries < 20) {
-            setTimeout(openBk, 200);
-          }
-          return;
-        }
-        if (typeof window.editBooking === 'function') {
-          window.editBooking(entityId);
+        if (typeof window.openBookingDrawer === 'function') {
+          window.openBookingDrawer(entityId);
+        } else if (typeof window.openBookingDetails === 'function') {
+          window.openBookingDetails(entityId);
         } else if (tries < 20) {
-          setTimeout(openBk, 200);
+          setTimeout(openBkDetails, 200);
         }
       };
-      setTimeout(openBk, 600);
+      setTimeout(openBkDetails, 450);
     } else if (entityType === 'task') {
       let tries = 0;
-      const openT = () => {
+      const openTaskDetails = () => {
         tries++;
-        if (typeof window.editTask === 'function') {
-          window.editTask(entityId);
+        if (typeof window.showTaskNotificationDetail === 'function') {
+          window.showTaskNotificationDetail(entityId, n);
         } else if (tries < 20) {
-          setTimeout(openT, 200);
+          setTimeout(openTaskDetails, 200);
         }
       };
-      setTimeout(openT, 600);
+      setTimeout(openTaskDetails, 450);
+    } else if (entityType === 'maintenance') {
+      if (window.fsn?.info && (n.title || n.message)) {
+        window.fsn.info(n.title || 'Maintenance Ticket', n.message + (n.sub ? ' · ' + n.sub : ''));
+      }
     }
+  } else if (n.title || n.message) {
+    window.fsn?.info?.(n.title || 'Notification', n.message + (n.sub ? ' · ' + n.sub : ''));
   }
+};
+
+window.showTaskNotificationDetail = async function(taskId, notifFallback) {
+  let t = null;
+  if (window.sb && taskId) {
+    try {
+      const res = await sb.from('employee_tasks').select('*, employees(name)').eq('id', taskId).maybeSingle();
+      t = res.data || null;
+      if (!t) {
+        const res2 = await sb.from('employee_tasks').select('*, employees(name)').eq('task_id', taskId).maybeSingle();
+        t = res2.data || null;
+      }
+    } catch(e) {}
+  }
+  if (!t) {
+    if (notifFallback?.title || notifFallback?.message) {
+      window.fsn?.info?.(notifFallback.title || 'Task Notification', notifFallback.message || '');
+    }
+    return;
+  }
+  document.getElementById('notifTaskDetailOverlay')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'notifTaskDetailOverlay';
+  ov.className = 'modal-overlay';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `
+    <div class="modal-box" style="max-width:460px;border-radius:16px;" onclick="event.stopPropagation()">
+      <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#B45309;letter-spacing:0.6px;">🧰 Task Details</div>
+      <h2 style="margin:4px 0 8px;font-size:18px;font-weight:900;color:#0F172A;">${window.escapeHtml ? escapeHtml(t.task_type || 'Staff Task') : (t.task_type || 'Staff Task')}</h2>
+      <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px;font-size:13px;color:#1E293B;line-height:1.5;margin-bottom:12px;">
+        <div><strong>Assigned To:</strong> ${window.escapeHtml ? escapeHtml(t.employees?.name || t.emp_id || 'Staff') : (t.employees?.name || t.emp_id || 'Staff')}</div>
+        <div><strong>Property:</strong> ${window.escapeHtml ? escapeHtml(t.room_id || 'General') : (t.room_id || 'General')}</div>
+        <div><strong>Date &amp; Priority:</strong> ${t.assigned_date || '-'} · <strong>${t.priority || 'Normal'}</strong></div>
+        <div><strong>Status:</strong> ${t.status || 'Pending'}</div>
+        ${t.task_description ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #CBD5E1;">${window.escapeHtml ? escapeHtml(t.task_description) : t.task_description}</div>` : ''}
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        ${(window.SESSION?.role !== 'caretaker' && typeof window.editTask === 'function') ? `<button type="button" class="btn-sm outline" onclick="document.getElementById('notifTaskDetailOverlay')?.remove(); window.editTask(${Number(t.id)});">✏️ Edit Task</button>` : ''}
+        <button type="button" class="btn-sm" style="background:#0F172A;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer;" onclick="document.getElementById('notifTaskDetailOverlay')?.remove()">Close</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(ov);
 };
 
 // ═══════════════════════════════════════════════════════════

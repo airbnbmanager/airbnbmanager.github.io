@@ -145,14 +145,19 @@
           sessionStorage.setItem('tuhh_otp_state_' + verifiedPhone, JSON.stringify({
             phone: verifiedPhone,
             verified: true,
+            guestAuthToken: data.guestAuthToken || '',
             expiresAt: Date.now() + (60 * 60 * 1000)
           }));
+        }
+        if (data.guestAuthToken) {
+          try { localStorage.setItem('tuhh_guest_auth_token_v1', String(data.guestAuthToken)); } catch (_) {}
         }
         return {
           success: true,
           verified: true,
           phone: verifiedPhone,
           bookingId: data.bookingId || '',
+          guestAuthToken: data.guestAuthToken || '',
           found: Boolean(data.found),
           guest: data.guest || null
         };

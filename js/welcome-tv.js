@@ -16,6 +16,7 @@
     theme: 'maroon',
     layout: 'classic',
     clockFormat: '12',
+    defaultWifiPassword: 'Airbnb.in1',
     welcomeHeadline: 'Welcome, {guest}!',
     welcomeNote: 'Make yourself completely at home at {property}. Message our 24/7 WhatsApp butler anytime for fresh linens, housekeeping, or Lucknow tips.',
     checkoutHeadline: 'Thank you for staying with us, {guest}!',
@@ -30,6 +31,17 @@
     youtubeUrl: '',
     youtubeMuted: true,
     showWeather: true,
+    showClock: true,
+    showGuestName: true,
+    showStayDates: true,
+    showWifiQr: true,
+    showWifiPassword: true,
+    showCountdown: true,
+    showHouseRules: true,
+    showLucknowGuide: true,
+    showReviewAndDirect: true,
+    showCaretakerContact: true,
+    showScreensaver: true,
     showReviewFromHour: 18,
     houseRules: [
       { icon: '🕒', title: 'Check-In & Check-Out', desc: 'Check-in from 1:00 PM · Check-out strictly by 11:00 AM for housekeeping turnaround.' },
@@ -110,8 +122,17 @@
     slideTimer: null,
     idleTimer: null,
     isAsleep: false,
+    dreamMode: false,
     lastActivityAt: Date.now()
   };
+
+  function getTvBool(cfg, key, defaultVal = true) {
+    if (!cfg || cfg[key] === undefined || cfg[key] === null || cfg[key] === '' || cfg[key] === 'inherit') {
+      return defaultVal;
+    }
+    if (typeof cfg[key] === 'string') return cfg[key] !== 'false' && cfg[key] !== '0' && cfg[key] !== 'off';
+    return Boolean(cfg[key]);
+  }
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -223,13 +244,20 @@
   function getEffectiveConfig() {
     const base = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
     const globalSaved = state.settings || {};
-    const ov = (state.roomId && globalSaved.overrides && globalSaved.overrides[normRoom(state.roomId)]) || {};
+    const rawOv = (state.roomId && globalSaved.overrides && globalSaved.overrides[normRoom(state.roomId)]) || {};
+    const cleanOv = {};
+    Object.keys(rawOv).forEach(k => {
+      const v = rawOv[k];
+      if (v !== '' && v !== 'inherit' && v !== null && v !== undefined) {
+        cleanOv[k] = v;
+      }
+    });
     return {
       ...base,
       ...globalSaved,
-      ...ov,
-      houseRules: Array.isArray(ov.houseRules) && ov.houseRules.length ? ov.houseRules : (Array.isArray(globalSaved.houseRules) && globalSaved.houseRules.length ? globalSaved.houseRules : base.houseRules),
-      checkoutSteps: Array.isArray(ov.checkoutSteps) && ov.checkoutSteps.length ? ov.checkoutSteps : (Array.isArray(globalSaved.checkoutSteps) && globalSaved.checkoutSteps.length ? globalSaved.checkoutSteps : base.checkoutSteps)
+      ...cleanOv,
+      houseRules: Array.isArray(rawOv.houseRules) && rawOv.houseRules.length ? rawOv.houseRules : (Array.isArray(globalSaved.houseRules) && globalSaved.houseRules.length ? globalSaved.houseRules : base.houseRules),
+      checkoutSteps: Array.isArray(rawOv.checkoutSteps) && rawOv.checkoutSteps.length ? rawOv.checkoutSteps : (Array.isArray(globalSaved.checkoutSteps) && globalSaved.checkoutSteps.length ? globalSaved.checkoutSteps : base.checkoutSteps)
     };
   }
 
@@ -258,13 +286,14 @@
     return photos.slice(0, 12);
   }
 
-  function resolvePropertyDetails() {
+  function resolvePropertyDetails(cfg) {
     const dbRoom = (state.allRooms || []).find(r => normRoom(r.room_id) === normRoom(state.roomId)) || state.room || {};
     const sc = window.ShowcaseData?.getProperty?.(dbRoom.room_id || state.roomId) || {};
     const cluster = inferCluster(state.roomId, dbRoom);
     const nick = dbRoom.nickname || sc.name || state.roomId || 'Luxury Residence';
     const cleanSsid = dbRoom.wifi_ssid || ('UniqueHaven_' + nick.replace(/[^A-Za-z0-9]/g, '').slice(0, 14));
-    const cleanPass = dbRoom.wifi_password || 'Airbnb.in1';
+    const defaultPass = String(cfg?.defaultWifiPassword || state.settings?.defaultWifiPassword || 'Airbnb.in1').trim() || 'Airbnb.in1';
+    const cleanPass = String(dbRoom.wifi_password || defaultPass).trim() || defaultPass;
     const ctPhone = dbRoom.caretaker_phone || state.brandSettings.manager_phone || '9194109911';
     const ctName = dbRoom.caretaker_name || 'Guest Concierge';
     const clusterLabelMap = {
@@ -412,9 +441,43 @@
       .replace(/\{property\}/gi, propName || 'The Unique Haven Homes');
   }
 
+  async function fetchPublicTvFallback() {
+    try {
+      const gwUrl = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+      const q = new URLSearchParams();
+      if (state.roomId) q.set('room', state.roomId);
+      if (state.deviceCode) q.set('code', state.deviceCode);
+      const res = await fetch(`${gwUrl}/api/public/tv-screen?${q.toString()}`, { mode: 'cors' });
+      if (!res.ok) return false;
+      const d = await res.json();
+      if (!d || d.ok !== true) return false;
+      if (Array.isArray(d.rooms) && d.rooms.length) state.allRooms = d.rooms;
+      if (d.brandSettings) state.brandSettings = d.brandSettings;
+      if (d.settings) state.settings = { ...DEFAULT_SETTINGS, ...d.settings };
+      if (!state.roomId && d.pairedRoomId) {
+        state.roomId = d.pairedRoomId;
+        state.tvName = d.tvName || state.tvName;
+      }
+      if (state.roomId) {
+        state.room = (state.allRooms || []).find(r => normRoom(r.room_id) === normRoom(state.roomId)) || d.room || null;
+      }
+      if (Array.isArray(d.activeBookings)) {
+        state.allActiveBookings = d.activeBookings;
+        if (state.modeOverride !== 'reception' && normRoom(state.roomId) !== 'RECEPTION') {
+          state.activeBooking = pickCurrentStayBooking(state.allActiveBookings, state.roomId);
+        }
+      }
+      saveSnapshot();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   async function loadLiveData() {
     if (!state.sb) {
-      restoreSnapshot();
+      const ok = await fetchPublicTvFallback();
+      if (!ok) restoreSnapshot();
       render();
       return;
     }
@@ -428,6 +491,11 @@
           .select('key,value')
           .in('key', ['tv_welcome_devices', 'tv_welcome_settings', 'brand_name', 'google_review_link', 'checkin_time', 'checkout_time', 'manager_phone', 'owner_phone_1', 'website_url'])
       ]);
+
+      if (roomsRes.error || settingsRes.error) {
+        const ok = await fetchPublicTvFallback();
+        if (ok) { render(); return; }
+      }
 
       if (Array.isArray(roomsRes.data) && roomsRes.data.length) {
         state.allRooms = roomsRes.data;
@@ -482,22 +550,27 @@
       if (state.roomId) {
         state.room = (state.allRooms || []).find(r => normRoom(r.room_id) === normRoom(state.roomId)) || null;
         const { date: today } = getIstParts();
-        const { data: bks } = await state.sb.from('guest_register')
+        const bksRes = await state.sb.from('guest_register')
           .select('booking_id,room_id,guest_name,check_in,check_out,check_in_time,check_out_time,guests,booking_mode,is_cancelled,verification_status')
           .lte('check_in', addDays(today, 1))
           .gte('check_out', today)
           .neq('is_cancelled', true)
           .limit(80);
 
-        state.allActiveBookings = bks || [];
-        if (state.modeOverride !== 'reception' && normRoom(state.roomId) !== 'RECEPTION') {
-          state.activeBooking = pickCurrentStayBooking(state.allActiveBookings, state.roomId);
+        if (bksRes.error) {
+          await fetchPublicTvFallback();
+        } else {
+          state.allActiveBookings = bksRes.data || [];
+          if (state.modeOverride !== 'reception' && normRoom(state.roomId) !== 'RECEPTION') {
+            state.activeBooking = pickCurrentStayBooking(state.allActiveBookings, state.roomId);
+          }
+          saveSnapshot();
         }
-        saveSnapshot();
       }
     } catch (e) {
       console.warn('[WelcomeTV] Live fetch fallback to cached snapshot:', e);
-      restoreSnapshot();
+      const ok = await fetchPublicTvFallback();
+      if (!ok) restoreSnapshot();
     }
 
     render();
@@ -579,10 +652,12 @@
         </div>
         <div class="tv-top-right">
           ${weatherHtml}
-          <div class="tv-clock-box">
-            <div class="tv-clock-time" id="tvClockTime">${esc(timeStr)}</div>
-            <div class="tv-clock-date" id="tvClockDate">${esc(dateStr)}</div>
-          </div>
+          ${getTvBool(cfg, 'showClock', true) ? `
+            <div class="tv-clock-box">
+              <div class="tv-clock-time" id="tvClockTime">${esc(timeStr)}</div>
+              <div class="tv-clock-date" id="tvClockDate">${esc(dateStr)}</div>
+            </div>
+          ` : ''}
         </div>
       </header>
     `;
@@ -698,9 +773,63 @@
     `;
   }
 
+  function getWifiQrSource(prop, cfg) {
+    const customUrl = String(cfg?.customWifiQr || '').trim();
+    if (customUrl && getTvBool(cfg, 'useCustomWifiQr', true) && /^(data:image\/|https?:\/\/|assets\/)/i.test(customUrl)) {
+      return customUrl;
+    }
+    return qrImgUrl(wifiQrData(prop.wifiSsid, prop.wifiPass), 240);
+  }
+
+  function renderWifiCardHtml(prop, cfg, isBetween = false) {
+    const showQr = getTvBool(cfg, 'showWifiQr', true);
+    const showPass = getTvBool(cfg, 'showWifiPassword', true);
+    if (!showQr && !showPass) {
+      const promoCode = cfg.directPromoCode || 'WELCOME10';
+      return `
+        <div class="tv-card highlight">
+          <div class="tv-card-label">💎 Direct Booking Concierge</div>
+          <div style="font-size:17px;font-weight:800;color:var(--tv-ink);margin-top:4px;">Zero OTA Commission</div>
+          <div style="font-size:13px;color:var(--tv-muted);line-height:1.5;margin-top:4px;">Ask 24/7 WhatsApp Host (+91 91941 09911) or book direct at uniquehavenhomesstay.com with code <strong>${esc(promoCode)}</strong>.</div>
+        </div>
+      `;
+    }
+    const wifiQr = getWifiQrSource(prop, cfg);
+    return `
+      <div class="tv-card highlight">
+        <div class="tv-card-label">📶 ${showQr ? (isBetween ? 'Residence Wi-Fi' : 'Scan Phone Camera to Join Wi-Fi') : 'Residence Wi-Fi'}</div>
+        <div class="tv-wifi-row">
+          ${showQr ? `<div class="tv-qr-frame"><img src="${esc(wifiQr)}" alt="Wi-Fi QR Code"></div>` : ''}
+          <div class="tv-wifi-meta">
+            <div class="tv-wifi-field">
+              <div class="tv-wifi-key">Network${isBetween ? '' : ' (SSID)'}</div>
+              <div class="tv-wifi-val">${esc(prop.wifiSsid)}</div>
+            </div>
+            ${showPass ? `
+              <div class="tv-wifi-field">
+                <div class="tv-wifi-key">Password</div>
+                <div class="tv-wifi-val pass">${esc(prop.wifiPass)}</div>
+              </div>
+            ` : `
+              <div class="tv-wifi-field">
+                <div class="tv-wifi-key">Instant Connect</div>
+                <div style="font-size:12.5px;color:var(--tv-muted);font-weight:600;">Scan QR code · Ask host if password needed</div>
+              </div>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderMainTabBody(prop, bk, mode, cfg) {
-    const guestFirst = bk ? firstNameOnly(bk.guest_name) : 'Guest';
-    const wifiQr = qrImgUrl(wifiQrData(prop.wifiSsid, prop.wifiPass), 240);
+    const showGuestName = getTvBool(cfg, 'showGuestName', true);
+    const showStayDates = getTvBool(cfg, 'showStayDates', true);
+    const showCaretaker = getTvBool(cfg, 'showCaretakerContact', true);
+    const showCountdown = getTvBool(cfg, 'showCountdown', true);
+    const showPerks = getTvBool(cfg, 'showReviewAndDirect', true);
+    const guestFirst = (bk && showGuestName) ? firstNameOnly(bk.guest_name) : 'Guest';
+    const wifiQr = getWifiQrSource(prop, cfg);
     const stayPassUrl = bk && !String(bk.booking_id || '').startsWith('PREVIEW')
       ? `https://uniquehavenhomesstay.com/guest.html?bookingId=${encodeURIComponent(bk.booking_id)}`
       : `https://uniquehavenhomesstay.com/properties.html`;
@@ -720,48 +849,46 @@
             <p class="tv-welcome-note">${esc(fmtTokenText(cfg.betweenNote, guestFirst, prop.nickname))}</p>
           </div>
           <div class="tv-cards-grid three-col">
-            <div class="tv-card highlight">
-              <div class="tv-card-label">📶 Residence Wi-Fi</div>
-              <div class="tv-wifi-row">
-                <div class="tv-qr-frame"><img src="${wifiQr}" alt="Wi-Fi QR Code"></div>
-                <div class="tv-wifi-meta">
-                  <div class="tv-wifi-field"><div class="tv-wifi-key">Network</div><div class="tv-wifi-val">${esc(prop.wifiSsid)}</div></div>
-                  <div class="tv-wifi-field"><div class="tv-wifi-key">Password</div><div class="tv-wifi-val pass">${esc(prop.wifiPass)}</div></div>
-                </div>
-              </div>
-            </div>
+            ${renderWifiCardHtml(prop, cfg, true)}
             <div class="tv-card">
               <div class="tv-card-label">💎 Residence Highlights</div>
               <div class="tv-chips-wrap">
                 ${(prop.amenities || []).slice(0, 5).map(a => `<span class="tv-chip">✓ ${esc(a)}</span>`).join('')}
               </div>
             </div>
-            <div class="tv-card">
-              <div class="tv-card-label">📲 Book Direct · Save More</div>
-              <div class="tv-wifi-row">
-                <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${bookQr}" alt="Book Direct QR"></div>
-                <div class="tv-wifi-meta">
-                  <div style="font-size:15px;font-weight:800;color:var(--tv-ink);">Code: ${esc(cfg.directPromoCode)}</div>
-                  <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">${esc(cfg.directPromoSub)}</div>
+            ${showPerks ? `
+              <div class="tv-card">
+                <div class="tv-card-label">📲 Book Direct · Save More</div>
+                <div class="tv-wifi-row">
+                  <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${bookQr}" alt="Book Direct QR"></div>
+                  <div class="tv-wifi-meta">
+                    <div style="font-size:15px;font-weight:800;color:var(--tv-ink);">Code: ${esc(cfg.directPromoCode)}</div>
+                    <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">${esc(cfg.directPromoSub)}</div>
+                  </div>
                 </div>
               </div>
-            </div>
+            ` : `
+              <div class="tv-card">
+                <div class="tv-card-label">🕌 Lucknow Hospitality</div>
+                <div style="font-size:13.5px;color:var(--tv-muted);line-height:1.55;">Hosted by The Unique Haven Homes Private Limited. Private family suites across Gomti Nagar &amp; Golf City.</div>
+              </div>
+            `}
           </div>
         `;
       }
 
       if (mode === 'checkout') {
         const minsLeft = parseCheckoutMinutesRemaining(bk?.check_out_time || state.brandSettings.checkout_time || '11:00 AM');
-        const showCountdown = minsLeft > 0 && minsLeft <= Number(cfg.checkoutCountdownMins || 90);
+        const showCdBar = showCountdown && minsLeft > 0 && minsLeft <= Number(cfg.checkoutCountdownMins || 90);
         const hrsText = minsLeft >= 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${Math.max(1, minsLeft)} min`;
 
         return `
           <div class="tv-hero-greeting">
-            <span class="tv-status-badge is-checkout">🧳 Check-Out Day · ${esc(fmtShortDate(bk.check_out))}</span>
-            <h1 class="tv-welcome-h1">Thank you, <em>${esc(guestFirst)}!</em></h1>
+            <span class="tv-status-badge is-checkout">🧳 Check-Out Day${showStayDates && bk?.check_out ? ' · ' + esc(fmtShortDate(bk.check_out)) : ''}</span>
+            <h1 class="tv-welcome-h1">${showGuestName && bk ? `Thank you, <em>${esc(guestFirst)}!</em>` : 'Thank you for <em>staying with us!</em>'}</h1>
             <p class="tv-welcome-note">${esc(fmtTokenText(cfg.checkoutNote, guestFirst, prop.nickname))}</p>
           </div>
-          ${showCountdown ? `
+          ${showCdBar ? `
             <div class="tv-countdown-bar">
               <div>
                 <div class="tv-card-label">⏰ Check-Out Time Remaining</div>
@@ -777,76 +904,80 @@
                 ${(cfg.checkoutSteps || []).slice(0, 4).map(st => `<div style="font-size:13.5px;color:var(--tv-ink);display:flex;gap:8px;"><span>${esc(st.icon || '✓')}</span><span>${esc(st.text || st)}</span></div>`).join('')}
               </div>
             </div>
-            <div class="tv-card">
-              <div class="tv-card-label">⭐ Share a 5-Star Review</div>
-              <div class="tv-wifi-row">
-                <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${revQr}" alt="Google Review QR"></div>
-                <div class="tv-wifi-meta">
-                  <div style="font-size:14.5px;font-weight:800;color:var(--tv-ink);">Scan with Camera</div>
-                  <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Your review helps our Lucknow hospitality team grow.</div>
+            ${showPerks ? `
+              <div class="tv-card">
+                <div class="tv-card-label">⭐ Share a 5-Star Review</div>
+                <div class="tv-wifi-row">
+                  <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${revQr}" alt="Google Review QR"></div>
+                  <div class="tv-wifi-meta">
+                    <div style="font-size:14.5px;font-weight:800;color:var(--tv-ink);">Scan with Camera</div>
+                    <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Your review helps our Lucknow hospitality team grow.</div>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="tv-card">
-              <div class="tv-card-label">💎 Book Direct Next Visit</div>
-              <div class="tv-wifi-row">
-                <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${bookQr}" alt="Book Direct QR"></div>
-                <div class="tv-wifi-meta">
-                  <div style="font-size:14.5px;font-weight:800;color:var(--tv-accent);">Zero OTA Fees</div>
-                  <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Use code <strong>${esc(cfg.directPromoCode)}</strong> at uniquehavenhomesstay.com</div>
+              <div class="tv-card">
+                <div class="tv-card-label">💎 Book Direct Next Visit</div>
+                <div class="tv-wifi-row">
+                  <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${bookQr}" alt="Book Direct QR"></div>
+                  <div class="tv-wifi-meta">
+                    <div style="font-size:14.5px;font-weight:800;color:var(--tv-accent);">Zero OTA Fees</div>
+                    <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Use code <strong>${esc(cfg.directPromoCode)}</strong> at uniquehavenhomesstay.com</div>
+                  </div>
                 </div>
               </div>
-            </div>
+            ` : renderWifiCardHtml(prop, cfg, false)}
           </div>
         `;
       }
 
       // Default active Staying view
       const { date: today, hour } = getIstParts();
-      const showEveningReviewNudge = bk && addDays(bk.check_out, -1) === today && hour >= Number(cfg.showReviewFromHour || 18);
+      const showEveningReviewNudge = showPerks && bk && addDays(bk.check_out, -1) === today && hour >= Number(cfg.showReviewFromHour || 18);
       const nights = bk ? Math.max(1, Math.round((new Date(bk.check_out) - new Date(bk.check_in)) / 86400000)) : 1;
+      const customHeadline = cfg.welcomeHeadline && cfg.welcomeHeadline !== DEFAULT_SETTINGS.welcomeHeadline
+        ? esc(fmtTokenText(cfg.welcomeHeadline, guestFirst, prop.nickname))
+        : (showGuestName && bk ? `Welcome, <em>${esc(guestFirst)}!</em>` : `Welcome <em>Home!</em>`);
 
       return `
         <div class="tv-hero-greeting">
           <span class="tv-status-badge">🏡 Welcome Home · Private Residence</span>
-          <h1 class="tv-welcome-h1">Welcome, <em>${esc(guestFirst)}!</em></h1>
+          <h1 class="tv-welcome-h1">${customHeadline}</h1>
           <p class="tv-welcome-note">${esc(fmtTokenText(cfg.welcomeNote, guestFirst, prop.nickname))}</p>
         </div>
 
         <div class="tv-cards-grid">
-          <div class="tv-card highlight">
-            <div class="tv-card-label">📶 Scan Phone Camera to Join Wi-Fi</div>
-            <div class="tv-wifi-row">
-              <div class="tv-qr-frame">
-                <img src="${wifiQr}" alt="Wi-Fi QR Code">
-              </div>
-              <div class="tv-wifi-meta">
-                <div class="tv-wifi-field">
-                  <div class="tv-wifi-key">Network (SSID)</div>
-                  <div class="tv-wifi-val">${esc(prop.wifiSsid)}</div>
-                </div>
-                <div class="tv-wifi-field">
-                  <div class="tv-wifi-key">Password</div>
-                  <div class="tv-wifi-val pass">${esc(prop.wifiPass)}</div>
-                </div>
-              </div>
-            </div>
-          </div>
+          ${renderWifiCardHtml(prop, cfg, false)}
 
-          <div class="tv-card">
-            <div class="tv-card-label">📅 Your Stay Overview</div>
-            <div>
-              <div class="tv-stay-dates">${esc(fmtShortDate(bk.check_in))} → ${esc(fmtShortDate(bk.check_out))}</div>
-              <div class="tv-stay-sub">${nights} ${nights === 1 ? 'Night' : 'Nights'} · Check-out strictly by <strong>${esc(bk.check_out_time || state.brandSettings.checkout_time || '11:00 AM')}</strong></div>
+          ${(showStayDates || showCaretaker) ? `
+            <div class="tv-card">
+              ${showStayDates && bk ? `
+                <div class="tv-card-label">📅 Your Stay Overview</div>
+                <div>
+                  <div class="tv-stay-dates">${esc(fmtShortDate(bk.check_in))} → ${esc(fmtShortDate(bk.check_out))}</div>
+                  <div class="tv-stay-sub">${nights} ${nights === 1 ? 'Night' : 'Nights'} · Check-out strictly by <strong>${esc(bk.check_out_time || state.brandSettings.checkout_time || '11:00 AM')}</strong></div>
+                </div>
+              ` : `
+                <div class="tv-card-label">🏡 Residence Concierge</div>
+                <div style="font-size:15px;font-weight:700;color:var(--tv-ink);">Enjoy your private stay at ${esc(prop.nickname)}</div>
+              `}
+              ${showCaretaker ? `
+                <div style="padding-top:8px;border-top:1px solid var(--tv-border);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                  <div>
+                    <div style="font-size:11px;text-transform:uppercase;color:var(--tv-soft);font-weight:700;">24/7 Host Caretaker</div>
+                    <div style="font-size:14px;font-weight:800;color:var(--tv-ink);">${esc(prop.caretakerName)} · ${esc(prop.caretakerPhone)}</div>
+                  </div>
+                  ${showEveningReviewNudge ? `<span class="tv-chip" style="border-color:var(--tv-accent);color:var(--tv-accent);">⭐ Check-out tomorrow · Press ▶</span>` : `<span class="tv-chip">🛎️ Press ▶ for Guide</span>`}
+                </div>
+              ` : ''}
             </div>
-            <div style="padding-top:8px;border-top:1px solid var(--tv-border);display:flex;justify-content:space-between;align-items:center;gap:10px;">
-              <div>
-                <div style="font-size:11px;text-transform:uppercase;color:var(--tv-soft);font-weight:700;">24/7 Host Caretaker</div>
-                <div style="font-size:14px;font-weight:800;color:var(--tv-ink);">${esc(prop.caretakerName)} · ${esc(prop.caretakerPhone)}</div>
+          ` : `
+            <div class="tv-card">
+              <div class="tv-card-label">💎 Residence Highlights</div>
+              <div class="tv-chips-wrap">
+                ${(prop.amenities || []).slice(0, 6).map(a => `<span class="tv-chip">✓ ${esc(a)}</span>`).join('')}
               </div>
-              ${showEveningReviewNudge ? `<span class="tv-chip" style="border-color:var(--tv-accent);color:var(--tv-accent);">⭐ Check-out tomorrow · Press ▶</span>` : `<span class="tv-chip">🛎️ Press ▶ for Guide</span>`}
             </div>
-          </div>
+          `}
         </div>
       `;
     }
@@ -940,6 +1071,61 @@
     `;
   }
 
+  function getVisibleTabs(cfg) {
+    const tabs = [{ id: 'welcome', label: '🏡 Welcome' }];
+    if (getTvBool(cfg, 'showHouseRules', true)) tabs.push({ id: 'guide', label: '📜 House Rules' });
+    if (getTvBool(cfg, 'showLucknowGuide', true)) tabs.push({ id: 'lucknow', label: '🕌 Lucknow Guide' });
+    if (getTvBool(cfg, 'showReviewAndDirect', true)) tabs.push({ id: 'checkout', label: '🧳 Check-Out & Perks' });
+    return tabs;
+  }
+
+  function updateScreensaverLayer(prop, bk, cfg, activePhoto) {
+    const ssEl = document.getElementById('tvScreensaver');
+    if (!ssEl) return;
+    const { now } = getIstParts();
+    const timeStr = now.toLocaleTimeString('en-US', {
+      timeZone: 'Asia/Kolkata',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: cfg.clockFormat !== '24'
+    });
+    const showClock = getTvBool(cfg, 'showClock', true);
+    const showGuestName = getTvBool(cfg, 'showGuestName', true);
+    const showQr = getTvBool(cfg, 'showWifiQr', true);
+    const showPass = getTvBool(cfg, 'showWifiPassword', true);
+    const guestFirst = (bk && showGuestName) ? firstNameOnly(bk.guest_name) : '';
+    const wifiQr = getWifiQrSource(prop, cfg);
+    const brandName = state.brandSettings.brand_name || 'The Unique Haven Homes';
+
+    if (activePhoto) {
+      ssEl.style.backgroundImage = `linear-gradient(rgba(13,4,7,0.78), rgba(13,4,7,0.88)), url("${activePhoto}")`;
+      ssEl.style.backgroundSize = 'cover';
+      ssEl.style.backgroundPosition = 'center';
+    }
+
+    ssEl.innerHTML = `
+      <div class="tv-ss-float">
+        ${showClock ? `<div id="tvSsClock" style="font-size:clamp(46px,5.6vw,84px);font-weight:800;font-variant-numeric:tabular-nums;color:#FBF7EF;line-height:1;">${esc(timeStr)}</div>` : ''}
+        <div id="tvSsProperty" style="font-family:var(--tv-font-display);font-size:clamp(22px,2.2vw,34px);color:#E3B45A;margin-top:10px;">
+          ${guestFirst ? `Welcome, ${esc(guestFirst)} · ` : ''}${esc(prop.nickname)}
+        </div>
+        <div style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:rgba(251,247,239,0.62);margin-top:4px;">${esc(brandName)}</div>
+        ${(showQr || showPass) ? `
+          <div style="margin:18px auto 0;display:inline-flex;align-items:center;gap:14px;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(227,180,90,0.28);text-align:left;">
+            ${showQr ? `<div style="width:74px;height:74px;background:#fff;border-radius:10px;padding:4px;flex-shrink:0;"><img src="${esc(wifiQr)}" alt="Wi-Fi QR" style="width:100%;height:100%;object-fit:contain;"></div>` : ''}
+            <div>
+              <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#E3B45A;font-weight:800;">📶 Residence Wi-Fi</div>
+              <div style="font-size:15px;font-weight:800;color:#FBF7EF;margin-top:2px;">${esc(prop.wifiSsid)}</div>
+              ${showPass ? `<div style="font-size:13.5px;font-family:monospace;color:#6EE7B7;margin-top:2px;">Pass: ${esc(prop.wifiPass)}</div>` : `<div style="font-size:12px;color:rgba(251,247,239,0.72);margin-top:2px;">Scan QR to connect</div>`}
+            </div>
+          </div>
+        ` : ''}
+        <div id="tvSsWifi" style="font-size:clamp(12px,1vw,14px);color:rgba(251,247,239,0.62);margin-top:16px;">Press OK or tap screen for full welcome concierge</div>
+      </div>
+    `;
+    ssEl.classList.toggle('active', Boolean(state.isAsleep || state.dreamMode));
+  }
+
   function render() {
     const cfg = getEffectiveConfig();
     applyThemeAndLayout(cfg);
@@ -974,7 +1160,7 @@
       return;
     }
 
-    const prop = resolvePropertyDetails();
+    const prop = resolvePropertyDetails(cfg);
     const bk = getSampleOrLiveBooking(mode);
     const photos = getPropertyPhotos();
     const activePhoto = photos[state.slideIndex % photos.length] || photos[0];
@@ -985,12 +1171,11 @@
       ? `<div class="tv-yt-wrap"><iframe src="https://www.youtube.com/embed/${ytId}?autoplay=1&mute=${cfg.youtubeMuted !== false ? '1' : '0'}&loop=1&playlist=${ytId}&controls=0&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>`
       : `<div class="tv-photo-layer is-zooming" id="tvSlidePhoto" style="background-image:url('${esc(activePhoto)}');"></div>`;
 
-    const tabs = [
-      { id: 'welcome', label: '🏡 Welcome' },
-      { id: 'guide', label: '📜 House Rules' },
-      { id: 'lucknow', label: '🕌 Lucknow Guide' },
-      { id: 'checkout', label: '🧳 Check-Out & Perks' }
-    ];
+    const tabs = getVisibleTabs(cfg);
+    if (!tabs.some(t => t.id === state.activeTab)) {
+      state.activeTab = 'welcome';
+      state.focusedTabIdx = 0;
+    }
 
     root.innerHTML = `
       ${previewStrip}
@@ -1043,11 +1228,7 @@
       </footer>
     `;
 
-    // Update screensaver labels
-    const ssProp = document.getElementById('tvSsProperty');
-    const ssWifi = document.getElementById('tvSsWifi');
-    if (ssProp) ssProp.textContent = `${prop.nickname} · ${state.brandSettings.brand_name || 'The Unique Haven Homes'}`;
-    if (ssWifi) ssWifi.textContent = `Wi-Fi: ${prop.wifiSsid} · Press any remote key to wake`;
+    updateScreensaverLayer(prop, bk, cfg, activePhoto);
   }
 
   function updateClock() {
@@ -1076,12 +1257,14 @@
 
   function resetIdleTimer() {
     state.lastActivityAt = Date.now();
-    if (state.isAsleep) {
+    if (state.isAsleep || state.dreamMode) {
       state.isAsleep = false;
+      state.dreamMode = false;
       document.getElementById('tvScreensaver')?.classList.remove('active');
     }
     if (state.idleTimer) clearTimeout(state.idleTimer);
     const cfg = getEffectiveConfig();
+    if (!getTvBool(cfg, 'showScreensaver', true)) return;
     const mins = Math.max(5, Number(cfg.screensaverMins || 30));
     state.idleTimer = setTimeout(() => {
       state.isAsleep = true;
@@ -1091,7 +1274,8 @@
 
   function handleRemoteKey(e) {
     resetIdleTimer();
-    const tabIds = ['welcome', 'guide', 'lucknow', 'checkout'];
+    const cfg = getEffectiveConfig();
+    const tabIds = getVisibleTabs(cfg).map(t => t.id);
     if (e.key === 'ArrowRight') {
       e.preventDefault();
       state.focusedTabIdx = (state.focusedTabIdx + 1) % tabIds.length;
@@ -1122,6 +1306,10 @@
     if (params.get('preview')) state.previewOverride = params.get('preview').trim().toLowerCase();
     if (params.get('theme')) state.settings.theme = params.get('theme').trim().toLowerCase();
     if (params.get('layout')) state.settings.layout = params.get('layout').trim().toLowerCase();
+    if (params.get('screensaver') === '1' || params.get('dream') === '1') {
+      state.dreamMode = true;
+      state.isAsleep = true;
+    }
 
     await Promise.all([loadLiveData(), fetchWeather(false)]);
 
@@ -1138,7 +1326,11 @@
 
     window.addEventListener('keydown', handleRemoteKey);
     ['mousemove', 'mousedown', 'touchstart'].forEach(ev => window.addEventListener(ev, resetIdleTimer, { passive: true }));
-    resetIdleTimer();
+    if (!state.dreamMode) {
+      resetIdleTimer();
+    } else {
+      render();
+    }
   }
 
   window.TUHHWelcomeTV = {

@@ -7,7 +7,12 @@ Disallow: /guest.html
 Disallow: /pay.html
 Disallow: /qr.html
 Disallow: /rate-manager.html
+Disallow: /staff.html
+Disallow: /vendors.html
+Disallow: /tv.html
 Disallow: /upi.html
+Disallow: /the-unique-haven-homes.html
+Disallow: /android-tv-app/
 
 # AI Crawlers & LLM Indexing (Perplexity, ChatGPT, Claude, Gemini, Apple, Meta, Cohere)
 User-agent: GPTBot

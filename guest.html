@@ -651,8 +651,8 @@
   <link rel="stylesheet" href="css/guest-app.css?v=628" />
   <script src="js/showcase-data.js?v=646"></script>
   <script src="js/glassy-otp.js?v=635"></script>
-  <script src="js/sms-service.js?v=673"></script>
-  <script src="js/guest-auth.js?v=673"></script>
+  <script src="js/sms-service.js?v=677"></script>
+  <script src="js/guest-auth.js?v=677"></script>
   <script src="js/guest-app-ui.js?v=635"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
 <link rel="stylesheet" href="css/tuhh-public.css?v=673"/>
@@ -1229,6 +1229,19 @@
               const digits = b.phone.replace(/\D/g, '');
               return digits.endsWith(cleanPhone) || digits === cleanPhone;
             });
+          }
+          if (error || !bookings.length) {
+            const gTok = localStorage.getItem('tuhh_guest_auth_token_v1') || '';
+            if (gTok) {
+              const gwBase = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+              const gwResp = await fetch(`${gwBase}/api/public/guest-bookings`, {
+                headers: { Authorization: `Bearer ${gTok}` }
+              });
+              if (gwResp.ok) {
+                const gwJson = await gwResp.json();
+                if (Array.isArray(gwJson?.bookings)) bookings = gwJson.bookings;
+              }
+            }
           }
         } catch (e) {
           console.warn('loadBookingsByPhone error:', e);
@@ -1892,6 +1905,6 @@
       }).catch(() => {});
     }
   </script>
-  <script defer src="js/wa-concierge-widget.js?v=673"></script>
+  <script defer src="js/wa-concierge-widget.js?v=677"></script>
 </body>
 </html>

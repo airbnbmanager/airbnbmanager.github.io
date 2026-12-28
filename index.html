@@ -785,9 +785,7 @@
           <a href="guest.html">My Stay Pass &amp; Wi-Fi</a>
           <a href="pay.html">Direct Payment Portal</a>
           <a href="review.html">Share Stay Feedback</a>
-          <a href="staff.html">Team Directory</a>
-          <a href="admin.html">Staff CRM Portal</a>
-        </div>
+</div>
 
         <div class="pub-footer-col">
           <h4>Contact Concierge</h4>
@@ -963,19 +961,39 @@
         });
 
         bookedRoomIds = new Set();
-        if (ci && co && co > ci && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
-          try {
-            const url = `${window.SUPABASE_URL}/rest/v1/guest_register?select=room_id,is_cancelled,verification_status&check_in=lt.${encodeURIComponent(co)}&check_out=gt.${encodeURIComponent(ci)}`;
-            const r = await fetch(url, { headers: { apikey: window.SUPABASE_ANON_KEY } });
-            if (r.ok) {
-              const rows = await r.json();
-              rows.forEach(row => {
-                if (row?.room_id && row.is_cancelled !== true && String(row.verification_status || '').toLowerCase() !== 'rejected') {
-                  bookedRoomIds.add(row.room_id);
+        if (ci && co && co > ci) {
+          let loadedAvail = false;
+          if (window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
+            try {
+              const url = `${window.SUPABASE_URL}/rest/v1/guest_register?select=room_id,is_cancelled,verification_status&check_in=lt.${encodeURIComponent(co)}&check_out=gt.${encodeURIComponent(ci)}`;
+              const r = await fetch(url, { headers: { apikey: window.SUPABASE_ANON_KEY } });
+              if (r.ok) {
+                const rows = await r.json();
+                if (Array.isArray(rows)) {
+                  loadedAvail = true;
+                  rows.forEach(row => {
+                    if (row?.room_id && row.is_cancelled !== true && String(row.verification_status || '').toLowerCase() !== 'rejected') {
+                      bookedRoomIds.add(row.room_id);
+                    }
+                  });
                 }
-              });
-            }
-          } catch (e) {}
+              }
+            } catch (e) {}
+          }
+          if (!loadedAvail) {
+            try {
+              const gwBase = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+              const gr = await fetch(`${gwBase}/api/public/availability`);
+              if (gr.ok) {
+                const gj = await gr.json();
+                (gj?.bookedRanges || []).forEach(row => {
+                  if (row?.room_id && row.check_in < co && row.check_out > ci) {
+                    bookedRoomIds.add(row.room_id);
+                  }
+                });
+              }
+            } catch (e) {}
+          }
         }
 
         renderStaysGrid(activeMinGuests);
@@ -1062,8 +1080,8 @@
       }
     })();
   </script>
-  <script defer src="js/wa-concierge-widget.js?v=673"></script>
-  <script defer src="js/sms-service.js?v=673"></script>
-  <script defer src="js/guest-auth.js?v=673"></script>
+  <script defer src="js/wa-concierge-widget.js?v=677"></script>
+  <script defer src="js/sms-service.js?v=677"></script>
+  <script defer src="js/guest-auth.js?v=677"></script>
 </body>
 </html>

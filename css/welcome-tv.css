@@ -767,10 +767,12 @@ html, body {
 }
 .tv-ss-float {
   text-align: center;
-  padding: 36px 48px;
-  border-radius: 24px;
-  border: 1px solid rgba(227, 180, 90, 0.16);
-  background: rgba(255, 255, 255, 0.03);
+  padding: clamp(24px, 3vw, 44px) clamp(28px, 4vw, 56px);
+  border-radius: 26px;
+  border: 1px solid rgba(227, 180, 90, 0.24);
+  background: rgba(20, 7, 11, 0.72);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 28px 65px rgba(0, 0, 0, 0.55);
   animation: tvDrift 36s ease-in-out infinite alternate;
 }
 @keyframes tvDrift {

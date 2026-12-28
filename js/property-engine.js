@@ -343,9 +343,10 @@
 
         const intervals = [];
 
-        // 1. Query Supabase CRM bookings & blocks
+        // 1. Query Supabase CRM bookings & blocks (or fallback to hardened VPS public availability API)
+        const roomId = this.prop.id;
+        let loadedFromSb = false;
         if (sbClient) {
-          const roomId = this.prop.id;
           const todayStr = new Date().toISOString().slice(0, 10);
           const { data, error } = await sbClient
             .from('guest_register')
@@ -355,6 +356,7 @@
             .gte('check_out', todayStr);
 
           if (!error && Array.isArray(data)) {
+            loadedFromSb = true;
             data.forEach(b => {
               const vs = String(b.verification_status || '').trim().toLowerCase();
               if (vs === 'rejected' || vs === 'pending' || vs === 'phone_verified') return;
@@ -368,6 +370,18 @@
             });
             console.log(`Loaded ${intervals.length} approved CRM bookings for ${roomId}`);
           }
+        }
+        if (!loadedFromSb) {
+          try {
+            const gwBase = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+            const gr = await fetch(`${gwBase}/api/public/availability?room=${encodeURIComponent(roomId)}`);
+            if (gr.ok) {
+              const gj = await gr.json();
+              (gj?.bookedRanges || []).forEach(b => {
+                if (b.check_in && b.check_out) intervals.push({ check_in: b.check_in, check_out: b.check_out, source: 'Direct' });
+              });
+            }
+          } catch (e) {}
         }
 
         // 2. Real-time Airbnb iCal Calendar Sync (CORS proxy fallback)

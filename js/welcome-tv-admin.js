@@ -30,6 +30,7 @@
     theme: 'maroon',
     layout: 'classic',
     clockFormat: '12',
+    defaultWifiPassword: 'Airbnb.in1',
     welcomeHeadline: 'Welcome, {guest}!',
     welcomeNote: 'Make yourself completely at home at {property}. Message our 24/7 WhatsApp butler anytime for fresh linens, housekeeping, or Lucknow tips.',
     checkoutHeadline: 'Thank you for staying with us, {guest}!',
@@ -44,6 +45,17 @@
     youtubeUrl: '',
     youtubeMuted: true,
     showWeather: true,
+    showClock: true,
+    showGuestName: true,
+    showStayDates: true,
+    showWifiQr: true,
+    showWifiPassword: true,
+    showCountdown: true,
+    showHouseRules: true,
+    showLucknowGuide: true,
+    showReviewAndDirect: true,
+    showCaretakerContact: true,
+    showScreensaver: true,
     showReviewFromHour: 18,
     houseRules: [
       { icon: '🕒', title: 'Check-In & Check-Out', desc: 'Check-in from 1:00 PM · Check-out strictly by 11:00 AM for housekeeping turnaround.' },
@@ -76,6 +88,21 @@
   const esc = s => (typeof window.escapeHtml === 'function')
     ? window.escapeHtml(s)
     : String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function normRoom(rid) {
+    const clean = String(rid || '').replace(/[\s\-_]/g, '').toUpperCase();
+    if (!clean) return '';
+    if (/^(FLAT)?(101|102|201|202|301|302|401|402|501|502)$/.test(clean)) {
+      return 'GOM' + clean.replace(/^FLAT/, '');
+    }
+    if (/^GOM(101|102|201|202|301|302|401|402|501|502)$/.test(clean)) return clean;
+    return clean;
+  }
+
+  function getRoomOverride(roomId) {
+    const ovMap = (adminState.settings && adminState.settings.overrides) || {};
+    return ovMap[normRoom(roomId)] || ovMap[String(roomId || '').trim().toUpperCase()] || {};
+  }
 
   async function saveSettingKey(key, valObj) {
     const valStr = typeof valObj === 'string' ? valObj : JSON.stringify(valObj);
@@ -250,18 +277,25 @@
               ${rooms.map(r => {
                 const tvUrl = `https://uniquehavenhomesstay.com/tv.html?room=${encodeURIComponent(r.room_id)}`;
                 const hasSsid = !!String(r.wifi_ssid || '').trim();
+                const ov = getRoomOverride(r.room_id);
+                const hasCustomQr = !!(ov.customWifiQr && ov.useCustomWifiQr !== false);
+                const defPass = cfg.defaultWifiPassword || 'Airbnb.in1';
                 return `
                   <div style="border:1px solid #E2E8F0;border-radius:12px;padding:12px;background:#F8FAFC;display:flex;flex-direction:column;gap:8px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                       <strong style="font-size:13.5px;color:#0F172A;">${esc(r.nickname || r.room_id)}</strong>
-                      <span style="font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:#fff;border:1px solid #CBD5E1;color:#334155;">${esc(r.room_id)}</span>
+                      <div style="display:flex;align-items:center;gap:4px;">
+                        ${hasCustomQr ? `<span style="font-size:10px;font-weight:800;padding:2px 6px;border-radius:99px;background:#DCFCE7;color:#166534;">QR Uploaded</span>` : ''}
+                        <span style="font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:#fff;border:1px solid #CBD5E1;color:#334155;">${esc(r.room_id)}</span>
+                      </div>
                     </div>
                     <div style="font-size:11.5px;color:${hasSsid ? '#065F46' : '#B45309'};font-weight:600;">
-                      📶 ${hasSsid ? esc(r.wifi_ssid) : 'Auto SSID fallback (Set in Wi-Fi tab)'} · 🔑 ${esc(r.wifi_password || 'Airbnb.in1')}
+                      📶 ${hasSsid ? esc(r.wifi_ssid) : 'Auto SSID fallback'} · 🔑 ${esc(r.wifi_password || defPass)}
                     </div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      <a href="tv.html?room=${encodeURIComponent(r.room_id)}" target="_blank" class="btn-sm" style="flex:1;text-align:center;background:#3A071E;color:#fff;padding:6px 8px;border-radius:8px;font-size:11px;font-weight:800;text-decoration:none;">▶ Open Live TV</a>
-                      <a href="tv.html?room=${encodeURIComponent(r.room_id)}&preview=staying" target="_blank" class="btn-sm" style="background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;padding:6px 8px;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;" title="Preview Guest Arrives Demo">👁️ Test</a>
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                      <a href="tv.html?room=${encodeURIComponent(r.room_id)}" target="_blank" class="btn-sm" style="flex:1;text-align:center;background:#3A071E;color:#fff;padding:6px 8px;border-radius:8px;font-size:11px;font-weight:800;text-decoration:none;">▶ Live TV</a>
+                      <a href="tv.html?room=${encodeURIComponent(r.room_id)}&screensaver=1&preview=staying" target="_blank" class="btn-sm" style="background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;padding:6px 8px;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;" title="Preview TV Home / Lock Screensaver Mode">🔒 Lock</a>
+                      <button type="button" onclick="window.wtvOpenPropertyEditor('${esc(r.room_id)}')" class="btn-sm" style="background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;padding:6px 8px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;" title="Upload QR & Customize TV">⚙️ QR / Edit</button>
                       <button type="button" onclick="navigator.clipboard?.writeText('${tvUrl}'); window.fsn?.success?.('Copied', 'TV URL copied for ${esc(r.nickname || r.room_id)}');" class="btn-sm" style="background:#fff;border:1px solid #CBD5E1;color:#334155;padding:6px 8px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">📋</button>
                     </div>
                   </div>
@@ -375,31 +409,95 @@
                 </div>
               </div>
             </div>
-            <button type="button" onclick="window.wtvSaveContentForm()" class="green-btn" style="margin-top:12px;padding:11px 22px;font-weight:800;border-radius:10px;">
-              💾 Save TV Messages &amp; Perks
+            <!-- Master Display On/Off Controls -->
+            <div style="margin-top:16px;padding-top:14px;border-top:1px solid #E2E8F0;">
+              <div style="font-size:13.5px;font-weight:900;color:#0F172A;margin-bottom:4px;">🎛️ What Should Show on TV? (On / Off Visibility Controls)</div>
+              <div style="font-size:12px;color:#64748B;margin-bottom:10px;">Jo bhi option OFF karenge woh TV Home &amp; Lock screen se hide ho jayega (per-property override bhi neeche har flat pe available hai).</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px;">
+                ${[
+                  { id: 'wtvShowWifiQr', key: 'showWifiQr', label: '📶 Wi-Fi QR Code Scan Box' },
+                  { id: 'wtvShowWifiPass', key: 'showWifiPassword', label: '🔑 Wi-Fi Password Text Show' },
+                  { id: 'wtvShowGuestName', key: 'showGuestName', label: '👤 Guest First Name Greeting' },
+                  { id: 'wtvShowStayDates', key: 'showStayDates', label: '📅 Check-In / Out Stay Dates' },
+                  { id: 'wtvShowCaretaker', key: 'showCaretakerContact', label: '🛎️ Caretaker Contact Number' },
+                  { id: 'wtvShowCountdown', key: 'showCountdown', label: '⏰ Check-Out Countdown Bar' },
+                  { id: 'wtvShowClock', key: 'showClock', label: '🕒 Top Live Clock & Date' },
+                  { id: 'wtvShowHouseRules', key: 'showHouseRules', label: '📜 House Rules Tab' },
+                  { id: 'wtvShowLucknowGuide', key: 'showLucknowGuide', label: '🕌 Lucknow City Guide Tab' },
+                  { id: 'wtvShowReviewAndDirect', key: 'showReviewAndDirect', label: '⭐ Review & Direct Promo Perks' },
+                  { id: 'wtvShowScreensaver', key: 'showScreensaver', label: '🔒 Idle Home / Lock Screensaver' }
+                ].map(sw => `
+                  <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:10px;border:1px solid #E2E8F0;background:#F8FAFC;font-size:12px;font-weight:700;color:#1E293B;cursor:pointer;">
+                    <span>${sw.label}</span>
+                    <input type="checkbox" id="${sw.id}" ${cfg[sw.key] !== false ? 'checked' : ''} style="width:16px;height:16px;accent-color:#3A071E;cursor:pointer;">
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+
+            <button type="button" onclick="window.wtvSaveContentForm()" class="green-btn" style="margin-top:14px;padding:11px 22px;font-weight:800;border-radius:10px;">
+              💾 Save TV Messages &amp; Visibility Switches
             </button>
           </div>
 
-          <!-- Quick Property Wi-Fi Editor (Updates live rooms table) -->
+          <!-- Quick Property Wi-Fi & Custom QR Manager (Updates live rooms table & overrides) -->
           <div class="card" style="padding:20px;border-radius:16px;">
-            <div style="font-size:15.5px;font-weight:900;color:#0F172A;margin-bottom:4px;">📶 All 21 Properties Wi-Fi Credentials (Live DB Sync)</div>
-            <div style="font-size:12px;color:#64748B;margin-bottom:12px;">Yahan se kisi bhi flat/villa ka Wi-Fi SSID ya password update karenge toh Smart TV QR code aur Guest Stay Pass dono auto update ho jayenge.</div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px;">
-              ${rooms.map(r => `
-                <div style="border:1.5px solid ${!r.wifi_ssid ? '#FCD34D' : '#E2E8F0'};background:${!r.wifi_ssid ? '#FFFBEB' : '#fff'};border-radius:10px;padding:10px 12px;">
-                  <div style="font-weight:800;font-size:13px;color:#0F172A;margin-bottom:6px;">${esc(r.nickname || r.room_id)} <span style="color:#64748B;font-size:11px;">(${esc(r.room_id)})</span></div>
-                  <div style="display:flex;gap:6px;align-items:center;">
-                    <input id="ssid_${esc(r.room_id)}" value="${esc(r.wifi_ssid || '')}" placeholder="UniqueHaven_${esc((r.nickname || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12))}" style="flex:1;padding:6px 8px;font-size:12px;border:1px solid #CBD5E1;border-radius:6px;">
-                    <input id="pass_${esc(r.room_id)}" value="${esc(r.wifi_password || 'Airbnb.in1')}" placeholder="Airbnb.in1" style="width:105px;padding:6px 8px;font-size:12px;border:1px solid #CBD5E1;border-radius:6px;font-family:monospace;">
-                    <button type="button" onclick="window.wtvSaveRoomWifi('${esc(r.room_id)}')" class="btn-sm" style="background:#0F172A;color:#fff;border:none;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">Save</button>
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+              <div>
+                <div style="font-size:15.5px;font-weight:900;color:#0F172A;margin-bottom:4px;">📶 All 21 Properties Wi-Fi Credentials &amp; Custom QR Upload</div>
+                <div style="font-size:12px;color:#64748B;">Default common password sabhi properties ke liye <strong><code>${esc(cfg.defaultWifiPassword || 'Airbnb.in1')}</code></strong> set hai. Har flat ke liye custom QR image ya alag SSID yahan se update karein.</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;background:#F0FDF4;border:1px solid #BBF7D0;padding:8px 12px;border-radius:10px;flex-wrap:wrap;">
+                <span style="font-size:11.5px;font-weight:800;color:#065F46;">Common Password:</span>
+                <input id="wtvCommonWifiPass" value="${esc(cfg.defaultWifiPassword || 'Airbnb.in1')}" placeholder="Airbnb.in1" style="width:125px;padding:6px 8px;border:1px solid #86EFAC;border-radius:7px;font-size:12.5px;font-family:monospace;font-weight:700;">
+                <button type="button" onclick="window.wtvApplyCommonWifiPass()" class="btn-sm" style="background:#059669;color:#fff;border:none;padding:7px 12px;border-radius:7px;font-size:11.5px;font-weight:800;cursor:pointer;">Apply to All 21</button>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(345px,1fr));gap:10px;">
+              ${rooms.map(r => {
+                const ov = getRoomOverride(r.room_id);
+                const hasCustomQr = !!(ov.customWifiQr && ov.useCustomWifiQr !== false);
+                const defPass = cfg.defaultWifiPassword || 'Airbnb.in1';
+                return `
+                  <div style="border:1.5px solid ${hasCustomQr ? '#86EFAC' : (!r.wifi_ssid ? '#FCD34D' : '#E2E8F0')};background:${!r.wifi_ssid ? '#FFFBEB' : '#fff'};border-radius:12px;padding:11px 12px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px;">
+                      <div style="font-weight:800;font-size:13px;color:#0F172A;">${esc(r.nickname || r.room_id)} <span style="color:#64748B;font-size:11px;">(${esc(r.room_id)})</span></div>
+                      <button type="button" onclick="window.wtvOpenPropertyEditor('${esc(r.room_id)}')" class="btn-sm" style="background:${hasCustomQr ? '#ECFDF5' : '#EEF2FF'};color:${hasCustomQr ? '#047857' : '#3730A3'};border:1px solid ${hasCustomQr ? '#A7F3D0' : '#C7D2FE'};padding:4px 9px;border-radius:7px;font-size:11px;font-weight:800;cursor:pointer;">
+                        ${hasCustomQr ? '🖼️ Custom QR' : '📤 Upload QR / Edit'}
+                      </button>
+                    </div>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                      <input id="ssid_${esc(r.room_id)}" value="${esc(r.wifi_ssid || '')}" placeholder="UniqueHaven_${esc((r.nickname || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12))}" style="flex:1;padding:6px 8px;font-size:12px;border:1px solid #CBD5E1;border-radius:6px;">
+                      <input id="pass_${esc(r.room_id)}" value="${esc(r.wifi_password || defPass)}" placeholder="${esc(defPass)}" style="width:105px;padding:6px 8px;font-size:12px;border:1px solid #CBD5E1;border-radius:6px;font-family:monospace;">
+                      <button type="button" onclick="window.wtvSaveRoomWifi('${esc(r.room_id)}')" class="btn-sm" style="background:#0F172A;color:#fff;border:none;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">Save</button>
+                    </div>
                   </div>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
           </div>
         ` : ''}
 
         ${adminState.activeTab === 'setup' ? `
+          <div class="card" style="padding:22px;border-radius:16px;margin-bottom:16px;border:1.5px solid #E3B45A;background:linear-gradient(135deg,#FFFBEB 0%,#FFFFFF 100%);">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+              <div>
+                <div style="font-size:11px;font-weight:900;letter-spacing:0.12em;text-transform:uppercase;color:#B45309;">OFFICIAL ANDROID TV &amp; FIRE TV APK</div>
+                <h2 style="margin:4px 0 6px;font-size:18px;font-weight:900;color:#1F0A10;">📱 Install Native Welcome TV App + Home / Lock Screen Mode</h2>
+                <div style="font-size:12.5px;color:#475569;max-width:720px;line-height:1.55;">
+                  Har Android TV / Google TV / Mi TV / Fire TV par native app install karne ke liye GitHub Actions auto-build APK ready hai. Isme <strong>Boot Auto-Launch</strong> aur <strong>Android TV Lock / Dream Screensaver</strong> built-in hai — guest ko screen on hote hi dynamic Welcome + Wi-Fi QR dikhta hai.
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a href="https://github.com/airbnbmanager/airbnbmanager.github.io/releases/latest" target="_blank" class="btn-sm" style="background:#3A071E;color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:800;font-size:12.5px;text-decoration:none;">⬇️ Download Latest TV APK</a>
+                <a href="https://github.com/airbnbmanager/airbnbmanager.github.io/actions/workflows/build-tv-apk.yml" target="_blank" class="btn-sm" style="background:#fff;color:#0F172A;border:1px solid #CBD5E1;padding:10px 14px;border-radius:10px;font-weight:700;font-size:12.5px;text-decoration:none;">⚙️ GitHub APK Builds</a>
+              </div>
+            </div>
+            <div style="margin-top:12px;font-size:12px;color:#334155;background:#fff;border:1px solid #FDE68A;border-radius:10px;padding:10px 14px;line-height:1.6;">
+              <strong>Lock Screen / Screensaver Setup on Android TV:</strong> TV APK install karne ke baad <em>Settings → Device Preferences → Screen Saver → Screen saver → "Unique Haven Welcome"</em> select karein, ya Downloader App se release APK direct install karein.
+            </div>
+          </div>
+
           <div class="card" style="padding:22px;border-radius:16px;">
             <div style="font-size:16px;font-weight:900;color:#0F172A;margin-bottom:6px;">🛠️ Setup Any Smart TV in 3 Minutes (No Store Subscriptions Required)</div>
             <div style="font-size:12.5px;color:#475569;margin-bottom:16px;">
@@ -536,7 +634,245 @@
     adminState.settings.checkoutCountdownMins = Number(document.getElementById('wtvCountdownMins')?.value || 90);
     adminState.settings.clockFormat = document.getElementById('wtvClockFmt')?.value || '12';
     adminState.settings.showWeather = Boolean(document.getElementById('wtvShowWeather')?.checked);
+    adminState.settings.showClock = Boolean(document.getElementById('wtvShowClock')?.checked);
+    adminState.settings.showWifiQr = Boolean(document.getElementById('wtvShowWifiQr')?.checked);
+    adminState.settings.showWifiPassword = Boolean(document.getElementById('wtvShowWifiPass')?.checked);
+    adminState.settings.showGuestName = Boolean(document.getElementById('wtvShowGuestName')?.checked);
+    adminState.settings.showStayDates = Boolean(document.getElementById('wtvShowStayDates')?.checked);
+    adminState.settings.showCaretakerContact = Boolean(document.getElementById('wtvShowCaretaker')?.checked);
+    adminState.settings.showCountdown = Boolean(document.getElementById('wtvShowCountdown')?.checked);
+    adminState.settings.showHouseRules = Boolean(document.getElementById('wtvShowHouseRules')?.checked);
+    adminState.settings.showLucknowGuide = Boolean(document.getElementById('wtvShowLucknowGuide')?.checked);
+    adminState.settings.showReviewAndDirect = Boolean(document.getElementById('wtvShowReviewAndDirect')?.checked);
+    adminState.settings.showScreensaver = Boolean(document.getElementById('wtvShowScreensaver')?.checked);
     await window.wtvSaveSettings();
+    renderStudioUI();
+  };
+
+  window.wtvApplyCommonWifiPass = async function () {
+    const newPass = (document.getElementById('wtvCommonWifiPass')?.value || '').trim() || 'Airbnb.in1';
+    adminState.settings.defaultWifiPassword = newPass;
+    try {
+      await saveSettingKey('tv_welcome_settings', adminState.settings);
+      const roomIds = (adminState.rooms || []).map(r => r.room_id).filter(Boolean);
+      if (roomIds.length) {
+        const { error } = await sb.from('rooms').update({ wifi_password: newPass }).in('room_id', roomIds);
+        if (error) throw error;
+        adminState.rooms.forEach(r => { r.wifi_password = newPass; });
+      }
+      window.fsn?.success?.('Applied to All Properties', `✅ Common Wi-Fi password set to "${newPass}" across all ${roomIds.length} properties & TVs.`);
+      renderStudioUI();
+    } catch (e) {
+      window.fsn?.error?.('Bulk Update Failed', e.message || String(e));
+    }
+  };
+
+  function compressQrImageToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read selected file.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image format.'));
+        img.onload = () => {
+          const maxDim = 360;
+          const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+          const w = Math.max(64, Math.round((img.width || maxDim) * scale));
+          const h = Math.max(64, Math.round((img.height || maxDim) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/png', 0.92));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  let _wtvModalQrDraft = '';
+
+  window.wtvOpenPropertyEditor = function (roomId) {
+    const r = (adminState.rooms || []).find(x => x.room_id === roomId);
+    if (!r) return;
+    const ov = getRoomOverride(roomId);
+    const cfg = adminState.settings || DEFAULT_CFG;
+    const defPass = cfg.defaultWifiPassword || 'Airbnb.in1';
+    _wtvModalQrDraft = ov.customWifiQr || '';
+
+    document.getElementById('wtvPropEditorOverlay')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'wtvPropEditorOverlay';
+    overlay.className = 'modal-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+    const autoQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=4&color=1F0A10&bgcolor=FFFFFF&data=${encodeURIComponent(`WIFI:T:WPA;S:${r.wifi_ssid || ('UniqueHaven_' + (r.nickname || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 14))};P:${r.wifi_password || defPass};;`)}`;
+    const triOpt = (curVal) => `
+      <option value="inherit" ${curVal === undefined || curVal === 'inherit' || curVal === '' ? 'selected' : ''}>Inherit Global Setting</option>
+      <option value="true" ${curVal === true || curVal === 'true' ? 'selected' : ''}>Force ON (Show)</option>
+      <option value="false" ${curVal === false || curVal === 'false' ? 'selected' : ''}>Force OFF (Hide)</option>
+    `;
+
+    overlay.innerHTML = `
+      <div style="background:#fff;border-radius:18px;max-width:560px;width:100%;max-height:90vh;overflow-y:auto;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.3);border:1px solid #E2E8F0;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#B45309;text-transform:uppercase;letter-spacing:0.1em;">Property Welcome TV Settings</div>
+            <h3 style="margin:2px 0 0;font-size:18px;font-weight:900;color:#0F172A;">⚙️ ${esc(r.nickname || r.room_id)} <span style="font-size:12px;color:#64748B;">(${esc(r.room_id)})</span></h3>
+          </div>
+          <button type="button" onclick="document.getElementById('wtvPropEditorOverlay')?.remove()" style="border:none;background:#F1F5F9;width:32px;height:32px;border-radius:50%;font-size:16px;font-weight:800;cursor:pointer;">×</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+          <div>
+            <label style="font-size:11.5px;font-weight:800;color:#334155;display:block;margin-bottom:4px;">Wi-Fi SSID (Network Name)</label>
+            <input id="wtvEdSsid" value="${esc(r.wifi_ssid || '')}" placeholder="UniqueHaven_${esc((r.nickname || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12))}" style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:8px;font-size:13px;">
+          </div>
+          <div>
+            <label style="font-size:11.5px;font-weight:800;color:#334155;display:block;margin-bottom:4px;">Wi-Fi Password</label>
+            <input id="wtvEdPass" value="${esc(r.wifi_password || defPass)}" placeholder="${esc(defPass)}" style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:8px;font-size:13px;font-family:monospace;">
+          </div>
+        </div>
+
+        <!-- Custom QR Upload Panel -->
+        <div style="background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:12px;padding:12px;margin-bottom:12px;">
+          <div style="font-size:12.5px;font-weight:900;color:#0F172A;margin-bottom:8px;">📤 Upload Custom Wi-Fi / Welcome QR Code Image</div>
+          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+            <div style="width:92px;height:92px;border-radius:10px;background:#fff;border:1px solid #CBD5E1;padding:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <img id="wtvEdQrPreview" src="${esc(_wtvModalQrDraft || autoQrUrl)}" alt="QR Preview" style="width:100%;height:100%;object-fit:contain;">
+            </div>
+            <div style="flex:1;min-width:210px;display:flex;flex-direction:column;gap:8px;">
+              <input type="file" id="wtvEdQrFile" accept="image/*" style="font-size:12px;" onchange="window._wtvHandleQrUpload(this)">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;">
+                  <input type="checkbox" id="wtvEdUseCustomQr" ${ov.useCustomWifiQr !== false ? 'checked' : ''}> Show Uploaded QR on TV
+                </label>
+                <button type="button" onclick="window._wtvClearQrDraft('${esc(autoQrUrl)}')" class="btn-sm" style="background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;padding:4px 9px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">Reset to Auto QR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Per-Property Custom Text & On/Off Overrides -->
+        <div style="display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:12px;">
+          <div>
+            <label style="font-size:11.5px;font-weight:800;color:#334155;display:block;margin-bottom:4px;">Custom Welcome Headline (Optional)</label>
+            <input id="wtvEdHeadline" value="${esc(ov.welcomeHeadline || '')}" placeholder="Leave blank to use Global Headline (Welcome, {guest}!)" style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:8px;font-size:12.5px;">
+          </div>
+          <div>
+            <label style="font-size:11.5px;font-weight:800;color:#334155;display:block;margin-bottom:4px;">Custom Property Welcome Note (Optional)</label>
+            <textarea id="wtvEdNote" rows="2" placeholder="Leave blank to use Global Welcome Note" style="width:100%;padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:8px;font-size:12.5px;">${esc(ov.welcomeNote || '')}</textarea>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
+          <div>
+            <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Wi-Fi QR Visibility</label>
+            <select id="wtvEdOvQr" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">${triOpt(ov.showWifiQr)}</select>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Wi-Fi Password Visibility</label>
+            <select id="wtvEdOvPass" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">${triOpt(ov.showWifiPassword)}</select>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Guest Name Visibility</label>
+            <select id="wtvEdOvGuest" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">${triOpt(ov.showGuestName)}</select>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Stay Dates Visibility</label>
+            <select id="wtvEdOvDates" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">${triOpt(ov.showStayDates)}</select>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" onclick="document.getElementById('wtvPropEditorOverlay')?.remove()" class="btn-sm outline" style="padding:9px 14px;border-radius:9px;font-weight:700;cursor:pointer;">Cancel</button>
+          <button type="button" onclick="window.wtvSavePropertyEditor('${esc(r.room_id)}')" class="green-btn" style="padding:9px 18px;border-radius:9px;font-weight:800;cursor:pointer;">💾 Save Property TV Settings</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+  };
+
+  window._wtvHandleQrUpload = async function (input) {
+    const file = input?.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressQrImageToDataUrl(file);
+      _wtvModalQrDraft = dataUrl;
+      const prev = document.getElementById('wtvEdQrPreview');
+      if (prev) prev.src = dataUrl;
+      const cb = document.getElementById('wtvEdUseCustomQr');
+      if (cb) cb.checked = true;
+      window.fsn?.info?.('QR Ready', 'Custom QR preview loaded — click Save Property TV Settings.');
+    } catch (e) {
+      window.fsn?.error?.('Upload Failed', e.message || String(e));
+    }
+  };
+
+  window._wtvClearQrDraft = function (fallbackUrl) {
+    _wtvModalQrDraft = '';
+    const prev = document.getElementById('wtvEdQrPreview');
+    if (prev && fallbackUrl) prev.src = fallbackUrl;
+    const fileEl = document.getElementById('wtvEdQrFile');
+    if (fileEl) fileEl.value = '';
+  };
+
+  window.wtvSavePropertyEditor = async function (roomId) {
+    const ssid = (document.getElementById('wtvEdSsid')?.value || '').trim();
+    const defPass = adminState.settings?.defaultWifiPassword || 'Airbnb.in1';
+    const pass = (document.getElementById('wtvEdPass')?.value || '').trim() || defPass;
+    const useCustom = Boolean(document.getElementById('wtvEdUseCustomQr')?.checked);
+    const customHeadline = (document.getElementById('wtvEdHeadline')?.value || '').trim();
+    const customNote = (document.getElementById('wtvEdNote')?.value || '').trim();
+    const parseTri = id => {
+      const v = document.getElementById(id)?.value;
+      if (v === 'true') return true;
+      if (v === 'false') return false;
+      return 'inherit';
+    };
+
+    try {
+      const { error } = await sb.from('rooms').update({ wifi_ssid: ssid || null, wifi_password: pass }).eq('room_id', roomId);
+      if (error) throw error;
+      const room = adminState.rooms.find(x => x.room_id === roomId);
+      if (room) {
+        room.wifi_ssid = ssid || null;
+        room.wifi_password = pass;
+      }
+
+      if (!adminState.settings.overrides) adminState.settings.overrides = {};
+      const key = normRoom(roomId);
+      const ovObj = {};
+      if (_wtvModalQrDraft) ovObj.customWifiQr = _wtvModalQrDraft;
+      ovObj.useCustomWifiQr = Boolean(_wtvModalQrDraft && useCustom);
+      if (customHeadline) ovObj.welcomeHeadline = customHeadline;
+      if (customNote) ovObj.welcomeNote = customNote;
+      const sQr = parseTri('wtvEdOvQr');
+      const sPass = parseTri('wtvEdOvPass');
+      const sGuest = parseTri('wtvEdOvGuest');
+      const sDates = parseTri('wtvEdOvDates');
+      if (sQr !== 'inherit') ovObj.showWifiQr = sQr;
+      if (sPass !== 'inherit') ovObj.showWifiPassword = sPass;
+      if (sGuest !== 'inherit') ovObj.showGuestName = sGuest;
+      if (sDates !== 'inherit') ovObj.showStayDates = sDates;
+
+      if (Object.keys(ovObj).length === 1 && ovObj.useCustomWifiQr === false && !ovObj.customWifiQr) {
+        delete adminState.settings.overrides[key];
+      } else {
+        adminState.settings.overrides[key] = ovObj;
+      }
+
+      await saveSettingKey('tv_welcome_settings', adminState.settings);
+      document.getElementById('wtvPropEditorOverlay')?.remove();
+      window.fsn?.success?.('Property Updated!', `✅ ${roomId} Wi-Fi, Custom QR & TV overrides synced live.`);
+      renderStudioUI();
+    } catch (e) {
+      window.fsn?.error?.('Save Failed', e.message || String(e));
+    }
   };
 
   window.wtvSaveRoomWifi = async function (roomId) {

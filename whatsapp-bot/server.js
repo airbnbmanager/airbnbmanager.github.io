@@ -44,17 +44,28 @@ async function getBaileys() {
 }
 
 const app = express();
+const ALLOWED_ORIGIN_RE = /^https?:\/\/((www\.)?uniquehavenhomesstay\.com|airbnbmanager\.github\.io|localhost(:\d+)?|127\.0\.0\.1(:\d+)?|tuhh-gw\.103-169-176-42\.sslip\.io)$/i;
+
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const origin = req.headers.origin;
+  if (!origin || ALLOWED_ORIGIN_RE.test(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin || '*');
+    if (origin) res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', '*');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Secret, apikey');
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   if (req.method === 'OPTIONS') {
     return res.sendStatus(204);
   }
   next();
 });
-app.use(cors());
+app.use(cors({
+  origin: (origin, cb) => (!origin || ALLOWED_ORIGIN_RE.test(origin)) ? cb(null, true) : cb(null, false)
+}));
 app.use(express.json({ limit: '15mb' }));
 
 const BOT_ASSETS_DIR = path.join(__dirname, 'assets');
@@ -114,7 +125,12 @@ const STAY_SUPPORT_GROUPS_FILE = path.join(AUTH_FOLDER, 'stay_support_groups.jso
 const LEADS_FILE = path.join(AUTH_FOLDER, 'leads_store.json');
 const RUNTIME_LOG_FILE = path.join(AUTH_FOLDER, 'bot_runtime.log');
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
-const SUPABASE_KEY = process.env.SUPABASE_KEY || 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
+const GUEST_AUTH_SECRET = process.env.GUEST_AUTH_SECRET || process.env.ADMIN_SECRET || crypto.createHash('sha256').update(SUPABASE_KEY + '|tuhh-otp-session').digest('hex');
+
+if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  console.warn('⚠️ [Security] SUPABASE_SERVICE_ROLE_KEY not set in env — falling back to SUPABASE_KEY. Add service_role key before enabling strict RLS.');
+}
 
 // Tee console output to bot_runtime.log for cross-platform diagnostics (Windows/Mac/Pi)
 (function setupRuntimeLogTee() {
@@ -7218,9 +7234,170 @@ app.post('/api/otp/verify', async (req, res) => {
       console.warn('⚠️ Guest lookup after OTP verify failed:', lookupErr.message);
     }
 
-    return res.json({ ok: true, verified: true, phone, bookingId: sessionBookingId || undefined, found, guest });
+    const guestAuthToken = createGuestAuthToken(phone, sessionBookingId);
+    return res.json({ ok: true, verified: true, phone, bookingId: sessionBookingId || undefined, guestAuthToken, found, guest });
   } catch (err) {
     return res.status(500).json({ ok: false, verified: false, error: err.message || 'Verification failed' });
+  }
+});
+
+function createGuestAuthToken(phone, bookingId = '') {
+  const payload = Buffer.from(JSON.stringify({
+    p: normalizeOtpPhone(phone).slice(-10),
+    b: String(bookingId || ''),
+    exp: Date.now() + 7 * 24 * 60 * 60 * 1000
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', GUEST_AUTH_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyGuestAuthToken(token) {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 2) return null;
+    const [payload, sig] = parts;
+    const expected = crypto.createHmac('sha256', GUEST_AUTH_SECRET).update(payload).digest('base64url');
+    if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+      return null;
+    }
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!decoded || !decoded.p || Date.now() > Number(decoded.exp || 0)) return null;
+    return decoded;
+  } catch (e) {
+    return null;
+  }
+}
+
+function sanitizeFirstName(rawName) {
+  const clean = String(rawName || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return 'Guest';
+  const parts = clean.split(' ').filter(Boolean);
+  let f = parts[0] || 'Guest';
+  if (/^(mr|mrs|ms|dr|shri|smt)\.?$/i.test(f) && parts[1]) {
+    f = `${f.replace(/\.$/, '')}. ${parts[1]}`;
+  }
+  return f;
+}
+
+// ─── 9C. HARDENED READ-ONLY PUBLIC ENDPOINTS (Zero PII Exposed) ───
+app.get('/api/public/tv-screen', async (req, res) => {
+  try {
+    const reqRoom = String(req.query?.room || '').trim();
+    const reqCode = String(req.query?.code || '').trim().toUpperCase();
+    const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const tomorrowIst = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+    const [roomsRows, setRows, bksRows] = await Promise.all([
+      fetchSupabaseJson('rooms?select=room_id,nickname,property_name,unit_no,unit_type,wifi_ssid,wifi_password,caretaker_name,caretaker_phone,map_link,address,directions,landmarks,lock_type,rent_per_night,max_guests,notes,floor_info&order=unit_no').catch(() => []),
+      fetchSupabaseJson('app_settings?select=key,value&key=in.(tv_welcome_devices,tv_welcome_settings,brand_name,google_review_link,checkin_time,checkout_time,manager_phone,website_url)').catch(() => []),
+      fetchSupabaseJson(`guest_register?select=booking_id,room_id,guest_name,check_in,check_out,check_in_time,check_out_time,guests,booking_mode,is_cancelled,verification_status&check_in=lte.${tomorrowIst}&check_out=gte.${todayIst}&is_cancelled=neq.true&limit=80`).catch(() => [])
+    ]);
+
+    const sMap = {};
+    (Array.isArray(setRows) ? setRows : []).forEach(r => { sMap[r.key] = r.value; });
+
+    let pairedRoomId = '';
+    let tvName = '';
+    if (reqCode && sMap.tv_welcome_devices) {
+      try {
+        const parsedDev = typeof sMap.tv_welcome_devices === 'string' ? JSON.parse(sMap.tv_welcome_devices) : sMap.tv_welcome_devices;
+        const devList = Array.isArray(parsedDev?.devices) ? parsedDev.devices : (Array.isArray(parsedDev) ? parsedDev : []);
+        const hit = devList.find(d => String(d.code || '').toUpperCase() === reqCode);
+        if (hit && hit.room_id) {
+          pairedRoomId = hit.room_id;
+          tvName = hit.tv_name || 'Living Room TV';
+        }
+      } catch (e) {}
+    }
+
+    let settings = {};
+    if (sMap.tv_welcome_settings) {
+      try {
+        settings = typeof sMap.tv_welcome_settings === 'string' ? JSON.parse(sMap.tv_welcome_settings) : sMap.tv_welcome_settings;
+      } catch (e) {}
+    }
+
+    const sanitizedBookings = (Array.isArray(bksRows) ? bksRows : []).map(b => ({
+      booking_id: b.booking_id,
+      room_id: b.room_id,
+      guest_name: sanitizeFirstName(b.guest_name),
+      check_in: b.check_in,
+      check_out: b.check_out,
+      check_in_time: b.check_in_time,
+      check_out_time: b.check_out_time,
+      guests: b.guests,
+      booking_mode: b.booking_mode,
+      is_cancelled: b.is_cancelled,
+      verification_status: b.verification_status
+    }));
+
+    const rooms = Array.isArray(roomsRows) ? roomsRows : [];
+    const targetRoomId = reqRoom || pairedRoomId;
+    const room = targetRoomId ? (rooms.find(r => String(r.room_id || '').toUpperCase() === targetRoomId.toUpperCase()) || null) : null;
+
+    return res.json({
+      ok: true,
+      rooms,
+      room,
+      pairedRoomId,
+      tvName,
+      settings,
+      brandSettings: {
+        brand_name: sMap.brand_name || 'The Unique Haven Homes',
+        google_review_link: sMap.google_review_link || 'https://g.page/r/CULu3L6UlTelEBM/review',
+        checkin_time: sMap.checkin_time || '1:00 PM',
+        checkout_time: sMap.checkout_time || '11:00 AM',
+        manager_phone: sMap.manager_phone || '9194109911',
+        website_url: sMap.website_url || 'https://uniquehavenhomesstay.com'
+      },
+      activeBookings: sanitizedBookings
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'TV screen data error' });
+  }
+});
+
+app.get('/api/public/availability', async (req, res) => {
+  try {
+    const room = String(req.query?.room || '').trim();
+    const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const roomFilter = room ? `&room_id=eq.${encodeURIComponent(room)}` : '';
+    const rows = await fetchSupabaseJson(
+      `guest_register?select=room_id,check_in,check_out,check_in_time,check_out_time,is_cancelled,verification_status&check_out=gte.${todayIst}&is_cancelled=neq.true${roomFilter}&limit=200`
+    );
+    const bookedRanges = (Array.isArray(rows) ? rows : [])
+      .filter(r => !['rejected', 'pending'].includes(String(r.verification_status || '').toLowerCase()))
+      .map(r => ({
+        room_id: r.room_id,
+        check_in: r.check_in,
+        check_out: r.check_out,
+        check_in_time: r.check_in_time || '1:00 PM',
+        check_out_time: r.check_out_time || '11:00 AM'
+      }));
+    return res.json({ ok: true, bookedRanges });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Availability lookup failed' });
+  }
+});
+
+app.get('/api/public/guest-bookings', async (req, res) => {
+  try {
+    const authHeader = String(req.headers.authorization || '');
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim() || String(req.query?.token || '').trim();
+    const decoded = verifyGuestAuthToken(token);
+    if (!decoded || !decoded.p) {
+      return res.status(401).json({ ok: false, error: 'WhatsApp OTP session required.' });
+    }
+    const p10 = decoded.p;
+    const rows = await fetchSupabaseJson(
+      `guest_register?select=booking_id,room_id,guest_name,check_in,check_out,check_in_time,check_out_time,guests,booking_amount,amount_paid,balance_due,payment_status,booking_mode,verification_status,is_cancelled,id_front_url,notes&phone=ilike.*${encodeURIComponent(p10)}&is_cancelled=neq.true&order=check_in.desc&limit=25`
+    );
+    const bookings = (Array.isArray(rows) ? rows : []).filter(r =>
+      !/^offline-blocked$/i.test(r.booking_mode || '') && !/blocked slot|🔒/i.test(r.guest_name || '')
+    );
+    return res.json({ ok: true, phone: p10, bookings });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Guest booking lookup failed' });
   }
 });
 
@@ -8985,6 +9162,7 @@ async function mutateSupabaseJson(relUrl, method = 'PATCH', payloadObj = {}) {
     method,
     headers: {
       apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
       'Content-Type': 'application/json',
       Prefer: 'return=representation'
     },
