@@ -680,28 +680,29 @@ async function fetchBookedDates() {
     const from = new Date(calViewDate.getFullYear(), calViewDate.getMonth() - 1, 1).toISOString().slice(0, 10);
     const to   = new Date(calViewDate.getFullYear(), calViewDate.getMonth() + 3, 0).toISOString().slice(0, 10);
     let loaded = false;
-    if (sb) {
-      const { data, error } = await sb.from('guest_register')
-        .select('check_in, check_out, verification_status')
-        .eq('room_id', selectedProp.id)
-        .neq('is_cancelled', true)
-        .gte('check_out', from)
-        .lte('check_in', to);
-      if (!error && Array.isArray(data)) {
-        loaded = true;
-        bookedDates = data.filter(b => {
-          const vs = String(b.verification_status || '').trim().toLowerCase();
-          return vs !== 'rejected' && vs !== 'pending' && vs !== 'phone_verified';
-        });
-      }
-    }
-    if (!loaded) {
+    try {
       const gwBase = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
       const gr = await fetch(`${gwBase}/api/public/availability?room=${encodeURIComponent(selectedProp.id)}`);
       if (gr.ok) {
         const gj = await gr.json();
-        bookedDates = Array.isArray(gj?.bookedRanges) ? gj.bookedRanges : [];
+        if (Array.isArray(gj?.bookedRanges)) {
+          bookedDates = gj.bookedRanges;
+          loaded = true;
+        }
       }
+    } catch (_) {}
+    if (!loaded && sb) {
+      try {
+        const { data, error } = await sb.rpc('get_public_room_availability', {
+          p_room_id: selectedProp.id,
+          p_from_date: from,
+          p_to_date: to
+        });
+        if (!error && Array.isArray(data)) {
+          loaded = true;
+          bookedDates = data;
+        }
+      } catch (_) {}
     }
   } catch(e) { console.warn('fetchBookedDates error:', e); }
   renderCalendar();
@@ -1977,7 +1978,7 @@ async function submitBookingRequest() {
         is_cancelled: false,
         verification_status: 'pending',
         checkout_confirmed: false
-      }).select();
+      });
 
       if (bErr) {
         console.error('Supabase guest_register save error:', bErr);
@@ -1986,7 +1987,7 @@ async function submitBookingRequest() {
         if (guestBtn) { guestBtn.innerHTML = origGuestHtml; guestBtn.disabled = false; }
         return;
       } else {
-        console.log('✅ Booking successfully saved to guest_register as pending approval:', bData);
+        console.log('✅ Booking successfully saved to guest_register as pending approval:', bookingId);
 
         // Notify Follow-up Leads WhatsApp group (Praveen, Firoz & Shahanshah) non-blocking
         try {

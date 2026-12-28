@@ -356,10 +356,23 @@
 
         const intervals = [];
 
-        // 1. Query PII-free availability RPC (or fallback to hardened VPS public availability API)
+        // 1. Query hardened VPS public availability API first (fallback to PII-free RPC)
         const roomId = this.prop.id;
         let loadedFromSb = false;
-        if (sbClient) {
+        try {
+          const gwBase = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+          const gr = await fetch(`${gwBase}/api/public/availability?room=${encodeURIComponent(roomId)}`);
+          if (gr.ok) {
+            const gj = await gr.json();
+            if (Array.isArray(gj?.bookedRanges)) {
+              loadedFromSb = true;
+              gj.bookedRanges.forEach(b => {
+                if (b.check_in && b.check_out) intervals.push({ check_in: b.check_in, check_out: b.check_out, source: 'Direct' });
+              });
+            }
+          }
+        } catch (e) {}
+        if (!loadedFromSb && sbClient) {
           const todayStr = new Date().toISOString().slice(0, 10);
           try {
             const { data, error } = await sbClient.rpc('get_public_room_availability', {
@@ -380,18 +393,6 @@
               console.log(`Loaded ${intervals.length} approved CRM bookings for ${roomId}`);
             }
           } catch (rpcErr) {}
-        }
-        if (!loadedFromSb) {
-          try {
-            const gwBase = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
-            const gr = await fetch(`${gwBase}/api/public/availability?room=${encodeURIComponent(roomId)}`);
-            if (gr.ok) {
-              const gj = await gr.json();
-              (gj?.bookedRanges || []).forEach(b => {
-                if (b.check_in && b.check_out) intervals.push({ check_in: b.check_in, check_out: b.check_out, source: 'Direct' });
-              });
-            }
-          } catch (e) {}
         }
 
         // 2. Real-time Airbnb iCal Calendar Sync (CORS proxy fallback)
@@ -2527,7 +2528,7 @@
       // 1. Save to Supabase CRM (guest_register table) - ONLY INSERT, NO DELETIONS/UPDATES TO EXISTING
       if (sbClient) {
         try {
-          const { data: bData, error: bErr } = await sbClient.from('guest_register').insert({
+          const { error: bErr } = await sbClient.from('guest_register').insert({
             booking_id: bookingId,
             room_id: p.id,
             guest_name: name,
@@ -2545,24 +2546,25 @@
             booked_by: 'Website Direct',
             is_cancelled: false,
             verification_status: 'pending'
-          }).select();
+          });
 
           if (bErr) {
             console.error('Supabase guest_register booking error:', bErr);
           } else {
-            console.log('✅ Booking successfully saved to CRM guest_register:', bData);
+            console.log('✅ Booking successfully saved to CRM guest_register:', bookingId);
           }
 
-          // 2. Insert into payment_history - ONLY INSERT
-          await sbClient.from('payment_history').insert({
-            booking_id: bookingId,
-            amount: amount,
-            payment_date: new Date().toISOString().slice(0, 10),
-            payment_mode: paymentMode,
-            received_by: receivedBy || 'Firoz Ahmad',
-            notes: `Website Booking (${bookingId}) - ${utr}.${isB2B ? ' GSTIN: ' + companyGstin : ''}`,
-            verification_status: paymentMode.includes('Razorpay') ? 'verified' : 'pending'
-          });
+          try {
+            await sbClient.from('payment_history').insert({
+              booking_id: bookingId,
+              amount: amount,
+              payment_date: new Date().toISOString().slice(0, 10),
+              payment_mode: paymentMode,
+              received_by: receivedBy || 'Firoz Ahmad',
+              notes: `Website Booking (${bookingId}) - ${utr}.${isB2B ? ' GSTIN: ' + companyGstin : ''}`,
+              verification_status: 'pending'
+            });
+          } catch (_) {}
         } catch (err) {
           console.warn('Direct booking Supabase sync exception:', err);
         }

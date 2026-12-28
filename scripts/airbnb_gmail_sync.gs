@@ -24,6 +24,7 @@
 const CONFIG = {
   SUPABASE_URL: "https://vxxmigdzimnrbbmkjzoa.supabase.co",
   SUPABASE_KEY: "sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F",
+  VPS_SYNC_URL: "https://tuhh-gw.103-169-176-42.sslip.io/api/airbnb-gmail-sync",
   PROCESSED_LABEL: "Airbnb-Synced",
   CANCEL_LABEL: "Airbnb-Cancel-Synced",
   ALTER_LABEL: "Airbnb-Alter-Synced",
@@ -31,6 +32,23 @@ const CONFIG = {
   REVIEW_LABEL: "Airbnb-Review-Synced",
   MSG_CACHE_KEY: "TUHH_PROCESSED_MSG_IDS_V9"
 };
+
+function vpsSyncCall_(payload) {
+  try {
+    const sec = PropertiesService.getScriptProperties().getProperty('AIRBNB_SYNC_SECRET');
+    if (!sec || !CONFIG.VPS_SYNC_URL) return null;
+    const resp = UrlFetchApp.fetch(CONFIG.VPS_SYNC_URL, {
+      method: 'post',
+      headers: { 'Content-Type': 'application/json', 'X-Sync-Secret': sec },
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() >= 200 && resp.getResponseCode() < 300) {
+      return JSON.parse(resp.getContentText() || '{}');
+    }
+  } catch (e) {}
+  return null;
+}
 
 // Complete 21-Property Mapping (Listing IDs, Units, Nicknames & Search Keywords)
 const ROOM_MAPPING = [
@@ -596,7 +614,16 @@ function syncAirbnbConfirmations(existingMap, processedMsgIds, cancelledCodes) {
 function getExistingAirbnbBookingsMap() {
   const map = {};
   try {
-    // 1. Direct REST query first (returns phone + payment_status + all columns cleanly, newest first)
+    // 0. Authenticated VPS Service-Role Bridge (used when AIRBNB_SYNC_SECRET is configured)
+    const vpsOut = vpsSyncCall_({ action: 'get_bookings' });
+    if (vpsOut && vpsOut.ok && Array.isArray(vpsOut.rows)) {
+      for (const b of vpsOut.rows) {
+        if (b.airbnb_confirmation_code) map[b.airbnb_confirmation_code] = b;
+      }
+      return map;
+    }
+
+    // 1. Direct REST query fallback
     const url = `${CONFIG.SUPABASE_URL}/rest/v1/guest_register?check_in=gte.2025-01-01&or=(booking_mode.eq.Online-Airbnb,airbnb_confirmation_code.not.is.null)&select=booking_id,airbnb_confirmation_code,guest_name,guests,phone,total_amount,airbnb_net_payout,payment_status,booked_by,is_cancelled,room_id,check_in,check_out,notes&order=check_in.desc&limit=1000`;
     const resp = UrlFetchApp.fetch(url, { method: 'get', headers: getHeaders(), muteHttpExceptions: true });
     if (resp.getResponseCode() >= 200 && resp.getResponseCode() < 300) {
@@ -980,6 +1007,8 @@ function upsertRichBooking(bookingId, bk, forceAmount, bookedByLabel, existingRo
     if (targetRow && targetRow.booking_id) {
       const patchObj = buildRestPatch(targetRow);
       if (Object.keys(patchObj).length === 0) return true;
+      const vpsPatch = vpsSyncCall_({ action: 'patch', bookingId: targetRow.booking_id, patch: patchObj });
+      if (vpsPatch && vpsPatch.ok) return true;
       const pResp = UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/rest/v1/guest_register?booking_id=eq.${encodeURIComponent(targetRow.booking_id)}`, {
         method: 'patch', headers: getHeaders(), payload: JSON.stringify(patchObj), muteHttpExceptions: true
       });
@@ -1012,6 +1041,8 @@ function upsertRichBooking(bookingId, bk, forceAmount, bookedByLabel, existingRo
         verification_status: 'verified',
         notes: bk.notes || 'Synced from Gmail V9'
       };
+      const vpsIns = vpsSyncCall_({ action: 'insert', insert: insertObj });
+      if (vpsIns && vpsIns.ok) return true;
       const iResp = UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/rest/v1/guest_register`, {
         method: 'post', headers: getHeaders(), payload: JSON.stringify(insertObj), muteHttpExceptions: true
       });
@@ -1061,12 +1092,18 @@ function handleCancellation(code, reason, cancelledAt, retentionAmount, existing
   let existing = existingMap ? existingMap[cleanCode] : null;
   if (!existing) {
     try {
-      const checkResp = UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/rest/v1/guest_register?select=booking_id,airbnb_confirmation_code,total_amount,airbnb_net_payout,payment_status,is_cancelled&or=(airbnb_confirmation_code.eq.${encodeURIComponent(cleanCode)},and(booking_id.eq.${encodeURIComponent('BK_ABNB_' + cleanCode)},airbnb_confirmation_code.is.null))&limit=1`, {
-        method: 'get', headers: getHeaders(), muteHttpExceptions: true
-      });
-      if (checkResp.getResponseCode() >= 200 && checkResp.getResponseCode() < 300) {
-        const found = JSON.parse(checkResp.getContentText() || '[]');
-        if (found.length > 0) existing = found[0];
+      const vpsFind = vpsSyncCall_({ action: 'find', confirmationCode: cleanCode });
+      if (vpsFind && vpsFind.ok && Array.isArray(vpsFind.rows) && vpsFind.rows.length > 0) {
+        existing = vpsFind.rows[0];
+      }
+      if (!existing) {
+        const checkResp = UrlFetchApp.fetch(`${CONFIG.SUPABASE_URL}/rest/v1/guest_register?select=booking_id,airbnb_confirmation_code,total_amount,airbnb_net_payout,payment_status,is_cancelled&or=(airbnb_confirmation_code.eq.${encodeURIComponent(cleanCode)},and(booking_id.eq.${encodeURIComponent('BK_ABNB_' + cleanCode)},airbnb_confirmation_code.is.null))&limit=1`, {
+          method: 'get', headers: getHeaders(), muteHttpExceptions: true
+        });
+        if (checkResp.getResponseCode() >= 200 && checkResp.getResponseCode() < 300) {
+          const found = JSON.parse(checkResp.getContentText() || '[]');
+          if (found.length > 0) existing = found[0];
+        }
       }
     } catch (ce) {}
   }
@@ -1105,22 +1142,30 @@ function handleCancellation(code, reason, cancelledAt, retentionAmount, existing
     patchPayload.payment_status = 'Paid';
   }
 
-  const resp = UrlFetchApp.fetch(patchUrl, {
-    method: 'patch',
-    headers: getHeaders(),
-    payload: JSON.stringify(patchPayload),
-    muteHttpExceptions: true
+  const vpsCancel = vpsSyncCall_({
+    action: 'patch',
+    bookingId: existing.booking_id,
+    filter: existing.is_cancelled ? 'payment_status=eq.Pending%20CSV%20Payout' : 'is_cancelled=neq.true',
+    patch: patchPayload
   });
-  if (resp.getResponseCode() >= 200 && resp.getResponseCode() < 300) {
-    let updatedRows = [];
-    try { updatedRows = JSON.parse(resp.getContentText() || '[]'); } catch (pe) {}
-    if (Array.isArray(updatedRows) && updatedRows.length > 0) {
-      Logger.log(`✅ CANCELLED (REST): ${cleanCode}${patchPayload.total_amount > 0 ? ' [Retained ₹' + patchPayload.total_amount + ' Paid]' : ''}`);
-      existing.is_cancelled = true;
-      existing.payment_status = patchPayload.payment_status;
-      existing.total_amount = patchPayload.total_amount;
-      return true;
+  let updatedRows = (vpsCancel && vpsCancel.ok && Array.isArray(vpsCancel.rows)) ? vpsCancel.rows : null;
+  if (!updatedRows) {
+    const resp = UrlFetchApp.fetch(patchUrl, {
+      method: 'patch',
+      headers: getHeaders(),
+      payload: JSON.stringify(patchPayload),
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() >= 200 && resp.getResponseCode() < 300) {
+      try { updatedRows = JSON.parse(resp.getContentText() || '[]'); } catch (pe) {}
     }
+  }
+  if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+    Logger.log(`✅ CANCELLED: ${cleanCode}${patchPayload.total_amount > 0 ? ' [Retained ₹' + patchPayload.total_amount + ' Paid]' : ''}`);
+    existing.is_cancelled = true;
+    existing.payment_status = patchPayload.payment_status;
+    existing.total_amount = patchPayload.total_amount;
+    return true;
   }
   return false;
 }
@@ -1164,9 +1209,14 @@ function syncAirbnbReviewsFromGmail() {
 
   let recentBookings = [];
   try {
-    const resp = UrlFetchApp.fetch(fetchUrl, { method: 'get', headers: getHeaders(), muteHttpExceptions: true });
-    if (resp.getResponseCode() >= 200 && resp.getResponseCode() < 300) {
-      recentBookings = JSON.parse(resp.getContentText() || '[]');
+    const vpsRev = vpsSyncCall_({ action: 'get_recent_reviews', sinceDate: fortyFiveDaysAgo });
+    if (vpsRev && vpsRev.ok && Array.isArray(vpsRev.rows)) {
+      recentBookings = vpsRev.rows;
+    } else {
+      const resp = UrlFetchApp.fetch(fetchUrl, { method: 'get', headers: getHeaders(), muteHttpExceptions: true });
+      if (resp.getResponseCode() >= 200 && resp.getResponseCode() < 300) {
+        recentBookings = JSON.parse(resp.getContentText() || '[]');
+      }
     }
   } catch (e) {}
 
@@ -1209,18 +1259,24 @@ function syncAirbnbReviewsFromGmail() {
     }
 
     if (matchedBooking) {
-      const patchUrl = `${CONFIG.SUPABASE_URL}/rest/v1/guest_register?booking_id=eq.${matchedBooking.booking_id}`;
-      const patchResp = UrlFetchApp.fetch(patchUrl, {
-        method: 'patch',
-        headers: getHeaders(),
-        payload: JSON.stringify({
-          client_rating: ratingScore,
-          rating_notes: `⭐ ${ratingScore}-Star Review Verified on Airbnb (Email: ${subject.slice(0, 80)})`,
-          rated_at: new Date().toISOString()
-        }),
-        muteHttpExceptions: true
-      });
-      if (patchResp.getResponseCode() >= 200 && patchResp.getResponseCode() < 300) matchCount++;
+      const revPatch = {
+        client_rating: ratingScore,
+        rating_notes: `⭐ ${ratingScore}-Star Review Verified on Airbnb (Email: ${subject.slice(0, 80)})`,
+        rated_at: new Date().toISOString()
+      };
+      const vpsRevUpd = vpsSyncCall_({ action: 'patch', bookingId: matchedBooking.booking_id, patch: revPatch });
+      if (vpsRevUpd && vpsRevUpd.ok) {
+        matchCount++;
+      } else {
+        const patchUrl = `${CONFIG.SUPABASE_URL}/rest/v1/guest_register?booking_id=eq.${matchedBooking.booking_id}`;
+        const patchResp = UrlFetchApp.fetch(patchUrl, {
+          method: 'patch',
+          headers: getHeaders(),
+          payload: JSON.stringify(revPatch),
+          muteHttpExceptions: true
+        });
+        if (patchResp.getResponseCode() >= 200 && patchResp.getResponseCode() < 300) matchCount++;
+      }
     }
     thread.addLabel(reviewLabel);
   }

@@ -164,6 +164,51 @@ const SUPABASE_PUBLIC_ANON_KEY = 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || SUPABASE_PUBLIC_ANON_KEY;
 const GUEST_AUTH_SECRET = process.env.GUEST_AUTH_SECRET || process.env.ADMIN_SECRET || crypto.createHash('sha256').update(SUPABASE_KEY + '|tuhh-otp-session').digest('hex');
 
+function getSupabaseServiceHeaders(extra = {}, overrideJwt = null) {
+  const headers = { apikey: SUPABASE_KEY, ...(extra || {}) };
+  if (overrideJwt) {
+    headers.Authorization = `Bearer ${overrideJwt}`;
+  } else if (SUPABASE_KEY && !String(SUPABASE_KEY).startsWith('sb_')) {
+    headers.Authorization = `Bearer ${SUPABASE_KEY}`;
+  }
+  return headers;
+}
+
+function upsertVpsEnvVars(updates = {}) {
+  try {
+    const envPath = path.join(__dirname, '.env');
+    const existingMap = {};
+    if (fs.existsSync(envPath)) {
+      for (const rawLine of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+        const s = rawLine.trim();
+        if (!s || s.startsWith('#')) continue;
+        const eq = s.indexOf('=');
+        if (eq > 0) existingMap[s.slice(0, eq).trim()] = s.slice(eq + 1).trim();
+      }
+    }
+    for (const [k, v] of Object.entries(updates || {})) {
+      if (v === null || v === '') {
+        delete existingMap[k];
+        delete process.env[k];
+      } else if (v !== undefined) {
+        const cleanV = String(v).replace(/[\r\n]/g, '').trim();
+        existingMap[k] = cleanV;
+        process.env[k] = cleanV;
+      }
+    }
+    const outLines = ['# TUHH WhatsApp Gateway Private Environment Secrets (Do NOT commit to git)'];
+    for (const k of Object.keys(existingMap).sort()) {
+      if (existingMap[k]) outLines.push(`${k}=${existingMap[k]}`);
+    }
+    fs.writeFileSync(envPath, outLines.join('\n') + '\n', 'utf8');
+    try { fs.chmodSync(envPath, 0o600); } catch {}
+    return true;
+  } catch (e) {
+    console.warn('⚠️ .env sync notice:', e.message);
+    return false;
+  }
+}
+
 if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
   console.warn('⚠️ [Security] SUPABASE_SERVICE_ROLE_KEY not set in env — falling back to SUPABASE_KEY. Add service_role key before enabling strict RLS.');
 }
@@ -294,6 +339,11 @@ const PUBLIC_GATEWAY_ROUTES = new Set([
   'GET /api/public/welcome-card',
   'GET /api/public/availability',
   'GET /api/public/guest-bookings',
+  'GET /api/public/guest-booking-by-id',
+  'GET /api/public/guest-id-url',
+  'POST /api/public/guest-id-upload',
+  'POST /api/public/guest-id-delete',
+  'POST /api/airbnb-gmail-sync',
   'GET /api/public/pay-status',
   'POST /api/public/submit-utr'
 ]);
@@ -789,12 +839,10 @@ function scheduleLeadsCloudSync() {
         .slice(0, 150);
       await fetch(`${SUPABASE_URL}/rest/v1/app_settings?on_conflict=key`, {
         method: 'POST',
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`,
+        headers: getSupabaseServiceHeaders({
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates,return=minimal'
-        },
+        }),
         body: JSON.stringify({
           key: 'tuhh_whatsapp_leads',
           value: JSON.stringify(list),
@@ -5799,12 +5847,10 @@ async function syncLiveLocationsToSupabase(list) {
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/app_settings?on_conflict=key`, {
       method: 'POST',
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
+      headers: getSupabaseServiceHeaders({
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=minimal'
-      },
+      }),
       body: JSON.stringify([{ key: 'tuhh_live_locations', value: JSON.stringify((list || []).slice(0, 60)) }])
     });
   } catch (e) {}
@@ -7657,15 +7703,13 @@ app.post('/api/public/tv-settings', async (req, res) => {
     let supabaseSynced = false;
     try {
       const valStr = JSON.stringify(parsedVal);
-      const bearer = process.env.SUPABASE_SERVICE_ROLE_KEY ? SUPABASE_KEY : (auth.token || SUPABASE_KEY);
+      const userJwt = (!process.env.SUPABASE_SERVICE_ROLE_KEY && auth.token) ? auth.token : null;
       const sbUp = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?on_conflict=key`, {
         method: 'POST',
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${bearer}`,
+        headers: getSupabaseServiceHeaders({
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates,return=representation'
-        },
+        }, userJwt),
         body: JSON.stringify({ key, value: valStr, updated_at: nowIso })
       });
       if (sbUp.ok) {
@@ -7991,15 +8035,13 @@ app.post('/api/public/pricing-rules', async (req, res) => {
 
     let supabaseSynced = false;
     try {
-      const bearer = process.env.SUPABASE_SERVICE_ROLE_KEY ? SUPABASE_KEY : (auth.token || SUPABASE_KEY);
+      const userJwt = (!process.env.SUPABASE_SERVICE_ROLE_KEY && auth.token) ? auth.token : null;
       const sbUp = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?on_conflict=key`, {
         method: 'POST',
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${bearer}`,
+        headers: getSupabaseServiceHeaders({
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates,return=representation'
-        },
+        }, userJwt),
         body: JSON.stringify({ key: 'tuhh_pricing_rules', value: JSON.stringify(store), updated_at: nowIso })
       });
       if (sbUp.ok) {
@@ -8089,7 +8131,7 @@ app.get('/api/public/availability', async (req, res) => {
     try {
       const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_public_room_availability`, {
         method: 'POST',
-        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+        headers: getSupabaseServiceHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ ...(room ? { p_room_id: room } : {}), p_from_date: todayIst })
       });
       if (rpcRes.ok) {
@@ -8271,7 +8313,7 @@ app.get('/api/public/guest-bookings', async (req, res) => {
     }
     const p10 = decoded.p;
     const rows = await fetchSupabaseJson(
-      `guest_register?select=booking_id,room_id,guest_name,check_in,check_out,check_in_time,check_out_time,guests,per_day_rate,total_amount,payment_status,booking_mode,verification_status,is_cancelled,id_proof_front_paths,id_proof_photo_paths,id_proof_photo_path,notes&phone=ilike.*${encodeURIComponent(p10)}&is_cancelled=neq.true&order=check_in.desc&limit=25`
+      `guest_register?select=booking_id,room_id,guest_name,phone,check_in,check_out,check_in_time,check_out_time,guests,per_day_rate,total_amount,payment_status,booking_mode,verification_status,is_cancelled,id_proof_front_paths,id_proof_back_paths,id_proof_photo_paths,id_proof_photo_path,notes,rooms(nickname,property_name,unit_no,wifi_ssid,wifi_password,map_link,address)&phone=ilike.*${encodeURIComponent(p10)}&is_cancelled=neq.true&order=check_in.desc&limit=25`
     );
     const filtered = (Array.isArray(rows) ? rows : []).filter(r =>
       !/^offline-blocked$/i.test(r.booking_mode || '') && !/blocked slot|🔒/i.test(r.guest_name || '')
@@ -8302,6 +8344,188 @@ app.get('/api/public/guest-bookings', async (req, res) => {
     return res.json({ ok: true, phone: p10, bookings });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message || 'Guest booking lookup failed' });
+  }
+});
+
+async function resolveVerifiedGuestBooking(req, targetBookingId) {
+  const authHeader = String(req.headers.authorization || '');
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim() || String(req.query?.token || '').trim();
+  const decoded = verifyGuestAuthToken(token);
+  if (!decoded || !decoded.p) {
+    return { ok: false, status: 401, error: 'WhatsApp OTP session required.' };
+  }
+  const cleanId = String(targetBookingId || '').replace(/[,()]/g, '').trim();
+  if (!cleanId) return { ok: false, status: 400, error: 'bookingId is required.' };
+  const rows = await fetchSupabaseJson(
+    `guest_register?select=booking_id,room_id,guest_name,phone,check_in,check_out,check_in_time,check_out_time,guests,per_day_rate,total_amount,payment_status,booking_mode,verification_status,is_cancelled,airbnb_confirmation_code,id_proof_front_paths,id_proof_back_paths,id_proof_photo_paths,id_proof_photo_path,notes,rooms(nickname,property_name,unit_no,wifi_ssid,wifi_password,map_link,address)&or=(booking_id.eq.${encodeURIComponent(cleanId)},booking_id.ilike.*${encodeURIComponent(cleanId)}*,airbnb_confirmation_code.ilike.*${encodeURIComponent(cleanId)}*)&limit=1`
+  ).catch(() => []);
+  const bk = Array.isArray(rows) ? rows[0] : null;
+  if (!bk) return { ok: false, status: 404, error: 'Booking not found.' };
+  const bkPh10 = String(bk.phone || '').replace(/\D/g, '').slice(-10);
+  const tokenBid = String(decoded.b || '').trim();
+  const owns = (bkPh10 && bkPh10 === decoded.p) || (tokenBid && (bk.booking_id === tokenBid || String(bk.airbnb_confirmation_code || '').toUpperCase() === tokenBid.toUpperCase()));
+  if (!owns) return { ok: false, status: 403, error: 'OTP verification does not match this booking.' };
+  return { ok: true, booking: bk, decoded };
+}
+
+function collectBookingIdPaths(bk) {
+  const seen = new Set();
+  for (const field of [bk.id_proof_photo_paths, bk.id_proof_front_paths, bk.id_proof_back_paths, bk.id_proof_photo_path]) {
+    if (!field) continue;
+    const raw = String(field).trim();
+    if (raw.startsWith('[')) {
+      try {
+        JSON.parse(raw).forEach(x => { if (x && String(x).trim()) seen.add(String(x).trim()); });
+        continue;
+      } catch {}
+    }
+    raw.split(',').forEach(x => { if (x && x.trim()) seen.add(x.trim()); });
+  }
+  return Array.from(seen);
+}
+
+app.get('/api/public/guest-booking-by-id', async (req, res) => {
+  try {
+    const check = await resolveVerifiedGuestBooking(req, req.query?.bookingId);
+    if (!check.ok) return res.status(check.status).json({ ok: false, error: check.error });
+    return res.json({ ok: true, booking: check.booking });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Lookup failed' });
+  }
+});
+
+app.get('/api/public/guest-id-url', async (req, res) => {
+  try {
+    const check = await resolveVerifiedGuestBooking(req, req.query?.bookingId);
+    if (!check.ok) return res.status(check.status).json({ ok: false, error: check.error });
+    const reqPath = String(req.query?.path || '').trim().replace(/^\/+/, '');
+    const allowedPaths = collectBookingIdPaths(check.booking);
+    if (!reqPath || !allowedPaths.includes(reqPath)) {
+      return res.status(403).json({ ok: false, error: 'Requested ID path does not belong to this verified stay.' });
+    }
+    const signRes = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/id-proofs/${reqPath.split('/').map(encodeURIComponent).join('/')}`, {
+      method: 'POST',
+      headers: getSupabaseServiceHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ expiresIn: 3600 })
+    });
+    if (!signRes.ok) {
+      return res.status(signRes.status).json({ ok: false, error: 'Could not sign ID preview URL' });
+    }
+    const sJson = await signRes.json();
+    const rawRel = sJson?.signedURL || sJson?.signedUrl || '';
+    const fullUrl = rawRel.startsWith('http') ? rawRel : `${SUPABASE_URL}/storage/v1${rawRel.startsWith('/') ? '' : '/'}${rawRel}`;
+    return res.json({ ok: true, signedUrl: fullUrl });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Signed URL error' });
+  }
+});
+
+app.post('/api/public/guest-id-upload', async (req, res) => {
+  try {
+    const check = await resolveVerifiedGuestBooking(req, req.body?.bookingId);
+    if (!check.ok) return res.status(check.status).json({ ok: false, error: check.error });
+    const bk = check.booking;
+    const rawB64 = String(req.body?.base64 || '').replace(/^data:[^;]+;base64,/i, '').trim();
+    if (!rawB64) return res.status(400).json({ ok: false, error: 'File content required' });
+    const fileBuf = Buffer.from(rawB64, 'base64');
+    if (fileBuf.length > 8 * 1024 * 1024) {
+      return res.status(413).json({ ok: false, error: 'ID photo must be under 8 MB.' });
+    }
+    const rawExt = String(req.body?.filename || 'id.jpg').split('.').pop().replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const ext = ['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(rawExt) ? rawExt : 'jpg';
+    const contentType = String(req.body?.contentType || 'image/jpeg').slice(0, 80);
+    const storagePath = `guest-passes/${bk.booking_id}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.${ext}`;
+
+    const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/id-proofs/${storagePath.split('/').map(encodeURIComponent).join('/')}`, {
+      method: 'POST',
+      headers: getSupabaseServiceHeaders({ 'Content-Type': contentType, 'x-upsert': 'true' }),
+      body: fileBuf
+    });
+    if (!upRes.ok) {
+      const errTxt = await upRes.text().catch(() => '');
+      return res.status(upRes.status).json({ ok: false, error: `Storage upload failed: ${errTxt}` });
+    }
+
+    const nextPaths = [...collectBookingIdPaths(bk), storagePath];
+    await mutateSupabaseJson(`guest_register?booking_id=eq.${encodeURIComponent(bk.booking_id)}`, 'PATCH', {
+      id_proof_photo_paths: nextPaths.join(','),
+      id_proof_front_paths: nextPaths[0] || null,
+      id_proof_back_paths: nextPaths[1] || null,
+      id_proof_photo_path: nextPaths[0] || null,
+      id_proof_type: 'Aadhaar Card'
+    });
+    return res.json({ ok: true, storagePath, paths: nextPaths });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Upload failed' });
+  }
+});
+
+app.post('/api/public/guest-id-delete', async (req, res) => {
+  try {
+    const check = await resolveVerifiedGuestBooking(req, req.body?.bookingId);
+    if (!check.ok) return res.status(check.status).json({ ok: false, error: check.error });
+    const bk = check.booking;
+    const reqPath = String(req.body?.path || '').trim().replace(/^\/+/, '');
+    const curPaths = collectBookingIdPaths(bk);
+    if (!reqPath || !curPaths.includes(reqPath)) {
+      return res.status(403).json({ ok: false, error: 'ID path does not belong to this booking.' });
+    }
+    await fetch(`${SUPABASE_URL}/storage/v1/object/id-proofs/${reqPath.split('/').map(encodeURIComponent).join('/')}`, {
+      method: 'DELETE',
+      headers: getSupabaseServiceHeaders()
+    }).catch(() => {});
+    const nextPaths = curPaths.filter(p => p !== reqPath);
+    await mutateSupabaseJson(`guest_register?booking_id=eq.${encodeURIComponent(bk.booking_id)}`, 'PATCH', {
+      id_proof_photo_paths: nextPaths.join(',') || null,
+      id_proof_front_paths: nextPaths[0] || null,
+      id_proof_back_paths: nextPaths[1] || null,
+      id_proof_photo_path: nextPaths[0] || null
+    });
+    return res.json({ ok: true, paths: nextPaths });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Delete failed' });
+  }
+});
+
+app.post('/api/airbnb-gmail-sync', async (req, res) => {
+  try {
+    const expected = String(process.env.AIRBNB_SYNC_SECRET || '').trim();
+    const got = String(req.headers['x-sync-secret'] || '').trim();
+    if (!expected || !got || !safeConstantTimeEqual(got, expected)) {
+      return res.status(401).json({ ok: false, error: 'Invalid or missing X-Sync-Secret.' });
+    }
+    const { action, bookingId, confirmationCode, patch, insert, filter } = req.body || {};
+    if (action === 'get_bookings') {
+      const rows = await fetchSupabaseJson(
+        'guest_register?check_in=gte.2025-01-01&or=(booking_mode.eq.Online-Airbnb,airbnb_confirmation_code.not.is.null)&select=booking_id,airbnb_confirmation_code,guest_name,guests,phone,total_amount,airbnb_net_payout,payment_status,booked_by,is_cancelled,room_id,check_in,check_out,notes&order=check_in.desc&limit=1000'
+      );
+      return res.json({ ok: true, rows });
+    }
+    if (action === 'get_recent_reviews') {
+      const since = String(req.body?.sinceDate || new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10));
+      const rows = await fetchSupabaseJson(
+        `guest_register?select=booking_id,guest_name,airbnb_confirmation_code,check_out,client_rating,booking_mode&check_out=gte.${encodeURIComponent(since)}&is_cancelled=eq.false&booking_mode=eq.Online-Airbnb`
+      );
+      return res.json({ ok: true, rows });
+    }
+    if (action === 'patch' && bookingId && patch && typeof patch === 'object') {
+      const qFilter = filter ? `&${filter}` : '';
+      const out = await mutateSupabaseJson(`guest_register?booking_id=eq.${encodeURIComponent(bookingId)}${qFilter}`, 'PATCH', patch);
+      return res.json({ ok: true, rows: out });
+    }
+    if (action === 'insert' && insert && typeof insert === 'object') {
+      const out = await mutateSupabaseJson('guest_register', 'POST', insert);
+      return res.json({ ok: true, rows: out });
+    }
+    if (action === 'find' && confirmationCode) {
+      const rows = await fetchSupabaseJson(
+        `guest_register?select=booking_id,airbnb_confirmation_code,total_amount,airbnb_net_payout,payment_status,is_cancelled&airbnb_confirmation_code=eq.${encodeURIComponent(confirmationCode)}&limit=1`
+      );
+      return res.json({ ok: true, rows });
+    }
+    return res.status(400).json({ ok: false, error: 'Unsupported Gmail sync action.' });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Gmail sync error' });
   }
 });
 
@@ -8451,24 +8675,53 @@ app.post('/api/config', (req, res) => {
     console.log(`🛡️ [CONFIG GUARD] Ignored legacy flag overwrite (clientVer=${clientVer}), preserved send_booking_group=${existing.send_booking_group}`);
   }
   // Never wipe saved API secrets with an empty or masked value from CRM UI
+  const envPatch = {};
+  if (rawBody.clear_meta_app === true) {
+    incoming.meta_access_token = '';
+    incoming.meta_phone_number_id = '';
+    incoming.meta_waba_id = '';
+    incoming.meta_verify_token = '';
+    META_ACCESS_TOKEN = '';
+    META_PHONE_NUMBER_ID = '';
+    META_WABA_ID = '';
+    META_VERIFY_TOKEN = '';
+    envPatch.META_ACCESS_TOKEN = null;
+    envPatch.META_PHONE_NUMBER_ID = null;
+    envPatch.META_WABA_ID = null;
+    envPatch.META_VERIFY_TOKEN = null;
+    envPatch.META_APP_SECRET = null;
+  } else {
+    const inMetaTok = String(incoming.meta_access_token || '').trim();
+    if ((!inMetaTok || inMetaTok.startsWith('••••')) && String(existing.meta_access_token || '').trim()) {
+      incoming.meta_access_token = existing.meta_access_token;
+    } else if (inMetaTok && !inMetaTok.startsWith('••••')) {
+      META_ACCESS_TOKEN = inMetaTok;
+      envPatch.META_ACCESS_TOKEN = inMetaTok;
+    }
+    const inMetaVer = String(incoming.meta_verify_token || '').trim();
+    if ((!inMetaVer || inMetaVer.startsWith('••••')) && String(existing.meta_verify_token || '').trim()) {
+      incoming.meta_verify_token = existing.meta_verify_token;
+    } else if (inMetaVer && !inMetaVer.startsWith('••••')) {
+      META_VERIFY_TOKEN = inMetaVer;
+      envPatch.META_VERIFY_TOKEN = inMetaVer;
+    }
+    if (incoming.meta_phone_number_id) {
+      META_PHONE_NUMBER_ID = String(incoming.meta_phone_number_id).trim();
+      envPatch.META_PHONE_NUMBER_ID = META_PHONE_NUMBER_ID;
+    }
+    if (incoming.meta_waba_id) {
+      META_WABA_ID = String(incoming.meta_waba_id).trim();
+      envPatch.META_WABA_ID = META_WABA_ID;
+    }
+  }
   const inGem = String(incoming.gemini_api_key || '').trim();
   if ((!inGem || inGem.startsWith('••••')) && String(existing.gemini_api_key || '').trim()) {
     incoming.gemini_api_key = existing.gemini_api_key;
+  } else if (inGem && !inGem.startsWith('••••')) {
+    envPatch.GEMINI_API_KEY = inGem;
   }
-  const inMetaTok = String(incoming.meta_access_token || '').trim();
-  if ((!inMetaTok || inMetaTok.startsWith('••••')) && String(existing.meta_access_token || '').trim()) {
-    incoming.meta_access_token = existing.meta_access_token;
-  } else if (inMetaTok && !inMetaTok.startsWith('••••')) {
-    META_ACCESS_TOKEN = inMetaTok;
-  }
-  const inMetaVer = String(incoming.meta_verify_token || '').trim();
-  if ((!inMetaVer || inMetaVer.startsWith('••••')) && String(existing.meta_verify_token || '').trim()) {
-    incoming.meta_verify_token = existing.meta_verify_token;
-  } else if (inMetaVer && !inMetaVer.startsWith('••••')) {
-    META_VERIFY_TOKEN = inMetaVer;
-  }
-  if (incoming.meta_phone_number_id) META_PHONE_NUMBER_ID = String(incoming.meta_phone_number_id).trim();
-  if (incoming.meta_waba_id) META_WABA_ID = String(incoming.meta_waba_id).trim();
+  delete incoming.clear_meta_app;
+  if (Object.keys(envPatch).length > 0) upsertVpsEnvVars(envPatch);
 
   // Stamp authoritative server save timestamp so laptop/phone clock differences never drop explicit edits
   incoming.server_saved_at = Date.now();
@@ -10094,7 +10347,7 @@ async function runNewBookingWatcherTick() {
 
 async function fetchSupabaseJson(relUrl) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${relUrl}`, {
-    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+    headers: getSupabaseServiceHeaders()
   });
   if (!res.ok) {
     throw new Error(`Supabase REST ${res.status}: ${await res.text()}`);
@@ -10105,12 +10358,10 @@ async function fetchSupabaseJson(relUrl) {
 async function mutateSupabaseJson(relUrl, method = 'PATCH', payloadObj = {}) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${relUrl}`, {
     method,
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
+    headers: getSupabaseServiceHeaders({
       'Content-Type': 'application/json',
       Prefer: 'return=representation'
-    },
+    }),
     body: JSON.stringify(payloadObj)
   });
   if (!res.ok) {

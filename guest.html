@@ -1159,7 +1159,21 @@
       const sb = getSb();
       let bk = null;
 
-      if (sb) {
+      const gTokById = localStorage.getItem('tuhh_guest_auth_token_v1') || '';
+      if (gTokById) {
+        try {
+          const gwBase = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+          const gwResp = await fetch(`${gwBase}/api/public/guest-booking-by-id?bookingId=${encodeURIComponent((bookingId || '').trim())}`, {
+            headers: { Authorization: `Bearer ${gTokById}` }
+          });
+          if (gwResp.ok) {
+            const gwJson = await gwResp.json();
+            if (gwJson?.booking) bk = gwJson.booking;
+          }
+        } catch (_) {}
+      }
+
+      if (!bk && sb) {
         try {
           const cleanVal = (bookingId || '').trim();
           const { data, error } = await sb
@@ -1739,12 +1753,28 @@
         const path = _activeIdPhotos[idx];
         let imgUrl = path;
 
-        // Fetch signed url if stored in Supabase
-        if (_activeSbClient && !path.startsWith('blob:') && !path.startsWith('data:')) {
-          try {
-            const { data } = await _activeSbClient.storage.from('id-proofs').createSignedUrl(path, 3600);
-            if (data?.signedUrl) imgUrl = data.signedUrl;
-          } catch(e) {}
+        // Fetch signed url securely via OTP-authenticated VPS bridge (or fallback to Supabase Storage)
+        if (!path.startsWith('blob:') && !path.startsWith('data:')) {
+          let gotUrl = false;
+          const gTok = localStorage.getItem('tuhh_guest_auth_token_v1') || '';
+          if (gTok && _activeBookingId) {
+            try {
+              const gwBase = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+              const res = await fetch(`${gwBase}/api/public/guest-id-url?bookingId=${encodeURIComponent(_activeBookingId)}&path=${encodeURIComponent(path)}`, {
+                headers: { Authorization: `Bearer ${gTok}` }
+              });
+              if (res.ok) {
+                const j = await res.json();
+                if (j?.signedUrl) { imgUrl = j.signedUrl; gotUrl = true; }
+              }
+            } catch(_) {}
+          }
+          if (!gotUrl && _activeSbClient) {
+            try {
+              const { data } = await _activeSbClient.storage.from('id-proofs').createSignedUrl(path, 3600);
+              if (data?.signedUrl) imgUrl = data.signedUrl;
+            } catch(e) {}
+          }
         }
 
         const item = document.createElement('div');
@@ -1805,29 +1835,51 @@
         feedback.textContent = 'Deleting photo...';
       }
 
-      // Remove from storage
-      if (_activeSbClient && !pathToDelete.startsWith('blob:') && !pathToDelete.startsWith('data:')) {
+      // Remove from storage & DB (OTP-verified VPS bridge first, fallback to direct Supabase)
+      let deletedViaVps = false;
+      const gTokDel = localStorage.getItem('tuhh_guest_auth_token_v1') || '';
+      if (gTokDel && _activeBookingId && !pathToDelete.startsWith('blob:') && !pathToDelete.startsWith('data:')) {
         try {
-          await _activeSbClient.storage.from('id-proofs').remove([pathToDelete]);
-        } catch(e) {
-          console.warn('Storage delete warning:', e);
-        }
+          const gwBase = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+          const delResp = await fetch(`${gwBase}/api/public/guest-id-delete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${gTokDel}` },
+            body: JSON.stringify({ bookingId: _activeBookingId, path: pathToDelete })
+          });
+          if (delResp.ok) {
+            const dj = await delResp.json();
+            if (dj?.ok) {
+              _activeIdPhotos = Array.isArray(dj.paths) ? dj.paths : _activeIdPhotos.filter(p => p !== pathToDelete);
+              deletedViaVps = true;
+            }
+          }
+        } catch(_) {}
       }
 
-      // Update state
-      _activeIdPhotos = _activeIdPhotos.filter(p => p !== pathToDelete);
+      if (!deletedViaVps) {
+        if (_activeSbClient && !pathToDelete.startsWith('blob:') && !pathToDelete.startsWith('data:')) {
+          try {
+            await _activeSbClient.storage.from('id-proofs').remove([pathToDelete]);
+          } catch(e) {
+            console.warn('Storage delete warning:', e);
+          }
+        }
 
-      // Update DB record
-      if (_activeSbClient && _activeBookingId) {
-        try {
-          await _activeSbClient.from('guest_register').update({
-            id_proof_photo_paths: _activeIdPhotos.join(',') || null,
-            id_proof_front_paths: _activeIdPhotos[0] || null,
-            id_proof_back_paths: _activeIdPhotos[1] || null,
-            id_proof_photo_path: _activeIdPhotos[0] || null
-          }).eq('booking_id', _activeBookingId);
-        } catch(e) {
-          console.warn('DB update error:', e);
+        // Update state
+        _activeIdPhotos = _activeIdPhotos.filter(p => p !== pathToDelete);
+
+        // Update DB record
+        if (_activeSbClient && _activeBookingId) {
+          try {
+            await _activeSbClient.from('guest_register').update({
+              id_proof_photo_paths: _activeIdPhotos.join(',') || null,
+              id_proof_front_paths: _activeIdPhotos[0] || null,
+              id_proof_back_paths: _activeIdPhotos[1] || null,
+              id_proof_photo_path: _activeIdPhotos[0] || null
+            }).eq('booking_id', _activeBookingId);
+          } catch(e) {
+            console.warn('DB update error:', e);
+          }
         }
       }
 
@@ -1850,29 +1902,65 @@
       feedback.style.color = '#8C6218';
       feedback.textContent = `Uploading ${files.length} photo(s) securely...`;
 
+      const gTokUp = localStorage.getItem('tuhh_guest_auth_token_v1') || '';
+      const gwBaseUp = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+      let directNeeded = false;
+
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         feedback.textContent = `Uploading photo ${i + 1} of ${files.length}...`;
+        let uploadedViaVps = false;
 
-        if (_activeSbClient && _activeBookingId) {
+        if (gTokUp && _activeBookingId) {
           try {
-            const ext = file.name.split('.').pop() || 'jpg';
-            const storagePath = `guest-passes/${_activeBookingId}-${Date.now()}-${i}.${ext}`;
-            const { error: upErr } = await _activeSbClient.storage.from('id-proofs').upload(storagePath, file, { upsert: true });
-            if (!upErr) {
-              _activeIdPhotos.push(storagePath);
+            const b64 = await new Promise((resolve, reject) => {
+              const r = new FileReader();
+              r.onload = () => resolve(String(r.result || '').split(',')[1] || '');
+              r.onerror = reject;
+              r.readAsDataURL(file);
+            });
+            const upResp = await fetch(`${gwBaseUp}/api/public/guest-id-upload`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${gTokUp}` },
+              body: JSON.stringify({
+                bookingId: _activeBookingId,
+                filename: file.name || `id_${i}.jpg`,
+                contentType: file.type || 'image/jpeg',
+                base64: b64
+              })
+            });
+            if (upResp.ok) {
+              const uj = await upResp.json();
+              if (uj?.ok) {
+                if (Array.isArray(uj.paths)) _activeIdPhotos = uj.paths;
+                else if (uj.storagePath) _activeIdPhotos.push(uj.storagePath);
+                uploadedViaVps = true;
+              }
             }
-          } catch(err) {
-            console.warn('Storage upload error:', err);
+          } catch (_) {}
+        }
+
+        if (!uploadedViaVps) {
+          if (_activeSbClient && _activeBookingId) {
+            try {
+              const ext = file.name.split('.').pop() || 'jpg';
+              const storagePath = `guest-passes/${_activeBookingId}-${Date.now()}-${i}.${ext}`;
+              const { error: upErr } = await _activeSbClient.storage.from('id-proofs').upload(storagePath, file, { upsert: true });
+              if (!upErr) {
+                _activeIdPhotos.push(storagePath);
+                directNeeded = true;
+              }
+            } catch(err) {
+              console.warn('Storage upload error:', err);
+            }
+          } else {
+            _activeIdPhotos.push(URL.createObjectURL(file));
           }
-        } else {
-          // Offline preview fallback
-          _activeIdPhotos.push(URL.createObjectURL(file));
         }
       }
 
-      // Update database with combined unique photos
-      if (_activeSbClient && _activeBookingId && _activeIdPhotos.length) {
+      // Update database with combined unique photos if uploaded directly
+      if (directNeeded && _activeSbClient && _activeBookingId && _activeIdPhotos.length) {
         try {
           await _activeSbClient.from('guest_register').update({
             id_proof_photo_paths: _activeIdPhotos.join(','),
