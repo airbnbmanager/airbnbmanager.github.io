@@ -438,10 +438,22 @@ async function renderManageRooms() {
       }
       .units-action-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
         gap: 6px;
         width: 100%;
-        max-width: 760px;
+        max-width: 820px;
+      }
+      .units-action-grid button,
+      .units-action-grid a {
+        width: 100% !important;
+        min-width: 0 !important;
+        white-space: normal !important;
+        line-height: 1.25 !important;
+        text-align: center !important;
+        overflow: hidden !important;
+        height: auto !important;
+        min-height: 38px !important;
+        box-sizing: border-box !important;
       }
       .units-grid {
         display: grid;
@@ -564,8 +576,8 @@ async function renderManageRooms() {
 
         ${isO ? `
           <div class="units-action-grid">
-            <button onclick="window.openBulkDynamicPricingModal()" style="background:linear-gradient(135deg, #3A071E 0%, #6B1237 100%);color:#FFF8F2;border:1px solid rgba(227,180,90,0.45);border-radius:8px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 8px rgba(58,7,30,0.28);" title="Select date range for % rate increase/decrease and extra guest pricing">
-              <span>📊</span> Date-Range &amp; Guest Pricing
+            <button onclick="window.openBulkDynamicPricingModal()" style="background:linear-gradient(135deg, #3A071E 0%, #6B1237 100%);color:#FFF8F2;border:1px solid rgba(227,180,90,0.45);border-radius:8px;padding:8px 10px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 8px rgba(58,7,30,0.28);" title="Select date range for % rate increase/decrease and extra guest pricing">
+              <span>📊</span><span>Date &amp; Guest Rates</span>
             </button>
             <button onclick="window.openPropertyAutoSyncModal()" style="background:linear-gradient(135deg, #10B981 0%, #059669 100%);color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 8px rgba(16,185,129,0.35);" title="Website ya Airbnb par nayi property list hote hi 1-Click me auto-fill karein">
               <span>⚡</span> Fetch Properties
