@@ -78,5 +78,11 @@ frontend-new/
 **/._*
 __pycache__/
 **/__pycache__/
+
+# Android / Gradle local IDE build outputs
+android-tv-app/.gradle/
+android-tv-app/build/
+android-tv-app/*/build/
+android-tv-app/local.properties
 *.pyc
 **/*.pyc

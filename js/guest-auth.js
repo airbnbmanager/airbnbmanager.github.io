@@ -197,11 +197,11 @@
           return { name: mgmtNames[p10], city: 'Lucknow', country: 'India', purpose: 'business', latestBookingId: '', staysCount: 0 };
         }
         try {
-          const eResp = await fetch(`${window.SUPABASE_URL}/rest/v1/employees?select=emp_name,phone,role&phone=ilike.*${p10}&limit=3`, { headers });
+          const eResp = await fetch(`${window.SUPABASE_URL}/rest/v1/employees?select=name,phone,role&phone=ilike.*${p10}&limit=3`, { headers });
           if (eResp.ok) {
             const eRows = await eResp.json();
-            const emp = (Array.isArray(eRows) ? eRows : []).find(e => e?.emp_name && String(e.emp_name).trim().length >= 2);
-            if (emp) return { name: String(emp.emp_name).trim(), city: 'Lucknow', country: 'India', purpose: 'business', latestBookingId: '', staysCount: 0 };
+            const emp = (Array.isArray(eRows) ? eRows : []).find(e => e?.name && String(e.name).trim().length >= 2);
+            if (emp) return { name: String(emp.name).trim(), city: 'Lucknow', country: 'India', purpose: 'business', latestBookingId: '', staysCount: 0 };
           }
         } catch (_) {}
         return null;

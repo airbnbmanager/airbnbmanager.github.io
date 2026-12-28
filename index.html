@@ -69,19 +69,17 @@
 <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png?v=625"/>
 <link rel="shortcut icon" href="favicon.ico?v=625"/>
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=625"/>
-<link rel="preload" as="image" href="assets/properties/royal-white-house/cover.jpg" fetchpriority="high"/>
+<link rel="preload" as="image" href="assets/properties/royal-white-house/cover-hero.webp" fetchpriority="high"/>
 
 <!-- Editorial Serif + Clean Geometric Sans -->
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'"/>
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/></noscript>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
 
 <!-- Unified Public Hospitality System -->
-<link href="css/tuhh-public.css?v=692" rel="stylesheet"/>
+<link href="css/tuhh-public.css?v=693" rel="stylesheet"/>
 
-<!-- Supabase Client & Config -->
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Config (Lightweight Direct REST, No Unused Bundle) -->
 <script defer src="config.js?v=640"></script>
 
 <!-- Schema.org Structured Data -->
@@ -229,7 +227,7 @@
     <header class="pub-nav-pill">
       <a class="pub-brand" href="index.html">
         <span class="pub-brand-emblem">
-          <img src="assets/logo-emblem.png?v=625" alt="The Unique Haven Homes" width="24" height="24"/>
+          <img src="assets/logo-emblem-48.webp" alt="The Unique Haven Homes" width="24" height="24"/>
         </span>
         <span>
           <span class="pub-brand-wordmark">The Unique Haven Homes</span>
@@ -279,7 +277,7 @@
         <!-- Fanned Real Property Showcase Cards -->
         <div class="pub-hero-fan pub-stagger-item" style="--delay:80ms;" aria-label="Featured Stays">
           <a class="pub-fan-card pub-fan-left" href="starlight-blue-penthouse.html">
-            <img src="assets/properties/starlight-blue/cover.jpg" alt="Starlight Blue Penthouse in Gomti Nagar"/>
+            <img src="assets/properties/starlight-blue/cover-hero.webp" alt="Starlight Blue Penthouse in Gomti Nagar" width="292" height="390" decoding="async"/>
             <div class="pub-fan-card-body">
               <strong>Starlight Blue Penthouse</strong>
               <div class="pub-fan-meta">
@@ -290,7 +288,7 @@
           </a>
 
           <a class="pub-fan-card pub-fan-center" href="royal-white-house.html">
-            <img src="assets/properties/royal-white-house/cover.jpg" alt="Royal White House Villa near Lulu Mall" fetchpriority="high" decoding="async"/>
+            <img src="assets/properties/royal-white-house/cover-hero.webp" alt="Royal White House Villa near Lulu Mall" width="360" height="480" fetchpriority="high" decoding="async"/>
             <div class="pub-fan-card-body">
               <strong>Royal White House</strong>
               <div class="pub-fan-meta">
@@ -301,7 +299,7 @@
           </a>
 
           <a class="pub-fan-card pub-fan-right" href="book.html?property=VIL-110">
-            <img src="assets/properties/spacious-royal-villa/01_cover.jpg" alt="The Spacious Royal Villa in Indira Nagar"/>
+            <img src="assets/properties/spacious-royal-villa/cover-hero.webp" alt="The Spacious Royal Villa in Indira Nagar" width="520" height="347" decoding="async"/>
             <div class="pub-fan-card-body">
               <strong>The Spacious Royal Villa</strong>
               <div class="pub-fan-meta">
@@ -1091,6 +1089,6 @@
   </script>
   <script defer src="js/wa-concierge-widget.js?v=677"></script>
   <script defer src="js/sms-service.js?v=677"></script>
-  <script defer src="js/guest-auth.js?v=681"></script>
+  <script defer src="js/guest-auth.js?v=693"></script>
 </body>
 </html>
