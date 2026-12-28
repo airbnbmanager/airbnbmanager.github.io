@@ -313,7 +313,7 @@
         if (sbClient && this.prop && this.prop.id) {
           const { data: room, error } = await sbClient
             .from('rooms')
-            .select('map_link, nickname, property_name, unit_no, rent_per_night, airbnb_ical_url, caretaker_name, caretaker_phone')
+            .select('map_link, nickname, property_name, unit_no, rent_per_night, max_guests, airbnb_ical_url, caretaker_name, caretaker_phone')
             .eq('room_id', this.prop.id)
             .single();
 
@@ -328,10 +328,15 @@
             if (room.rent_per_night && !isNaN(Number(room.rent_per_night))) {
               this.prop.base_price = Number(room.rent_per_night);
             }
+            if (room.max_guests && !isNaN(Number(room.max_guests)) && Number(room.max_guests) > 0) {
+              this.prop.max_guests = Number(room.max_guests);
+              if (this.guests > this.prop.max_guests) this.guests = this.prop.max_guests;
+            }
 
               // Public website contacts always route to official Host Concierge (+91 94500 55554)
               // Individual caretaker phone & check-in details are sent privately via WhatsApp upon confirmed booking
 
+            this.renderSpecBar();
             this.renderLocationSection();
             this.renderBookingCard();
             this.renderMobileBar();
@@ -1127,7 +1132,8 @@
     }
 
     onGuestsChange(val) {
-      this.guests = Number(val) || 2;
+      const maxG = Math.max(1, Number(this.prop?.max_guests || 10));
+      this.guests = Math.min(maxG, Math.max(1, Number(val) || 1));
       this.updatePriceCalculations();
     }
 
@@ -1885,9 +1891,9 @@
               </div>
             </div>
             <div style="margin-top:8px;">
-              <label style="font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;display:block;margin-bottom:3px;">Guests</label>
+              <label style="font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;display:block;margin-bottom:3px;">Guests (Max ${Math.max(1, Number(p.max_guests || 10))})</label>
               <select id="sidebar-guests" onchange="window.luxeEngine.onGuestsChange(this.value)" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700;color:#0f172a;background:#fff;">
-                ${Array.from({ length: Math.min(18, Math.max(4, Number(p.max_guests || 10))) }, (_, idx) => idx + 1).map(n => `<option value="${n}" ${(this.guests || 2) === n ? 'selected' : ''}>${n} Guest${n > 1 ? 's' : ''}</option>`).join('')}
+                ${Array.from({ length: Math.max(1, Math.min(30, Number(p.max_guests || 10))) }, (_, idx) => idx + 1).map(n => `<option value="${n}" ${(Math.min(Math.max(1, Number(p.max_guests || 10)), this.guests || 2)) === n ? 'selected' : ''}>${n} Guest${n > 1 ? 's' : ''}</option>`).join('')}
               </select>
             </div>
 
@@ -1992,14 +1998,13 @@
 
       const mobBtn = document.getElementById('luxe-mobile-btn-wa');
       if (mobBtn) {
+        const clampedGuests = Math.min(Math.max(1, Number(this.prop.max_guests || 10)), Math.max(1, this.guests || 2));
+        const bookHref = `book.html?property=${encodeURIComponent(this.prop.id)}&ci=${encodeURIComponent(this.checkIn || '')}&co=${encodeURIComponent(this.checkOut || '')}&guests=${encodeURIComponent(clampedGuests)}`;
         mobBtn.innerHTML = '📋 Book Now';
         mobBtn.style.background = 'linear-gradient(135deg, #059669, #10b981)';
         mobBtn.style.color = '#fff';
-        mobBtn.href = `book.html?property=${this.prop.id}`;
-        mobBtn.onclick = (e) => {
-          e.preventDefault();
-          window.location.href = `book.html?property=${this.prop.id}`;
-        };
+        mobBtn.href = bookHref;
+        mobBtn.onclick = null;
       }
     }
 

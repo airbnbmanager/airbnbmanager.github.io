@@ -1949,15 +1949,23 @@ body.tuhh-book-page .mobile-dock-btn {
   color: #FFFFFF !important;
 }
 
-body.tuhh-book-page .cal-day-cell.selected,
-body.tuhh-book-page .cal-day-cell.range-start,
-body.tuhh-book-page .cal-day-cell.range-end {
+body.tuhh-book-page .cal-day-cell.selected .cal-num,
+body.tuhh-book-page .cal-day-cell.range-start .cal-num,
+body.tuhh-book-page .cal-day-cell.range-end .cal-num {
   background: var(--pub-accent) !important;
   color: #FFFFFF !important;
 }
 
-body.tuhh-book-page .cal-day-cell.in-range {
+body.tuhh-book-page .cal-day-cell.range-start::after,
+body.tuhh-book-page .cal-day-cell.range-end::before,
+body.tuhh-book-page .cal-day-cell.range-in,
+body.tuhh-book-page .cal-day-cell.range-hover-mid,
+body.tuhh-book-page .cal-day-cell.range-hover-end::before {
   background: var(--pub-accent-soft) !important;
+}
+
+body.tuhh-book-page .cal-day-cell.range-in .cal-num,
+body.tuhh-book-page .cal-day-cell.range-hover-mid .cal-num {
   color: var(--pub-accent) !important;
 }
 

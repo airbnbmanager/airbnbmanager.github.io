@@ -1,3 +1,146 @@
+.book-bar-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.book-bar-top-row .nav-capsule-switcher {
+  margin: 0;
+  flex: 1 1 280px;
+  min-width: 0;
+  max-width: 580px;
+}
+
+.book-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.book-phone-otp-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+.book-phone-otp-row .form-input-phone-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.book-otp-send-btn {
+  background: #16A34A;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 10px;
+  padding: 0 18px;
+  min-height: 46px;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(22,163,74,0.2);
+}
+
+.book-otp-verify-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.book-otp-code-inp {
+  width: 150px;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid #94A3B8;
+  border-radius: 10px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-align: center;
+  background: #fff;
+}
+
+.book-otp-verify-btn {
+  background: #0F172A;
+  color: #FDE68A;
+  border: none;
+  border-radius: 10px;
+  padding: 11px 16px;
+  min-height: 44px;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.book-otp-resend-btn {
+  background: #F1F5F9;
+  color: #334155;
+  border: 1px solid #CBD5E1;
+  border-radius: 9px;
+  padding: 9px 13px;
+  min-height: 44px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.book-inline-notice {
+  background: #FFFBEB;
+  border: 1px solid #FCD34D;
+  color: #92400E;
+  border-radius: 10px;
+  padding: 10px 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+.quick-date-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.quick-date-chip {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid #D8CEBE;
+  background: #FAF5EF;
+  color: #4A1228;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.quick-date-chip:hover {
+  border-color: #4A1228;
+  background: #F2E8DE;
+}
+
+.form-field-error {
+  border-color: #DC2626 !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    MEHMANGHAR-INSPIRED LOCATION & CATEGORY FILTER PILLS
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -1576,13 +1719,18 @@ input, select, textarea {
 @media (max-width: 880px) {
   .split-content-layout {
     grid-template-columns: 1fr;
-    gap: 32px;
+    gap: 24px;
+  }
+
+  .right-reserve-col {
+    order: -1;
   }
   
   .airbnb-reserve-widget {
     position: static;
-    max-width: 480px;
+    max-width: 100%;
     margin: 0 auto;
+    padding: 18px 16px;
   }
 }
 
@@ -1609,15 +1757,44 @@ input, select, textarea {
     line-height: 1.2;
   }
 
+  .book-bar-top-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  /* Keep Residence Switcher visible & ergonomic on Mobile! */
   .nav-capsule-switcher {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 7px 10px 7px 14px;
+    gap: 8px;
+  }
+
+  .nav-capsule-switcher .capsule-divider,
+  .nav-capsule-switcher #navDatePrompt {
     display: none;
+  }
+
+  .capsule-select {
+    max-width: 100%;
+    flex: 1;
+    min-width: 0;
+    font-size: 13.5px;
+    min-height: 36px;
+  }
+
+  .book-bar-actions {
+    justify-content: space-between;
   }
 
   .nav-actions {
     gap: 6px;
   }
 
-  /* Prevent header clutter on mobile — 15% direct discount is prominently highlighted in booking widget and rate card */
+  /* Prevent header clutter on mobile — direct tariff savings appear prominently in booking widget */
   .nav-direct-badge {
     display: none;
   }
@@ -1632,13 +1809,13 @@ input, select, textarea {
     font-size: 12px !important;
   }
 
-  /* Mehmanghar-Inspired Location & Category Filter Bar — Stack cleanly on mobile with 100% scrollable pills */
+  /* Location & Category Filter Bar — Stack cleanly on mobile with 100% scrollable pills */
   .book-location-filter-bar {
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
-    padding: 10px 14px;
-    margin: 12px 0 18px;
+    gap: 10px;
+    padding: 12px;
+    margin: 6px 0 18px;
     border-radius: 14px;
   }
 
@@ -1654,8 +1831,13 @@ input, select, textarea {
   }
 
   .book-filter-pill {
-    padding: 6px 13px;
-    font-size: 12px;
+    padding: 7px 13px;
+    font-size: 12.5px;
+    min-height: 36px;
+  }
+
+  .listing-header {
+    margin-bottom: 14px;
   }
 
   .listing-title {
@@ -1670,10 +1852,14 @@ input, select, textarea {
     gap: 8px;
   }
 
+  .mosaic-gallery-wrap {
+    margin-bottom: 20px;
+  }
+
   .mosaic-gallery-grid {
     grid-template-columns: 1fr;
-    grid-template-rows: 240px;
-    height: 240px;
+    grid-template-rows: 220px;
+    height: 220px;
     border-radius: 14px;
   }
   
@@ -1683,18 +1869,127 @@ input, select, textarea {
   
   .amenities-grid-two-col {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
   
   .form-grid-two {
     grid-template-columns: 1fr;
   }
+
+  .calendar-section-wrap {
+    padding: 16px;
+    max-width: 100%;
+  }
+
+  .cal-month-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    max-width: 100%;
+    gap: 2px;
+  }
+
+  .cal-day-cell {
+    height: 40px;
+  }
+
+  .cal-day-cell .cal-num {
+    width: 34px;
+    height: 34px;
+    font-size: 13px;
+  }
+
+  .cal-legend-bar {
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+
+  .guest-onboarding-card {
+    padding: 16px;
+  }
+
+  .section-divider {
+    margin: 22px 0;
+  }
   
   .airbnb-mobile-dock {
     display: block;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-dock-rate {
+    font-size: 15.5px;
+  }
+
+  .mobile-dock-btn {
+    padding: 11px 18px;
+    font-size: 14px;
+    min-height: 44px;
+    white-space: nowrap;
   }
   
   .airbnb-page-wrapper {
-    padding: 16px 16px 120px;
+    padding: 12px 14px 108px !important;
+    overflow-x: clip;
+  }
+
+  .picker-date-cell {
+    padding: 8px 9px;
+  }
+
+  .picker-date-cell input[type="date"] {
+    font-size: 12.5px;
+    min-width: 0;
+  }
+
+  .lightbox-viewer {
+    padding: 0 12px;
+  }
+
+  .lightbox-nav-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 20px;
+  }
+
+  .lightbox-nav-btn.prev { left: 8px; }
+  .lightbox-nav-btn.next { right: 8px; }
+
+  .success-modal-card {
+    padding: 22px 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .book-phone-otp-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .book-otp-send-btn {
+    width: 100%;
+  }
+
+  .book-otp-verify-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .book-otp-code-inp,
+  .book-otp-verify-btn,
+  .book-otp-resend-btn {
+    width: 100%;
+  }
+
+  .coupon-input-wrap {
+    flex-wrap: wrap;
+  }
+
+  .coupon-input {
+    min-width: 0;
+    flex: 1 1 160px;
+  }
+
+  #bookPaymentModeGroup label {
+    flex-wrap: wrap;
   }
 }
 
@@ -1710,7 +2005,7 @@ input, select, textarea {
     font-size: 12px;
   }
   .nav-my-booking-pill span:last-child {
-    display: none; /* Show search icon on very small phones */
+    display: none;
   }
   .nav-wa-pill {
     padding: 5px 10px !important;

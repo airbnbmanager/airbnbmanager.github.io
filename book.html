@@ -22,13 +22,13 @@
   <!-- Supabase & Shared Engine Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="js/showcase-data.js?v=646"></script>
-  <script src="js/seasonal-pricing.js?v=684"></script>
+  <script src="js/showcase-data.js?v=689"></script>
+  <script src="js/seasonal-pricing.js?v=689"></script>
   <script src="js/glassy-otp.js?v=635"></script>
   <script src="js/sms-service.js?v=677"></script>
   <script src="js/guest-auth.js?v=681"></script>
-  <link rel="stylesheet" href="book.css?v=603"/>
-  <link rel="stylesheet" href="css/tuhh-public.css?v=679"/>
+  <link rel="stylesheet" href="book.css?v=689"/>
+  <link rel="stylesheet" href="css/tuhh-public.css?v=689"/>
 </head>
 <body class="tuhh-book-page">
 
@@ -73,13 +73,13 @@
 <main class="airbnb-page-wrapper" style="padding-top:24px;">
 
   <!-- Residence Selector Capsule + Destination Filter Bar -->
-  <section class="book-location-filter-bar" style="display:flex;flex-direction:column;gap:14px;align-items:stretch;">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-      <div class="nav-capsule-switcher" onclick="document.getElementById('propSelect').focus()" style="margin:0;flex:1;min-width:280px;max-width:560px;">
+  <section class="book-location-filter-bar" style="display:flex;flex-direction:column;gap:12px;align-items:stretch;">
+    <div class="book-bar-top-row">
+      <div class="nav-capsule-switcher" onclick="document.getElementById('propSelect').focus()">
         <div class="capsule-item">
-          <span>Residence:</span>
+          <span>Stay:</span>
         </div>
-        <select id="propSelect" class="capsule-select" onchange="onPropertyChange()">
+        <select id="propSelect" class="capsule-select" onchange="onPropertyChange()" aria-label="Select Property">
           <!-- Populated dynamically via book.js -->
         </select>
         <div class="capsule-divider"></div>
@@ -91,7 +91,7 @@
         </div>
       </div>
 
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div class="book-bar-actions">
         <span class="nav-direct-badge" style="display:inline-flex;"><span>Official Direct Tariff · Zero Portal Fee</span></span>
         <a class="pub-chip-wa" href="https://wa.me/919194109911?text=Namaste!%20I%20have%20an%20inquiry%20regarding%20booking%20a%20luxury%20stay." target="_blank" rel="noopener">WhatsApp Host</a>
       </div>
@@ -257,7 +257,7 @@
       <div class="section-divider"></div>
 
       <!-- Interactive Stay Calendar -->
-      <section class="calendar-section-wrap">
+      <section class="calendar-section-wrap" id="bookCalendarSection">
         <div class="cal-header-bar">
           <div>
             <h3 class="detail-section-title" style="margin-bottom:4px;" id="calNightsTitle">Select stay dates</h3>
@@ -285,11 +285,12 @@
       <div class="section-divider"></div>
 
       <!-- Guest Details Form (MehmanGhar Account + WhatsApp OTP + Payment Mode) -->
-      <section class="guest-onboarding-card">
+      <section class="guest-onboarding-card" id="bookGuestSection">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:8px;">
-          <h3 class="detail-section-title" style="margin:0;">Guest Information &amp; Account</h3>
+          <h3 class="detail-section-title" style="margin:0;">Guest Information &amp; Confirmation</h3>
           <span style="font-size:11.5px;font-weight:700;background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;padding:3px 10px;border-radius:999px;">🔐 WhatsApp OTP Quick Check-In</span>
         </div>
+        <div id="bookInlineAlert" class="book-inline-notice" style="display:none;"></div>
 
         <!-- Logged-In Account Summary Card (Shown automatically if signed in via WhatsApp OTP) -->
         <div id="bookLoggedInCard" style="display:none;background:linear-gradient(135deg,#FAF5EF 0%,#FFFFFF 100%);border:1.5px solid #B58832;border-radius:14px;padding:14px 16px;margin-bottom:14px;">
@@ -321,13 +322,13 @@
             </div>
           </div>
 
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;">
-            <div class="form-input-phone-wrap" style="position:relative;display:flex;align-items:center;flex:1;min-width:210px;">
+          <div class="book-phone-otp-row">
+            <div class="form-input-phone-wrap">
               <span class="phone-prefix-tag">+91</span>
               <input type="tel" id="guestPhone" class="phone-input-field" placeholder="Enter 10-digit WhatsApp number" maxlength="15" autocomplete="tel" oninput="if(window.onPhoneInputChanged) window.onPhoneInputChanged()" required />
               <button type="button" id="btnVerifySms" style="display:none;"></button>
             </div>
-            <button type="button" id="btnSendWaOtp" onclick="window.sendGuestBookingOtp()" style="background:#16A34A;color:#FFFFFF;border:none;border-radius:10px;padding:0 18px;min-height:44px;font-size:13.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;box-shadow:0 4px 12px rgba(22,163,74,0.2);">
+            <button type="button" id="btnSendWaOtp" onclick="window.sendGuestBookingOtp()" class="book-otp-send-btn">
               📲 Send WhatsApp OTP
             </button>
           </div>
@@ -337,21 +338,21 @@
             <div style="font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:6px;">
               Enter 6-digit OTP sent to your WhatsApp
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <input type="text" id="waOtpCode" inputmode="numeric" maxlength="6" placeholder="6-digit OTP" style="width:160px;padding:10px 14px;border:1.5px solid #94A3B8;border-radius:10px;font-size:17px;font-weight:800;letter-spacing:4px;text-align:center;background:#fff;" onkeydown="if(event.key==='Enter'){event.preventDefault();window.verifyGuestBookingOtp();}" />
-              <button type="button" id="btnVerifyWaOtp" onclick="window.verifyGuestBookingOtp()" style="background:#0F172A;color:#FDE68A;border:none;border-radius:10px;padding:11px 18px;font-size:13.5px;font-weight:800;cursor:pointer;">
+            <div class="book-otp-verify-row">
+              <input type="text" id="waOtpCode" inputmode="numeric" maxlength="6" placeholder="6-digit OTP" class="book-otp-code-inp" onkeydown="if(event.key==='Enter'){event.preventDefault();window.verifyGuestBookingOtp();}" />
+              <button type="button" id="btnVerifyWaOtp" onclick="window.verifyGuestBookingOtp()" class="book-otp-verify-btn">
                 ✓ Verify &amp; Sign In
               </button>
-              <button type="button" id="btnResendWaOtp" onclick="window.sendGuestBookingOtp()" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:9px;padding:9px 13px;font-size:12px;font-weight:700;cursor:pointer;">
+              <button type="button" id="btnResendWaOtp" onclick="window.sendGuestBookingOtp()" class="book-otp-resend-btn">
                 Resend OTP
               </button>
             </div>
           </div>
 
           <div id="waOtpStatusMsg" style="font-size:12px;color:#475569;margin-top:8px;"></div>
-          <div id="waOtpManualFallback" style="display:none;margin-top:8px;">
-            <button type="button" onclick="window.skipGuestOtpFallback()" style="background:none;border:none;color:#2563EB;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;padding:0;">
-              Continue without OTP &amp; enter details manually →
+          <div id="waOtpManualFallback" style="display:block;margin-top:8px;">
+            <button type="button" onclick="window.skipGuestOtpFallback()" style="background:none;border:none;color:#4A1228;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:underline;padding:4px 0;">
+              Or enter Name &amp; Details without OTP →
             </button>
           </div>
         </div>
@@ -461,6 +462,10 @@
               <span>I agree to The Unique Haven Homes stay policies (2:00 PM Check-in / 11:00 AM Check-out, moderate music till 11 PM &amp; soft indoor volume after, responsible care using ashtrays/coasters, and refundable security deposit of ₹2,000 for stays / ₹5,000 for celebrations). *</span>
             </label>
           </div>
+
+          <button type="button" id="bookGuestConfirmBtn" class="btn-airbnb-reserve" style="margin-top:16px;" onclick="submitBookingRequest()">
+            <span id="bookGuestConfirmText">✓ Confirm Reservation Request (₹0 Now)</span>
+          </button>
         </div>
       </section>
 
@@ -499,33 +504,30 @@
             </div>
           </div>
           <div class="picker-guests-row">
-            <label for="guestCount">GUESTS</label>
+            <label for="guestCount">GUESTS <span id="guestCapLabel" style="color:var(--foggy);font-weight:600;text-transform:none;"></span></label>
             <select id="guestCount" onchange="updateSummary()">
               <option value="1">1 guest</option>
               <option value="2" selected>2 guests</option>
               <option value="3">3 guests</option>
-              <option value="4">4 guests</option>
-              <option value="5">5 guests</option>
-              <option value="6">6 guests</option>
-              <option value="7">7 guests (+1 extra)</option>
-              <option value="8">8 guests (+2 extra)</option>
-              <option value="9">9 guests (+3 extra)</option>
-              <option value="10">10 guests</option>
-              <option value="12">12 guests</option>
-              <option value="14">14 guests</option>
-              <option value="16">16 guests</option>
-              <option value="18">18 guests (Entire Estate)</option>
             </select>
           </div>
-          <div id="guestRuleHint" style="font-size:11px;color:#5A4E47;padding:4px 10px;background:#FAF5EF;border-top:1px solid #EAE0D2;">Base rate covers up to 6 guests (+₹700/extra guest/night)</div>
+          <div id="guestRuleHint" style="font-size:11px;color:#5A4E47;padding:6px 10px;background:#FAF5EF;border-top:1px solid #EAE0D2;">Base rate covers up to 6 guests (+₹700/extra guest/night)</div>
         </div>
 
-        <!-- Availability Indicator -->
-        <div id="availStatus" class="avail-status" style="display:none;"></div>
+        <!-- 1-Tap Quick Stay Date Selection -->
+        <div class="quick-date-chips" id="quickDateChips">
+          <button type="button" class="quick-date-chip" onclick="quickSelectStayDates(1)">📅 Tomorrow · 1 Night</button>
+          <button type="button" class="quick-date-chip" onclick="quickSelectStayDates(2)">🌙 2 Nights</button>
+          <button type="button" class="quick-date-chip" onclick="quickSelectWeekend()">🎉 This Weekend</button>
+        </div>
 
-        <!-- The Iconic Airbnb Rausch Gradient Button -->
-        <button id="bookBtn" class="btn-airbnb-reserve" onclick="submitBookingRequest()" disabled>
-          <span id="btnReserveText">Reserve</span>
+        <!-- Availability / Inline Guidance Indicator -->
+        <div id="availStatus" class="avail-status" style="display:none;"></div>
+        <div id="widgetValidationNotice" class="book-inline-notice" style="display:none;margin-bottom:10px;"></div>
+
+        <!-- Primary Reserve / Continue Action -->
+        <button type="button" id="bookBtn" class="btn-airbnb-reserve" onclick="handlePrimaryReserveClick()">
+          <span id="btnReserveText">Select Stay Dates</span>
         </button>
 
         <div class="widget-wont-charge-note">
@@ -590,8 +592,8 @@
       <span class="mobile-dock-rate" id="mobileDockRate">₹12,000 / night</span>
       <span class="mobile-dock-sub" id="mobileDockDates">Add dates for total</span>
     </div>
-    <button class="mobile-dock-btn" onclick="scrollToReserveWidget()">
-      Reserve
+    <button type="button" class="mobile-dock-btn" onclick="smartMobileDockAction()">
+      <span id="mobileDockBtnText">Select Dates</span>
     </button>
   </div>
 </div>
@@ -672,7 +674,7 @@
     d.setAttribute("aria-hidden", next ? "false" : "true");
   };
 </script>
-<script src="book.js?v=684"></script>
+<script src="book.js?v=689"></script>
   <script defer src="js/wa-concierge-widget.js?v=677"></script>
 </body>
 </html>

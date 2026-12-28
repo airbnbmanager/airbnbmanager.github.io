@@ -6,26 +6,27 @@
 
 const PROPERTIES = [
   {id:'VIL-102',name:'Royal White House',type:'Grand Palace Villa',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/royal-white-house/cover.jpg',price:16560,airbnb:19541,guests:18,wa:'919450055554'},
-  {id:'VIL-101',name:'Gomti Grand Villa',type:'Private Luxury Villa',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/gomti-grand-villa/cover.jpg',price:15360,airbnb:18125,guests:14,wa:'919450055554'},
-  {id:'LUL-402',name:'Celebrity Garden',type:'5-Bed Grand Homestay',area:'lulu',areaLabel:'Celebrity Gardens / Sushant Golf City',img:'assets/properties/celebrity-garden/cover.jpg',price:13800,airbnb:16284,guests:16,wa:'919450055554'},
+  {id:'VIL-101',name:'Gomti Grand Villa',type:'Private Luxury Villa',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/gomti-grand-villa/cover.jpg',price:15360,airbnb:18125,guests:12,wa:'919450055554'},
+  {id:'LUL-402',name:'Celebrity Garden',type:'5-Bed Grand Homestay',area:'lulu',areaLabel:'Celebrity Gardens / Sushant Golf City',img:'assets/properties/celebrity-garden/cover.jpg',price:13800,airbnb:16284,guests:12,wa:'919450055554'},
   {id:'LUL-101',name:'The Luxe Haven',type:'1BHK Luxury Flat',area:'lulu',areaLabel:'Near Lulu Mall & Medanta',img:'assets/properties/the-luxe-haven/cover.jpg',price:3180,airbnb:3752,guests:3,wa:'919450055554'},
-  {id:'VIL-107',name:'The Velvet House',type:'3BHK 1st Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/the-velvet-house/cover.jpg',price:6240,airbnb:7363,guests:8,wa:'919450055554'},
-  {id:'VIL-106',name:'Green Forest',type:'3BHK 2nd Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/green-forest/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
-  {id:'VIL-108',name:'Pink Paradise',type:'3BHK 3rd Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/pink-paradise/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
+  {id:'VIL-107',name:'The Velvet House',type:'3BHK 1st Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/the-velvet-house/cover.jpg',price:6240,airbnb:7363,guests:10,wa:'919450055554'},
+  {id:'VIL-106',name:'Green Forest',type:'3BHK 2nd Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/green-forest/cover.jpg',price:6240,airbnb:7363,guests:10,wa:'919450055554'},
+  {id:'VIL-108',name:'Pink Paradise',type:'3BHK 3rd Floor',area:'lulu',areaLabel:'Near Lulu Mall & Shaheed Path',img:'assets/properties/pink-paradise/cover.jpg',price:6240,airbnb:7363,guests:10,wa:'919450055554'},
 
-  {id:'GOM-101',name:'RedRose Palace',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/redrose-palace/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
-  {id:'GOM-102',name:'Black Beauty',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/black-beauty/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
-  {id:'GOM-201',name:'The Dark Blue',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-dark-blue/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
-  {id:'GOM-202',name:'The Brown',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-brown/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
-  {id:'GOM-301',name:'The Light Green',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-light-green/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
-  {id:'GOM-302',name:'The Unique',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-unique/cover.jpg',price:7560,airbnb:8921,guests:8,wa:'919450055554'},
-  {id:'GOM-401',name:'The Nawabi Stay',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-nawabi-stay/cover.jpg',price:6240,airbnb:7363,guests:6,wa:'919450055554'},
-  {id:'GOM-402',slug:'the-tehzeeb-nest',name:'The Tehzeeb Nest (Flat 402)',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Blossom Skyline, Vikalp Khand, Gomti Nagar',img:'assets/properties/the-tehzeeb-nest/cover.jpg',price:6240,airbnb:7363,guests:8,wa:'919450055554'},
+  {id:'GOM-101',name:'RedRose Palace',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/redrose-palace/cover.jpg',price:6240,airbnb:7363,guests:10,wa:'919450055554'},
+  {id:'GOM-102',name:'Black Beauty',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/black-beauty/cover.jpg',price:6240,airbnb:7363,guests:10,wa:'919450055554'},
+  {id:'GOM-201',name:'The Dark Blue',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-dark-blue/cover.jpg',price:6240,airbnb:7363,guests:10,wa:'919450055554'},
+  {id:'GOM-202',name:'The Brown',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-brown/cover.jpg',price:6240,airbnb:7363,guests:10,wa:'919450055554'},
+  {id:'GOM-301',name:'The Light Green',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-light-green/cover.jpg',price:6240,airbnb:7363,guests:10,wa:'919450055554'},
+  {id:'GOM-302',name:'The Unique',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-unique/cover.jpg',price:7560,airbnb:8921,guests:10,wa:'919450055554'},
+  {id:'GOM-401',name:'The Nawabi Stay',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/the-nawabi-stay/cover.jpg',price:6240,airbnb:7363,guests:10,wa:'919450055554'},
+  {id:'GOM-402',slug:'the-tehzeeb-nest',name:'The Tehzeeb Nest (Flat 402)',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Blossom Skyline, Vikalp Khand, Gomti Nagar',img:'assets/properties/the-tehzeeb-nest/cover.jpg',price:6240,airbnb:7363,guests:10,wa:'919450055554'},
   {id:'GOM-501',name:'Starlight Blue PentHouse',type:'Top-Floor Penthouse',area:'vikalp',areaLabel:'Vikalp Khand, Gomti Nagar',img:'assets/properties/starlight-blue/cover.jpg',price:8280,airbnb:9770,guests:10,wa:'919450055554'},
+  {id:'GOM-502',slug:'sukoon-stay',name:'Sukoon Stay',type:'3BHK Luxury Flat',area:'vikalp',areaLabel:'Blossom Skyline, Vikalp Khand, Gomti Nagar',img:'assets/properties/sukoon-stay/cover.jpg',price:6240,airbnb:7363,guests:10,wa:'919450055554'},
 
   {id:'VIL-103',name:'The Pink House',type:'5BR Duplex Villa',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-pink-house/cover.jpg',price:12420,airbnb:14656,guests:10,wa:'919450055554'},
-  {id:'VIL-104',name:'The Green House',type:'3BHK 1st Floor',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-green-house/cover.jpg',price:7560,airbnb:8921,guests:8,wa:'919450055554'},
-  {id:'VIL-105',name:'The Yellow House',type:'3BHK Ground Floor',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-yellow-house/cover.jpg',price:7560,airbnb:8921,guests:8,wa:'919450055554'},
+  {id:'VIL-104',name:'The Green House',type:'3BHK 1st Floor',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-green-house/cover.jpg',price:7560,airbnb:8921,guests:10,wa:'919450055554'},
+  {id:'VIL-105',name:'The Yellow House',type:'3BHK Ground Floor',area:'vishesh',areaLabel:'Vishesh Khand, Gomti Nagar',img:'assets/properties/the-yellow-house/cover.jpg',price:7560,airbnb:8921,guests:10,wa:'919450055554'},
 
   {id:'VIL-110',slug:'spacious-royal-villa',name:'The Spacious Royal Villa',type:'3BHK Luxury Villa',area:'indira',areaLabel:'B-1023 Indira Nagar (Opp. Gurukul Academy)',img:'assets/properties/spacious-royal-villa/01_cover.jpg',price:7800,airbnb:9204,guests:10,wa:'919450055554'}
 ];
@@ -243,12 +244,19 @@ function init() {
         let changed = false;
         data.forEach(r => {
           if (!r?.room_id) return;
-          const p = PROPERTIES.find(x => x.id === r.room_id);
+          const p = PROPERTIES.find(x => x.id === r.room_id || (x.id === 'GOM-402' && r.room_id === 'Flat 402'));
           if (p) {
             if (r.rent_per_night && p.price !== Number(r.rent_per_night)) {
               p.price = Number(r.rent_per_night);
               p.airbnb = Math.round(p.price * 1.18);
               changed = true;
+            }
+            if (r.max_guests && Number(r.max_guests) > 0 && p.guests !== Number(r.max_guests)) {
+              p.guests = Number(r.max_guests);
+              p._dbMaxGuests = Number(r.max_guests);
+              changed = true;
+            } else if (r.max_guests && Number(r.max_guests) > 0) {
+              p._dbMaxGuests = Number(r.max_guests);
             }
           } else if (r.bookable !== false && r.mode !== 'Off' && !/^flat\s*(402|502)$/i.test(r.room_id)) {
             const sc = scMap[r.room_id] || {};
@@ -266,6 +274,7 @@ function init() {
               price: rate,
               airbnb: Math.round(rate * 1.18),
               guests: Number(r.max_guests || sc.max_guests || 8),
+              _dbMaxGuests: r.max_guests ? Number(r.max_guests) : null,
               wa: '919450055554'
             });
             changed = true;
@@ -274,7 +283,7 @@ function init() {
         if (changed) {
           if (sel) {
             const pUrl = new URLSearchParams(window.location.search).get('property') || new URLSearchParams(window.location.search).get('p');
-            const cur = pUrl || sel.value;
+            const cur = sel.value || pUrl;
             populatePropertySelect(sel);
             const cntChip = document.getElementById('allStaysChipCount');
             if (cntChip) cntChip.textContent = `All ${PROPERTIES.length} Stays`;
@@ -290,6 +299,7 @@ function init() {
             const up = PROPERTIES.find(x => x.id === selectedProp.id);
             if (up) selectedProp = up;
           }
+          populateGuestCountSelect();
           updateSummary();
         }
       }
@@ -346,10 +356,7 @@ function init() {
   // Parse Guests from URL
   const guestsParam = params.get('guests') || params.get('guest') || params.get('g');
   if (guestsParam) {
-    const guestsSelect = document.getElementById('guestCount') || document.getElementById('numGuests');
-    if (guestsSelect) {
-      guestsSelect.value = guestsParam;
-    }
+    window._initialGuestsParam = parseInt(guestsParam, 10) || 2;
   }
 
   // Prefill Guest Name, Phone, Email if coming from WhatsApp Concierge / Bot Booking Link
@@ -370,6 +377,16 @@ function init() {
     window._bookCalMouseUpBound = true;
     window.addEventListener('mouseup', onBookCalMouseUp);
   }
+  ['guestName', 'guestCity'].forEach(fid => {
+    const el = document.getElementById(fid);
+    if (el && !el._syncBound) {
+      el._syncBound = true;
+      el.addEventListener('input', () => {
+        el.classList.remove('form-field-error');
+        if (typeof syncReserveButtonsState === 'function') syncReserveButtonsState();
+      });
+    }
+  });
 
   onPropertyChange();
   fetchLiveDbPrices();
@@ -423,11 +440,13 @@ function onPropertyChange() {
   }
 
   const specsEl = document.getElementById('hostSpecsLine');
+  const maxG = resolvePropertyMaxGuests(selectedProp, showData);
   if (specsEl) {
-    const maxG = showData?.max_guests || selectedProp.guests || 10;
-    const beds = showData?.bedrooms || (selectedProp.type.includes('3BHK') ? 3 : 4);
-    specsEl.textContent = `Up to ${maxG} guests · ${beds} bedrooms · 24/7 Host Concierge · Free Parking`;
+    const beds = showData?.bedrooms || (selectedProp.type.includes('1BHK') ? 1 : (selectedProp.type.includes('3BHK') ? 3 : 4));
+    specsEl.textContent = `Up to ${maxG} guests · ${beds} bedroom${beds > 1 ? 's' : ''} · 24/7 Host Concierge · Free Parking`;
   }
+
+  populateGuestCountSelect(maxG);
 
   // Update Price in Widget
   const priceEl = document.getElementById('widgetPriceVal');
@@ -551,20 +570,88 @@ function prevLightboxPhoto() {
   updateLightboxView();
 }
 
+// ─── PROPERTY GUEST CAPACITY RESOLVER & DROPDOWN BUILDER ───
+function resolvePropertyMaxGuests(prop, showDataOpt) {
+  if (!prop) return 10;
+  let showData = showDataOpt || null;
+  if (!showData && typeof window.ShowcaseData !== 'undefined' && typeof window.ShowcaseData.getProperty === 'function') {
+    showData = window.ShowcaseData.getProperty(prop.id) || (window.ShowcaseData.BASELINE && window.ShowcaseData.BASELINE[prop.id]);
+  }
+  const is1Bhk = prop.id === 'LUL-101' || /\b1\s*bhk\b/i.test(prop.type || '');
+  const rawMax = Number(prop._dbMaxGuests || prop.guests || showData?.max_guests || (is1Bhk ? 3 : 10));
+  return Math.max(1, rawMax);
+}
+
+function populateGuestCountSelect(maxOverride) {
+  const sel = document.getElementById('guestCount');
+  if (!sel || !selectedProp) return 2;
+  const maxG = maxOverride || resolvePropertyMaxGuests(selectedProp);
+  const desiredRaw = (window._initialGuestsParam !== undefined)
+    ? window._initialGuestsParam
+    : (parseInt(sel.value || '2', 10) || 2);
+  window._initialGuestsParam = undefined;
+
+  const is1Bhk = selectedProp.id === 'LUL-101' || /\b1\s*bhk\b/i.test(selectedProp.type || '');
+  const pricingObj = (window.UHH_SEASONAL && typeof window.UHH_SEASONAL.getRulesConfig === 'function')
+    ? window.UHH_SEASONAL.getRulesConfig()
+    : null;
+  const includedG = pricingObj
+    ? (is1Bhk ? Number(pricingObj.oneBhkIncludedGuests || 2) : Number(pricingObj.multiBhkIncludedGuests || 6))
+    : (is1Bhk ? 2 : 6);
+  const extraRate = pricingObj ? Number(pricingObj.extraGuestDefaultRate || 700) : 700;
+
+  sel.innerHTML = '';
+  for (let i = 1; i <= maxG; i++) {
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    const extraCount = i > includedG ? (i - includedG) : 0;
+    if (maxG >= 16 && i === maxG) {
+      opt.textContent = `${i} guests (Max Estate Limit)`;
+    } else if (extraCount > 0) {
+      opt.textContent = `${i} guest${i > 1 ? 's' : ''} (+${extraCount} extra · +₹${(extraCount * extraRate).toLocaleString('en-IN')}/nt)`;
+    } else {
+      opt.textContent = `${i} guest${i > 1 ? 's' : ''}`;
+    }
+    sel.appendChild(opt);
+  }
+
+  const clamped = Math.min(maxG, Math.max(1, desiredRaw));
+  sel.value = String(clamped);
+
+  const capLbl = document.getElementById('guestCapLabel');
+  if (capLbl) capLbl.textContent = `(Max ${maxG})`;
+
+  return clamped;
+}
+
 // ─── FETCH LIVE PRICES FROM DB ───
 async function fetchLiveDbPrices() {
   if (!sb) return;
   try {
-    const { data } = await sb.from('rooms').select('room_id, rent_per_night');
+    const { data } = await sb.from('rooms').select('room_id, rent_per_night, max_guests');
     if (data && data.length) {
       data.forEach(r => {
-        const p = PROPERTIES.find(x => x.id === r.room_id);
-        if (p && r.rent_per_night > 0) p.price = r.rent_per_night;
+        const p = PROPERTIES.find(x => x.id === r.room_id || (x.id === 'GOM-402' && r.room_id === 'Flat 402'));
+        if (p) {
+          if (r.rent_per_night > 0) {
+            p.price = Number(r.rent_per_night);
+            p.airbnb = Math.round(p.price * 1.18);
+          }
+          if (r.max_guests && Number(r.max_guests) > 0) {
+            p.guests = Number(r.max_guests);
+            p._dbMaxGuests = Number(r.max_guests);
+          }
+        }
       });
-      // Re-update current selected price
-      const priceEl = document.getElementById('widgetPriceVal');
-      if (priceEl && selectedProp) {
-        priceEl.textContent = `₹${selectedProp.price.toLocaleString('en-IN')}`;
+      if (selectedProp) {
+        const priceEl = document.getElementById('widgetPriceVal');
+        const dockRateEl = document.getElementById('mobileDockRate');
+        if (priceEl) priceEl.textContent = `₹${selectedProp.price.toLocaleString('en-IN')}`;
+        if (dockRateEl) dockRateEl.textContent = `₹${selectedProp.price.toLocaleString('en-IN')} / night`;
+        const maxG = resolvePropertyMaxGuests(selectedProp);
+        const specsEl = document.getElementById('hostSpecsLine');
+        if (specsEl) specsEl.textContent = specsEl.textContent.replace(/Up to \d+ guests/i, `Up to ${maxG} guests`);
+        populateGuestCountSelect(maxG);
       }
       updateSummary();
     }
@@ -574,6 +661,7 @@ async function fetchLiveDbPrices() {
 if (typeof window !== 'undefined' && !window._bookPricingRulesBound) {
   window._bookPricingRulesBound = true;
   window.addEventListener('tuhh-pricing-rules-loaded', () => {
+    if (typeof populateGuestCountSelect === 'function') populateGuestCountSelect();
     if (typeof updateSummary === 'function') updateSummary();
   });
 }
@@ -940,10 +1028,14 @@ function checkAvailability() {
   const btn = document.getElementById('bookBtn');
   const datePrompt = document.getElementById('navDatePrompt');
 
+  const noticeEl = document.getElementById('widgetValidationNotice');
+  if (noticeEl) noticeEl.style.display = 'none';
+
   if (!ci || !co || !selectedProp) {
     if (el) el.style.display = 'none';
-    if (btn) btn.disabled = true;
+    if (btn) btn.disabled = false;
     if (datePrompt) datePrompt.textContent = 'Add dates';
+    syncReserveButtonsState(false, false);
     return;
   }
 
@@ -955,6 +1047,7 @@ function checkAvailability() {
       el.innerHTML = '❌ <span>Checkout date must be after check-in.</span>';
     }
     if (btn) btn.disabled = true;
+    syncReserveButtonsState(false, true);
     return;
   }
 
@@ -981,6 +1074,7 @@ function checkAvailability() {
       el.innerHTML = '❌ <span>Selected dates are booked. Please choose other dates.</span>';
     }
     if (btn) btn.disabled = true;
+    syncReserveButtonsState(false, true);
   } else {
     if (el) {
       el.style.display = 'flex';
@@ -988,6 +1082,114 @@ function checkAvailability() {
       el.innerHTML = `✅ <span><strong>${nights} night${nights > 1 ? 's' : ''}</strong> available at ${selectedProp.name}!</span>`;
     }
     if (btn) btn.disabled = false;
+    syncReserveButtonsState(true, false);
+  }
+}
+
+function quickSelectStayDates(nightsCount) {
+  const n = Math.max(1, parseInt(nightsCount, 10) || 1);
+  const today = new Date();
+  for (let off = 1; off <= 60; off++) {
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() + off);
+    const ci = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+    let free = true;
+    for (let k = 0; k < n; k++) {
+      const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate() + k);
+      const ds = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+      if (isDateBooked(ds)) { free = false; break; }
+    }
+    if (free) {
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + n);
+      const co = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+      const ciInp = document.getElementById('checkIn');
+      const coInp = document.getElementById('checkOut');
+      if (ciInp) ciInp.value = ci;
+      if (coInp) {
+        const nextDay = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+        coInp.min = `${nextDay.getFullYear()}-${String(nextDay.getMonth() + 1).padStart(2, '0')}-${String(nextDay.getDate()).padStart(2, '0')}`;
+        coInp.value = co;
+      }
+      calViewDate = new Date(start.getFullYear(), start.getMonth(), 1);
+      onDateChange();
+      return;
+    }
+  }
+}
+
+function quickSelectWeekend() {
+  const today = new Date();
+  const dow = today.getDay(); // 5 = Fri, 6 = Sat
+  let friOffset = (5 - dow + 7) % 7;
+  if (friOffset === 0) friOffset = 7;
+  for (let wk = 0; wk < 6; wk++) {
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() + friOffset + wk * 7);
+    const fri = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+    const satD = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+    const sat = `${satD.getFullYear()}-${String(satD.getMonth() + 1).padStart(2, '0')}-${String(satD.getDate()).padStart(2, '0')}`;
+    if (!isDateBooked(fri) && !isDateBooked(sat)) {
+      const sunD = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 2);
+      const sun = `${sunD.getFullYear()}-${String(sunD.getMonth() + 1).padStart(2, '0')}-${String(sunD.getDate()).padStart(2, '0')}`;
+      const ciInp = document.getElementById('checkIn');
+      const coInp = document.getElementById('checkOut');
+      if (ciInp) ciInp.value = fri;
+      if (coInp) {
+        coInp.min = sat;
+        coInp.value = sun;
+      }
+      calViewDate = new Date(start.getFullYear(), start.getMonth(), 1);
+      onDateChange();
+      return;
+    }
+  }
+  quickSelectStayDates(2);
+}
+
+function syncReserveButtonsState(datesValidOpt, hasConflictOpt) {
+  const ci = document.getElementById('checkIn')?.value;
+  const co = document.getElementById('checkOut')?.value;
+  const datesOk = typeof datesValidOpt === 'boolean'
+    ? datesValidOpt
+    : Boolean(ci && co && Math.round((new Date(co) - new Date(ci)) / 86400000) > 0 && !hasConflictOpt);
+  const detailsBox = document.getElementById('guestDetailsFields');
+  const detailsOpen = Boolean(detailsBox && detailsBox.style.display !== 'none');
+  const phoneOk = (document.getElementById('guestPhone')?.value || '').replace(/\D/g, '').length >= 10;
+  const nameOk = Boolean(document.getElementById('guestName')?.value.trim());
+
+  const btnTextEl = document.getElementById('btnReserveText');
+  const dockTextEl = document.getElementById('mobileDockBtnText');
+  const guestConfirmTextEl = document.getElementById('bookGuestConfirmText');
+  const payMode = document.querySelector('input[name="bookPayMode"]:checked')?.value || 'reserve_only';
+  const totalTxt = document.getElementById('sumTotal')?.textContent || '';
+
+  if (guestConfirmTextEl) {
+    if (payMode === 'full_100' && totalTxt) {
+      guestConfirmTextEl.textContent = `✓ Confirm & Pay ${totalTxt} Online`;
+    } else if (payMode === 'advance_50') {
+      const p50Txt = document.getElementById('payMode50Amount')?.textContent?.replace(/\s*Split/, '') || '50%';
+      guestConfirmTextEl.textContent = `✓ Confirm Stay (${p50Txt} Advance)`;
+    } else {
+      guestConfirmTextEl.textContent = '✓ Confirm Reservation Request (₹0 Now)';
+    }
+  }
+
+  if (hasConflictOpt) {
+    if (btnTextEl) btnTextEl.textContent = 'Dates Already Booked';
+    if (dockTextEl) dockTextEl.textContent = 'Change Dates';
+    return;
+  }
+
+  if (!datesOk) {
+    if (btnTextEl) btnTextEl.textContent = 'Select Stay Dates';
+    if (dockTextEl) dockTextEl.textContent = 'Select Dates';
+    return;
+  }
+
+  if (!detailsOpen || !phoneOk || !nameOk) {
+    if (btnTextEl) btnTextEl.textContent = 'Continue to Reserve →';
+    if (dockTextEl) dockTextEl.textContent = 'Reserve →';
+  } else {
+    if (btnTextEl) btnTextEl.textContent = '✓ Confirm Reservation';
+    if (dockTextEl) dockTextEl.textContent = 'Confirm Stay';
   }
 }
 
@@ -1023,7 +1225,16 @@ function updateSummary() {
   }
 
   // Calculate pricing (Date-Range % + Extra Guests above 2 for 1BHK / 6 for others)
-  const guestSelVal = parseInt(document.getElementById('guestCount')?.value || '2', 10) || 2;
+  const maxAllowedGuests = resolvePropertyMaxGuests(selectedProp);
+  const guestSelEl = document.getElementById('guestCount');
+  let guestSelVal = parseInt(guestSelEl?.value || '2', 10) || 2;
+  if (guestSelVal > maxAllowedGuests) {
+    guestSelVal = maxAllowedGuests;
+    if (guestSelEl) guestSelEl.value = String(maxAllowedGuests);
+  } else if (guestSelVal < 1) {
+    guestSelVal = 1;
+    if (guestSelEl) guestSelEl.value = '1';
+  }
   const purposeVal = document.getElementById('stayPurpose')?.value || 'leisure';
   let pricing = null;
   if (window.UHH_SEASONAL && typeof window.UHH_SEASONAL.calculateStayPricing === 'function') {
@@ -1057,7 +1268,11 @@ function updateSummary() {
   // Update guest policy hint & security deposit note
   const guestHintEl = document.getElementById('guestRuleHint');
   if (guestHintEl) {
-    guestHintEl.textContent = `Base rate includes ${includedGuests} guests (+₹${extraGuestRate.toLocaleString('en-IN')}/extra guest/night above ${includedGuests})`;
+    if (maxAllowedGuests <= includedGuests) {
+      guestHintEl.textContent = `Maximum limit: ${maxAllowedGuests} guests allowed for ${selectedProp.name} · Base rate covers ${maxAllowedGuests === 3 ? '2' : includedGuests} guests`;
+    } else {
+      guestHintEl.textContent = `Max ${maxAllowedGuests} guests allowed · Base rate covers ${includedGuests} guests (+₹${extraGuestRate.toLocaleString('en-IN')}/extra guest/night)`;
+    }
   }
   const secNoteEl = document.getElementById('sumSecurityDepositNote');
   if (secNoteEl && window.UHH_SEASONAL && typeof window.UHH_SEASONAL.getSecurityDeposit === 'function') {
@@ -1127,6 +1342,7 @@ function updateSummary() {
     lbl.style.background = inp.checked ? '#FFFDF9' : '#FFFFFF';
   });
   updateCouponWhatsAppPrompt();
+  syncReserveButtonsState();
 }
 
 // ─── COUPON & FOUNDER DISCOUNT HANDLING ───
@@ -1275,7 +1491,9 @@ window._bookingOtpVerifiedPhone = '';
 window._bookingOtpSkipped = false;
 
 window.onPhoneInputChanged = function () {
-  const rawPhone = (document.getElementById('guestPhone')?.value || '').trim().replace(/\D/g, '');
+  const inp = document.getElementById('guestPhone');
+  if (inp) inp.classList.remove('form-field-error');
+  const rawPhone = (inp?.value || '').trim().replace(/\D/g, '');
   const tag = document.getElementById('phoneVerifiedTag');
   const changeBtn = document.getElementById('btnChangePhone');
   const verifiedLast10 = (window._bookingOtpVerifiedPhone || '').slice(-10);
@@ -1288,6 +1506,7 @@ window.onPhoneInputChanged = function () {
     if (tag) tag.style.display = 'none';
     if (changeBtn) changeBtn.style.display = 'none';
   }
+  if (typeof syncReserveButtonsState === 'function') syncReserveButtonsState();
 };
 
 window.switchBookingGuestAccount = function () {
@@ -1339,6 +1558,7 @@ window.syncBookAuthCard = function (sessOverride) {
     if (loggedCard) loggedCard.style.display = 'none';
     if (otpCard) otpCard.style.display = 'block';
   }
+  if (typeof syncReserveButtonsState === 'function') syncReserveButtonsState();
 };
 
 window.resetGuestOtpStep = function () {
@@ -1536,16 +1756,89 @@ window.skipGuestOtpFallback = function (customMsg) {
   window._bookingOtpSkipped = true;
   const detailsEl = document.getElementById('guestDetailsFields');
   if (detailsEl) detailsEl.style.display = 'block';
+  const inlineAlert = document.getElementById('bookInlineAlert');
+  if (inlineAlert) inlineAlert.style.display = 'none';
   const banner = document.getElementById('guestLookupBanner');
   if (banner) {
     banner.style.display = 'block';
     banner.style.background = '#FFFBEB';
     banner.style.border = '1px solid #FDE68A';
     banner.style.color = '#92400E';
-    banner.innerHTML = customMsg || '📝 <strong>Manual Entry Mode:</strong> Please fill in your guest details below to complete your booking request.';
+    banner.innerHTML = customMsg || '📝 <strong>Quick Booking Mode:</strong> Enter your WhatsApp number, Name &amp; City below and tap <strong>Confirm Reservation</strong>.';
   }
-  document.getElementById('guestName')?.focus();
+  const phoneVal = (document.getElementById('guestPhone')?.value || '').replace(/\D/g, '');
+  if (phoneVal.length < 10) document.getElementById('guestPhone')?.focus();
+  else document.getElementById('guestName')?.focus();
+  if (typeof syncReserveButtonsState === 'function') syncReserveButtonsState();
 };
+
+function showBookValidationHint(targetEl, msg, alertBoxId) {
+  document.querySelectorAll('.form-field-error').forEach(el => el.classList.remove('form-field-error'));
+  const box = document.getElementById(alertBoxId || 'bookInlineAlert');
+  if (box) {
+    box.textContent = msg;
+    box.style.display = 'block';
+  }
+  if (targetEl) {
+    targetEl.classList.add('form-field-error');
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => { try { targetEl.focus(); } catch (_) {} }, 220);
+  } else if (box) {
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+window.handlePrimaryReserveClick = function () {
+  const ci = document.getElementById('checkIn')?.value;
+  const co = document.getElementById('checkOut')?.value;
+  if (!ci || !co) {
+    const picker = document.querySelector('.airbnb-picker-box');
+    showBookValidationHint(document.getElementById('checkIn'), '📅 Select your Check-in & Check-out dates above (or tap Tomorrow · 1 Night).', 'widgetValidationNotice');
+    if (picker) picker.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+
+  const nights = Math.round((new Date(co) - new Date(ci)) / 86400000);
+  if (nights <= 0) {
+    showBookValidationHint(document.getElementById('checkOut'), '📅 Checkout date must be after Check-in date.', 'widgetValidationNotice');
+    return;
+  }
+
+  const rawPhone = (document.getElementById('guestPhone')?.value || '').trim().replace(/\D/g, '');
+  const detailsBox = document.getElementById('guestDetailsFields');
+  const guestSec = document.getElementById('bookGuestSection');
+  const detailsHidden = detailsBox && detailsBox.style.display === 'none';
+
+  if (detailsHidden) {
+    window.skipGuestOtpFallback('📱 Enter your WhatsApp number (optional OTP auto-fill above) + Name &amp; City below to confirm your stay in 1 tap.');
+    if (guestSec) guestSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+
+  if (rawPhone.length < 10) {
+    showBookValidationHint(document.getElementById('guestPhone'), '📱 Please enter your 10-digit WhatsApp mobile number so we can send your booking confirmation.', 'bookInlineAlert');
+    return;
+  }
+
+  const name = document.getElementById('guestName')?.value.trim();
+  const city = document.getElementById('guestCity')?.value.trim();
+  if (!name) {
+    showBookValidationHint(document.getElementById('guestName'), '👤 Please enter primary guest full name as on Government ID.', 'bookInlineAlert');
+    return;
+  }
+  if (!city) {
+    showBookValidationHint(document.getElementById('guestCity'), '📍 Please enter your City / State (e.g. Lucknow, Delhi).', 'bookInlineAlert');
+    return;
+  }
+
+  submitBookingRequest();
+};
+
+window.smartMobileDockAction = function () {
+  window.handlePrimaryReserveClick();
+};
+
+window.syncReserveButtonsState = syncReserveButtonsState;
 
 window.triggerPhoneOtpVerification = function () {
   window.sendGuestBookingOtp();
@@ -1559,35 +1852,40 @@ async function submitBookingRequest() {
   const rawPhone = document.getElementById('guestPhone')?.value.trim().replace(/\D/g, '');
   const city = document.getElementById('guestCity')?.value.trim();
   const country = document.getElementById('guestCountry')?.value.trim() || 'India';
-  const guests = document.getElementById('guestCount')?.value || 2;
+  const maxAllowed = resolvePropertyMaxGuests(selectedProp);
+  const rawGuestsVal = parseInt(document.getElementById('guestCount')?.value || '2', 10) || 2;
+  const guests = Math.min(maxAllowed, Math.max(1, rawGuestsVal));
   const purpose = document.getElementById('stayPurpose')?.value;
   const special = document.getElementById('specialReq')?.value.trim();
 
-  if (!selectedProp) { alert('Please select a property.'); return; }
-  if (!ci || !co) { alert('Please select your check-in and checkout dates.'); return; }
-  if (!rawPhone || rawPhone.length < 10) { alert('Please enter your 10-digit WhatsApp mobile number first.'); document.getElementById('guestPhone')?.focus(); return; }
+  if (!selectedProp) { showBookValidationHint(document.getElementById('propSelect'), '🏡 Please select a property first.', 'widgetValidationNotice'); return; }
+  if (!ci || !co) { showBookValidationHint(document.getElementById('checkIn'), '📅 Please select your check-in and checkout dates.', 'widgetValidationNotice'); return; }
   const detailsBox = document.getElementById('guestDetailsFields');
   if (detailsBox && detailsBox.style.display === 'none') {
-    document.getElementById('guestPhone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    alert('Please click "Send WhatsApp OTP" and verify your number first (returning guests will auto-fill!).');
-    return;
+    window.skipGuestOtpFallback();
   }
-  if (!name) { alert('Please enter your full name as on Government ID.'); document.getElementById('guestName')?.focus(); return; }
-  if (!city) { alert('Please enter your City / State (Mandatory for stay registration).'); document.getElementById('guestCity')?.focus(); return; }
-  if (!country) { alert('Please enter your Country (Mandatory).'); document.getElementById('guestCountry')?.focus(); return; }
+  if (!rawPhone || rawPhone.length < 10) { showBookValidationHint(document.getElementById('guestPhone'), '📱 Please enter a valid 10-digit WhatsApp mobile number.', 'bookInlineAlert'); return; }
+  if (!name) { showBookValidationHint(document.getElementById('guestName'), '👤 Please enter primary guest full name as on Government ID.', 'bookInlineAlert'); return; }
+  if (!city) { showBookValidationHint(document.getElementById('guestCity'), '📍 Please enter your City / State (Mandatory for stay registration).', 'bookInlineAlert'); return; }
+  if (!country) { showBookValidationHint(document.getElementById('guestCountry'), '🌍 Please enter your Country.', 'bookInlineAlert'); return; }
   const chk18 = document.getElementById('chkAdult18');
   const chkTerms = document.getElementById('chkTermsAccept');
-  if (chk18 && !chk18.checked) { alert('Please confirm the primary guest is 18+ years old.'); chk18.focus(); return; }
-  if (chkTerms && !chkTerms.checked) { alert('Please agree to The Unique Haven Homes stay policies.'); chkTerms.focus(); return; }
+  if (chk18 && !chk18.checked) { showBookValidationHint(chk18, '⚠️ Please confirm the primary guest is 18+ years old.', 'bookInlineAlert'); return; }
+  if (chkTerms && !chkTerms.checked) { showBookValidationHint(chkTerms, '⚠️ Please agree to The Unique Haven Homes stay policies.', 'bookInlineAlert'); return; }
+  const inlineAlert = document.getElementById('bookInlineAlert');
+  if (inlineAlert) inlineAlert.style.display = 'none';
+  document.querySelectorAll('.form-field-error').forEach(el => el.classList.remove('form-field-error'));
   const payMode = document.querySelector('input[name="bookPayMode"]:checked')?.value || 'reserve_only';
 
   const nights = Math.round((new Date(co) - new Date(ci)) / 86400000);
-  if (nights <= 0) { alert('Checkout date must be after check-in.'); return; }
+  if (nights <= 0) { showBookValidationHint(document.getElementById('checkOut'), '📅 Checkout date must be after check-in.', 'widgetValidationNotice'); return; }
 
   const btn = document.getElementById('bookBtn');
-  const origHtml = btn.innerHTML;
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spin"></span> Submitting Reservation…';
+  const guestBtn = document.getElementById('bookGuestConfirmBtn');
+  const origHtml = btn ? btn.innerHTML : '';
+  const origGuestHtml = guestBtn ? guestBtn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Submitting Reservation…'; }
+  if (guestBtn) { guestBtn.disabled = true; guestBtn.innerHTML = '<span class="spin"></span> Submitting Reservation…'; }
 
   let pricing = null;
   const guestInt = parseInt(guests, 10) || 2;
@@ -1677,8 +1975,8 @@ async function submitBookingRequest() {
       if (bErr) {
         console.error('Supabase guest_register save error:', bErr);
         alert('❌ Booking could not be registered automatically: ' + (bErr.message || 'Database connection issue') + '\nPlease contact host on WhatsApp or phone.');
-        btn.innerHTML = origHtml;
-        btn.disabled = false;
+        if (btn) { btn.innerHTML = origHtml; btn.disabled = false; }
+        if (guestBtn) { guestBtn.innerHTML = origGuestHtml; guestBtn.disabled = false; }
         return;
       } else {
         console.log('✅ Booking successfully saved to guest_register as pending approval:', bData);
@@ -1719,8 +2017,8 @@ async function submitBookingRequest() {
     } catch(err) {
       console.warn('guest_register save error:', err);
       alert('❌ Unexpected error: ' + (err.message || 'Server unreachable') + '\nPlease try again or contact host.');
-      btn.innerHTML = origHtml;
-      btn.disabled = false;
+      if (btn) { btn.innerHTML = origHtml; btn.disabled = false; }
+      if (guestBtn) { guestBtn.innerHTML = origGuestHtml; guestBtn.disabled = false; }
       return;
     }
   }
@@ -1752,8 +2050,9 @@ async function submitBookingRequest() {
   const optionalWaBtn = document.getElementById('modalOptionalWaBtn');
   if (optionalWaBtn) optionalWaBtn.href = waUrl;
 
-  btn.innerHTML = origHtml;
-  btn.disabled = false;
+  if (btn) { btn.innerHTML = origHtml; btn.disabled = false; }
+  if (guestBtn) { guestBtn.innerHTML = origGuestHtml; guestBtn.disabled = false; }
+  if (typeof syncReserveButtonsState === 'function') syncReserveButtonsState();
 
   // Show Success Modal (with optional 50%/100% direct UPI payment link + Stay Pass)
   const payDueNow = payMode === 'full_100' ? finalTotal : (payMode === 'advance_50' ? Math.ceil(finalTotal / 2) : 0);
