@@ -864,12 +864,42 @@ html, body {
   .tv-shell {
     height: auto;
     min-height: 100vh;
-    overflow: visible;
+    overflow-x: hidden;
+    overflow-y: visible;
+  }
+  .tv-main-view {
+    height: auto;
+    overflow-x: hidden;
+  }
+  .tv-topbar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .tv-top-left {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .tv-top-right {
+    width: 100%;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .tv-welcome-note {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .tv-bottom-dock {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 16px;
+    gap: 10px;
   }
   .tv-stage,
   [data-layout="mirror"] .tv-stage,
   [data-layout="spotlight"] .tv-stage {
     grid-template-columns: 1fr;
+    padding: 16px;
   }
   .tv-media-pane {
     min-height: 240px;
@@ -883,4 +913,7 @@ html, body {
     grid-template-columns: 1fr;
   }
   .tv-remote-hint { display: none; }
+}
+@media (max-width: 520px) {
+  .tv-wifi-row { flex-direction: column; align-items: flex-start; }
 }

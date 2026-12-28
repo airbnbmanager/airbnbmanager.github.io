@@ -385,7 +385,7 @@
     .footer-note a { color: #4A1228; text-decoration: none; font-weight: 700; }
   </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
-<link rel="stylesheet" href="css/tuhh-public.css?v=300"/>
+<link rel="stylesheet" href="css/tuhh-public.css?v=679"/>
 </head>
 <body class="tuhh-portal-page">
 
@@ -432,7 +432,7 @@
 
     <!-- Top Header with Close Button -->
     <div class="pay-header">
-      <button type="button" class="header-close-btn" onclick="handleClose()" title="Close / Back to CRM" aria-label="Close">✕</button>
+      <button type="button" class="header-close-btn" onclick="handleClose()" title="Close / Go Back" aria-label="Close">✕</button>
       <div class="brand-gold">THE UNIQUE HAVEN HOMES</div>
       <h1>Payment QR Generator</h1>
       <div class="subtitle">Custom UPI QR with amount & note for receipt verification</div>
@@ -959,8 +959,8 @@
     // ═══════════════════════════════════════════════════════════
     // ⚡ NATIVE ZERO-FEE UPI AUTO-SYNC ENGINE & LIVE RADAR
     // ═══════════════════════════════════════════════════════════
-    const SUPABASE_URL = "https://vxxmigdzimnrbbmkjzoa.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F";
+    const PAY_SB_URL = window.SUPABASE_URL || "https://vxxmigdzimnrbbmkjzoa.supabase.co";
+    const PAY_SB_KEY = window.SUPABASE_ANON_KEY || "sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F";
     let activeBookingId = null;
     let paymentVerified = false;
     let verifiedPaymentData = null;
@@ -1047,19 +1047,19 @@
       const { amt } = getUpiDetails();
 
       try {
-        let url = `${SUPABASE_URL}/rest/v1/payment_history?select=id,booking_id,amount,payment_date,verification_status,reference_note,received_by,created_at&order=payment_date.desc&limit=8`;
+        let url = `${PAY_SB_URL}/rest/v1/payment_history?select=id,booking_id,amount,paid_at,verification_status,reference_note,received_by&order=id.desc&limit=8`;
         if (activeBookingId) {
           url += `&booking_id=eq.${encodeURIComponent(activeBookingId)}`;
         }
 
         const res = await fetch(url, {
           headers: {
-            'apikey': SUPABASE_KEY,
-            'Authorization': `Bearer ${SUPABASE_KEY}`
+            'apikey': PAY_SB_KEY,
+            'Authorization': `Bearer ${PAY_SB_KEY}`
           }
         });
 
-        if (!res.ok) return;
+        if (!res.ok) { if (res.status === 400 || res.status === 401 || res.status === 403) { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } } return; }
         const payments = await res.json();
         if (!Array.isArray(payments) || payments.length === 0) return;
 
@@ -1067,7 +1067,7 @@
         const match = payments.find(p => {
           if (activeBookingId && String(p.booking_id) === String(activeBookingId)) return true;
           if (amt > 0 && Math.abs(parseFloat(p.amount) - amt) < 0.01) {
-            const pTime = new Date(p.payment_date || p.created_at || Date.now()).getTime();
+            const pTime = new Date(p.paid_at || Date.now()).getTime();
             const diffMin = (Date.now() - pTime) / 60000;
             return diffMin <= 45; // Match payments received in last 45 minutes
           }
@@ -1099,10 +1099,10 @@
 
       try {
         // Query Supabase payment_history for reference_note containing this UTR
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/payment_history?reference_note=ilike.*${encodeURIComponent(utr)}*&select=*`, {
+        const res = await fetch(`${PAY_SB_URL}/rest/v1/payment_history?reference_note=ilike.*${encodeURIComponent(utr)}*&select=*`, {
           headers: {
-            'apikey': SUPABASE_KEY,
-            'Authorization': `Bearer ${SUPABASE_KEY}`
+            'apikey': PAY_SB_KEY,
+            'Authorization': `Bearer ${PAY_SB_KEY}`
           }
         });
         const rows = await res.json();
@@ -1116,18 +1116,18 @@
         // Let's record the UTR in guest_register if booking ID is present
         const { amt, guest, shortRoom } = getUpiDetails();
         if (activeBookingId) {
-          await fetch(`${SUPABASE_URL}/rest/v1/payment_history`, {
+          await fetch(`${PAY_SB_URL}/rest/v1/payment_history`, {
             method: 'POST',
             headers: {
-              'apikey': SUPABASE_KEY,
-              'Authorization': `Bearer ${SUPABASE_KEY}`,
+              'apikey': PAY_SB_KEY,
+              'Authorization': `Bearer ${PAY_SB_KEY}`,
               'Content-Type': 'application/json',
               'Prefer': 'return=representation'
             },
             body: JSON.stringify({
               booking_id: activeBookingId,
               amount: amt,
-              payment_date: new Date().toISOString().slice(0, 10),
+              paid_at: new Date().toISOString(),
               payment_mode: 'UPI',
               received_by: 'UHHS-OD',
               reference_note: `Guest Submitted UTR: ${utr} (${guest || 'Guest'} - ${shortRoom})`,
@@ -1136,11 +1136,11 @@
           });
 
           // Update booking status
-          await fetch(`${SUPABASE_URL}/rest/v1/guest_register?booking_id=eq.${encodeURIComponent(activeBookingId)}`, {
+          await fetch(`${PAY_SB_URL}/rest/v1/guest_register?booking_id=eq.${encodeURIComponent(activeBookingId)}`, {
             method: 'PATCH',
             headers: {
-              'apikey': SUPABASE_KEY,
-              'Authorization': `Bearer ${SUPABASE_KEY}`,
+              'apikey': PAY_SB_KEY,
+              'Authorization': `Bearer ${PAY_SB_KEY}`,
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({ payment_status: 'Paid' })

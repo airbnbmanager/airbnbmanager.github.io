@@ -21,7 +21,7 @@
     /* Build 677 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
     (function () {
       try {
-        var TARGET = '678';
+        var TARGET = '679';
         if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
           localStorage.setItem('tuhh_synced_build', TARGET);
           var tasks = [];
@@ -165,7 +165,7 @@
   <script src="js/showcase-admin.js?v=490"></script>
   <script src="js/property-sync-engine.js?v=640"></script>
   <script src="js/review-followup.js?v=598"></script>
-  <script src="js/welcome-tv-admin.js?v=678"></script>
+  <script src="js/welcome-tv-admin.js?v=679"></script>
   <script src="js/command-palette.js?v=676"></script>
   <script src="js/help-guide.js?v=626"></script>
 
@@ -176,7 +176,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=678').then(reg => {
+        navigator.serviceWorker.register('/sw.js').then(reg => {
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }

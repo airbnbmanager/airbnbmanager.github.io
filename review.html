@@ -474,7 +474,7 @@
     }
   </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
-<link rel="stylesheet" href="css/tuhh-public.css?v=300"/>
+<link rel="stylesheet" href="css/tuhh-public.css?v=679"/>
 </head>
 <body class="tuhh-portal-page">
 
@@ -636,11 +636,6 @@
       </div>
     </section>
 
-    <!-- 5. FOOTER -->
-    <footer class="page-footer">
-      <div>© 2026 The Unique Haven Homes Private Limited. All Rights Reserved.</div>
-      <div style="margin-top:2px;">Developed &amp; Managed by Praveen Singh (Manager)</div>
-    </footer>
 
   </div>
 
@@ -697,12 +692,7 @@
             }
           });
 
-          // 2. Check company_config fallback
-          if (!googleReviewURL || googleReviewURL === defaultGoogleReview) {
-            const { data: cfg } = await sb.from('company_config').select('google_review_url, airbnb_host_url').eq('id', 1).single();
-            if (cfg?.google_review_url && !cfg.google_review_url.includes('YOUR_GOOGLE_ID')) googleReviewURL = cfg.google_review_url;
-            if (!airbnbReviewURL && cfg?.airbnb_host_url) airbnbReviewURL = cfg.airbnb_host_url;
-          }
+          if (!googleReviewURL) googleReviewURL = defaultGoogleReview;
         }
       } catch (err) {
         console.warn('Could not load live review links from Supabase:', err);

@@ -118,6 +118,7 @@
     brandSettings: {},
     weather: null,
     slideIndex: 0,
+    lastRenderSig: '',
     pairStatusTimer: null,
     refreshTimer: null,
     clockTimer: null,
@@ -618,7 +619,17 @@
       if (!ok) restoreSnapshot();
     }
 
-    render();
+    const nextSig = JSON.stringify({
+      r: state.roomId,
+      mode: computeDisplayMode(),
+      bk: state.activeBooking ? [state.activeBooking.booking_id, state.activeBooking.check_out, state.activeBooking.check_out_time] : null,
+      bksLen: (state.allActiveBookings || []).length,
+      cfg: state.settings
+    });
+    if (nextSig !== state.lastRenderSig) {
+      state.lastRenderSig = nextSig;
+      render();
+    }
   }
 
   function saveSnapshot() {
@@ -1148,10 +1159,10 @@
                 <div style="font-size:15px;font-weight:700;color:var(--tv-ink);">Enjoy your private stay at ${esc(prop.nickname)}</div>
               `}
               ${showCaretaker ? `
-                <div style="padding-top:8px;border-top:1px solid var(--tv-border);display:flex;justify-content:space-between;align-items:center;gap:10px;">
-                  <div>
+                <div style="padding-top:8px;border-top:1px solid var(--tv-border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                  <div style="min-width:0;flex:1 1 200px;">
                     <div style="font-size:11px;text-transform:uppercase;color:var(--tv-soft);font-weight:700;">24/7 Host Caretaker</div>
-                    <div style="font-size:14px;font-weight:800;color:var(--tv-ink);">${esc(prop.caretakerName)} · ${esc(prop.caretakerPhone)}</div>
+                    <div style="font-size:14px;font-weight:800;color:var(--tv-ink);word-break:break-word;">${esc(prop.caretakerName)} · ${esc(prop.caretakerPhone)}</div>
                   </div>
                   ${showEveningReviewNudge ? `<span class="tv-chip" style="border-color:var(--tv-accent);color:var(--tv-accent);">⭐ Check-out tomorrow · Press ▶</span>` : `<span class="tv-chip">🛎️ Press ▶ for Guide</span>`}
                 </div>
@@ -1498,6 +1509,20 @@
     }
   }
 
+  function updateSlideVisualsOnly() {
+    if (!state.roomId || state.isAsleep || computeDisplayMode() === 'reception') return;
+    const photos = getPropertyPhotos();
+    if (!photos.length) return;
+    const activePhoto = photos[state.slideIndex % photos.length] || photos[0];
+    const slideEl = document.getElementById('tvSlidePhoto');
+    const bgEl = document.getElementById('tvFullphotoBg');
+    if (slideEl) slideEl.style.backgroundImage = `url("${activePhoto}")`;
+    if (bgEl) bgEl.style.backgroundImage = `url("${activePhoto}")`;
+    const dots = document.querySelectorAll('.tv-slide-dot');
+    const activeDot = state.slideIndex % Math.min(photos.length, 6);
+    dots.forEach((d, idx) => d.classList.toggle('active', idx === activeDot));
+  }
+
   async function boot() {
     initSupabase();
     state.deviceCode = getOrCreateDeviceCode();
@@ -1522,7 +1547,7 @@
     state.clockTimer = setInterval(updateClock, 15000);
     state.slideTimer = setInterval(() => {
       state.slideIndex = (state.slideIndex + 1) % 12;
-      if (state.roomId && !state.isAsleep && computeDisplayMode() !== 'reception') render();
+      updateSlideVisualsOnly();
     }, 6500);
     setInterval(() => fetchWeather(true), 20 * 60 * 1000);
 

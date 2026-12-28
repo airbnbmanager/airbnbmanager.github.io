@@ -179,12 +179,12 @@
     const html = `
       <div style="max-width:1180px;margin:0 auto;padding:6px 4px 40px;">
         <!-- Studio Header -->
-        <div class="card" style="background:linear-gradient(135deg,#1F0A10 0%,#3A071E 65%,#140B04 100%);color:#FBF7EF;border-radius:18px;padding:22px 24px;margin-bottom:16px;border:1px solid rgba(227,180,90,0.3);box-shadow:0 12px 30px rgba(31,10,16,0.22);">
+        <div style="background:linear-gradient(135deg,#1F0A10 0%,#3A071E 65%,#140B04 100%) !important;background-color:#1F0A10 !important;color:#FBF7EF;border-radius:18px;padding:22px 24px;margin-bottom:16px;border:1px solid rgba(227,180,90,0.35);box-shadow:0 12px 30px rgba(31,10,16,0.22);">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
             <div>
               <div style="font-size:11px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:#E3B45A;">IN-ROOM DIGITAL GUEST CONCIERGE · ₹0/MONTH</div>
               <h1 style="margin:4px 0 6px;font-size:24px;font-weight:900;color:#fff;">📺 The Unique Haven — Welcome TV Studio</h1>
-              <div style="font-size:13px;color:rgba(251,247,239,0.82);max-width:680px;">
+              <div style="font-size:13px;color:rgba(251,247,239,0.88);max-width:680px;line-height:1.5;">
                 Every Smart TV in your 21 Lucknow residences automatically greets guests by first name, shares 1-scan Wi-Fi QR, displays house rules &amp; Lucknow recommendations, and switches on checkout day.
               </div>
             </div>
@@ -192,7 +192,7 @@
               <a href="tv.html?room=${encodeURIComponent(adminState.previewRoomId)}&preview=staying" target="_blank" class="btn-sm" style="background:#E3B45A;color:#1F0A10;border:none;padding:9px 15px;border-radius:10px;font-weight:800;font-size:12.5px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
                 <span>▶</span> Open Live Guest TV Demo
               </a>
-              <a href="tv.html?mode=reception" target="_blank" class="btn-sm" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.25);padding:9px 14px;border-radius:10px;font-weight:700;font-size:12.5px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+              <a href="tv.html?mode=reception" target="_blank" class="btn-sm" style="background:rgba(255,255,255,0.16);color:#FFFFFF;border:1.5px solid rgba(227,180,90,0.55);padding:9px 14px;border-radius:10px;font-weight:700;font-size:12.5px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
                 🏢 Reception Desk TV ↗
               </a>
             </div>
