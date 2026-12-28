@@ -1043,7 +1043,7 @@
     }
 
     async function checkLivePayment() {
-      if (paymentVerified) return;
+      if (paymentVerified || !activeBookingId) return;
       const { amt } = getUpiDetails();
 
       try {
@@ -1168,7 +1168,7 @@
 
     // ⚡ On Payment Verified Success View
     function onPaymentVerifiedSuccess(payment) {
-      if (paymentVerified) return;
+      if (paymentVerified || !activeBookingId) return;
       paymentVerified = true;
       verifiedPaymentData = payment;
       if (pollTimer) clearInterval(pollTimer);
