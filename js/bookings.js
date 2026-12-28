@@ -5751,11 +5751,15 @@ window.syncBookingEditRealtime = async function(bkId, updatedObj = {}, origObj =
     } catch (e) {}
     if (!gwUrls.includes('https://tuhh-gw.103-169-176-42.sslip.io')) gwUrls.push('https://tuhh-gw.103-169-176-42.sslip.io');
 
+    const authHdrs = (typeof window.getCrmBearerHeaders === 'function')
+      ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+      : { 'Content-Type': 'application/json' };
+
     for (const gw of gwUrls) {
       try {
         const resp = await fetch(`${gw}/api/booking-updated`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHdrs,
           body: JSON.stringify({
             booking_id: bkId,
             changes: Array.isArray(changes) ? changes : [],

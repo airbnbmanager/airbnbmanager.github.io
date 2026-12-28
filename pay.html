@@ -1043,47 +1043,36 @@
       checkLivePayment();
     }
 
+    const PAY_GW_BASE = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
+
     async function checkLivePayment() {
       if (paymentVerified || !activeBookingId) return;
       const { amt } = getUpiDetails();
 
       try {
-        let url = `${PAY_SB_URL}/rest/v1/payment_history?select=id,booking_id,amount,paid_at,verification_status,notes,received_by&order=id.desc&limit=8`;
-        if (activeBookingId) {
-          url += `&booking_id=eq.${encodeURIComponent(activeBookingId)}`;
+        const res = await fetch(`${PAY_GW_BASE}/api/public/pay-status?bookingId=${encodeURIComponent(activeBookingId)}&amt=${encodeURIComponent(amt || 0)}`, {
+          cache: 'no-store'
+        });
+        if (!res.ok) {
+          if (res.status === 400 || res.status === 401 || res.status === 403) {
+            if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          }
+          return;
         }
-
-        const res = await fetch(url, {
-          headers: {
-            'apikey': PAY_SB_KEY,
-            'Authorization': `Bearer ${PAY_SB_KEY}`
-          }
-        });
-
-        if (!res.ok) { if (res.status === 400 || res.status === 401 || res.status === 403) { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } } return; }
-        const payments = await res.json();
-        if (!Array.isArray(payments) || payments.length === 0) return;
-
-        // Check if any payment matches active booking or exact amount received recently
-        const match = payments.find(p => {
-          if (activeBookingId && String(p.booking_id) === String(activeBookingId)) return true;
-          if (amt > 0 && Math.abs(parseFloat(p.amount) - amt) < 0.01) {
-            const pTime = new Date(p.paid_at || Date.now()).getTime();
-            const diffMin = (Date.now() - pTime) / 60000;
-            return diffMin <= 45; // Match payments received in last 45 minutes
-          }
-          return false;
-        });
-
-        if (match) {
-          onPaymentVerifiedSuccess(match);
+        const data = await res.json();
+        if (data?.ok && data?.verified) {
+          onPaymentVerifiedSuccess(data.payment || {
+            amount: amt,
+            booking_id: activeBookingId,
+            received_by: PAYEES[currentPayee]?.name || 'TUHH Account'
+          });
         }
       } catch (e) {
-        console.warn('Silent live payment poll error:', e);
+        console.warn('Silent live payment poll notice:', e.message);
       }
     }
 
-    // ⚡ Manual 12-Digit UTR Verification Handler
+    // Manual 12-Digit UTR Verification Handler (Routes securely to VPS Gateway — staff confirms receipt)
     async function handleManualUtrVerification() {
       const input = document.getElementById('manualUtrInput');
       const utr = (input?.value || '').trim().replace(/[^0-9]/g, '');
@@ -1099,67 +1088,39 @@
       btn.innerText = 'Checking...';
 
       try {
-        // Query Supabase payment_history for notes containing this UTR
-        const res = await fetch(`${PAY_SB_URL}/rest/v1/payment_history?notes=ilike.*${encodeURIComponent(utr)}*&select=*`, {
-          headers: {
-            'apikey': PAY_SB_KEY,
-            'Authorization': `Bearer ${PAY_SB_KEY}`
-          }
+        const { amt, guest, shortRoom } = getUpiDetails();
+        const res = await fetch(`${PAY_GW_BASE}/api/public/submit-utr`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bookingId: activeBookingId || '',
+            utr,
+            amount: Number(amt || 0),
+            guestName: guest || 'Guest',
+            roomName: shortRoom || '',
+            payeeLabel: PAYEES[currentPayee]?.name || 'TUHH Account'
+          })
         });
-        const rows = await res.json();
-
-        if (Array.isArray(rows) && rows.length > 0) {
-          onPaymentVerifiedSuccess(rows[0]);
-          return;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
         }
 
-        // If not found in payment_history yet, check if bank email sync is running
-        // Let's record the UTR in guest_register if booking ID is present
-        const { amt, guest, shortRoom } = getUpiDetails();
-        if (activeBookingId) {
-          await fetch(`${PAY_SB_URL}/rest/v1/payment_history`, {
-            method: 'POST',
-            headers: {
-              'apikey': PAY_SB_KEY,
-              'Authorization': `Bearer ${PAY_SB_KEY}`,
-              'Content-Type': 'application/json',
-              'Prefer': 'return=representation'
-            },
-            body: JSON.stringify({
-              booking_id: activeBookingId,
-              amount: amt,
-              paid_at: new Date().toISOString(),
-              payment_mode: 'UPI',
-              received_by: 'UHHS-OD',
-              notes: `Guest Submitted UTR: ${utr} (${guest || 'Guest'} - ${shortRoom})`,
-              verification_status: 'verified'
-            })
-          });
-
-          // Update booking status
-          await fetch(`${PAY_SB_URL}/rest/v1/guest_register?booking_id=eq.${encodeURIComponent(activeBookingId)}`, {
-            method: 'PATCH',
-            headers: {
-              'apikey': PAY_SB_KEY,
-              'Authorization': `Bearer ${PAY_SB_KEY}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ payment_status: 'Paid' })
-          });
-
-          onPaymentVerifiedSuccess({
+        if (data.verified) {
+          onPaymentVerifiedSuccess(data.payment || {
             amount: amt,
             booking_id: activeBookingId,
             notes: `UTR: ${utr}`,
             received_by: PAYEES[currentPayee]?.name || 'TUHH Account'
           });
         } else {
-          showToast(`UTR ${utr} recorded! Verification in progress...`);
-          document.getElementById('radarStatusText').innerText = `UTR ${utr} submitted. Waiting for bank verification...`;
+          showToast(`UTR ${utr} submitted! Host verification usually takes 1-2 minutes.`);
+          const statusEl = document.getElementById('radarStatusText');
+          if (statusEl) statusEl.innerText = `UTR ${utr} sent to Host Desk for instant verification...`;
         }
       } catch (err) {
         console.error('UTR verify error:', err);
-        alert('Could not verify UTR right now. Please share screenshot on WhatsApp.');
+        alert('Could not submit UTR right now. Please share screenshot on WhatsApp (+91 9194109911).');
       } finally {
         btn.disabled = false;
         btn.innerText = 'Verify';

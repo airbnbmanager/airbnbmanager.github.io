@@ -28,6 +28,35 @@ function propLabel(r) {
 }
 window.propLabel = propLabel;
 
+// ============ CRM BEARER AUTH HEADERS (FOR VPS GATEWAY REQUESTS) ============
+window.getCrmBearerHeaders = async function(extraHeaders = {}) {
+  const out = Object.assign({}, extraHeaders || {});
+  try {
+    let token = '';
+    if (window.sb && window.sb.auth && typeof window.sb.auth.getSession === 'function') {
+      const sessRes = await Promise.race([
+        window.sb.auth.getSession(),
+        new Promise(r => setTimeout(() => r(null), 1200))
+      ]).catch(() => null);
+      token = sessRes?.data?.session?.access_token || '';
+    }
+    if (!token && typeof localStorage !== 'undefined') {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && /^sb-.*-auth-token$/i.test(k)) {
+          const parsed = JSON.parse(localStorage.getItem(k) || 'null');
+          token = parsed?.access_token || parsed?.currentSession?.access_token || '';
+          if (token) break;
+        }
+      }
+    }
+    if (token && !out.Authorization && !out.authorization) {
+      out.Authorization = `Bearer ${token}`;
+    }
+  } catch (e) {}
+  return out;
+};
+
 // ============ GLOBAL "SHOW GUEST DUES" TOGGLE (DEFAULT OFF = IGNORE DUES WITHOUT MARKING PAID) ============
 window.isGuestDuesVisible = function() {
   if (window.SESSION?.role === 'caretaker') return false;

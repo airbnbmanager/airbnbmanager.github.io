@@ -742,7 +742,10 @@
       if (window.fsn?.success) fsn.success('Auto-Enriched', `✅ Updated ${autoEnrichedCount} bookings to exact payout!`);
       try {
         const gw = JSON.parse(localStorage.getItem('uh_whatsapp_hub_config') || '{}').gateway_url || 'https://tuhh-gw.103-169-176-42.sslip.io';
-        fetch(`${String(gw).replace(/\/$/, '')}/api/run-stay-support-groups`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+        const hdrs = (typeof window.getCrmBearerHeaders === 'function')
+          ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+          : { 'Content-Type': 'application/json' };
+        fetch(`${String(gw).replace(/\/$/, '')}/api/run-stay-support-groups`, { method: 'POST', headers: hdrs, body: '{}' }).catch(() => {});
       } catch (e) {}
     }
 
@@ -1611,7 +1614,10 @@
       if (typeof window.notifyDataChanged === 'function') window.notifyDataChanged();
       try {
         const gw = JSON.parse(localStorage.getItem('uh_whatsapp_hub_config') || '{}').gateway_url || 'https://tuhh-gw.103-169-176-42.sslip.io';
-        fetch(`${String(gw).replace(/\/$/, '')}/api/run-stay-support-groups`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+        const hdrs = (typeof window.getCrmBearerHeaders === 'function')
+          ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+          : { 'Content-Type': 'application/json' };
+        fetch(`${String(gw).replace(/\/$/, '')}/api/run-stay-support-groups`, { method: 'POST', headers: hdrs, body: '{}' }).catch(() => {});
       } catch (e) {}
     }
     if (failed > 0) {

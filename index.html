@@ -972,14 +972,21 @@
           let loadedAvail = false;
           if (window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
             try {
-              const url = `${window.SUPABASE_URL}/rest/v1/guest_register?select=room_id,is_cancelled,verification_status&check_in=lt.${encodeURIComponent(co)}&check_out=gt.${encodeURIComponent(ci)}`;
-              const r = await fetch(url, { headers: { apikey: window.SUPABASE_ANON_KEY } });
+              const url = `${window.SUPABASE_URL}/rest/v1/rpc/get_public_room_availability`;
+              const r = await fetch(url, {
+                method: 'POST',
+                headers: {
+                  apikey: window.SUPABASE_ANON_KEY,
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ p_from_date: ci, p_to_date: co })
+              });
               if (r.ok) {
                 const rows = await r.json();
                 if (Array.isArray(rows)) {
                   loadedAvail = true;
                   rows.forEach(row => {
-                    if (row?.room_id && row.is_cancelled !== true && String(row.verification_status || '').toLowerCase() !== 'rejected') {
+                    if (row?.room_id && row.check_in < co && row.check_out > ci) {
                       bookedRoomIds.add(row.room_id);
                     }
                   });

@@ -4,15 +4,41 @@
  * Powered by Baileys (Headless WhatsApp Web Protocol)
  */
 
+const fs = require('fs');
+const path = require('path');
+
+// Load VPS/local .env cleanly without external dependencies (existing process.env wins)
+(function loadDotEnv() {
+  try {
+    const envPath = path.join(__dirname, '.env');
+    if (!fs.existsSync(envPath)) return;
+    const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eq = line.indexOf('=');
+      if (eq <= 0) continue;
+      const key = line.slice(0, eq).trim();
+      let val = line.slice(eq + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (key && process.env[key] === undefined) {
+        process.env[key] = val;
+      }
+    }
+  } catch (e) {
+    console.warn('⚠️ .env loader notice:', e.message);
+  }
+})();
+
 const express = require('express');
 const cors = require('cors');
 const qrcode = require('qrcode-terminal');
 const QRCodeNode = require('qrcode');
 const pino = require('pino');
-const fs = require('fs');
 const https = require('https');
 const os = require('os');
-const path = require('path');
 const crypto = require('crypto');
 let webpush = null;
 try { webpush = require('web-push'); } catch (e) { console.warn('web-push not installed yet (run npm install inside whatsapp-bot):', e.message); }
@@ -48,9 +74,13 @@ const ALLOWED_ORIGIN_RE = /^https?:\/\/((www\.)?uniquehavenhomesstay\.com|airbnb
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (!origin || ALLOWED_ORIGIN_RE.test(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin || '*');
-    if (origin) res.setHeader('Vary', 'Origin');
+  const reqPath = String(req.path || '').replace(/\/+$/, '') || '/';
+  const isPublicCorsPath = reqPath === '/health' || reqPath === '/status' || reqPath.startsWith('/api/public/') || reqPath === '/api/otp/send' || reqPath === '/api/otp/verify' || reqPath === '/api/leads/website-inquiry' || reqPath === '/api/push/vapid-key';
+  if (origin && ALLOWED_ORIGIN_RE.test(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  } else if (isPublicCorsPath && !origin) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Secret, apikey');
@@ -66,7 +96,10 @@ app.use((req, res, next) => {
 app.use(cors({
   origin: (origin, cb) => (!origin || ALLOWED_ORIGIN_RE.test(origin)) ? cb(null, true) : cb(null, false)
 }));
-app.use(express.json({ limit: '15mb' }));
+app.use(express.json({
+  limit: '15mb',
+  verify: (req, res, buf) => { req.rawBody = buf; }
+}));
 
 const BOT_ASSETS_DIR = path.join(__dirname, 'assets');
 const FIROZ_PAYMENT_QR_PATH = path.join(BOT_ASSETS_DIR, 'firoz-payment-qr.png');
@@ -127,12 +160,191 @@ const TV_STORE_FILE = path.join(AUTH_FOLDER, 'tv_welcome_store.json');
 const PRICING_RULES_FILE = path.join(AUTH_FOLDER, 'pricing_rules.json');
 const RUNTIME_LOG_FILE = path.join(AUTH_FOLDER, 'bot_runtime.log');
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
+const SUPABASE_PUBLIC_ANON_KEY = 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || SUPABASE_PUBLIC_ANON_KEY;
 const GUEST_AUTH_SECRET = process.env.GUEST_AUTH_SECRET || process.env.ADMIN_SECRET || crypto.createHash('sha256').update(SUPABASE_KEY + '|tuhh-otp-session').digest('hex');
 
 if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
   console.warn('⚠️ [Security] SUPABASE_SERVICE_ROLE_KEY not set in env — falling back to SUPABASE_KEY. Add service_role key before enabling strict RLS.');
 }
+
+// ─── CENTRALIZED GATEWAY AUTH & RATE-LIMIT MIDDLEWARE ───
+const CRM_MANAGER_ROLES = new Set(['owner', 'admin', 'developer', 'manager', 'moderator', 'subowner']);
+const CRM_STAFF_ROLES = new Set(['owner', 'admin', 'developer', 'manager', 'moderator', 'subowner', 'caretaker', 'investor', 'accountant']);
+const _crmBearerCache = new Map();
+const _ipRateBuckets = new Map();
+
+function safeConstantTimeEqual(a, b) {
+  const s1 = Buffer.from(String(a || ''), 'utf8');
+  const s2 = Buffer.from(String(b || ''), 'utf8');
+  if (s1.length === 0 || s1.length !== s2.length) return false;
+  try { return crypto.timingSafeEqual(s1, s2); } catch { return false; }
+}
+
+function getClientIp(req) {
+  return String(
+    req.headers['cf-connecting-ip'] ||
+    String(req.headers['x-forwarded-for'] || '').split(',')[0] ||
+    req.socket?.remoteAddress ||
+    'unknown'
+  ).trim();
+}
+
+function checkRateLimit(req, bucketKey, windowMs, maxHits) {
+  const now = Date.now();
+  const key = `${bucketKey}|${getClientIp(req)}`;
+  let entry = _ipRateBuckets.get(key);
+  if (!entry || now - entry.start > windowMs) {
+    entry = { start: now, count: 0 };
+  }
+  entry.count += 1;
+  _ipRateBuckets.set(key, entry);
+  if (_ipRateBuckets.size > 4000) {
+    for (const [k, v] of _ipRateBuckets.entries()) {
+      if (now - v.start > windowMs) _ipRateBuckets.delete(k);
+    }
+  }
+  return entry.count <= maxHits;
+}
+
+async function verifyCrmStaffBearer(req, opts = {}) {
+  const allowAllStaff = opts.allowAllApprovedStaff === true;
+  const adminSecret = String(req.headers['x-admin-secret'] || '').trim();
+  if (process.env.ADMIN_SECRET && adminSecret && safeConstantTimeEqual(adminSecret, process.env.ADMIN_SECRET)) {
+    return { ok: true, token: null, role: 'admin', uid: 'secret', name: 'Server Admin' };
+  }
+  const authHeader = String(req.headers.authorization || '').trim();
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (!token) return { ok: false, status: 401, error: 'Missing CRM session token.' };
+
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const cached = _crmBearerCache.get(tokenHash);
+  if (cached && Date.now() < cached.expiresAt) {
+    const allowedSet = allowAllStaff ? CRM_STAFF_ROLES : CRM_MANAGER_ROLES;
+    if (!allowedSet.has(cached.result.role)) {
+      return { ok: false, status: 403, error: 'Staff manager/admin permission required.' };
+    }
+    return cached.result;
+  }
+
+  try {
+    const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` }
+    });
+    if (!userRes.ok) {
+      return { ok: false, status: 401, error: 'Expired or invalid CRM session.' };
+    }
+    const user = await userRes.json();
+    if (!user || !user.id) {
+      return { ok: false, status: 401, error: 'Invalid user session.' };
+    }
+    const profRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles?user_id=eq.${encodeURIComponent(user.id)}&select=role,display_name,is_approved&limit=1`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` }
+    });
+    if (!profRes.ok) {
+      const errTxt = await profRes.text().catch(() => '');
+      return { ok: false, status: profRes.status === 401 ? 401 : 403, error: `Profile role check failed (${profRes.status}): ${errTxt || 'RLS or schema error'}` };
+    }
+    const profRows = await profRes.json().catch(() => []);
+    const prof = profRows?.[0] || null;
+    if (!prof || prof.is_approved === false) {
+      return { ok: false, status: 403, error: 'Account pending approval.' };
+    }
+    const rawRole = String(prof.role || '').toLowerCase().trim();
+    const baseRole = rawRole.split(':')[0].split('|')[0].trim();
+    if (!baseRole || !CRM_STAFF_ROLES.has(baseRole)) {
+      return { ok: false, status: 403, error: 'Staff role permission required.' };
+    }
+    const result = { ok: true, token, role: baseRole, uid: user.id, name: prof.display_name || user.email || 'CRM Staff' };
+    _crmBearerCache.set(tokenHash, { result, expiresAt: Date.now() + 60 * 1000 });
+    if (_crmBearerCache.size > 500) {
+      for (const [k, v] of _crmBearerCache.entries()) {
+        if (Date.now() > v.expiresAt) _crmBearerCache.delete(k);
+      }
+    }
+    const allowedSet = allowAllStaff ? CRM_STAFF_ROLES : CRM_MANAGER_ROLES;
+    if (!allowedSet.has(baseRole)) {
+      return { ok: false, status: 403, error: 'Staff manager/admin permission required.' };
+    }
+    return result;
+  } catch (err) {
+    return { ok: false, status: 500, error: err.message || 'Auth verification error' };
+  }
+}
+
+const PUBLIC_GATEWAY_ROUTES = new Set([
+  'GET /',
+  'GET /health',
+  'GET /status',
+  'GET /qr',
+  'GET /preview',
+  'GET /api/push/vapid-key',
+  'GET /api/whatsapp/webhook',
+  'POST /api/whatsapp/webhook',
+  'GET /webhook',
+  'POST /webhook',
+  'POST /api/otp/send',
+  'POST /api/otp/verify',
+  'POST /api/leads/website-inquiry',
+  'GET /api/public/tv-studio-config',
+  'GET /api/public/tv-screen',
+  'GET /api/public/tv-connected-ping',
+  'POST /api/public/tv-connected-ping',
+  'GET /api/public/pricing-rules',
+  'GET /api/public/welcome-card',
+  'GET /api/public/availability',
+  'GET /api/public/guest-bookings',
+  'GET /api/public/pay-status',
+  'POST /api/public/submit-utr'
+]);
+
+const STAFF_GATEWAY_ROUTES = new Set([
+  'POST /send-message',
+  'POST /send-group',
+  'POST /api/booking-updated',
+  'POST /api/push/subscribe',
+  'POST /api/push/preferences',
+  'POST /api/push/unsubscribe',
+  'POST /api/push/event',
+  'POST /api/push/test',
+  'GET /api/live-locations',
+  'POST /api/staff-location',
+  'GET /api/caretaker-call-briefing'
+]);
+
+app.use(async (req, res, next) => {
+  const normPath = String(req.path || '').replace(/\/+$/, '') || '/';
+  const routeKey = `${String(req.method || 'GET').toUpperCase()} ${normPath}`;
+
+  if (normPath === '/api/otp/send' && !checkRateLimit(req, 'otp_send', 15 * 60 * 1000, 12)) {
+    return res.status(429).json({ ok: false, error: 'Too many OTP requests from this network. Please retry in 15 minutes.' });
+  }
+  if (normPath === '/api/otp/verify' && !checkRateLimit(req, 'otp_verify', 15 * 60 * 1000, 25)) {
+    return res.status(429).json({ ok: false, error: 'Too many OTP verification attempts. Please wait a few minutes.' });
+  }
+  if (normPath === '/api/leads/website-inquiry' && !checkRateLimit(req, 'web_lead', 15 * 60 * 1000, 15)) {
+    return res.status(429).json({ ok: false, error: 'Too many inquiries sent briefly. Please wait a moment or call +91 94500 55554.' });
+  }
+  if (normPath === '/api/public/submit-utr' && !checkRateLimit(req, 'utr_sub', 15 * 60 * 1000, 20)) {
+    return res.status(429).json({ ok: false, error: 'Too many UTR attempts. Please message +91 9194109911 on WhatsApp.' });
+  }
+  if (normPath.startsWith('/api/public/') && !checkRateLimit(req, 'pub_api', 60 * 1000, 120)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded. Slow down briefly.' });
+  }
+
+  if (PUBLIC_GATEWAY_ROUTES.has(routeKey)) {
+    return next();
+  }
+
+  res.setHeader('Cache-Control', 'no-store');
+  const allowAllApprovedStaff = STAFF_GATEWAY_ROUTES.has(routeKey);
+  const auth = await verifyCrmStaffBearer(req, { allowAllApprovedStaff });
+  if (!auth.ok) {
+    return res.status(auth.status || 401).json({ ok: false, error: auth.error || 'CRM authentication required.' });
+  }
+  req.crmAuth = auth;
+  return next();
+});
 
 // Tee console output to bot_runtime.log for cross-platform diagnostics (Windows/Mac/Pi)
 (function setupRuntimeLogTee() {
@@ -327,11 +539,12 @@ function recordAuditLog({ id, to, isGroup, text, type, bookingId, guestName, pro
 
 loadAuditLogs();
 
-// ─── META OFFICIAL CLOUD API CONFIGURATION ───
-let META_WABA_ID = process.env.META_WABA_ID || '2158082111408544';
-let META_PHONE_NUMBER_ID = process.env.META_PHONE_NUMBER_ID || '1340519029145106';
-let META_ACCESS_TOKEN = process.env.META_ACCESS_TOKEN || 'EAAYuuQ2ylIABSknXkM9nXYpzZBB8IY2QRwpZB2kyKo0NGWweLYAZB39xs7lNN5KtcDgBBsGk1HqYK18iaECErnMcsZAoz9eqoOwobYvNppUZCtraxlXj4ip0imB8HEiAlo3LXgdcnO6yxCLphWW159cQGnxWilG4ZBvzXFaZA1FSH3rpSLZCny23rguDBoVGy2ZCrddoIRT7YMTeZBsGIc3iVMcCOTgjOtaDTvvjYVXvypWvtBID0tZAN9mZC8FZBpepkM4i7QHV3nw7Fvu8jZAuQLM16sVs9fAQZDZD';
-let META_VERIFY_TOKEN = process.env.META_VERIFY_TOKEN || 'uhhs_meta_secure_2026';
+// ─── META OFFICIAL CLOUD API CONFIGURATION (Loaded from VPS .env — zero hardcoded tokens in git) ───
+let META_WABA_ID = process.env.META_WABA_ID || '';
+let META_PHONE_NUMBER_ID = process.env.META_PHONE_NUMBER_ID || '';
+let META_ACCESS_TOKEN = process.env.META_ACCESS_TOKEN || '';
+let META_VERIFY_TOKEN = process.env.META_VERIFY_TOKEN || '';
+let META_APP_SECRET = process.env.META_APP_SECRET || '';
 
 async function sendMetaMessage(to, text) {
   if (!META_ACCESS_TOKEN || !META_PHONE_NUMBER_ID) {
@@ -5526,17 +5739,18 @@ function formatJid(target) {
 // 🌐 REST API ENDPOINTS
 // ═══════════════════════════════════════════════════════════
 
-// 0. Root & Health
-app.get('/', (req, res) => {
+// 0. Root & Health (Sanitized public summary; detailed meta/WA identity only when authenticated)
+app.get('/', async (req, res) => {
+  const auth = req.headers.authorization || req.headers['x-admin-secret']
+    ? await verifyCrmStaffBearer(req, { allowAllApprovedStaff: true })
+    : { ok: false };
   res.json({
-    name: 'TUHH WhatsApp AI & Automation Gateway (Dual: Meta Cloud API + Baileys)',
+    name: 'TUHH WhatsApp AI & Automation Gateway',
     botVersion: BOT_VERSION,
     status: connectionStatus,
     connected: connectionStatus === 'connected',
     metaConfigured: !!(META_ACCESS_TOKEN && META_PHONE_NUMBER_ID),
-    metaPhoneNumberId: META_PHONE_NUMBER_ID,
-    metaWabaId: META_WABA_ID,
-    activeChats: chatsStore.size,
+    ...(auth.ok ? { metaPhoneNumberId: META_PHONE_NUMBER_ID, metaWabaId: META_WABA_ID, activeChats: chatsStore.size } : {}),
     bootTime: new Date(botBootTimestamp * 1000).toISOString(),
     time: new Date().toISOString()
   });
@@ -6030,60 +6244,65 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', connected: connectionStatus === 'connected' });
 });
 
-// 1. Connection Status (Includes Host, Uptime, PID & Default Gateway Telemetry)
-app.get('/status', (req, res) => {
+// 1. Connection Status (Includes Host, Uptime, PID & Default Gateway Telemetry; sensitive WA user JID only for CRM staff)
+app.get('/status', async (req, res) => {
+  const auth = (req.headers.authorization || req.headers['x-admin-secret'])
+    ? await verifyCrmStaffBearer(req, { allowAllApprovedStaff: true })
+    : { ok: false };
   const cfg = loadPersistentConfig() || {};
   res.json({
     botVersion: BOT_VERSION,
     status: connectionStatus,
     connected: connectionStatus === 'connected',
-    hostLabel: getHostLabel(),
-    platform: os.platform(),
-    arch: os.arch(),
-    hostname: os.hostname(),
-    pid: process.pid,
+    hostLabel: auth.ok ? getHostLabel() : GATEWAY_BASE_LABEL,
     uptimeSec: Math.round(process.uptime()),
     bootTime: new Date(botBootTimestamp * 1000).toISOString(),
     aiAutoReply: cfg.ai_auto_reply_enabled === true,
-    staySupportGroups: {
-      enabled: cfg.send_stay_support_groups !== false,
-      startDate: cfg.stay_group_start_date || DEFAULT_STAY_GROUP_START_DATE,
-      afterHour: Number.isFinite(Number(cfg.stay_group_after_hour)) ? Number(cfg.stay_group_after_hour) : DEFAULT_STAY_GROUP_AFTER_HOUR,
-      afterTime: parseTimeToHHMM(cfg.stay_group_after_time, Number.isFinite(Number(cfg.stay_group_after_hour)) ? Number(cfg.stay_group_after_hour) : DEFAULT_STAY_GROUP_AFTER_HOUR, 0).str,
-      totalCreated: Object.keys(loadStaySupportGroupsStore().groups || {}).length
-    },
-    schedules: {
-      humanPauseMinutes: Number(cfg.human_pause_minutes || 4),
-      preCheckinHoursBefore: Number(cfg.pre_checkin_hours_before ?? 5),
-      leadCooldownMin: Number(cfg.lead_update_cooldown_min || 10),
-      nightCallEnabled: cfg.night_missed_call_enabled !== false,
-      nightCallWindow: `${parseTimeToHHMM(cfg.night_call_start_time, 23, 0).str}-${parseTimeToHHMM(cfg.night_call_end_time, 10, 0).str}`,
-      checkoutListTime: parseTimeToHHMM(cfg.checkout_list_time, 9, 30).str,
-      checkout10AmEnabled: cfg.send_10am_checkout_reminder !== false,
-      checkout10AmTime: parseTimeToHHMM(cfg.checkout_10am_reminder_time, 10, 0).str,
-      checkoutReviewTime: parseTimeToHHMM(cfg.checkout_review_time, 11, 15).str,
-      caretakerAlertsEnabled: cfg.caretaker_alerts_enabled !== false,
-      caretakerMorningTime: parseTimeToHHMM(cfg.caretaker_morning_time, 9, 0).str,
-      caretakerKioskTime: parseTimeToHHMM(cfg.caretaker_kiosk_time, 12, 30).str,
-      caretakerNightTime: parseTimeToHHMM(cfg.caretaker_night_time, 21, 0).str,
-      daily1PmCheckinTime: parseTimeToHHMM(cfg.daily_1pm_checkin_time, 13, 0).str,
-      carRegTime: parseTimeToHHMM(cfg.car_reg_time, 14, 30).str,
-      carRegDelayMin: Number(cfg.car_reg_delay_min || 30),
-      caretakerContactsTime: parseTimeToHHMM(cfg.caretaker_contacts_time, 14, 0).str,
-      motorIntervalHours: Number(cfg.motor_interval_hours || 3),
-      motorStartHour: Number(cfg.motor_start_hour ?? 0),
-      pendingPayIdTime: parseTimeToHHMM(cfg.pending_pay_id_time, 20, 0).str,
-      carPhotoReminderTime: parseTimeToHHMM(cfg.car_photo_reminder_time, 22, 0).str,
-      investorReminderTime: parseTimeToHHMM(cfg.investor_reminder_time, 23, 0).str,
-      investorAutoTime: parseTimeToHHMM(cfg.investor_auto_time, 23, 59).str,
-      investorMorningTime: parseTimeToHHMM(cfg.investor_morning_time, 10, 0).str
-    },
-    user: sock?.user || null,
-    activeChats: chatsStore.size,
-    authExists: fs.existsSync(AUTH_FOLDER),
-    hasCreds: fs.existsSync(path.join(AUTH_FOLDER, 'creds.json')),
-    lastDisconnectReason,
-    isStarting
+    ...(auth.ok ? {
+      platform: os.platform(),
+      arch: os.arch(),
+      hostname: os.hostname(),
+      pid: process.pid,
+      staySupportGroups: {
+        enabled: cfg.send_stay_support_groups !== false,
+        startDate: cfg.stay_group_start_date || DEFAULT_STAY_GROUP_START_DATE,
+        afterHour: Number.isFinite(Number(cfg.stay_group_after_hour)) ? Number(cfg.stay_group_after_hour) : DEFAULT_STAY_GROUP_AFTER_HOUR,
+        afterTime: parseTimeToHHMM(cfg.stay_group_after_time, Number.isFinite(Number(cfg.stay_group_after_hour)) ? Number(cfg.stay_group_after_hour) : DEFAULT_STAY_GROUP_AFTER_HOUR, 0).str,
+        totalCreated: Object.keys(loadStaySupportGroupsStore().groups || {}).length
+      },
+      schedules: {
+        humanPauseMinutes: Number(cfg.human_pause_minutes || 4),
+        preCheckinHoursBefore: Number(cfg.pre_checkin_hours_before ?? 5),
+        leadCooldownMin: Number(cfg.lead_update_cooldown_min || 10),
+        nightCallEnabled: cfg.night_missed_call_enabled !== false,
+        nightCallWindow: `${parseTimeToHHMM(cfg.night_call_start_time, 23, 0).str}-${parseTimeToHHMM(cfg.night_call_end_time, 10, 0).str}`,
+        checkoutListTime: parseTimeToHHMM(cfg.checkout_list_time, 9, 30).str,
+        checkout10AmEnabled: cfg.send_10am_checkout_reminder !== false,
+        checkout10AmTime: parseTimeToHHMM(cfg.checkout_10am_reminder_time, 10, 0).str,
+        checkoutReviewTime: parseTimeToHHMM(cfg.checkout_review_time, 11, 15).str,
+        caretakerAlertsEnabled: cfg.caretaker_alerts_enabled !== false,
+        caretakerMorningTime: parseTimeToHHMM(cfg.caretaker_morning_time, 9, 0).str,
+        caretakerKioskTime: parseTimeToHHMM(cfg.caretaker_kiosk_time, 12, 30).str,
+        caretakerNightTime: parseTimeToHHMM(cfg.caretaker_night_time, 21, 0).str,
+        daily1PmCheckinTime: parseTimeToHHMM(cfg.daily_1pm_checkin_time, 13, 0).str,
+        carRegTime: parseTimeToHHMM(cfg.car_reg_time, 14, 30).str,
+        carRegDelayMin: Number(cfg.car_reg_delay_min || 30),
+        caretakerContactsTime: parseTimeToHHMM(cfg.caretaker_contacts_time, 14, 0).str,
+        motorIntervalHours: Number(cfg.motor_interval_hours || 3),
+        motorStartHour: Number(cfg.motor_start_hour ?? 0),
+        pendingPayIdTime: parseTimeToHHMM(cfg.pending_pay_id_time, 20, 0).str,
+        carPhotoReminderTime: parseTimeToHHMM(cfg.car_photo_reminder_time, 22, 0).str,
+        investorReminderTime: parseTimeToHHMM(cfg.investor_reminder_time, 23, 0).str,
+        investorAutoTime: parseTimeToHHMM(cfg.investor_auto_time, 23, 59).str,
+        investorMorningTime: parseTimeToHHMM(cfg.investor_morning_time, 10, 0).str
+      },
+      user: sock?.user || null,
+      activeChats: chatsStore.size,
+      authExists: fs.existsSync(AUTH_FOLDER),
+      hasCreds: fs.existsSync(path.join(AUTH_FOLDER, 'creds.json')),
+      lastDisconnectReason,
+      isStarting
+    } : {})
   });
 });
 
@@ -6275,35 +6494,7 @@ app.post('/api/pairing-code', async (req, res) => {
 });
 
 app.get('/qr', async (req, res) => {
-  if (connectionStatus === 'connected') {
-    const userJid = sock?.user?.id || '';
-    const phone = userJid.split(':')[0] || userJid.split('@')[0] || 'Unknown';
-    return res.send(`
-      <div style="font-family:system-ui,sans-serif;text-align:center;padding:50px;max-width:500px;margin:auto;">
-        <div style="font-size:48px;margin-bottom:12px;">✅</div>
-        <h2 style="color:#15803D;margin:0 0 8px 0;">WhatsApp Connected!</h2>
-        <p style="font-size:16px;color:#1E293B;">Connected Number: <b>+${phone}</b></p>
-        <p style="color:#64748B;font-size:13px;">The Unique Haven Homes Gateway is LIVE 24x7.</p>
-        <div style="margin-top:24px;">
-          <form method="POST" action="/logout" onsubmit="return confirm('Disconnect this number to scan a different one?');">
-            <button type="submit" style="background:#DC2626;color:#fff;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;">
-              🔄 Disconnect &amp; Switch Number
-            </button>
-          </form>
-        </div>
-      </div>
-    `);
-  }
-
-  let qrDataUrl = '';
-  if (lastQr) {
-    try {
-      qrDataUrl = await QRCodeNode.toDataURL(lastQr, { margin: 2, width: 300 });
-    } catch(e) {
-      qrDataUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(lastQr)}`;
-    }
-  }
-
+  res.setHeader('Cache-Control', 'no-store');
   res.send(`
     <!DOCTYPE html>
     <html>
@@ -6313,56 +6504,86 @@ app.get('/qr', async (req, res) => {
       <meta name="viewport" content="width=device-width, initial-scale=1">
     </head>
     <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#FAF7F2;margin:0;padding:24px;color:#0F172A;">
-      <div style="max-width:460px;margin:auto;background:#FFFFFF;border-radius:20px;border:1px solid #EAE2D7;box-shadow:0 12px 32px rgba(20,11,4,0.08);padding:30px 24px;text-align:center;">
+      <div style="max-width:460px;margin:auto;background:#FFFFFF;border-radius:20px;border:1px solid #EAE2D7;box-shadow:0 12px 32px rgba(20,11,4,0.08);padding:28px 24px;text-align:center;">
         <div style="display:inline-flex;align-items:center;gap:8px;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;margin-bottom:14px;">
           <span>The Unique Haven Homes Gateway</span>
         </div>
-
-        <h2 style="margin:0 0 6px 0;font-size:22px;color:#140B04;">Scan QR to Link WhatsApp</h2>
-        <p style="margin:0 0 18px 0;color:#64748B;font-size:13px;line-height:1.5;">
-          Kisi bhi <b>Personal</b> ya <b>Business WhatsApp</b> number se scan karein — baad me CRM se kabhi bhi number switch kar sakte hain.
-        </p>
-
-        <div style="display:inline-block;padding:14px;background:#fff;border:2px solid #CBD5E1;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,0.06);margin-bottom:14px;">
-          ${qrDataUrl
-            ? `<img id="liveQrImg" src="${qrDataUrl}" alt="WhatsApp QR Code" style="width:260px;height:260px;display:block;" />`
-            : `<div id="qrLoadingBox" style="width:260px;height:260px;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:13px;">Generating Fresh QR...</div>`}
+        <div id="qrAuthBox">
+          <h2 style="margin:0 0 6px 0;font-size:20px;color:#140B04;">Admin Sign-In Required</h2>
+          <p style="margin:0 0 16px 0;color:#64748B;font-size:13px;">Sign in with your TUHH Manager / Admin CRM account to link or switch WhatsApp.</p>
+          <form onsubmit="return gwSignIn(event)" style="text-align:left;">
+            <input id="gwEmail" type="email" required placeholder="CRM Email" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;margin-bottom:10px;font-size:14px;" />
+            <input id="gwPass" type="password" required placeholder="Password" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;margin-bottom:12px;font-size:14px;" />
+            <div id="gwErr" style="color:#DC2626;font-size:12px;margin-bottom:10px;display:none;"></div>
+            <button id="gwLoginBtn" type="submit" style="width:100%;background:#5E1438;color:#fff;border:none;padding:11px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;">Sign In &amp; Open WhatsApp Link</button>
+          </form>
         </div>
-
-        <div style="font-size:12.5px;color:#475569;margin-bottom:16px;line-height:1.5;">
-          Phone me WhatsApp &rarr; <b>Linked Devices</b> &rarr; <b>Link a device</b> &rarr; QR scan karein.
-        </div>
-
-        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-          <button type="button" id="btnResetQr" onclick="resetAndFreshQr()" style="background:#5E1438;color:#fff;border:none;padding:10px 18px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
-            Reset &amp; Fresh QR
-          </button>
-          <button type="button" onclick="location.reload()" style="background:#F8FAFC;color:#334155;border:1px solid #CBD5E1;padding:10px 16px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">
-            Refresh
-          </button>
+        <div id="qrMainBox" style="display:none;">
+          <h2 id="qrHeading" style="margin:0 0 6px 0;font-size:22px;color:#140B04;">Scan QR to Link WhatsApp</h2>
+          <p id="qrSub" style="margin:0 0 18px 0;color:#64748B;font-size:13px;line-height:1.5;">Loading device status...</p>
+          <div id="qrImgWrap" style="display:inline-block;padding:14px;background:#fff;border:2px solid #CBD5E1;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,0.06);margin-bottom:14px;">
+            <div id="qrLoadingBox" style="width:260px;height:260px;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:13px;">Loading...</div>
+          </div>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" id="btnResetQr" onclick="resetAndFreshQr()" style="background:#5E1438;color:#fff;border:none;padding:10px 18px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">Reset &amp; Fresh QR</button>
+            <button type="button" onclick="gwSignOut()" style="background:#F8FAFC;color:#334155;border:1px solid #CBD5E1;padding:10px 14px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;">Lock Page</button>
+          </div>
         </div>
       </div>
-
       <script>
-        async function resetAndFreshQr() {
-          const btn = document.getElementById('btnResetQr');
-          if (btn) { btn.disabled = true; btn.textContent = 'Resetting...'; }
-          try { await fetch('/api/wa/force-qr', { method: 'POST' }); } catch (e) {}
-          setTimeout(() => location.reload(), 1400);
-        }
-
-        setInterval(async () => {
+        const SB_URL = '${SUPABASE_URL}';
+        const SB_ANON = '${SUPABASE_PUBLIC_ANON_KEY}';
+        const TOK_KEY = 'tuhh_gw_staff_token';
+        function getTok(){ return sessionStorage.getItem(TOK_KEY) || ''; }
+        function hdrs(){ const t = getTok(); return t ? { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' }; }
+        function gwSignOut(){ sessionStorage.removeItem(TOK_KEY); document.getElementById('qrMainBox').style.display='none'; document.getElementById('qrAuthBox').style.display='block'; }
+        async function gwSignIn(e){
+          e.preventDefault();
+          const btn=document.getElementById('gwLoginBtn'), err=document.getElementById('gwErr');
+          btn.disabled=true; err.style.display='none';
           try {
-            const r = await fetch('/qr-data');
+            const r = await fetch(SB_URL + '/auth/v1/token?grant_type=password', {
+              method:'POST', headers:{ apikey: SB_ANON, 'Content-Type':'application/json' },
+              body: JSON.stringify({ email: document.getElementById('gwEmail').value.trim(), password: document.getElementById('gwPass').value })
+            });
             const d = await r.json();
-            if (d.connected) { location.reload(); return; }
-            if (d.qrImage) {
-              const img = document.getElementById('liveQrImg');
-              if (img && img.src !== d.qrImage) img.src = d.qrImage;
-              if (!img) location.reload();
+            if(!r.ok || !d.access_token) throw new Error(d.error_description || d.msg || 'Sign-in failed');
+            sessionStorage.setItem(TOK_KEY, d.access_token);
+            document.getElementById('qrAuthBox').style.display='none';
+            document.getElementById('qrMainBox').style.display='block';
+            await pollQr();
+          } catch(ex){ err.textContent = ex.message; err.style.display='block'; }
+          finally { btn.disabled=false; }
+        }
+        async function resetAndFreshQr(){
+          if(!confirm('Disconnect current WhatsApp session and generate a fresh QR?')) return;
+          const btn=document.getElementById('btnResetQr'); btn.disabled=true; btn.textContent='Resetting...';
+          try { await fetch('/api/wa/force-qr', { method:'POST', headers: hdrs() }); } catch(e){}
+          setTimeout(()=>{ btn.disabled=false; btn.textContent='Reset & Fresh QR'; pollQr(); }, 1500);
+        }
+        async function pollQr(){
+          if(!getTok()) return;
+          try {
+            const r = await fetch('/qr-data', { headers: hdrs() });
+            if(r.status === 401 || r.status === 403){ gwSignOut(); return; }
+            const d = await r.json();
+            const wrap = document.getElementById('qrImgWrap');
+            if(d.connected){
+              const num = (d.user?.id || '').split(':')[0] || (d.user?.id || '').split('@')[0] || 'Connected';
+              document.getElementById('qrHeading').textContent = 'WhatsApp Connected';
+              document.getElementById('qrSub').innerHTML = 'Connected Number: <b>+' + num + '</b>';
+              wrap.innerHTML = '<div style="padding:28px;color:#15803D;font-weight:800;">Live 24x7</div>';
+            } else if(d.qrImage){
+              document.getElementById('qrHeading').textContent = 'Scan QR to Link WhatsApp';
+              document.getElementById('qrSub').textContent = 'WhatsApp -> Linked Devices -> Link a device';
+              wrap.innerHTML = '<img src="' + d.qrImage + '" alt="QR" style="width:260px;height:260px;display:block;" />';
+            } else {
+              wrap.innerHTML = '<div style="width:260px;height:260px;display:flex;align-items:center;justify-content:center;color:#64748B;">Generating Fresh QR...</div>';
             }
-          } catch(e) {}
-        }, 2500);
+          } catch(e){}
+        }
+        if(getTok()){ document.getElementById('qrAuthBox').style.display='none'; document.getElementById('qrMainBox').style.display='block'; pollQr(); }
+        setInterval(pollQr, 3000);
       </script>
     </body>
     </html>
@@ -6551,9 +6772,9 @@ app.post('/api/chat/send', async (req, res) => {
 // ─── META WEBHOOK VERIFICATION (GET) ───
 app.get(['/api/whatsapp/webhook', '/webhook'], (req, res) => {
   const mode = req.query['hub.mode'];
-  const token = req.query['hub.verify_token'];
+  const token = String(req.query['hub.verify_token'] || '');
   const challenge = req.query['hub.challenge'];
-  if (mode === 'subscribe' && token === META_VERIFY_TOKEN) {
+  if (mode === 'subscribe' && META_VERIFY_TOKEN && safeConstantTimeEqual(token, META_VERIFY_TOKEN)) {
     console.log('✅ Meta Webhook challenge verified successfully!');
     return res.status(200).send(challenge);
   }
@@ -6562,6 +6783,14 @@ app.get(['/api/whatsapp/webhook', '/webhook'], (req, res) => {
 
 // ─── META INCOMING MESSAGE WEBHOOK (POST) ───
 app.post(['/api/whatsapp/webhook', '/webhook'], async (req, res) => {
+  if (META_APP_SECRET) {
+    const sigHeader = String(req.headers['x-hub-signature-256'] || '').trim();
+    const expected = 'sha256=' + crypto.createHmac('sha256', META_APP_SECRET).update(req.rawBody || Buffer.from('')).digest('hex');
+    if (!safeConstantTimeEqual(sigHeader, expected)) {
+      console.warn('🛑 Rejected Meta webhook request with invalid X-Hub-Signature-256');
+      return res.sendStatus(403);
+    }
+  }
   res.sendStatus(200); // Meta expects 200 fast
 
   try {
@@ -7391,49 +7620,6 @@ function resolveMergedTvDevices(sbDevicesRaw, vpsDevicesRaw) {
   return extractList(sbParsed);
 }
 
-async function verifyCrmStaffBearer(req) {
-  const adminSecret = String(req.headers['x-admin-secret'] || '').trim();
-  if (process.env.ADMIN_SECRET && adminSecret && adminSecret === process.env.ADMIN_SECRET) {
-    return { ok: true, token: null, role: 'admin', uid: 'secret' };
-  }
-  const authHeader = String(req.headers.authorization || '').trim();
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (!token) return { ok: false, status: 401, error: 'Missing CRM session token.' };
-
-  try {
-    const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` }
-    });
-    if (!userRes.ok) {
-      return { ok: false, status: 401, error: 'Expired or invalid CRM session.' };
-    }
-    const user = await userRes.json();
-    if (!user || !user.id) {
-      return { ok: false, status: 401, error: 'Invalid user session.' };
-    }
-    const profRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles?user_id=eq.${encodeURIComponent(user.id)}&select=role,display_name,is_approved&limit=1`, {
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` }
-    });
-    if (!profRes.ok) {
-      const errTxt = await profRes.text().catch(() => '');
-      return { ok: false, status: profRes.status === 401 ? 401 : 403, error: `Profile role check failed (${profRes.status}): ${errTxt || 'RLS or schema error'}` };
-    }
-    const profRows = await profRes.json().catch(() => []);
-    const prof = profRows?.[0] || null;
-    if (prof && prof.is_approved === false) {
-      return { ok: false, status: 403, error: 'Account pending approval.' };
-    }
-    const rawRole = String(prof?.role || user.user_metadata?.role || '').toLowerCase().trim();
-    const baseRole = rawRole.split(':')[0].split('|')[0].trim();
-    if (!baseRole || !['owner', 'admin', 'developer', 'manager', 'moderator', 'subowner'].includes(baseRole)) {
-      return { ok: false, status: 403, error: 'Staff manager/admin permission required.' };
-    }
-    return { ok: true, token, role: baseRole, uid: user.id, name: prof?.display_name || user.email || 'CRM Staff' };
-  } catch (err) {
-    return { ok: false, status: 500, error: err.message || 'Auth verification error' };
-  }
-}
-
 app.get('/api/public/tv-studio-config', (req, res) => {
   const store = loadTvWelcomeStore();
   return res.json({
@@ -7899,12 +8085,27 @@ app.get('/api/public/availability', async (req, res) => {
   try {
     const room = String(req.query?.room || '').trim();
     const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-    const roomFilter = room ? `&room_id=eq.${encodeURIComponent(room)}` : '';
-    const rows = await fetchSupabaseJson(
-      `guest_register?select=room_id,check_in,check_out,check_in_time,check_out_time,is_cancelled,verification_status&check_out=gte.${todayIst}&is_cancelled=neq.true${roomFilter}&limit=200`
-    );
+    let rows = null;
+    try {
+      const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_public_room_availability`, {
+        method: 'POST',
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...(room ? { p_room_id: room } : {}), p_from_date: todayIst })
+      });
+      if (rpcRes.ok) {
+        const rpcData = await rpcRes.json();
+        if (Array.isArray(rpcData)) rows = rpcData;
+      }
+    } catch {}
+
+    if (!Array.isArray(rows)) {
+      const roomFilter = room ? `&room_id=eq.${encodeURIComponent(room)}` : '';
+      rows = await fetchSupabaseJson(
+        `guest_register?select=room_id,check_in,check_out,check_in_time,check_out_time,is_cancelled,verification_status&check_out=gte.${todayIst}&is_cancelled=neq.true${roomFilter}&limit=200`
+      );
+    }
     const bookedRanges = (Array.isArray(rows) ? rows : [])
-      .filter(r => !['rejected', 'pending'].includes(String(r.verification_status || '').toLowerCase()))
+      .filter(r => !['rejected', 'pending', 'phone_verified'].includes(String(r.verification_status || '').toLowerCase()))
       .map(r => ({
         room_id: r.room_id,
         check_in: r.check_in,
@@ -7915,6 +8116,148 @@ app.get('/api/public/availability', async (req, res) => {
     return res.json({ ok: true, bookedRanges });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message || 'Availability lookup failed' });
+  }
+});
+
+// ─── SECURE PUBLIC PAY-STATUS & PENDING UTR BRIDGE (Prevents unverified 'Paid' spoofing) ───
+const PENDING_UTR_FILE = path.join(AUTH_FOLDER, 'pending_utr_submissions.json');
+
+function loadPendingUtrs() {
+  try {
+    if (fs.existsSync(PENDING_UTR_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(PENDING_UTR_FILE, 'utf8'));
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+
+function savePendingUtrs(list) {
+  try {
+    if (!fs.existsSync(AUTH_FOLDER)) fs.mkdirSync(AUTH_FOLDER, { recursive: true });
+    fs.writeFileSync(PENDING_UTR_FILE, JSON.stringify((list || []).slice(-250), null, 2));
+  } catch {}
+}
+
+app.get('/api/public/pay-status', async (req, res) => {
+  try {
+    const bookingId = String(req.query?.bookingId || '').trim();
+    if (!bookingId || bookingId.length < 2) {
+      return res.status(400).json({ ok: false, error: 'bookingId required' });
+    }
+    const payRows = await fetchSupabaseJson(
+      `payment_history?select=booking_id,amount,paid_at,verification_status,received_by&booking_id=eq.${encodeURIComponent(bookingId)}&verification_status=eq.verified&order=id.desc&limit=5`
+    ).catch(() => []);
+    if (Array.isArray(payRows) && payRows.length > 0) {
+      const match = payRows[0];
+      return res.json({
+        ok: true,
+        verified: true,
+        payment: {
+          booking_id: match.booking_id,
+          amount: Number(match.amount || 0),
+          received_by: match.received_by || 'TUHH Account'
+        }
+      });
+    }
+    return res.json({ ok: true, verified: false });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Payment check error' });
+  }
+});
+
+app.post('/api/public/submit-utr', async (req, res) => {
+  try {
+    const bookingId = String(req.body?.bookingId || '').trim().slice(0, 64);
+    const utr = String(req.body?.utr || '').replace(/[^0-9]/g, '').slice(0, 24);
+    const amount = Math.max(0, Number(req.body?.amount || 0));
+    const guestName = String(req.body?.guestName || 'Guest').trim().slice(0, 80);
+    const roomName = String(req.body?.roomName || '').trim().slice(0, 80);
+    const payeeLabel = String(req.body?.payeeLabel || 'TUHH Account').trim().slice(0, 60);
+
+    if (!utr || utr.length < 8) {
+      return res.status(400).json({ ok: false, error: 'Valid 12-digit UTR / UPI Reference required.' });
+    }
+
+    // 1. Check if UTR is already confirmed/verified in Supabase bank sync
+    const existingVerified = await fetchSupabaseJson(
+      `payment_history?select=booking_id,amount,received_by,verification_status&notes=ilike.*${encodeURIComponent(utr)}*&verification_status=eq.verified&limit=1`
+    ).catch(() => []);
+    if (Array.isArray(existingVerified) && existingVerified[0]) {
+      return res.json({
+        ok: true,
+        verified: true,
+        payment: {
+          booking_id: existingVerified[0].booking_id || bookingId,
+          amount: Number(existingVerified[0].amount || amount),
+          received_by: existingVerified[0].received_by || payeeLabel
+        }
+      });
+    }
+
+    // 2. Record STRICTLY as pending verification (never auto-mark booking Paid without staff confirmation)
+    const entry = {
+      bookingId: bookingId || null,
+      utr,
+      amount,
+      guestName,
+      roomName,
+      payeeLabel,
+      submittedAt: new Date().toISOString()
+    };
+    const pendingList = loadPendingUtrs();
+    if (!pendingList.some(x => x.utr === utr && x.bookingId === entry.bookingId)) {
+      pendingList.push(entry);
+      savePendingUtrs(pendingList);
+    }
+
+    if (bookingId) {
+      await mutateSupabaseJson('payment_history', 'POST', {
+        booking_id: bookingId,
+        amount,
+        paid_at: entry.submittedAt,
+        payment_mode: 'UPI',
+        received_by: 'UHHS-OD',
+        notes: `Guest Submitted UTR (Pending Verify): ${utr} (${guestName}${roomName ? ' - ' + roomName : ''})`,
+        verification_status: 'pending'
+      }).catch(() => {});
+    }
+
+    // 3. Alert Admin & Owners via Web Push + WhatsApp Notification
+    sendBackgroundWebPush({
+      title: `💳 UTR Submitted for Verification (₹${amount.toLocaleString('en-IN')})`,
+      body: `${guestName}${roomName ? ' · ' + roomName : ''} · UTR ${utr}${bookingId ? ' · #' + bookingId : ''}`,
+      category: 'payment',
+      page: 'bookings',
+      entityId: bookingId || utr,
+      entityType: 'payment',
+      tag: `utr-${utr}`
+    }).catch(() => {});
+
+    try {
+      const cfg = loadPersistentConfig() || {};
+      const bookingGrp = cfg.booking_group_id || '120363425834560086@g.us';
+      if (sock && connectionStatus === 'connected' && bookingGrp) {
+        const alertMsg =
+          `💳 *Guest Payment UTR Submitted — Verify in Bank*\n` +
+          `• Booking: ${bookingId || 'Direct Link'}\n` +
+          `• Guest: ${guestName}${roomName ? ` (${roomName})` : ''}\n` +
+          `• Amount Claimed: ₹${amount.toLocaleString('en-IN')}\n` +
+          `• UTR / Ref: *${utr}*\n` +
+          `• Payee: ${payeeLabel}\n` +
+          `_Please confirm bank credit before marking booking Paid._`;
+        await sock.sendMessage(formatJid(bookingGrp), { text: alertMsg }).catch(() => {});
+      }
+    } catch {}
+
+    return res.json({
+      ok: true,
+      verified: false,
+      pendingVerification: true,
+      message: 'UTR recorded and sent for instant verification.'
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'UTR submission failed' });
   }
 });
 
@@ -8048,10 +8391,28 @@ app.post('/send-group', async (req, res) => {
   }
 });
 
+function sanitizeConfigForClient(cfg) {
+  if (!cfg || typeof cfg !== 'object') return cfg;
+  const gem = String(cfg.gemini_api_key || process.env.GEMINI_API_KEY || '').trim();
+  const metaTok = String(cfg.meta_access_token || META_ACCESS_TOKEN || '').trim();
+  const metaVer = String(cfg.meta_verify_token || META_VERIFY_TOKEN || '').trim();
+  return {
+    ...cfg,
+    gemini_api_key: '',
+    meta_access_token: '',
+    meta_verify_token: '',
+    has_gemini_api_key: Boolean(gem),
+    gemini_key_hint: gem ? ('••••' + gem.slice(-4)) : '',
+    has_meta_access_token: Boolean(metaTok),
+    meta_token_hint: metaTok ? ('••••' + metaTok.slice(-4)) : '',
+    has_meta_verify_token: Boolean(metaVer)
+  };
+}
+
 // 11. Delivery Audit Logs & Persistent Config API (For Live Automation & Message Tracking Panel)
 app.get('/api/config', (req, res) => {
   const cfg = loadPersistentConfig();
-  res.json({ ok: true, config: cfg });
+  res.json({ ok: true, config: sanitizeConfigForClient(cfg) });
 });
 
 app.post('/api/config', (req, res) => {
@@ -8059,6 +8420,11 @@ app.post('/api/config', (req, res) => {
   const forceSave = rawBody.forceSave === true;
   const incoming = { ...rawBody };
   delete incoming.forceSave;
+  delete incoming.has_gemini_api_key;
+  delete incoming.gemini_key_hint;
+  delete incoming.has_meta_access_token;
+  delete incoming.meta_token_hint;
+  delete incoming.has_meta_verify_token;
   const existing = loadPersistentConfig() || {};
   const clientVer = Number(incoming.config_client_version || 0);
   const inTs = incoming.updated_at ? Date.parse(incoming.updated_at) : 0;
@@ -8084,10 +8450,25 @@ app.post('/api/config', (req, res) => {
     }
     console.log(`🛡️ [CONFIG GUARD] Ignored legacy flag overwrite (clientVer=${clientVer}), preserved send_booking_group=${existing.send_booking_group}`);
   }
-  // Never wipe saved Gemini API Key with an empty string from an older/blank CRM form
-  if (!String(incoming.gemini_api_key || '').trim() && String(existing.gemini_api_key || '').trim()) {
+  // Never wipe saved API secrets with an empty or masked value from CRM UI
+  const inGem = String(incoming.gemini_api_key || '').trim();
+  if ((!inGem || inGem.startsWith('••••')) && String(existing.gemini_api_key || '').trim()) {
     incoming.gemini_api_key = existing.gemini_api_key;
   }
+  const inMetaTok = String(incoming.meta_access_token || '').trim();
+  if ((!inMetaTok || inMetaTok.startsWith('••••')) && String(existing.meta_access_token || '').trim()) {
+    incoming.meta_access_token = existing.meta_access_token;
+  } else if (inMetaTok && !inMetaTok.startsWith('••••')) {
+    META_ACCESS_TOKEN = inMetaTok;
+  }
+  const inMetaVer = String(incoming.meta_verify_token || '').trim();
+  if ((!inMetaVer || inMetaVer.startsWith('••••')) && String(existing.meta_verify_token || '').trim()) {
+    incoming.meta_verify_token = existing.meta_verify_token;
+  } else if (inMetaVer && !inMetaVer.startsWith('••••')) {
+    META_VERIFY_TOKEN = inMetaVer;
+  }
+  if (incoming.meta_phone_number_id) META_PHONE_NUMBER_ID = String(incoming.meta_phone_number_id).trim();
+  if (incoming.meta_waba_id) META_WABA_ID = String(incoming.meta_waba_id).trim();
 
   // Stamp authoritative server save timestamp so laptop/phone clock differences never drop explicit edits
   incoming.server_saved_at = Date.now();
@@ -8161,7 +8542,7 @@ app.post('/api/config', (req, res) => {
     }
   }
 
-  res.json({ ok: true, config: incoming });
+  res.json({ ok: true, config: sanitizeConfigForClient(incoming) });
 });
 
 // 11B. Payment QR & GST Mode Config (Supports future Company QR upload + including/excluding GST toggle)
@@ -13226,6 +13607,7 @@ Kal raat ke late-night / pending *${unsentItems.length}* Investor updates${upgra
 }
 
 app.get('/preview', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const ist = getISTParts();
   const hotelIst = getHotelISTParts();
   const isRolloverWindow = hotelIst.dateStr !== ist.dateStr;
@@ -13247,27 +13629,66 @@ app.get('/preview', (req, res) => {
   .badge{font-size:11px;padding:3px 9px;border-radius:999px;font-weight:800;}
   textarea{width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;padding:9px;border:1px solid #CBD5E1;border-radius:8px;background:#F8FAFC;}
 </style></head><body><div class="wrap">
-  <div class="top">
-    <div>
-      <div style="font-size:17px;font-weight:900;">📤 TUHH Send to Investors (Booked + Khali)</div>
-      <div style="font-size:12px;color:#CBD5E1;margin-top:2px;">Jo property book nahi hai unhe Khali jayega · Dobara send karne par sirf Pehle-Khali → Ab-Booked groups me jayega${isRolloverWindow ? ` · <span style="color:#FDE047;font-weight:800;">🏨 Hotel Day: ${hotelIst.dayLabel} (11 AM tak same date)</span>` : ''}</div>
-    </div>
-    <div class="controls">
-      <input type="date" id="dt" value="${reqDate}" onchange="loadPlan()" />
-      <button class="btn btn-blue" onclick="document.getElementById('dt').value='${hotelIst.dateStr}';loadPlan()">Today</button>
-      <button class="btn btn-green" id="sendBtn" onclick="sendSelected()">🚀 Send Pending Updates</button>
-    </div>
+  <div id="pvAuthCard" class="card" style="max-width:400px;margin:40px auto;padding:24px;">
+    <h2 style="margin:0 0 8px 0;font-size:18px;">Admin Sign-In — Investor Preview</h2>
+    <p style="margin:0 0 14px 0;font-size:12.5px;color:#64748B;">Sign in with your TUHH Manager CRM credentials to load &amp; approve today's investor dispatches.</p>
+    <form onsubmit="return pvSignIn(event)">
+      <input id="pvEmail" type="email" required placeholder="CRM Email" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #CBD5E1;border-radius:8px;margin-bottom:8px;" />
+      <input id="pvPass" type="password" required placeholder="Password" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #CBD5E1;border-radius:8px;margin-bottom:10px;" />
+      <div id="pvErr" style="color:#DC2626;font-size:12px;margin-bottom:8px;display:none;"></div>
+      <button id="pvLoginBtn" type="submit" class="btn btn-green" style="width:100%;">Sign In &amp; Load Preview</button>
+    </form>
   </div>
-  <div id="summary" style="margin-bottom:10px;font-size:13px;font-weight:700;color:#334155;">Loading preview...</div>
-  <div id="list"></div>
+  <div id="pvMain" style="display:none;">
+    <div class="top">
+      <div>
+        <div style="font-size:17px;font-weight:900;">📤 TUHH Send to Investors (Booked + Khali)</div>
+        <div style="font-size:12px;color:#CBD5E1;margin-top:2px;">Jo property book nahi hai unhe Khali jayega · Dobara send karne par sirf Pehle-Khali → Ab-Booked groups me jayega${isRolloverWindow ? ` · <span style="color:#FDE047;font-weight:800;">🏨 Hotel Day: ${hotelIst.dayLabel} (11 AM tak same date)</span>` : ''}</div>
+      </div>
+      <div class="controls">
+        <input type="date" id="dt" value="${reqDate}" onchange="loadPlan()" />
+        <button class="btn btn-blue" onclick="document.getElementById('dt').value='${hotelIst.dateStr}';loadPlan()">Today</button>
+        <button class="btn btn-green" id="sendBtn" onclick="sendSelected()">🚀 Send Pending Updates</button>
+      </div>
+    </div>
+    <div id="summary" style="margin-bottom:10px;font-size:13px;font-weight:700;color:#334155;">Loading preview...</div>
+    <div id="list"></div>
+  </div>
 </div>
 <script>
+const SB_URL = '${SUPABASE_URL}';
+const SB_ANON = '${SUPABASE_PUBLIC_ANON_KEY}';
+const TOK_KEY = 'tuhh_gw_staff_token';
 let plan = null;
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function getTok(){ return sessionStorage.getItem(TOK_KEY) || ''; }
+function authHdrs(){ const t=getTok(); return t ? { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' }; }
+function pvSignOut(){ sessionStorage.removeItem(TOK_KEY); document.getElementById('pvMain').style.display='none'; document.getElementById('pvAuthCard').style.display='block'; }
+async function pvSignIn(e){
+  e.preventDefault();
+  const btn=document.getElementById('pvLoginBtn'), err=document.getElementById('pvErr');
+  btn.disabled=true; err.style.display='none';
+  try{
+    const r = await fetch(SB_URL + '/auth/v1/token?grant_type=password', {
+      method:'POST', headers:{ apikey: SB_ANON, 'Content-Type':'application/json' },
+      body: JSON.stringify({ email: document.getElementById('pvEmail').value.trim(), password: document.getElementById('pvPass').value })
+    });
+    const d = await r.json();
+    if(!r.ok || !d.access_token) throw new Error(d.error_description || d.msg || 'Sign-in failed');
+    sessionStorage.setItem(TOK_KEY, d.access_token);
+    document.getElementById('pvAuthCard').style.display='none';
+    document.getElementById('pvMain').style.display='block';
+    await loadPlan();
+  } catch(ex){ err.textContent = ex.message; err.style.display='block'; }
+  finally { btn.disabled=false; }
+}
 async function loadPlan(){
+  if(!getTok()) return;
   const d = document.getElementById('dt').value;
   document.getElementById('summary').textContent = '⏳ Loading ' + d + '...';
-  const r = await fetch('/api/preview-daily-1pm?date=' + encodeURIComponent(d)).then(x=>x.json());
+  const resp = await fetch('/api/preview-daily-1pm?date=' + encodeURIComponent(d), { headers: authHdrs() });
+  if(resp.status === 401 || resp.status === 403){ pvSignOut(); return; }
+  const r = await resp.json();
   plan = r;
   if(!r.ok){ document.getElementById('summary').textContent = '❌ ' + (r.error||'Error'); return; }
   document.getElementById('summary').innerHTML = 'Date: <b>' + esc(r.dateLabel) + '</b> · Booked: <b>' + (r.totalBooked||0) + '</b> · Khali: <b>' + (r.totalKhali||0) + '</b> · Pending: <b style="color:#4F46E5;">' + (r.totalPending||0) + '</b>';
@@ -13299,12 +13720,12 @@ async function sendSelected(){
   if(!confirm('Send ' + items.length + ' approved messages to WhatsApp groups?')) return;
   const b=document.getElementById('sendBtn'); b.disabled=true; b.textContent='⏳ Sending...';
   try{
-    const res = await fetch('/api/send-approved-investor-batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:plan.dateStr,items})}).then(r=>r.json());
+    const res = await fetch('/api/send-approved-investor-batch',{method:'POST',headers:authHdrs(),body:JSON.stringify({date:plan.dateStr,items})}).then(r=>r.json());
     alert(res.ok ? ('✅ Sent ' + res.sentCount + ' of ' + items.length + ' messages!') : ('❌ ' + res.error));
     await loadPlan();
   } finally { b.disabled=false; b.textContent='🚀 Approve & Send Selected'; }
 }
-loadPlan();
+if(getTok()){ document.getElementById('pvAuthCard').style.display='none'; document.getElementById('pvMain').style.display='block'; loadPlan(); }
 </script></body></html>`);
 });
 
@@ -14256,8 +14677,9 @@ if (process.env.SKIP_WA_CONNECT !== '1') {
 }
 
 // ─── START SERVER & DAEMON ───
-const httpServer = app.listen(PORT, () => {
-  console.log(`\n🚀 TUHH WhatsApp AI Gateway (${BOT_VERSION}) running on http://localhost:${PORT}`);
+const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
+const httpServer = app.listen(PORT, BIND_HOST, () => {
+  console.log(`\n🚀 TUHH WhatsApp AI Gateway (${BOT_VERSION}) running on http://${BIND_HOST}:${PORT}`);
   if (process.env.SKIP_WA_CONNECT === '1') {
     console.log('🧪 [TEST MODE] SKIP_WA_CONNECT=1 active — Baileys & schedulers disabled.');
     return;

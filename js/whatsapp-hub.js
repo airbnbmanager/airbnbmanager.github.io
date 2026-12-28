@@ -257,6 +257,9 @@
 
   async function gatewayFetch(path, options = {}, { timeoutMs = 8000, requireConnected = false, preferUrl = null } = {}) {
     const candidates = getGatewayCandidates(preferUrl);
+    const mergedHeaders = (typeof window.getCrmBearerHeaders === 'function')
+      ? await window.getCrmBearerHeaders(options.headers)
+      : (options.headers || {});
     let lastError = null;
     for (const gwUrl of candidates) {
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -264,6 +267,7 @@
       try {
         const res = await fetch(gwUrl + path, {
           ...options,
+          headers: mergedHeaders,
           signal: ctrl ? ctrl.signal : options.signal
         });
         if (timer) clearTimeout(timer);
@@ -358,9 +362,21 @@
     return false;
   }
 
+  function stripConfigSecrets(c) {
+    if (!c || typeof c !== 'object') return c;
+    const copy = { ...c };
+    if (copy.gemini_api_key && !String(copy.gemini_api_key).startsWith('••')) copy.has_gemini_api_key = true;
+    if (copy.meta_access_token && !String(copy.meta_access_token).startsWith('••')) copy.has_meta_access_token = true;
+    copy.gemini_api_key = '';
+    copy.meta_access_token = '';
+    copy.meta_verify_token = '';
+    return copy;
+  }
+
   function setLocalConfig(c, pushToGateway = false) {
+    const sanitized = stripConfigSecrets(c);
     try {
-      localStorage.setItem(WA_LOCAL_CONFIG_KEY, JSON.stringify(c));
+      localStorage.setItem(WA_LOCAL_CONFIG_KEY, JSON.stringify(sanitized));
     } catch (e) {}
     if (pushToGateway) {
       return gatewayFetch('/api/config', {
@@ -379,12 +395,13 @@
     }
     // 1. Push sequentially to VPS Gateway FIRST with forceSave:true (server /api/config syncs AI timers atomically without race!)
     await setLocalConfig(c, true);
-    // 2. Realtime Cloud Persistence across all devices via Supabase app_settings
+    // 2. Realtime Cloud Persistence across all devices via Supabase app_settings (redacted of API secrets)
     try {
       if (window.sb) {
+        const cloudSafe = stripConfigSecrets(c);
         await sb.from('app_settings').upsert({
           key: 'whatsapp_hub_config',
-          value: JSON.stringify(c),
+          value: JSON.stringify(cloudSafe),
           updated_at: new Date().toISOString()
         }, { onConflict: 'key' });
       }
@@ -519,7 +536,7 @@
       try {
         sb.from('app_settings').upsert({
           key: 'whatsapp_hub_config',
-          value: JSON.stringify({ ...HUB.config, config_client_version: 589 }),
+          value: JSON.stringify(stripConfigSecrets({ ...HUB.config, config_client_version: 589 })),
           updated_at: HUB.config.updated_at || new Date().toISOString()
         }, { onConflict: 'key' }).then().catch(() => {});
       } catch(e) {}
@@ -567,9 +584,10 @@
     let dbLogs = [];
 
     // 1. Fetch live persistent logs from active Gateway (Raspberry Pi default -> Mac/Windows Local fallback)
+    const logHdrs = (typeof window.getCrmBearerHeaders === 'function') ? await window.getCrmBearerHeaders() : {};
     for (const gwUrl of getGatewayCandidates()) {
       try {
-        const res = await fetch(gwUrl + '/api/audit-logs');
+        const res = await fetch(gwUrl + '/api/audit-logs', { headers: logHdrs });
         if (res.ok) {
           const d = await res.json();
           if (d.ok && Array.isArray(d.logs) && d.logs.length > 0) {
@@ -616,9 +634,10 @@
     localStorage.setItem('uhhs_wa_logs_cleared_at', String(now));
     HUB.logs = [];
 
+    const clearHdrs = (typeof window.getCrmBearerHeaders === 'function') ? await window.getCrmBearerHeaders() : {};
     for (const gwUrl of getGatewayCandidates()) {
       try {
-        await fetch(gwUrl + '/api/audit-logs/clear', { method: 'POST' });
+        await fetch(gwUrl + '/api/audit-logs/clear', { method: 'POST', headers: clearHdrs });
       } catch (e) {}
     }
 
@@ -835,25 +854,35 @@
     };
 
     // 3. LIVE SEND TO META CLOUD API OR RENDER / BAILEYS GATEWAY
-    if (HUB.config.gateway_type === 'meta_cloud_api' && HUB.config.meta_phone_number_id && HUB.config.meta_access_token) {
+    if (HUB.config.gateway_type === 'meta_cloud_api') {
       try {
-        const metaUrl = `https://graph.facebook.com/v21.0/${HUB.config.meta_phone_number_id}/messages`;
-        const res = await fetch(metaUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${HUB.config.meta_access_token}`
-          },
-          body: JSON.stringify({
-            messaging_product: 'whatsapp',
-            recipient_type: 'individual',
-            to: targetPhone,
-            type: 'text',
-            text: { preview_url: true, body: text }
-          })
-        });
-        const metaRes = await res.json();
-        if (metaRes.error) throw new Error(metaRes.error.message || 'Meta Cloud API error');
+        let metaRes = null;
+        if (HUB.config.meta_phone_number_id && HUB.config.meta_access_token) {
+          const metaUrl = `https://graph.facebook.com/v21.0/${HUB.config.meta_phone_number_id}/messages`;
+          const res = await fetch(metaUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${HUB.config.meta_access_token}`
+            },
+            body: JSON.stringify({
+              messaging_product: 'whatsapp',
+              recipient_type: 'individual',
+              to: targetPhone,
+              type: 'text',
+              text: { preview_url: true, body: text }
+            })
+          });
+          metaRes = await res.json();
+          if (metaRes.error) throw new Error(metaRes.error.message || 'Meta Cloud API error');
+        } else {
+          const gwMeta = await gatewayFetch('/api/whatsapp/send-meta', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ to: targetPhone, message: text })
+          }, { timeoutMs: 12000 });
+          metaRes = gwMeta?.data?.result || gwMeta?.data;
+        }
 
         logEntry.status = 'sent';
         logEntry.api_response = metaRes;
@@ -876,6 +905,9 @@
 
     // Dual-gateway resolution: Raspberry Pi (Default) -> Mac/Windows Local (Automatic Fallback)
     let lastError = null;
+    const sendHdrs = (typeof window.getCrmBearerHeaders === 'function')
+      ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+      : { 'Content-Type': 'application/json' };
     for (const gwUrl of getGatewayCandidates()) {
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
@@ -883,7 +915,7 @@
         const endpoint = gwUrl + '/send-message';
         const res = await fetch(endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: sendHdrs,
           signal: ctrl ? ctrl.signal : undefined,
           body: JSON.stringify({
             to: targetPhone,
@@ -1605,7 +1637,8 @@ _The Unique Haven Homes_`;
     const resultDiv = document.getElementById('gatewayTestResult');
 
     try {
-      const res = await fetch(url + '/status');
+      const gwHdrs = (typeof window.getCrmBearerHeaders === 'function') ? await window.getCrmBearerHeaders() : {};
+      const res = await fetch(url + '/status', { headers: gwHdrs });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
 
@@ -1616,7 +1649,7 @@ _The Unique Haven Homes_`;
         // Fetch groups
         let groupsHtml = '';
         try {
-          const gRes = await fetch(url + '/groups');
+          const gRes = await fetch(url + '/groups', { headers: gwHdrs });
           const gData = await gRes.json();
           if (gData.ok && gData.groups) {
             groupsHtml = `
@@ -3326,12 +3359,12 @@ _The Unique Haven Homes_`;
             ✨ Google Gemini API Key (Optional — Upgrades Smart Concierge to Gemini 2.5 Flash)
           </label>
           <div style="display:flex;gap:8px;align-items:center;">
-            <input type="password" id="cfgGeminiApiKey" value="${c.gemini_api_key || ''}" placeholder="AIzaSy... (Google AI Studio key)" style="flex:1;min-width:0;font-family:monospace;padding:8px 10px;border-radius:6px;border:1px solid #CBD5E1;background:#FFFFFF;" />
+            <input type="password" id="cfgGeminiApiKey" value="" placeholder="${(c.has_gemini_api_key || c.gemini_api_key) ? 'Saved securely on VPS (enter new key only to replace)' : 'AIzaSy... (Google AI Studio key)'}" style="flex:1;min-width:0;font-family:monospace;padding:8px 10px;border-radius:6px;border:1px solid #CBD5E1;background:#FFFFFF;" />
             <button type="button" onclick="const el=document.getElementById('cfgGeminiApiKey'); if(el) el.type=el.type==='password'?'text':'password';" style="padding:8px 10px;border-radius:6px;border:1px solid #CBD5E1;background:#FFFFFF;font-size:11.5px;font-weight:700;cursor:pointer;">👁️</button>
             <button type="button" onclick="saveHubSettings()" style="padding:8px 14px;border-radius:6px;border:none;background:#0F172A;color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;">Save</button>
           </div>
           <div style="font-size:11.5px;color:#64748B;margin-top:4px;">
-            Status: <b>${c.gemini_api_key ? '🟢 Gemini 2.5 Flash Key Configured' : '🟡 Smart Local Concierge Active (Paste Gemini key for full LLM Hinglish chat)'}</b>
+            Status: <b>${(c.has_gemini_api_key || c.gemini_api_key) ? '🟢 Gemini 2.5 Flash Key Configured (Secured in VPS .env/vault)' : '🟡 Smart Local Concierge Active (Paste Gemini key for full LLM Hinglish chat)'}</b>
           </div>
         </div>
 
@@ -3452,14 +3485,14 @@ _The Unique Haven Homes_`;
 
         <div class="form-group" style="margin-bottom:12px;">
           <label style="font-weight:700;font-size:12.5px;display:block;margin-bottom:4px;">Meta Permanent Access Token (System User)</label>
-          <input type="password" id="cfgMetaToken" placeholder="EAAB..." value="${c.meta_access_token || ''}" style="width:100%;box-sizing:border-box;font-family:monospace;" />
+          <input type="password" id="cfgMetaToken" placeholder="${(c.has_meta_access_token || c.meta_access_token) ? 'Saved securely on VPS (enter new token only to replace)' : 'EAAB...'}" value="" style="width:100%;box-sizing:border-box;font-family:monospace;" />
         </div>
 
         <div class="form-group" style="margin-bottom:14px;">
           <label style="font-weight:700;font-size:12.5px;display:block;margin-bottom:4px;">Meta Webhook Callback URL & Verify Token</label>
           <div style="background:#F8FAFC;padding:8px 12px;border-radius:6px;border:1px solid #E2E8F0;font-family:monospace;font-size:12px;color:#334155;word-break:break-all;">
-            <strong>Callback URL:</strong> <code>https://&lt;your-domain&gt;/api/whatsapp/webhook</code><br>
-            <strong>Verify Token:</strong> <code>${c.meta_verify_token || 'uhhs_meta_secure_2026'}</code>
+            <strong>Callback URL:</strong> <code>https://tuhh-gw.103-169-176-42.sslip.io/api/whatsapp/webhook</code><br>
+            <strong>Verify Token:</strong> <code>${c.has_meta_verify_token ? 'Secured on VPS (.env)' : (c.meta_verify_token || 'Secured on VPS (.env)')}</code>
           </div>
         </div>
 
@@ -3601,7 +3634,7 @@ _The Unique Haven Homes_`;
       send_checkout: document.getElementById('cfgSendCheckout')?.checked === true,
       booking_group_id: document.getElementById('cfgBookingGroup')?.value?.trim() || '120363425834560086@g.us',
       leads_group_id: document.getElementById('cfgLeadsGroup')?.value?.trim() || '120363431219140163@g.us',
-      gemini_api_key: document.getElementById('cfgGeminiApiKey') ? (document.getElementById('cfgGeminiApiKey').value.trim() || HUB.config.gemini_api_key || '') : (HUB.config.gemini_api_key || ''),
+      gemini_api_key: document.getElementById('cfgGeminiApiKey')?.value?.trim() || '',
       housekeeping_group_id: '',
       investor_groups: invGroups,
       cluster_caretakers: { ...DEFAULT_WA_CONFIG.cluster_caretakers, ...(HUB.config.cluster_caretakers || {}) },
@@ -3609,7 +3642,7 @@ _The Unique Haven Homes_`;
       meta_phone_number_id: document.getElementById('cfgMetaPhoneId')?.value?.trim() || '',
       meta_waba_id: document.getElementById('cfgMetaWabaId')?.value?.trim() || '',
       meta_access_token: document.getElementById('cfgMetaToken')?.value?.trim() || '',
-      meta_verify_token: 'uhhs_meta_secure_2026',
+      meta_verify_token: HUB.config.meta_verify_token || '',
       gateway_url: document.getElementById('cfgGatewayUrl')?.value?.trim() || DEFAULT_GATEWAY_URL,
       gateway_mode: (document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('localhost:3000') ? 'local' : (((document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('sslip.io') || (document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('wa.uniquehavenhomesstay.com')) ? 'raspberry' : 'custom'),
       updated_at: new Date().toISOString()
@@ -4664,33 +4697,41 @@ _The Unique Haven Homes_`;
     if (!phone) return;
     const phoneId = document.getElementById('cfgMetaPhoneId')?.value?.trim() || HUB.config.meta_phone_number_id;
     const token = document.getElementById('cfgMetaToken')?.value?.trim() || HUB.config.meta_access_token;
-    if (!phoneId || !token) {
-      alert('⚠️ Please enter Meta Phone Number ID and Permanent Access Token first!');
+    const hasServerToken = HUB.config.has_meta_access_token === true;
+    if (!token && !hasServerToken) {
+      alert('⚠️ Please configure Meta Permanent Access Token on VPS (.env) or enter it above first!');
       return;
     }
     const cleanPhone = phone.replace(/\D/g, '');
+    const testMsg = '👋 *Test Message from The Unique Haven Homes!*\n\nYour official Meta WhatsApp Cloud API is successfully configured and active! 🚀\n\n100% Free & Ban-Proof cloud connectivity.';
     try {
       if (window.fsn) fsn.info('Sending...', 'Dispatching Meta Cloud API message');
-      const url = `https://graph.facebook.com/v21.0/${phoneId}/messages`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          recipient_type: 'individual',
-          to: cleanPhone,
-          type: 'text',
-          text: { preview_url: true, body: '👋 *Test Message from The Unique Haven Homes!*\n\nYour official Meta WhatsApp Cloud API is successfully configured and active! 🚀\n\n100% Free & Ban-Proof cloud connectivity.' }
-        })
-      });
-      const data = await res.json();
-      if (data.error) {
-        alert('❌ Meta API Error:\n' + data.error.message);
+      if (phoneId && token) {
+        const url = `https://graph.facebook.com/v21.0/${phoneId}/messages`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: cleanPhone,
+            type: 'text',
+            text: { preview_url: true, body: testMsg }
+          })
+        });
+        const data = await res.json();
+        if (data.error) alert('❌ Meta API Error:\n' + data.error.message);
+        else alert('✅ SUCCESS! Official Meta WhatsApp message delivered to ' + cleanPhone + '!\nMessage ID: ' + (data.messages?.[0]?.id || 'delivered'));
       } else {
-        alert('✅ SUCCESS! Official Meta WhatsApp message delivered to ' + cleanPhone + '!\nMessage ID: ' + (data.messages?.[0]?.id || 'delivered'));
+        const { data } = await gatewayFetch('/api/whatsapp/send-meta', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: cleanPhone, message: testMsg })
+        }, { timeoutMs: 12000 });
+        alert('✅ SUCCESS! Official Meta WhatsApp message delivered to ' + cleanPhone + '!\nMessage ID: ' + (data?.result?.messages?.[0]?.id || 'delivered'));
       }
     } catch (err) {
       alert('❌ Failed: ' + err.message);

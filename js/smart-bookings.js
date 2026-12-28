@@ -2574,9 +2574,12 @@ window.drawerOpenWhatsApp = async function(bookingId, phone, guestName, btn) {
       if (typeof window.syncBookingEditRealtime === 'function') {
         window.syncBookingEditRealtime(bookingId, { phone: clean }, { phone: '' }, [`Phone: - -> ${clean}`], { resendGroupUpdate: true }).catch(() => {});
       } else {
+        const hdrs = (typeof window.getCrmBearerHeaders === 'function')
+          ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+          : { 'Content-Type': 'application/json' };
         fetch('https://tuhh-gw.103-169-176-42.sslip.io/api/booking-updated', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: hdrs,
           body: JSON.stringify({ booking_id: bookingId, changes: [`Phone: - -> ${clean}`], phoneNewlyUpdated: true })
         }).catch(() => {});
       }

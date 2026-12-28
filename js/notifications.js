@@ -611,9 +611,12 @@
           applicationServerKey: urlBase64ToUint8Array(vkData.publicKey)
         });
       }
+      const subHdrs = (typeof window.getCrmBearerHeaders === 'function')
+        ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+        : { 'Content-Type': 'application/json' };
       await fetch(`${gw}/api/push/subscribe`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: subHdrs,
         body: JSON.stringify({
           subscription: sub.toJSON(),
           deviceLabel: navigator.platform || navigator.userAgent.slice(0, 40),
@@ -644,9 +647,12 @@
       const userId = window.SESSION?.userId || '';
       if (!endpoint && !userId) return;
       const gw = getPushGatewayUrl();
+      const prefHdrs = (typeof window.getCrmBearerHeaders === 'function')
+        ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+        : { 'Content-Type': 'application/json' };
       await fetch(`${gw}/api/push/preferences`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: prefHdrs,
         body: JSON.stringify({
           endpoint,
           userId,
@@ -662,9 +668,12 @@
   async function sendEventPush(payload = {}) {
     try {
       const gw = getPushGatewayUrl();
+      const evtHdrs = (typeof window.getCrmBearerHeaders === 'function')
+        ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+        : { 'Content-Type': 'application/json' };
       const res = await fetch(`${gw}/api/push/event`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: evtHdrs,
         body: JSON.stringify(payload)
       });
       return res.ok ? await res.json().catch(() => null) : null;
@@ -681,7 +690,10 @@
     }
     try {
       const gw = getPushGatewayUrl();
-      const res = await fetch(`${gw}/api/push/test`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const testHdrs = (typeof window.getCrmBearerHeaders === 'function')
+        ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+        : { 'Content-Type': 'application/json' };
+      const res = await fetch(`${gw}/api/push/test`, { method: 'POST', headers: testHdrs, body: '{}' });
       const data = await res.json();
       if (window.fsn) fsn.success('Background Push Sent', `📲 ${data.sent || 1} device(s) par app-closed test push bhej diya gaya!`);
     } catch (e) {

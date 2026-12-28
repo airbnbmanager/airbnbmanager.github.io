@@ -356,33 +356,30 @@
 
         const intervals = [];
 
-        // 1. Query Supabase CRM bookings & blocks (or fallback to hardened VPS public availability API)
+        // 1. Query PII-free availability RPC (or fallback to hardened VPS public availability API)
         const roomId = this.prop.id;
         let loadedFromSb = false;
         if (sbClient) {
           const todayStr = new Date().toISOString().slice(0, 10);
-          const { data, error } = await sbClient
-            .from('guest_register')
-            .select('check_in, check_out, is_cancelled, verification_status, booking_mode')
-            .eq('room_id', roomId)
-            .neq('is_cancelled', true)
-            .gte('check_out', todayStr);
-
-          if (!error && Array.isArray(data)) {
-            loadedFromSb = true;
-            data.forEach(b => {
-              const vs = String(b.verification_status || '').trim().toLowerCase();
-              if (vs === 'rejected' || vs === 'pending' || vs === 'phone_verified') return;
-              if (b.check_in && b.check_out) {
-                intervals.push({
-                  check_in: b.check_in,
-                  check_out: b.check_out,
-                  source: b.booking_mode || 'Direct'
-                });
-              }
+          try {
+            const { data, error } = await sbClient.rpc('get_public_room_availability', {
+              p_room_id: roomId,
+              p_from_date: todayStr
             });
-            console.log(`Loaded ${intervals.length} approved CRM bookings for ${roomId}`);
-          }
+            if (!error && Array.isArray(data)) {
+              loadedFromSb = true;
+              data.forEach(b => {
+                if (b.check_in && b.check_out) {
+                  intervals.push({
+                    check_in: b.check_in,
+                    check_out: b.check_out,
+                    source: 'Direct'
+                  });
+                }
+              });
+              console.log(`Loaded ${intervals.length} approved CRM bookings for ${roomId}`);
+            }
+          } catch (rpcErr) {}
         }
         if (!loadedFromSb) {
           try {

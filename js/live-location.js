@@ -111,9 +111,12 @@
     };
 
     try {
+      const hdrs = (typeof window.getCrmBearerHeaders === 'function')
+        ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+        : { 'Content-Type': 'application/json' };
       await fetch(`${getGatewayBase()}/api/staff-location`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: hdrs,
         body: JSON.stringify(record)
       });
     } catch (e) {}
@@ -160,7 +163,8 @@
     const byId = new Map();
     let botVersion = null;
     try {
-      const res = await fetch(`${getGatewayBase()}/api/live-locations`, { cache: 'no-store' });
+      const hdrs = (typeof window.getCrmBearerHeaders === 'function') ? await window.getCrmBearerHeaders() : {};
+      const res = await fetch(`${getGatewayBase()}/api/live-locations`, { headers: hdrs, cache: 'no-store' });
       if (res.ok) {
         const j = await res.json();
         botVersion = j.botVersion || null;
@@ -197,9 +201,12 @@
     const orig = btnEl ? btnEl.textContent : '';
     if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Sending...'; }
     try {
+      const hdrs = (typeof window.getCrmBearerHeaders === 'function')
+        ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+        : { 'Content-Type': 'application/json' };
       const res = await fetch(`${getGatewayBase()}/api/run-caretaker-alerts`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: hdrs,
         body: JSON.stringify({ slot, force: true })
       });
       const data = await res.json();
@@ -325,7 +332,8 @@
       if (!box) return;
       box.innerHTML = '⏳ Calculating nearest caretakers &amp; today\'s duties...';
       try {
-        const res = await fetch(`${getGatewayBase()}/api/caretaker-call-briefing`, { cache: 'no-store' });
+        const hdrs = (typeof window.getCrmBearerHeaders === 'function') ? await window.getCrmBearerHeaders() : {};
+        const res = await fetch(`${getGatewayBase()}/api/caretaker-call-briefing`, { headers: hdrs, cache: 'no-store' });
         const d = await res.json();
         if (!d.ok) throw new Error(d.error || 'Could not load briefing');
         if (!d.briefings?.length) {
@@ -368,7 +376,10 @@
     modalBody.querySelector('#btnTriggerAutoCalls')?.addEventListener('click', async () => {
       const box = modalBody.querySelector('#caretakerCallBriefingBox');
       try {
-        const res = await fetch(`${getGatewayBase()}/api/trigger-caretaker-calls`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+        const hdrs = (typeof window.getCrmBearerHeaders === 'function')
+          ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
+          : { 'Content-Type': 'application/json' };
+        const res = await fetch(`${getGatewayBase()}/api/trigger-caretaker-calls`, { method: 'POST', headers: hdrs });
         const d = await res.json();
         if (!d.telephonyConfigured) {
           alert(d.message || 'Telephony credentials (Twilio/Exotel/Vapi) not configured yet on server.');
