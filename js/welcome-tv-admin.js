@@ -901,7 +901,7 @@
             <div style="font-size:11px;font-weight:800;color:#B45309;text-transform:uppercase;letter-spacing:0.1em;">Property Welcome TV Settings</div>
             <h3 style="margin:2px 0 0;font-size:18px;font-weight:900;color:#0F172A;">⚙️ ${esc(r.nickname || r.room_id)} <span style="font-size:12px;color:#64748B;">(${esc(r.room_id)})</span></h3>
           </div>
-          <button type="button" onclick="document.getElementById('wtvPropEditorOverlay')?.remove()" style="border:none;background:#F1F5F9;width:32px;height:32px;border-radius:50%;font-size:16px;font-weight:800;cursor:pointer;">×</button>
+          <button type="button" onclick="document.getElementById('wtvPropEditorOverlay')?.remove()" style="border:none !important;background:#F1F5F9 !important;color:#334155 !important;padding:0 !important;min-height:32px !important;width:32px;height:32px;border-radius:50%;font-size:18px;font-weight:800;cursor:pointer;box-shadow:none !important;">×</button>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">

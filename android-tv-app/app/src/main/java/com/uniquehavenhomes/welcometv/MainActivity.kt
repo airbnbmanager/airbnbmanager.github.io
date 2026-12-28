@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     companion object {
         const val PREFS_NAME = "tuhh_tv_prefs"
         const val KEY_ROOM_CODE = "room_code"
+        const val KEY_BOOT_LAUNCH = "auto_launch_boot"
         const val BASE_TV_URL = "https://uniquehavenhomesstay.com/tv.html"
 
         fun buildTargetUrl(context: Context, screensaverMode: Boolean = false): String {
