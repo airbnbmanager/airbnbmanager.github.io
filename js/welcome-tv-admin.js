@@ -165,7 +165,9 @@
     const cfg = adminState.settings || DEFAULT_CFG;
     const missingWifiCount = rooms.filter(r => !String(r.wifi_ssid || '').trim()).length;
 
-    const previewUrl = `tv.html?room=${encodeURIComponent(adminState.previewRoomId || 'GOM-501')}&preview=${encodeURIComponent(adminState.previewMode)}&theme=${encodeURIComponent(cfg.theme || 'maroon')}&layout=${encodeURIComponent(cfg.layout || 'classic')}`;
+    const previewUrl = adminState.previewMode === 'reception'
+      ? `tv.html?mode=reception&theme=${encodeURIComponent(cfg.theme || 'maroon')}&layout=${encodeURIComponent(cfg.layout || 'classic')}`
+      : `tv.html?room=${encodeURIComponent(adminState.previewRoomId || 'GOM-501')}&preview=${encodeURIComponent(adminState.previewMode)}&theme=${encodeURIComponent(cfg.theme || 'maroon')}&layout=${encodeURIComponent(cfg.layout || 'classic')}`;
 
     const tabs = [
       { id: 'devices', label: `📺 Paired TVs & Properties (${devices.length})` },
@@ -757,7 +759,24 @@
           </div>
         </div>
 
-        <!-- Per-Property Custom Text & On/Off Overrides -->
+        <!-- Per-Property Theme, Layout, Custom Text & Full Visibility Overrides -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+          <div>
+            <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Property Theme</label>
+            <select id="wtvEdOvTheme" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">
+              <option value="inherit" ${!ov.theme || ov.theme === 'inherit' ? 'selected' : ''}>Inherit Global (${esc(cfg.theme || 'maroon')})</option>
+              ${TV_THEMES.map(th => `<option value="${esc(th.id)}" ${ov.theme === th.id ? 'selected' : ''}>${esc(th.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Property Layout</label>
+            <select id="wtvEdOvLayout" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">
+              <option value="inherit" ${!ov.layout || ov.layout === 'inherit' ? 'selected' : ''}>Inherit Global (${esc(cfg.layout || 'classic')})</option>
+              ${TV_LAYOUTS.map(ly => `<option value="${esc(ly.id)}" ${ov.layout === ly.id ? 'selected' : ''}>${esc(ly.label)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
         <div style="display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:12px;">
           <div>
             <label style="font-size:11.5px;font-weight:800;color:#334155;display:block;margin-bottom:4px;">Custom Welcome Headline (Optional)</label>
@@ -785,6 +804,22 @@
           <div>
             <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Stay Dates Visibility</label>
             <select id="wtvEdOvDates" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">${triOpt(ov.showStayDates)}</select>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">House Rules Tab</label>
+            <select id="wtvEdOvRules" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">${triOpt(ov.showHouseRules)}</select>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Lucknow City Guide Tab</label>
+            <select id="wtvEdOvLucknow" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">${triOpt(ov.showLucknowGuide)}</select>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Check-Out &amp; Perks Tab</label>
+            <select id="wtvEdOvReview" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">${triOpt(ov.showReviewAndDirect)}</select>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:800;color:#475569;display:block;margin-bottom:3px;">Caretaker Contact Box</label>
+            <select id="wtvEdOvCaretaker" style="width:100%;padding:6px 8px;border:1px solid #CBD5E1;border-radius:7px;font-size:12px;font-weight:700;">${triOpt(ov.showCaretakerContact)}</select>
           </div>
         </div>
 
@@ -847,6 +882,10 @@
       if (!adminState.settings.overrides) adminState.settings.overrides = {};
       const key = normRoom(roomId);
       const ovObj = {};
+      const sTheme = document.getElementById('wtvEdOvTheme')?.value || 'inherit';
+      const sLayout = document.getElementById('wtvEdOvLayout')?.value || 'inherit';
+      if (sTheme && sTheme !== 'inherit') ovObj.theme = sTheme;
+      if (sLayout && sLayout !== 'inherit') ovObj.layout = sLayout;
       if (_wtvModalQrDraft) ovObj.customWifiQr = _wtvModalQrDraft;
       ovObj.useCustomWifiQr = Boolean(_wtvModalQrDraft && useCustom);
       if (customHeadline) ovObj.welcomeHeadline = customHeadline;
@@ -855,10 +894,18 @@
       const sPass = parseTri('wtvEdOvPass');
       const sGuest = parseTri('wtvEdOvGuest');
       const sDates = parseTri('wtvEdOvDates');
+      const sRules = parseTri('wtvEdOvRules');
+      const sLucknow = parseTri('wtvEdOvLucknow');
+      const sReview = parseTri('wtvEdOvReview');
+      const sCaretaker = parseTri('wtvEdOvCaretaker');
       if (sQr !== 'inherit') ovObj.showWifiQr = sQr;
       if (sPass !== 'inherit') ovObj.showWifiPassword = sPass;
       if (sGuest !== 'inherit') ovObj.showGuestName = sGuest;
       if (sDates !== 'inherit') ovObj.showStayDates = sDates;
+      if (sRules !== 'inherit') ovObj.showHouseRules = sRules;
+      if (sLucknow !== 'inherit') ovObj.showLucknowGuide = sLucknow;
+      if (sReview !== 'inherit') ovObj.showReviewAndDirect = sReview;
+      if (sCaretaker !== 'inherit') ovObj.showCaretakerContact = sCaretaker;
 
       if (Object.keys(ovObj).length === 1 && ovObj.useCustomWifiQr === false && !ovObj.customWifiQr) {
         delete adminState.settings.overrides[key];

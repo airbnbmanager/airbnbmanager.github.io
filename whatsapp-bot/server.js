@@ -7280,9 +7280,17 @@ function sanitizeFirstName(rawName) {
 }
 
 // ─── 9C. HARDENED READ-ONLY PUBLIC ENDPOINTS (Zero PII Exposed) ───
+function normTvRoomKey(rid) {
+  const clean = String(rid || '').replace(/[\s\-_]/g, '').toUpperCase();
+  if (!clean) return '';
+  if (/^(FLAT)?(101|102|201|202|301|302|401|402|501|502)$/.test(clean)) return 'GOM' + clean.replace(/^FLAT/, '');
+  return clean;
+}
+
 app.get('/api/public/tv-screen', async (req, res) => {
   try {
     const reqRoom = String(req.query?.room || '').trim();
+    const reqMode = String(req.query?.mode || '').trim().toLowerCase();
     const reqCode = String(req.query?.code || '').trim().toUpperCase();
     const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const tomorrowIst = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -7317,30 +7325,38 @@ app.get('/api/public/tv-screen', async (req, res) => {
       } catch (e) {}
     }
 
+    const allRooms = Array.isArray(roomsRows) ? roomsRows : [];
+    const targetRoomId = reqRoom || pairedRoomId;
+    const isReception = reqMode === 'reception' || String(targetRoomId || '').toUpperCase() === 'RECEPTION';
+    const targetNorm = normTvRoomKey(targetRoomId);
+    const matchedRoom = (!isReception && targetNorm)
+      ? (allRooms.find(r => normTvRoomKey(r.room_id) === targetNorm) || null)
+      : null;
+
+    // Strictly isolate guest property TVs to their own residence & active booking; Office Reception TV receives all 21 properties
+    const scopedRooms = isReception ? allRooms : (matchedRoom ? [matchedRoom] : []);
     const sanitizedBookings = (Array.isArray(bksRows) ? bksRows : [])
       .filter(b => !['rejected', 'pending', 'phone_verified'].includes(String(b.verification_status || '').toLowerCase()))
+      .filter(b => isReception || (targetNorm && normTvRoomKey(b.room_id) === targetNorm))
       .map(b => ({
-      booking_id: b.booking_id,
-      room_id: b.room_id,
-      guest_name: sanitizeFirstName(b.guest_name),
-      check_in: b.check_in,
-      check_out: b.check_out,
-      check_in_time: b.check_in_time,
-      check_out_time: b.check_out_time,
-      guests: b.guests,
-      booking_mode: b.booking_mode,
-      is_cancelled: b.is_cancelled,
-      verification_status: b.verification_status
-    }));
-
-    const rooms = Array.isArray(roomsRows) ? roomsRows : [];
-    const targetRoomId = reqRoom || pairedRoomId;
-    const room = targetRoomId ? (rooms.find(r => String(r.room_id || '').toUpperCase() === targetRoomId.toUpperCase()) || null) : null;
+        booking_id: b.booking_id,
+        room_id: b.room_id,
+        guest_name: sanitizeFirstName(b.guest_name),
+        check_in: b.check_in,
+        check_out: b.check_out,
+        check_in_time: b.check_in_time,
+        check_out_time: b.check_out_time,
+        guests: b.guests,
+        booking_mode: b.booking_mode,
+        is_cancelled: b.is_cancelled,
+        verification_status: b.verification_status
+      }));
 
     return res.json({
       ok: true,
-      rooms,
-      room,
+      isReception,
+      rooms: scopedRooms,
+      room: matchedRoom,
       pairedRoomId,
       tvName,
       settings,

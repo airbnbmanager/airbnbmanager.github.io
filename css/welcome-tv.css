@@ -111,6 +111,17 @@ html, body {
   transition: background 0.6s var(--tv-ease);
 }
 
+.tv-main-view {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
 /* Main Split Grid across Layouts */
 .tv-stage {
   position: relative;
@@ -320,6 +331,7 @@ html, body {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--tv-accent);
+  line-height: 1.25;
 }
 .tv-prop-chip {
   font-size: clamp(14px, 1.15vw, 17.5px);
@@ -550,13 +562,15 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 11px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: clamp(11.5px, 0.92vw, 14px);
+  font-size: clamp(11.5px, 0.9vw, 13.5px);
   font-weight: 600;
   color: var(--tv-ink);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Checklist / Rules / Concierge Lists */
@@ -731,7 +745,8 @@ html, body {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: clamp(10px, 1vw, 16px);
-  overflow: hidden;
+  flex: 1;
+  min-height: 0;
 }
 .tv-rec-col {
   background: var(--tv-surface);
@@ -742,6 +757,33 @@ html, body {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+}
+.tv-office-prop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  padding-right: 4px;
+}
+.tv-office-prop-card {
+  background: var(--tv-surface);
+  border: 1px solid var(--tv-border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--tv-ink);
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+.tv-office-prop-card:hover,
+.tv-office-prop-card.active {
+  border-color: var(--tv-accent);
+  background: rgba(227, 180, 90, 0.13);
+  transform: translateY(-1px);
 }
 .tv-rec-row {
   padding: 8px 10px;
@@ -782,17 +824,17 @@ html, body {
   100% { transform: translate(-10vw, 7vh); }
 }
 
-/* Preview Bar (Admin QA Only) */
+/* Preview Bar (Explicit QA Query Only — Non-Overlapping Flow Strip) */
 .tv-preview-bar {
-  position: fixed;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 60;
+  position: relative;
+  z-index: 20;
+  align-self: center;
+  margin: 8px auto 0;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.25);

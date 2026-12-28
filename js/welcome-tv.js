@@ -105,8 +105,10 @@
     roomId: '',
     tvName: 'Main Living Room TV',
     modeOverride: '', // 'reception' | ''
-    previewOverride: '', // 'staying' | 'checkout' | 'between' | 'reception' | ''
+    previewOverride: '', // 'staying' | 'checkout' | 'between' | '' (office reception requires mode=reception)
     activeTab: 'welcome', // 'welcome' | 'guide' | 'lucknow' | 'checkout'
+    officeTab: 'turnovers', // 'turnovers' | 'properties' | 'wifi' | 'qrs'
+    officeSelectedRoomId: '',
     focusedTabIdx: 0,
     room: null,
     allRooms: [],
@@ -356,15 +358,32 @@
     return { icon: '🌤️', label: 'Pleasant Weather' };
   }
 
+  function isOfficeReceptionTv() {
+    return state.modeOverride === 'reception' || normRoom(state.roomId) === 'RECEPTION';
+  }
+
   function computeDisplayMode() {
-    if (state.previewOverride && ['staying', 'checkout', 'between', 'reception'].includes(state.previewOverride)) {
+    if (isOfficeReceptionTv()) return 'reception';
+    if (state.previewOverride && ['staying', 'checkout', 'between'].includes(state.previewOverride)) {
       return state.previewOverride;
     }
-    if (state.modeOverride === 'reception' || normRoom(state.roomId) === 'RECEPTION') return 'reception';
     if (!state.activeBooking) return 'between';
     const { date: today } = getIstParts();
     if (state.activeBooking.check_out === today) return 'checkout';
     return 'staying';
+  }
+
+  function parseTimeMins(timeStr, fallbackMins = 11 * 60) {
+    const raw = String(timeStr || '').trim();
+    if (!raw) return fallbackMins;
+    const m = raw.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    if (!m) return fallbackMins;
+    let h = Number(m[1]);
+    const min = Number(m[2]) || 0;
+    const mer = (m[3] || '').toUpperCase();
+    if (mer === 'PM' && h < 12) h += 12;
+    if (mer === 'AM' && h === 12) h = 0;
+    return h * 60 + min;
   }
 
   function getSampleOrLiveBooking(mode) {
@@ -396,8 +415,12 @@
   }
 
   function pickCurrentStayBooking(bookings, targetRoomId) {
-    const { date: today } = getIstParts();
+    const { date: today, hour, minute } = getIstParts();
+    const nowMins = (typeof window._tvTestNowMins === 'number') ? window._tvTestNowMins : (hour * 60 + minute);
+    const defaultCoMins = parseTimeMins(state.brandSettings?.checkout_time || '11:00 AM', 11 * 60);
     const targetKey = normRoom(targetRoomId);
+    if (!targetKey || targetKey === 'RECEPTION') return null;
+
     const valid = (bookings || []).filter(b => {
       if (!b || b.is_cancelled === true) return false;
       const vst = String(b.verification_status || '').trim().toLowerCase();
@@ -407,31 +430,37 @@
       return normRoom(b.room_id) === targetKey;
     });
 
-    // Priority 1: Staying right now (check_in <= today < check_out, or same-day stay)
-    const inHouse = valid.find(b => b.check_in <= today && (b.check_out > today || (b.check_in === today && b.check_out === today)));
-    if (inHouse) return inHouse;
-
-    // Priority 2: Departing today before 1:00 PM
-    const { hour } = getIstParts();
+    // 1. Strict departure lock: if a guest is checking out TODAY, keep showing them ONLY until exact check_out_time
     const departingToday = valid.find(b => b.check_out === today);
-    if (departingToday && hour < 14) return departingToday;
+    if (departingToday) {
+      const coMins = parseTimeMins(departingToday.check_out_time, defaultCoMins);
+      if (nowMins <= coMins) {
+        return departingToday;
+      }
+    }
 
+    // 2. Active multi-night stay in-house (checked in before today, checking out after today)
+    const continuingStay = valid.find(b => b.check_in < today && b.check_out > today);
+    if (continuingStay) return continuingStay;
+
+    // 3. Incoming check-in TODAY (shown after any earlier departing guest's check_out_time passes)
+    const arrivingToday = valid.find(b => b.check_in === today && b.check_out >= today);
+    if (arrivingToday) {
+      if (arrivingToday.check_out === today) {
+        const sameDayCoMins = parseTimeMins(arrivingToday.check_out_time, defaultCoMins);
+        return nowMins <= sameDayCoMins ? arrivingToday : null;
+      }
+      return arrivingToday;
+    }
+
+    // 4. After checkout time with no next guest today -> Between Guests mode (null)
     return null;
   }
 
   function parseCheckoutMinutesRemaining(checkoutTimeStr) {
     const { hour, minute } = getIstParts();
-    const nowMins = hour * 60 + minute;
-    let targetMins = 11 * 60; // Default 11:00 AM
-    const m = String(checkoutTimeStr || '11:00 AM').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
-    if (m) {
-      let h = Number(m[1]);
-      const min = Number(m[2]) || 0;
-      const mer = (m[3] || '').toUpperCase();
-      if (mer === 'PM' && h < 12) h += 12;
-      if (mer === 'AM' && h === 12) h = 0;
-      targetMins = h * 60 + min;
-    }
+    const nowMins = (typeof window._tvTestNowMins === 'number') ? window._tvTestNowMins : (hour * 60 + minute);
+    const targetMins = parseTimeMins(checkoutTimeStr || '11:00 AM', 11 * 60);
     return targetMins - nowMins;
   }
 
@@ -445,7 +474,8 @@
     try {
       const gwUrl = (window.TUHH_WA_GATEWAY || 'https://tuhh-gw.103-169-176-42.sslip.io').replace(/\/+$/, '');
       const q = new URLSearchParams();
-      if (state.roomId) q.set('room', state.roomId);
+      if (isOfficeReceptionTv()) q.set('mode', 'reception');
+      else if (state.roomId) q.set('room', state.roomId);
       if (state.deviceCode) q.set('code', state.deviceCode);
       const res = await fetch(`${gwUrl}/api/public/tv-screen?${q.toString()}`, { mode: 'cors' });
       if (!res.ok) return false;
@@ -458,13 +488,19 @@
         state.roomId = d.pairedRoomId;
         state.tvName = d.tvName || state.tvName;
       }
-      if (state.roomId) {
-        state.room = (state.allRooms || []).find(r => normRoom(r.room_id) === normRoom(state.roomId)) || d.room || null;
+      if (state.roomId && !isOfficeReceptionTv()) {
+        const key = normRoom(state.roomId);
+        state.allRooms = (state.allRooms || []).filter(r => normRoom(r.room_id) === key);
+        state.room = state.allRooms[0] || d.room || null;
       }
       if (Array.isArray(d.activeBookings)) {
-        state.allActiveBookings = d.activeBookings;
-        if (state.modeOverride !== 'reception' && normRoom(state.roomId) !== 'RECEPTION') {
-          state.activeBooking = pickCurrentStayBooking(state.allActiveBookings, state.roomId);
+        if (isOfficeReceptionTv()) {
+          state.allActiveBookings = d.activeBookings;
+          state.activeBooking = null;
+        } else {
+          const picked = pickCurrentStayBooking(d.activeBookings, state.roomId);
+          state.activeBooking = picked;
+          state.allActiveBookings = picked ? [picked] : [];
         }
       }
       saveSnapshot();
@@ -547,8 +583,12 @@
         }
       }
 
-      if (state.roomId) {
-        state.room = (state.allRooms || []).find(r => normRoom(r.room_id) === normRoom(state.roomId)) || null;
+      if (state.roomId || isOfficeReceptionTv()) {
+        if (!isOfficeReceptionTv() && state.roomId) {
+          const targetKey = normRoom(state.roomId);
+          state.room = (state.allRooms || []).find(r => normRoom(r.room_id) === targetKey) || null;
+          state.allRooms = state.room ? [state.room] : [];
+        }
         const { date: today } = getIstParts();
         const bksRes = await state.sb.from('guest_register')
           .select('booking_id,room_id,guest_name,check_in,check_out,check_in_time,check_out_time,guests,booking_mode,is_cancelled,verification_status')
@@ -560,9 +600,14 @@
         if (bksRes.error) {
           await fetchPublicTvFallback();
         } else {
-          state.allActiveBookings = bksRes.data || [];
-          if (state.modeOverride !== 'reception' && normRoom(state.roomId) !== 'RECEPTION') {
-            state.activeBooking = pickCurrentStayBooking(state.allActiveBookings, state.roomId);
+          const rawBks = bksRes.data || [];
+          if (isOfficeReceptionTv()) {
+            state.allActiveBookings = rawBks;
+            state.activeBooking = null;
+          } else {
+            const picked = pickCurrentStayBooking(rawBks, state.roomId);
+            state.activeBooking = picked;
+            state.allActiveBookings = picked ? [picked] : [];
           }
           saveSnapshot();
         }
@@ -713,6 +758,11 @@
       !['rejected', 'pending', 'phone_verified'].includes(String(b.verification_status || '').toLowerCase())
     );
 
+    const activeStayByRoom = {};
+    rooms.forEach(r => {
+      activeStayByRoom[normRoom(r.room_id)] = pickCurrentStayBooking(bks, r.room_id);
+    });
+
     const arrivals = bks.filter(b => b.check_in === today);
     const departures = bks.filter(b => b.check_out === today);
     const inHouse = bks.filter(b => b.check_in < today && b.check_out > today);
@@ -721,7 +771,7 @@
 
     const renderList = (list, emptyTxt, isRoomOnly) => {
       if (!list.length) return `<div style="font-size:12.5px;color:var(--tv-soft);padding:12px 0;">${emptyTxt}</div>`;
-      return list.slice(0, 7).map(item => {
+      return list.map(item => {
         if (isRoomOnly) {
           return `<div class="tv-rec-row"><strong>${esc(item.nickname || item.room_id)}</strong><div style="font-size:11px;color:var(--tv-muted);">${esc(item.unit_no || item.room_id)} · Ready for guests</div></div>`;
         }
@@ -730,46 +780,183 @@
       }).join('');
     };
 
-    const dummyProp = { nickname: 'TUHH Operations Reception', unitNo: 'Lucknow Portfolio', areaLabel: 'Lucknow Desk', wifiSsid: 'UniqueHaven', wifiPass: 'Airbnb.in1' };
+    const officeTabs = [
+      { id: 'turnovers', label: '🏢 Live Turnovers' },
+      { id: 'properties', label: `🏠 All ${rooms.length} Properties Desk` },
+      { id: 'wifi', label: '📶 Wi-Fi & Caretakers' },
+      { id: 'qrs', label: '📲 Office Quick QRs' }
+    ];
+    if (!officeTabs.some(t => t.id === state.officeTab)) state.officeTab = 'turnovers';
+
+    const selRoom = rooms.find(r => r.room_id === state.officeSelectedRoomId) || rooms[0] || null;
+    const selStay = selRoom ? activeStayByRoom[normRoom(selRoom.room_id)] : null;
+    const defPass = cfg.defaultWifiPassword || 'Airbnb.in1';
+
+    let bodyContent = '';
+    if (state.officeTab === 'turnovers') {
+      bodyContent = `
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h1 class="tv-welcome-h1" style="font-size:clamp(24px,2.5vw,38px);">Front Desk Live <em>Turnovers</em></h1>
+            <div style="font-size:13.5px;color:var(--tv-muted);">Office Master Console · Auto-updates by checkout time across all ${rooms.length} units</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <span class="tv-chip">📥 Arrivals: ${arrivals.length}</span>
+            <span class="tv-chip">🏡 In-House: ${inHouse.length}</span>
+            <span class="tv-chip">📤 Departures: ${departures.length}</span>
+            <span class="tv-chip" style="border-color:rgba(52,211,153,0.45);color:#6EE7B7;">✅ Vacant: ${vacant.length}</span>
+          </div>
+        </div>
+        <div class="tv-reception-grid">
+          <div class="tv-rec-col">
+            <div class="tv-card-label">📥 Today's Arrivals (${arrivals.length})</div>
+            ${renderList(arrivals, 'No new check-ins scheduled')}
+          </div>
+          <div class="tv-rec-col">
+            <div class="tv-card-label">🏡 Staying In-House (${inHouse.length})</div>
+            ${renderList(inHouse, 'No continuing multi-night stays')}
+          </div>
+          <div class="tv-rec-col">
+            <div class="tv-card-label">📤 Check-Outs Today (${departures.length})</div>
+            ${renderList(departures, 'No departures scheduled')}
+          </div>
+          <div class="tv-rec-col">
+            <div class="tv-card-label">✅ Ready / Available (${vacant.length})</div>
+            ${renderList(vacant, 'All units occupied today!', true)}
+          </div>
+        </div>
+      `;
+    } else if (state.officeTab === 'properties') {
+      bodyContent = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h1 class="tv-welcome-h1" style="font-size:clamp(22px,2.3vw,34px);">Office Property <em>Live Status</em></h1>
+            <div style="font-size:13px;color:var(--tv-muted);">Select any residence below to inspect live occupant &amp; welcome status</div>
+          </div>
+          ${selRoom ? `
+            <div class="tv-card" style="padding:10px 16px;flex-direction:row;align-items:center;gap:14px;">
+              <div>
+                <div class="tv-card-label">${esc(selRoom.room_id)} · ${esc(selRoom.nickname)}</div>
+                <div style="font-size:13.5px;font-weight:700;color:var(--tv-ink);">
+                  ${selStay ? `Occupant: ${esc(firstNameOnly(selStay.guest_name))} (${esc(fmtShortDate(selStay.check_in))} → ${esc(fmtShortDate(selStay.check_out))} · Out ${esc(selStay.check_out_time || '11:00 AM')})` : 'Ready / Between Guests'}
+                </div>
+              </div>
+              <span class="tv-chip">📶 ${esc(selRoom.wifi_ssid || ('UniqueHaven_' + (selRoom.nickname || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12)))} · ${esc(selRoom.wifi_password || defPass)}</span>
+            </div>
+          ` : ''}
+        </div>
+        <div class="tv-office-prop-grid">
+          ${rooms.map(r => {
+            const st = activeStayByRoom[normRoom(r.room_id)];
+            const isSel = selRoom && selRoom.room_id === r.room_id;
+            return `
+              <button type="button" class="tv-office-prop-card ${isSel ? 'active' : ''}" onclick="window.TUHHWelcomeTV.selectOfficeRoom('${esc(r.room_id)}')">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong style="font-size:13.5px;color:#FBF7EF;">${esc(r.nickname || r.room_id)}</strong>
+                  <span style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:99px;background:${st ? 'rgba(52,211,153,0.18)' : 'rgba(255,255,255,0.08)'};color:${st ? '#6EE7B7' : 'rgba(251,247,239,0.72)'};">${esc(r.room_id)}</span>
+                </div>
+                <div style="font-size:12px;color:var(--tv-accent);font-weight:700;margin-top:4px;">
+                  ${st ? `${st.check_out === today ? '🧳 Check-Out: ' : '🏡 Guest: '}${esc(firstNameOnly(st.guest_name))}` : '✨ Vacant / Ready'}
+                </div>
+                <div style="font-size:11px;color:var(--tv-muted);margin-top:2px;">
+                  ${st ? `Out ${esc(st.check_out_time || '11:00 AM')} · ${esc(fmtShortDate(st.check_out))}` : `Caretaker: ${esc(r.caretaker_name || 'Assigned Team')}`}
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else if (state.officeTab === 'wifi') {
+      bodyContent = `
+        <div>
+          <h1 class="tv-welcome-h1" style="font-size:clamp(22px,2.3vw,34px);">All Residences <em>Wi-Fi &amp; Caretakers</em></h1>
+          <div style="font-size:13px;color:var(--tv-muted);">Office reference board synced live from CRM Welcome TV Studio</div>
+        </div>
+        <div class="tv-office-prop-grid">
+          ${rooms.map(r => `
+            <div class="tv-rec-row" style="padding:11px 13px;">
+              <strong style="color:#FBF7EF;font-size:13px;">${esc(r.nickname || r.room_id)} <span style="color:var(--tv-accent);font-size:11px;">(${esc(r.room_id)})</span></strong>
+              <div style="font-size:11.5px;color:#6EE7B7;margin-top:4px;font-family:monospace;">SSID: ${esc(r.wifi_ssid || ('UniqueHaven_' + (r.nickname || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12)))}</div>
+              <div style="font-size:11.5px;color:var(--tv-accent);font-family:monospace;">Pass: ${esc(r.wifi_password || defPass)}</div>
+              <div style="font-size:11px;color:var(--tv-muted);margin-top:4px;">🛎️ ${esc(r.caretaker_name || 'Concierge')} · ${esc(r.caretaker_phone || '9194109911')}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } else {
+      const reviewUrl = cfg.googleReviewUrl || state.brandSettings.google_review_link || 'https://g.page/r/CULu3L6UlTelEBM/review';
+      const bookUrl = 'https://uniquehavenhomesstay.com/book.html';
+      const guestUrl = 'https://uniquehavenhomesstay.com/guest.html';
+      bodyContent = `
+        <div>
+          <h1 class="tv-welcome-h1" style="font-size:clamp(22px,2.3vw,34px);">Office Front Desk <em>Quick QRs</em></h1>
+          <div style="font-size:13px;color:var(--tv-muted);">For walk-in guests &amp; reception desk check-in assistance</div>
+        </div>
+        <div class="tv-cards-grid three-col">
+          <div class="tv-card highlight">
+            <div class="tv-card-label">📅 Direct Booking (0% Fee)</div>
+            <div class="tv-wifi-row">
+              <div class="tv-qr-frame"><img src="${qrImgUrl(bookUrl, 220)}" alt="Book Direct QR"></div>
+              <div class="tv-wifi-meta">
+                <div style="font-size:15px;font-weight:800;color:var(--tv-ink);">Instant Booking</div>
+                <div style="font-size:12px;color:var(--tv-muted);margin-top:4px;">uniquehavenhomesstay.com/book.html</div>
+              </div>
+            </div>
+          </div>
+          <div class="tv-card">
+            <div class="tv-card-label">🪪 Guest Stay Pass &amp; Wi-Fi</div>
+            <div class="tv-wifi-row">
+              <div class="tv-qr-frame"><img src="${qrImgUrl(guestUrl, 220)}" alt="Stay Pass QR"></div>
+              <div class="tv-wifi-meta">
+                <div style="font-size:15px;font-weight:800;color:var(--tv-ink);">WhatsApp OTP Pass</div>
+                <div style="font-size:12px;color:var(--tv-muted);margin-top:4px;">Scan to open ID &amp; directions on phone</div>
+              </div>
+            </div>
+          </div>
+          <div class="tv-card">
+            <div class="tv-card-label">⭐ Verified Google Review</div>
+            <div class="tv-wifi-row">
+              <div class="tv-qr-frame"><img src="${qrImgUrl(reviewUrl, 220)}" alt="Google Review QR"></div>
+              <div class="tv-wifi-meta">
+                <div style="font-size:15px;font-weight:800;color:var(--tv-accent);">Share Stay Rating</div>
+                <div style="font-size:12px;color:var(--tv-muted);margin-top:4px;">Direct Office &amp; Reception Concierge: +91 91941 09911 · +91 94500 55554</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const dummyProp = { nickname: 'TUHH Office Reception', unitNo: 'All 21 Residences', areaLabel: 'Office Master Desk', wifiSsid: 'UniqueHaven', wifiPass: defPass };
 
     return `
       <div class="tv-stage" style="grid-template-columns:1fr;">
         <div class="tv-content-pane">
           ${renderTopBar(dummyProp, 'reception')}
           <div class="tv-body" style="justify-content:flex-start;">
-            <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
-              <div>
-                <h1 class="tv-welcome-h1" style="font-size:clamp(26px,2.8vw,42px);">Front Desk Live <em>Turnovers</em></h1>
-                <div style="font-size:14px;color:var(--tv-muted);">Real-time property readiness &amp; guest privacy view (first names only)</div>
-              </div>
-              <div style="display:flex;gap:10px;">
-                <span class="tv-chip">📥 Arrivals: ${arrivals.length}</span>
-                <span class="tv-chip">🏡 In-House: ${inHouse.length}</span>
-                <span class="tv-chip">📤 Departures: ${departures.length}</span>
-                <span class="tv-chip" style="border-color:rgba(52,211,153,0.45);color:#6EE7B7;">✅ Vacant: ${vacant.length}</span>
-              </div>
-            </div>
-            <div class="tv-reception-grid" style="flex:1;">
-              <div class="tv-rec-col">
-                <div class="tv-card-label">📥 Today's Arrivals (${arrivals.length})</div>
-                ${renderList(arrivals, 'No new check-ins scheduled')}
-              </div>
-              <div class="tv-rec-col">
-                <div class="tv-card-label">🏡 Staying In-House (${inHouse.length})</div>
-                ${renderList(inHouse, 'No continuing multi-night stays')}
-              </div>
-              <div class="tv-rec-col">
-                <div class="tv-card-label">📤 Check-Outs Today (${departures.length})</div>
-                ${renderList(departures, 'No departures scheduled')}
-              </div>
-              <div class="tv-rec-col">
-                <div class="tv-card-label">✅ Ready / Available (${vacant.length})</div>
-                ${renderList(vacant, 'All units occupied today!', true)}
-              </div>
-            </div>
+            ${bodyContent}
           </div>
         </div>
       </div>
+      <footer class="tv-bottom-dock">
+        <div class="tv-tabs" role="tablist">
+          ${officeTabs.map((t, idx) => `
+            <button type="button"
+              role="tab"
+              aria-selected="${state.officeTab === t.id}"
+              class="tv-tab-btn ${state.officeTab === t.id ? 'active' : ''}"
+              onclick="window.TUHHWelcomeTV.setOfficeTab('${t.id}', ${idx})">
+              ${t.label}
+            </button>
+          `).join('')}
+        </div>
+        <div class="tv-dock-right">
+          <div class="tv-remote-hint">
+            <span class="tv-kbd">◀ ▶</span> Switch Office Views
+          </div>
+          <div>OFFICE TV ONLY · ALL PROPERTIES ACCESS</div>
+        </div>
+      </footer>
     `;
   }
 
@@ -1135,19 +1322,19 @@
     if (!root) return;
 
     const params = new URLSearchParams(window.location.search);
-    const showPreviewBar = params.has('preview') || params.get('qa') === '1';
+    // Only show QA strip when explicitly requested (?qa=1) — never overlap live or preview guest TVs
+    const showPreviewBar = params.get('qa') === '1' && !isOfficeReceptionTv();
 
     const previewStrip = showPreviewBar ? `
       <div class="tv-preview-bar">
-        <span style="font-size:11px;font-weight:800;color:#E3B45A;padding:0 6px;">TV PREVIEW:</span>
+        <span style="font-size:11px;font-weight:800;color:#E3B45A;padding:0 6px;">QA MODE:</span>
         <button type="button" class="${computeDisplayMode() === 'staying' ? 'active' : ''}" onclick="window.TUHHWelcomeTV.setPreview('staying')">Guest Arrives</button>
         <button type="button" class="${computeDisplayMode() === 'checkout' ? 'active' : ''}" onclick="window.TUHHWelcomeTV.setPreview('checkout')">Check-Out Day</button>
         <button type="button" class="${computeDisplayMode() === 'between' ? 'active' : ''}" onclick="window.TUHHWelcomeTV.setPreview('between')">Between Guests</button>
-        <button type="button" class="${computeDisplayMode() === 'reception' ? 'active' : ''}" onclick="window.TUHHWelcomeTV.setPreview('reception')">Reception</button>
       </div>
     ` : '';
 
-    if (!state.roomId && state.modeOverride !== 'reception' && state.previewOverride !== 'reception') {
+    if (!state.roomId && !isOfficeReceptionTv()) {
       root.innerHTML = previewStrip + renderPairingScreen();
       if (bgEl) bgEl.style.backgroundImage = '';
       return;
@@ -1156,7 +1343,7 @@
     const mode = computeDisplayMode();
     if (mode === 'reception') {
       if (bgEl) bgEl.style.backgroundImage = '';
-      root.innerHTML = previewStrip + renderReceptionScreen(cfg);
+      root.innerHTML = renderReceptionScreen(cfg);
       return;
     }
 
@@ -1275,6 +1462,21 @@
   function handleRemoteKey(e) {
     resetIdleTimer();
     const cfg = getEffectiveConfig();
+    if (isOfficeReceptionTv()) {
+      const officeIds = ['turnovers', 'properties', 'wifi', 'qrs'];
+      const curIdx = Math.max(0, officeIds.indexOf(state.officeTab));
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        state.officeTab = officeIds[(curIdx + 1) % officeIds.length];
+        render();
+        return;
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        state.officeTab = officeIds[(curIdx - 1 + officeIds.length) % officeIds.length];
+        render();
+        return;
+      }
+    }
     const tabIds = getVisibleTabs(cfg).map(t => t.id);
     if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -1340,10 +1542,22 @@
       state.focusedTabIdx = idx;
       render();
     },
+    setOfficeTab(id) {
+      if (!isOfficeReceptionTv()) return;
+      resetIdleTimer();
+      state.officeTab = id;
+      render();
+    },
+    selectOfficeRoom(roomId) {
+      if (!isOfficeReceptionTv()) return;
+      resetIdleTimer();
+      state.officeSelectedRoomId = roomId;
+      render();
+    },
     setPreview(mode) {
       resetIdleTimer();
+      if (mode === 'reception' && !isOfficeReceptionTv()) return;
       state.previewOverride = mode;
-      if (!state.roomId && mode !== 'reception') state.roomId = 'GOM-501';
       render();
     },
     wake() { resetIdleTimer(); },

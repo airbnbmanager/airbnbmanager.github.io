@@ -337,11 +337,11 @@
       document.body.appendChild(s);
     };
     if (!window.TuhhSmsService) {
-      loadScript('js/sms-service.js?v=673', function () {
-        loadScript('js/guest-auth.js?v=673');
+      loadScript('js/sms-service.js?v=678', function () {
+        loadScript('js/guest-auth.js?v=678');
       });
     } else {
-      loadScript('js/guest-auth.js?v=673');
+      loadScript('js/guest-auth.js?v=678');
     }
   }
 

@@ -112,6 +112,7 @@ button, input, select { font-family: inherit; }
   gap: 10px;
   text-decoration: none;
   flex-shrink: 0;
+  min-width: 0;
 }
 
 .pub-brand-emblem {
@@ -1303,11 +1304,14 @@ button, input, select { font-family: inherit; }
   .pub-footer-grid { grid-template-columns: 1fr 1fr; }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1020px) {
   .pub-nav-links,
   .pub-nav-pill .pub-btn-cta,
   .pub-nav-pill .pub-btn-outline { display: none; }
   .pub-hamburger { display: inline-flex; }
+}
+
+@media (max-width: 860px) {
   .pub-about-grid,
   .pub-grid-3,
   .pub-faq-grid { grid-template-columns: 1fr; }
