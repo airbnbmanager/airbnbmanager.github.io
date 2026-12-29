@@ -4,8 +4,8 @@
  */
 
 (function() {
-  const CORS_PROXIES = [
-    'https://vxxmigdzimnrbbmkjzoa.supabase.co/functions/v1/ical-proxy?url=',
+  const getCorsProxies = () => [
+    ((typeof window !== 'undefined' && window.SUPABASE_URL) || 'https://vxxmigdzimnrbbmkjzoa.supabase.co').replace(/\/$/, '') + '/functions/v1/ical-proxy?url=',
     'https://corsproxy.io/?',
     'https://api.codetabs.com/v1/proxy?quest=',
     'https://api.allorigins.win/raw?url='
@@ -60,7 +60,7 @@
 
     async fetchFromUrl(icalUrl) {
       if (!icalUrl) return [];
-      for (let proxy of CORS_PROXIES) {
+      for (let proxy of getCorsProxies()) {
         try {
           const proxyUrl = proxy + encodeURIComponent(icalUrl);
           const response = await fetch(proxyUrl, {

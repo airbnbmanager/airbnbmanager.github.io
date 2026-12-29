@@ -5,7 +5,9 @@
 // ═══════════════════════════════════════════════════════════
 
 window.AIRBNB_IMPORTER = {
-  PROXY_URL: 'https://vxxmigdzimnrbbmkjzoa.supabase.co/functions/v1/ical-proxy?url=',
+  get PROXY_URL() {
+    return ((typeof window !== 'undefined' && window.SUPABASE_URL) || 'https://vxxmigdzimnrbbmkjzoa.supabase.co').replace(/\/$/, '') + '/functions/v1/ical-proxy?url=';
+  },
   FALLBACK_PROXIES: [
     'https://api.allorigins.win/raw?url=',
     'https://corsproxy.io/?'

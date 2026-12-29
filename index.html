@@ -80,7 +80,7 @@
 <link href="css/tuhh-public.css?v=693" rel="stylesheet"/>
 
 <!-- Config (Lightweight Direct REST, No Unused Bundle) -->
-<script defer src="config.js?v=640"></script>
+<script defer src="config.js?v=699"></script>
 
 <!-- Schema.org Structured Data -->
 <script type="application/ld+json">
@@ -1031,12 +1031,12 @@
       if (yrEl) yrEl.textContent = new Date().getFullYear();
 
       // Merge any newly added CRM / Showcase properties from Supabase dynamically
-      (async function syncDynamicProperties() {
+      async function syncDynamicProperties() {
         try {
-          const sbUrl = window.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co';
+          const sbUrl = (window.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co').replace(/\/$/, '');
           const sbKey = window.SUPABASE_ANON_KEY || 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
           if (!sbUrl || !sbKey) return;
-          const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+          const headers = sbKey.startsWith('sb_') ? { apikey: sbKey } : { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
           const [roomsRes, scRes] = await Promise.all([
             fetch(`${sbUrl}/rest/v1/rooms?select=room_id,unit_no,nickname,property_name,unit_type,rent_per_night,max_guests,address,notes,bookable,mode`, { headers }).catch(() => null),
             fetch(`${sbUrl}/rest/v1/app_settings?select=value&key=eq.tuhh_showcase_data&limit=1`, { headers }).catch(() => null)
@@ -1086,7 +1086,12 @@
 
           if (changed) renderStaysGrid(Number(document.getElementById('searchGuests')?.value || 1));
         } catch (e) {}
-      })();
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncDynamicProperties);
+      } else {
+        syncDynamicProperties();
+      }
 
       if ('serviceWorker' in navigator) {
         try {

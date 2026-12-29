@@ -40,6 +40,7 @@ whatsapp-bot/pdfs/
 .env.*
 !.env.example
 !whatsapp-bot/.env.example
+!scripts/.env.migration.example
 *.session*
 
 # Scratch & Temporary debug scripts

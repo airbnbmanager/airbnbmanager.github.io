@@ -3,6 +3,7 @@
 <head>
 <meta name="robots" content="noindex, nofollow"/>
 <script src="js/staff-page-guard.js?v=677"></script>
+<script src="config.js?v=699"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Emergency Maintenance & Vendor Directory — The Unique Haven Homes</title>
@@ -647,7 +648,9 @@ Shahanshah: +91 9450055554`;
     // Real-Time Cloud Sync: Automatically update vendor cards if Praveen edited them in CRM
     (async function syncLiveVendors() {
       try {
-        const res = await fetch('https://vxxmigdzimnrbbmkjzoa.supabase.co/rest/v1/app_settings?key=eq.tuhh_vendors_directory&select=value', {
+        const sbUrl = (window.SUPABASE_URL || 'https://vxxmigdzimnrbbmkjzoa.supabase.co').replace(/\/$/, '');
+        const sbKey = window.SUPABASE_ANON_KEY || 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F';
+        const res = await fetch(`${sbUrl}/rest/v1/app_settings?key=eq.tuhh_vendors_directory&select=value`, {
           headers: { 'apikey': 'sb_publishable_ZgssvBczAg9TPv4ihN8IfQ_FPcEnq1F' }
         });
         if (!res.ok) return;

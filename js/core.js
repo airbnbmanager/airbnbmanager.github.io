@@ -714,7 +714,7 @@ window.COMPANY_LEGAL_NAME = COMPANY_LEGAL_NAME;
 window.COMPANY_CIN = COMPANY_CIN;
 window.COMPANY_ROC = COMPANY_ROC;
 window.COMPANY_REG_ADDRESS = COMPANY_REG_ADDRESS;
-const APP_VERSION = "v698";
+const APP_VERSION = "v699";
 
 // ============ OFFICIAL REPORT & EXPORT FOOTER HELPERS ============
 window.getOfficialReportFooterHTML = function(dateStr) {
@@ -1873,7 +1873,9 @@ async function loginWithGoogle() {
   const { error } = await sb.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: 'https://uniquehavenhomesstay.com/admin.html'
+      redirectTo: (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin.startsWith('http'))
+        ? `${window.location.origin}/admin.html`
+        : 'https://uniquehavenhomesstay.com/admin.html'
     }
   });
   if (error) {
@@ -5304,19 +5306,19 @@ async function renderSettings() {
 
       <!-- Settings Navigation Tabs -->
       <div class="settings-nav" style="margin-top:16px;">
-        <button class="settings-tab-btn ${activeTab === 'brand' ? 'active' : ''}" data-tab="brand" onclick="setSettingsTab('brand')">
+        <button type="button" class="settings-tab-btn ${activeTab === 'brand' ? 'active' : ''}" data-tab="brand" onclick="window.setSettingsTab('brand')">
           🏢 Brand &amp; Contacts
         </button>
-        <button class="settings-tab-btn ${activeTab === 'alerts' ? 'active' : ''}" data-tab="alerts" onclick="setSettingsTab('alerts')">
+        <button type="button" class="settings-tab-btn ${activeTab === 'alerts' ? 'active' : ''}" data-tab="alerts" onclick="window.setSettingsTab('alerts')">
           🔔 Notifications &amp; Push
         </button>
-        <button class="settings-tab-btn ${activeTab === 'themes' ? 'active' : ''}" data-tab="themes" onclick="setSettingsTab('themes')">
+        <button type="button" class="settings-tab-btn ${activeTab === 'themes' ? 'active' : ''}" data-tab="themes" onclick="window.setSettingsTab('themes')">
           ✨ Display &amp; Layout
         </button>
-        <button class="settings-tab-btn ${activeTab === 'all' ? 'active' : ''}" data-tab="all" onclick="setSettingsTab('all')">
+        <button type="button" class="settings-tab-btn ${activeTab === 'all' ? 'active' : ''}" data-tab="all" onclick="window.setSettingsTab('all')">
           🔧 System Keys (${(settings||[]).filter(x => !String(x.key).startsWith('notif_prefs_')).length})
         </button>
-        <button class="settings-tab-btn ${activeTab === 'cache' ? 'active' : ''}" data-tab="cache" onclick="setSettingsTab('cache')">
+        <button type="button" class="settings-tab-btn ${activeTab === 'cache' ? 'active' : ''}" data-tab="cache" onclick="window.setSettingsTab('cache')">
           💾 System &amp; Cache
         </button>
       </div>
