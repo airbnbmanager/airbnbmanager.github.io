@@ -714,7 +714,7 @@ window.COMPANY_LEGAL_NAME = COMPANY_LEGAL_NAME;
 window.COMPANY_CIN = COMPANY_CIN;
 window.COMPANY_ROC = COMPANY_ROC;
 window.COMPANY_REG_ADDRESS = COMPANY_REG_ADDRESS;
-const APP_VERSION = "v696";
+const APP_VERSION = "v697";
 
 // ============ OFFICIAL REPORT & EXPORT FOOTER HELPERS ============
 window.getOfficialReportFooterHTML = function(dateStr) {
@@ -5473,8 +5473,8 @@ async function renderSettings() {
 
         <!-- Master Toggle & Permission Bar -->
         <div class="tuhh-notif-panel-card" style="background:var(--tuhh-surface-subtle);margin-bottom:14px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-            <label style="display:flex;align-items:center;gap:14px;cursor:pointer;flex:1;min-width:220px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <label style="display:flex;align-items:center;gap:12px;cursor:pointer;flex:1 1 200px;min-width:0;">
               <input type="checkbox" class="tuhh-switch-input" id="notifMasterSwitch" ${curPrefs.master !== false ? 'checked' : ''} onchange="window.handleSettingsNotifToggle('master', this.checked)" />
               <div>
                 <div class="tuhh-notif-row-title">Enable All CRM Notifications</div>
@@ -6391,7 +6391,7 @@ window.openPreferences = function() {
           </div>
         </div>
 
-        <div class="theme-grid" style="grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));gap:12px;">
+        <div class="theme-grid" style="grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));gap:12px;">
           ${themeOptionsHTML}
         </div>
 
@@ -6404,7 +6404,7 @@ window.openPreferences = function() {
           </button>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:10px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:10px;">
           <button onclick="if(window.notifSettings){window.notifSettings.openSettings();document.querySelector('.notif-panel-overlay')?.remove();}" style="padding:14px;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:10px;text-align:left;cursor:pointer;display:flex;align-items:center;gap:12px;color:var(--text);">
             <span style="font-size:24px;">🔔</span>
             <span>

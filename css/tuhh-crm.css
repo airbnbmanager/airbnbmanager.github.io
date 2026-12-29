@@ -1598,16 +1598,72 @@ textarea:focus {
 }
 
 @media (max-width: 768px) {
+  html,
+  body,
+  .app-container,
+  .app-main-wrapper,
+  .main-content,
+  #mainContent {
+    max-width: 100vw !important;
+    overflow-x: clip !important;
+  }
+
+  .card,
+  .tuhh-notif-panel-card,
+  .tuhh-notif-center-grid,
+  .tuhh-notif-row {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .tuhh-notif-center-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .tuhh-notif-row > div,
+  .tuhh-notif-panel-card label {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .notif-panel,
+  .notif-panel * {
+    box-sizing: border-box !important;
+  }
+
   .notif-panel {
-    width: 100% !important;
+    width: 100vw !important;
     max-width: 100vw !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
+    overflow-x: hidden !important;
   }
+
+  .notif-panel-header {
+    padding: 12px 14px !important;
+    gap: 8px !important;
+    max-width: 100% !important;
+  }
+  .notif-panel-header h3 {
+    font-size: 15px !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  .notif-panel .theme-grid,
+  .notif-panel [style*="minmax(180px"],
+  .notif-panel [style*="minmax(240px"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
   .notif-panel-list {
     min-height: 0 !important;
     flex: 1 1 auto !important;
     overflow-y: auto !important;
+    overflow-x: hidden !important;
     -webkit-overflow-scrolling: touch !important;
     padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
   }

@@ -651,14 +651,14 @@
     }
   </style>
   <link rel="stylesheet" href="css/internal-pages.css?v=2" />
-  <link rel="stylesheet" href="css/guest-app.css?v=628" />
+  <link rel="stylesheet" href="css/guest-app.css?v=697" />
   <script src="js/showcase-data.js?v=646"></script>
   <script src="js/glassy-otp.js?v=635"></script>
   <script src="js/sms-service.js?v=677"></script>
-  <script src="js/guest-auth.js?v=696"></script>
+  <script src="js/guest-auth.js?v=697"></script>
   <script src="js/guest-app-ui.js?v=635"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
-<link rel="stylesheet" href="css/tuhh-public.css?v=696"/>
+<link rel="stylesheet" href="css/tuhh-public.css?v=697"/>
 </head>
 <body class="tuhh-portal-page">
 
@@ -1257,6 +1257,8 @@
               if (gwResp.ok) {
                 const gwJson = await gwResp.json();
                 if (Array.isArray(gwJson?.bookings)) bookings = gwJson.bookings;
+              } else if (gwResp.status === 401) {
+                try { localStorage.removeItem('tuhh_guest_auth_token_v1'); } catch (e) {}
               }
             }
           }
@@ -2004,6 +2006,23 @@
         });
       }).catch(() => {});
     }
+    window.toggleMgDrawer = function (forceState) {
+      var d = document.getElementById('mgMobileDrawer');
+      if (!d) return;
+      var next = typeof forceState === 'boolean' ? forceState : !d.classList.contains('open');
+      d.classList.toggle('open', next);
+      d.setAttribute('aria-hidden', next ? 'false' : 'true');
+    };
+    document.addEventListener('click', function (e) {
+      var d = document.getElementById('mgMobileDrawer');
+      var b = document.getElementById('mgMenuBtn');
+      if (d && d.classList.contains('open') && !d.contains(e.target) && (!b || !b.contains(e.target))) {
+        window.toggleMgDrawer(false);
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') window.toggleMgDrawer(false);
+    });
   </script>
   <script defer src="js/wa-concierge-widget.js?v=677"></script>
 </body>
