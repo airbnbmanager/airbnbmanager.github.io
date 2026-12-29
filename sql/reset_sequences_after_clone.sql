@@ -24,7 +24,7 @@ BEGIN
       AND pg_get_serial_sequence(format('%I.%I', n.nspname, c.relname), a.attname) IS NOT NULL
   LOOP
     EXECUTE format('SELECT COALESCE(MAX(%I), 0) FROM %I.%I', r.col_name, r.tbl_schema, r.tbl_name) INTO v_max;
-    EXECUTE format('SELECT setval(%L, %s, %s)', r.seq_name, GREATEST(v_max, 1), v_max > 0);
+    PERFORM setval(r.seq_name::regclass, GREATEST(v_max, 1), v_max > 0);
     RAISE NOTICE 'Reset sequence % on %.% -> % (is_called=%)', r.seq_name, r.tbl_name, r.col_name, GREATEST(v_max, 1), v_max > 0;
   END LOOP;
 END $$;
