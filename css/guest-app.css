@@ -199,6 +199,10 @@ body {
 .ga-foil-card {
   position: relative;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   border-radius: var(--ga-radius-xl);
   padding: 20px 18px;
   background: radial-gradient(circle at 86% 14%, rgba(125, 27, 74, 0.42) 0%, transparent 55%),
@@ -207,6 +211,10 @@ body {
   box-shadow: var(--ga-shadow-hero);
   color: #FFF8F2;
   text-align: center;
+}
+.ga-foil-card img {
+  display: block;
+  margin: 0 auto 8px;
 }
 
 .ga-foil-card::after {
@@ -715,6 +723,25 @@ body {
   font-weight: 700;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
   display: none;
+}
+
+@media (min-width: 768px) {
+  body {
+    padding-bottom: 32px !important;
+  }
+  .ga-shell {
+    max-width: 560px;
+    padding: 18px 16px 20px !important;
+  }
+  .ga-bottom-nav {
+    position: static !important;
+    left: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    width: calc(100% - 32px);
+    max-width: 528px;
+    margin: 4px auto 32px;
+  }
 }
 
 @media print {

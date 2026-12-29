@@ -830,8 +830,9 @@ const AIRBNB_AVATAR_COLORS = [
 ];
 
 function getGuestAvatarInfo(guestName) {
-  const clean = (guestName || 'G').trim().replace(/[^a-zA-Z0-9 ]/g, '');
-  const initial = (clean[0] || 'G').toUpperCase();
+  const initial = (typeof window.safeGuestInitials === 'function')
+    ? window.safeGuestInitials(guestName, true)
+    : (String(guestName || 'G').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '').trim()[0] || 'G').toUpperCase();
   const charCode = initial.charCodeAt(0) || 0;
   const color = AIRBNB_AVATAR_COLORS[charCode % AIRBNB_AVATAR_COLORS.length];
   return { initial, bg: color.bg, text: color.text };
@@ -914,6 +915,19 @@ function renderSingleAirbnbResCard(b, paidMap, canM, today) {
   const nights = (b.check_in && b.check_out) ? Math.max((typeof calcNights === 'function' ? calcNights(b.check_in, b.check_out) : Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000)), 1) : 1;
   const isSameDayStay = !!(b.check_in && b.check_out && b.check_in === b.check_out);
 
+  function formatCardClockTime(raw, fallback) {
+    const val = String(raw || fallback || '').trim();
+    if (!val) return fallback;
+    if (/[ap]m/i.test(val)) return val.toUpperCase();
+    const m = val.match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return val;
+    let hr = parseInt(m[1], 10);
+    const min = m[2];
+    const ampm = hr >= 12 ? 'PM' : 'AM';
+    hr = hr % 12 || 12;
+    return `${hr}:${min} ${ampm}`;
+  }
+
   // Left Time Column Content
   let timeMain = '';
   let timeSub = '';
@@ -921,10 +935,10 @@ function renderSingleAirbnbResCard(b, paidMap, canM, today) {
     timeMain = 'Day Use';
     timeSub = `${(b.check_in_time || '09:30').slice(0, 5)} - ${(b.check_out_time || '16:30').slice(0, 5)}`;
   } else if (isCheckoutToday) {
-    timeMain = (b.check_out_time ? b.check_out_time.replace(/:\d\d$/, '') : '11:00').replace(/\s*[ap]m/i, '');
+    timeMain = formatCardClockTime(b.check_out_time, '11:00');
     timeSub = '';
   } else if (isArrivalToday) {
-    timeMain = (b.check_in_time ? b.check_in_time.replace(/:\d\d$/, '') : '14:00').replace(/\s*[ap]m/i, '');
+    timeMain = formatCardClockTime(b.check_in_time, '14:00');
     timeSub = '';
   } else if (isStayingAllDay) {
     timeMain = 'All day';
@@ -1374,7 +1388,9 @@ function renderBookingCardsHtml(bookings, paidMap, canM, today) {
         }
 
         const nights = (b.check_in && b.check_out) ? Math.max(calcNights(b.check_in, b.check_out), 1) : 1;
-        const guestInitials = (b.guest_name || 'G').trim().split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
+        const guestInitials = (typeof window.safeGuestInitials === 'function')
+          ? window.safeGuestInitials(b.guest_name, false)
+          : (b.guest_name || 'G').trim().split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
         const hasId = !!(b.id_proof_photo_paths || b.id_proof_photo_path);
 
         return `
@@ -1508,18 +1524,18 @@ function renderBookingTableHtml(bookings, paidMap, canM, today) {
   return `
     <div style="background:#ffffff;border:1px solid #E2E8F0;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);overflow:hidden;margin-bottom:24px;">
       <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;width:100%;">
-        <table class="sbk-custom-table" style="width:100%;min-width:1080px;margin:0;border-collapse:collapse;font-size:13px;">
+        <table class="sbk-custom-table" style="width:100%;min-width:900px;margin:0;border-collapse:collapse;font-size:12.5px;">
           <thead>
             <tr style="background:#F8FAFC;border-bottom:1px solid #E2E8F0;">
-              <th style="padding:13px 16px;text-align:left;font-weight:700;color:#475569;white-space:nowrap;width:120px;">Status</th>
-              <th style="padding:13px 16px;text-align:left;font-weight:700;color:#475569;white-space:nowrap;min-width:180px;">Guest &amp; Phone</th>
-              <th style="padding:13px 16px;text-align:left;font-weight:700;color:#475569;white-space:nowrap;min-width:170px;">Property</th>
-              <th style="padding:13px 16px;text-align:left;font-weight:700;color:#475569;white-space:nowrap;width:130px;">Channel</th>
-              <th style="padding:13px 16px;text-align:left;font-weight:700;color:#475569;white-space:nowrap;min-width:170px;">Stay Dates</th>
-              <th style="padding:13px 16px;text-align:right;font-weight:700;color:#475569;white-space:nowrap;width:100px;">Total</th>
-              <th style="padding:13px 16px;text-align:right;font-weight:700;color:#475569;white-space:nowrap;width:100px;">Paid</th>
-              <th style="padding:13px 16px;text-align:right;font-weight:700;color:#475569;white-space:nowrap;width:110px;">Balance</th>
-              <th style="padding:13px 16px;text-align:center;font-weight:700;color:#475569;white-space:nowrap;min-width:170px;">Quick Actions</th>
+              <th style="padding:11px 10px;text-align:left;font-weight:700;color:#475569;white-space:nowrap;width:96px;">Status</th>
+              <th style="padding:11px 10px;text-align:left;font-weight:700;color:#475569;white-space:nowrap;min-width:155px;">Guest &amp; Phone</th>
+              <th style="padding:11px 10px;text-align:left;font-weight:700;color:#475569;white-space:nowrap;min-width:145px;">Property</th>
+              <th style="padding:11px 10px;text-align:left;font-weight:700;color:#475569;white-space:nowrap;width:105px;">Channel</th>
+              <th style="padding:11px 10px;text-align:left;font-weight:700;color:#475569;white-space:nowrap;min-width:140px;">Stay Dates</th>
+              <th style="padding:11px 10px;text-align:right;font-weight:700;color:#475569;white-space:nowrap;width:82px;">Total</th>
+              <th style="padding:11px 10px;text-align:right;font-weight:700;color:#475569;white-space:nowrap;width:82px;">Paid</th>
+              <th style="padding:11px 10px;text-align:right;font-weight:700;color:#475569;white-space:nowrap;width:92px;">Balance</th>
+              <th style="padding:11px 10px;text-align:center;font-weight:700;color:#475569;white-space:nowrap;min-width:140px;">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -1552,70 +1568,70 @@ function renderBookingTableHtml(bookings, paidMap, canM, today) {
 
               return `
                 <tr style="${rowBg}border-bottom:1px solid #F1F5F9;transition:background 0.15s ease;">
-                  <td style="padding:12px 16px;white-space:nowrap;vertical-align:middle;">${statusBadge}</td>
-                  <td style="padding:12px 16px;white-space:nowrap;vertical-align:middle;">
-                    <div style="font-weight:700;color:var(--dark);cursor:pointer;" onclick="window.openBookingDrawer('${b.booking_id}')">
+                  <td style="padding:10px 10px;white-space:nowrap;vertical-align:middle;">${statusBadge}</td>
+                  <td style="padding:10px 10px;white-space:nowrap;vertical-align:middle;">
+                    <div style="font-weight:700;color:var(--dark);cursor:pointer;max-width:175px;overflow:hidden;text-overflow:ellipsis;" onclick="window.openBookingDrawer('${b.booking_id}')" title="${escapeHtml(b.guest_name || 'Guest')}">
                       ${escapeHtml(b.guest_name || 'Guest')}
                     </div>
                     ${b.phone ? `
-                      <div style="font-size:12px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:6px;">
-                        <span>📞 ${escapeHtml(b.phone)}</span>
+                      <div style="font-size:11.5px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:5px;">
+                        <span>${escapeHtml(b.phone)}</span>
                         <a href="tel:${b.phone}" style="color:var(--primary);text-decoration:none;font-weight:700;">Call</a>
                       </div>
                     ` : ''}
-                    <div style="font-size:10.5px;color:#64748B;margin-top:2px;display:flex;align-items:center;gap:5px;">
-                      <span>👤 ${escapeHtml(b.booked_by || window._userNameCache?.[b.created_by] || 'Staff')}</span>
-                      ${(window.getBookingTimestamp ? window.getBookingTimestamp(b) : b.created_at) && window.formatDateTimeStamp ? `<span title="Booking Timestamp">· 🕒 ${window.formatDateTimeStamp(window.getBookingTimestamp ? window.getBookingTimestamp(b) : b.created_at)}</span>` : ''}
+                    <div style="font-size:10px;color:#64748B;margin-top:2px;display:flex;align-items:center;gap:4px;">
+                      <span>${escapeHtml(b.booked_by || window._userNameCache?.[b.created_by] || 'Staff')}</span>
+                      ${(window.getBookingTimestamp ? window.getBookingTimestamp(b) : b.created_at) && window.formatDateTimeStamp ? `<span title="Booking Timestamp">· ${window.formatDateTimeStamp(window.getBookingTimestamp ? window.getBookingTimestamp(b) : b.created_at)}</span>` : ''}
                     </div>
                   </td>
-                  <td style="padding:12px 16px;white-space:nowrap;vertical-align:middle;">
-                    <div style="font-weight:700;color:var(--dark);">${escapeHtml(propLabel(b.rooms) || b.room_id)}</div>
-                    <div style="font-size:11px;color:var(--muted);">${escapeHtml(b.rooms?.property_name || b.room_id)}</div>
+                  <td style="padding:10px 10px;white-space:nowrap;vertical-align:middle;">
+                    <div style="font-weight:700;color:var(--dark);max-width:175px;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(propLabel(b.rooms) || b.room_id)}">${escapeHtml(propLabel(b.rooms) || b.room_id)}</div>
+                    <div style="font-size:10.5px;color:var(--muted);max-width:175px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(b.rooms?.property_name || b.room_id)}</div>
                   </td>
-                  <td style="padding:12px 16px;white-space:nowrap;vertical-align:middle;">
-                    <span class="channel-badge ${bSrc ? bSrc.badgeClass : (isOnline ? 'channel-airbnb' : 'channel-direct')}" style="white-space:nowrap;display:inline-flex;">
+                  <td style="padding:10px 10px;white-space:nowrap;vertical-align:middle;">
+                    <span class="channel-badge ${bSrc ? bSrc.badgeClass : (isOnline ? 'channel-airbnb' : 'channel-direct')}" style="white-space:nowrap;display:inline-flex;font-size:11px;">
                       ${bSrc ? bSrc.badge : (isOnline ? 'Airbnb' : 'Direct')}
                     </span>
-                    ${b.airbnb_confirmation_code ? `<div style="color:#FF385C;font-family:monospace;font-size:11px;font-weight:700;margin-top:3px;white-space:nowrap;">${escapeHtml(b.airbnb_confirmation_code)}</div>` : ''}
+                    ${b.airbnb_confirmation_code ? `<div style="color:#FF385C;font-family:monospace;font-size:10.5px;font-weight:700;margin-top:2px;white-space:nowrap;">${escapeHtml(b.airbnb_confirmation_code)}</div>` : ''}
                   </td>
-                  <td style="padding:12px 16px;white-space:nowrap;vertical-align:middle;">
-                    <div style="font-weight:600;color:var(--dark);">
+                  <td style="padding:10px 10px;white-space:nowrap;vertical-align:middle;">
+                    <div style="font-weight:600;color:var(--dark);font-size:12px;">
                       ${b.check_in || '-'} <span style="color:var(--muted);">→</span> ${isOpenEnded ? 'Open' : (b.check_out || '-')}
                     </div>
-                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">
+                    <div style="font-size:10.5px;color:var(--muted);margin-top:2px;">
                       ${isOpenEnded ? `Day ${elapsedDays} so far` : `${nights} ${nights === 1 ? 'Night' : 'Nights'}`}
                     </div>
                   </td>
-                  <td style="padding:12px 16px;text-align:right;font-weight:700;white-space:nowrap;vertical-align:middle;color:var(--dark);">
+                  <td style="padding:10px 10px;text-align:right;font-weight:700;white-space:nowrap;vertical-align:middle;color:var(--dark);">
                     ₹${dynamicTotal.toLocaleString('en-IN')}
                   </td>
-                  <td style="padding:12px 16px;text-align:right;font-weight:700;color:#059669;white-space:nowrap;vertical-align:middle;">
+                  <td style="padding:10px 10px;text-align:right;font-weight:700;color:#059669;white-space:nowrap;vertical-align:middle;">
                     ₹${pd.toLocaleString('en-IN')}
                   </td>
-                  <td style="padding:12px 16px;text-align:right;white-space:nowrap;vertical-align:middle;">
+                  <td style="padding:10px 10px;text-align:right;white-space:nowrap;vertical-align:middle;">
                     ${bal > 0.99 ? (
                       window.isGuestDuesVisible?.()
                         ? `<strong class="sbk-amt-pill due" style="white-space:nowrap;">₹${Math.round(bal).toLocaleString('en-IN')} Due</strong>`
-                        : `<span style="color:#94A3B8;font-size:11.5px;font-weight:600;">Hidden</span>`
+                        : `<span style="color:#94A3B8;font-size:11px;font-weight:600;">Hidden</span>`
                     ) : `<strong class="sbk-amt-pill paid" style="white-space:nowrap;">✅ Paid</strong>`}
                   </td>
-                  <td style="padding:12px 16px;text-align:center;white-space:nowrap;vertical-align:middle;">
-                    <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
-                      <button class="btn-sm" onclick="window.openBookingDrawer('${b.booking_id}')" style="padding:6px 12px;font-weight:600;" title="Details &amp; Actions">
+                  <td style="padding:10px 10px;text-align:center;white-space:nowrap;vertical-align:middle;">
+                    <div style="display:inline-flex;align-items:center;justify-content:center;gap:5px;">
+                      <button class="btn-sm" onclick="window.openBookingDrawer('${b.booking_id}')" style="padding:5px 10px;font-weight:600;min-height:32px;" title="Details &amp; Actions">
                         ⚡ Details
                       </button>
                       ${b.phone ? `
-                        <button class="btn-sm" style="background:#25D366;color:#fff;border-color:#25D366;padding:6px 9px;" onclick="window.sendWhatsAppToGuest('${b.phone}', '${escapeHtml(b.guest_name)}', '${b.booking_id}')" title="Chat on WhatsApp">
+                        <button class="btn-sm" style="background:#25D366;color:#fff;border-color:#25D366;padding:5px 8px;min-height:32px;" onclick="window.sendWhatsAppToGuest('${b.phone}', '${escapeHtml(b.guest_name)}', '${b.booking_id}')" title="Chat on WhatsApp">
                           💬
                         </button>
                       ` : ''}
                       ${(window.isGuestDuesVisible?.() && bal > 0.99 && canM) ? `
-                        <button class="btn-sm" style="background:#ECFDF5;border-color:#10B981;color:#047857;padding:6px 10px;font-weight:700;" onclick="showPaymentModal('${b.booking_id}')" title="Record Payment">
-                          💰 Collect
+                        <button class="btn-sm" style="background:#ECFDF5;border-color:#10B981;color:#047857;padding:5px 8px;font-weight:700;min-height:32px;" onclick="showPaymentModal('${b.booking_id}')" title="Record Payment">
+                          💰
                         </button>
                       ` : ''}
-                      <button class="btn-sm" style="background:#F1F5F9;border-color:#CBD5E1;color:#334155;padding:6px 9px;" onclick="window.openBookingIdUploadModal('${b.booking_id}')" title="ID Proofs">
-                        🪪 ${hasId ? 'IDs' : 'Upload'}
+                      <button class="btn-sm" style="background:#F1F5F9;border-color:#CBD5E1;color:#334155;padding:5px 8px;min-height:32px;" onclick="window.openBookingIdUploadModal('${b.booking_id}')" title="ID Proofs">
+                        🪪 ${hasId ? 'IDs' : 'ID'}
                       </button>
                     </div>
                   </td>

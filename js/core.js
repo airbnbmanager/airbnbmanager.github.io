@@ -21,12 +21,32 @@ window.escapeHtml = escapeHtml;
 // Use everywhere: dashboards, filters, dropdowns, reports
 function propLabel(r) {
   if (!r) return '-';
-  const nick = r.nickname || '';
-  const unit = r.unit_no || '';
-  if (nick && unit) return nick + ' (' + unit + ')';
+  const nick = (r.nickname || '').trim();
+  const unit = (r.unit_no || '').trim();
+  if (nick && unit) {
+    return nick.toLowerCase().includes(unit.toLowerCase()) ? nick : (nick + ' (' + unit + ')');
+  }
   return nick || unit || r.room_id || '-';
 }
 window.propLabel = propLabel;
+
+function safeGuestInitials(name, singleChar = false) {
+  const cleaned = String(name || '')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .trim();
+  if (!cleaned) return 'G';
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (!words.length) return 'G';
+  if (/^airbnb$/i.test(words[0])) return singleChar ? 'A' : 'AB';
+  if (singleChar) return Array.from(words[0])[0].toUpperCase();
+  if (words.length >= 2) {
+    return (Array.from(words[0])[0] + Array.from(words[1])[0]).toUpperCase();
+  }
+  const chars = Array.from(words[0]);
+  return (chars[0] + (chars[1] || '')).toUpperCase();
+}
+window.safeGuestInitials = safeGuestInitials;
 
 // ============ CRM BEARER AUTH HEADERS (FOR VPS GATEWAY REQUESTS) ============
 window.getCrmBearerHeaders = async function(extraHeaders = {}) {
@@ -774,7 +794,13 @@ window.getPropertyCoverUrl = function(roomOrId) {
     const arr = JSON.parse(localStorage.getItem('tuhh_room_photos_' + rid) || '[]');
     if (Array.isArray(arr) && arr[0]) return arr[0];
   } catch (e) {}
-  const slug = r.slug || (window.ROOM_SLUG_MAP && window.ROOM_SLUG_MAP[rid]) || '';
+  let slug = r.slug || (window.ROOM_SLUG_MAP && window.ROOM_SLUG_MAP[rid]) || '';
+  if (!slug && r.nickname) {
+    const nl = String(r.nickname).toLowerCase();
+    for (const sVal of Object.values(window.ROOM_SLUG_MAP || {})) {
+      if (nl.includes(sVal.replace(/-/g, ' '))) { slug = sVal; break; }
+    }
+  }
   if (!slug) return '';
   return slug === 'spacious-royal-villa'
     ? `assets/properties/${slug}/01_cover.jpg`

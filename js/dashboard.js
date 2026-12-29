@@ -265,7 +265,9 @@ window.renderAirbnbOverlappingMedia = function (b) {
   }
 
   const name = b.guest_name || 'Guest';
-  const initial = name.trim().charAt(0).toUpperCase() || 'G';
+  const initial = (typeof window.safeGuestInitials === 'function')
+    ? window.safeGuestInitials(name, true)
+    : (name.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '').trim().charAt(0).toUpperCase() || 'G');
 
   const colors = ['#DBEAFE', '#DCFCE7', '#FEF3C7', '#F3E8FF', '#FCE7F3', '#FFEDD5'];
   const charCode = initial.charCodeAt(0) || 0;
@@ -681,7 +683,7 @@ async function renderDashboard() {
       const rNet = Math.round(rRev * 0.62);
       const rName = propLabel(fl.rooms) || fl.room_id || 'Unit';
       const thumb = (typeof window.getPropertyCoverUrl === 'function')
-        ? window.getPropertyCoverUrl(fl.rooms || fl.room_id)
+        ? window.getPropertyCoverUrl({ ...(fl.rooms || {}), room_id: rId })
         : '';
 
       return { rId, rName, rRev, rOcc, rNet, thumb, unit: fl.rooms?.unit_no || fl.unit_no || '' };
@@ -690,16 +692,20 @@ async function renderDashboard() {
     window._hhPropRanking = propRankingList;
     window._hhSortBy = window._hhSortBy || 'revenue';
 
-    window.toggleHHSort = function (mode) {
-      window._hhSortBy = mode;
-      const tbody = document.getElementById('hhLeaderboardBody');
-      if (!tbody || !window._hhPropRanking) return;
-      const sorted = [...window._hhPropRanking].sort((a, b) => mode === 'revenue' ? (b.rRev - a.rRev) : (b.rNet - a.rNet));
-      tbody.innerHTML = sorted.map(p => `
-      <tr>
-        <td class="hh-prop-cell-name">
-          <div class="hh-prop-cell-inner" style="display:flex;align-items:center;gap:10px;min-width:0;max-width:210px;">
-            ${p.thumb ? `<img src="${p.thumb}" alt="${escapeHtml(p.rName)}" style="width:32px;height:32px;border-radius:8px;object-fit:cover;border:1px solid #E2E8F0;flex-shrink:0;">` : `<div style="width:32px;height:32px;border-radius:8px;background:#FEF3C7;color:#3A071E;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex-shrink:0;">${escapeHtml(p.unit || p.rId)}</div>`}
+    function renderLeaderboardRows(list, sortBy = 'revenue') {
+      const sorted = [...list].sort((a, b) => sortBy === 'revenue' ? (b.rRev - a.rRev) : (b.rNet - a.rNet));
+      return sorted.map((p, idx) => {
+        const isCurSelected = globalProp && matchesRoom(p, globalProp);
+        const revVal = Math.round(p.rRev || 0);
+        const netVal = Math.round(p.rNet || 0);
+        const mono = (typeof window.safeGuestInitials === 'function')
+          ? window.safeGuestInitials(p.rName, false)
+          : (p.rName || p.rId || 'U').slice(0, 2).toUpperCase();
+        return `
+          <tr onclick="window.setAnalyticsPropertyFilter('${escapeHtml(p.rId)}')" style="cursor:pointer;background:${isCurSelected ? '#EFF6FF' : 'transparent'};transition:background 0.15s ease;" title="Click to filter analytics to ${escapeHtml(p.rName)}">
+            <td class="hh-prop-cell-name">
+              <div class="hh-prop-cell-inner" style="display:flex;align-items:center;gap:8px;min-width:0;max-width:210px;">
+                ${p.thumb ? `<img src="${p.thumb}" alt="${escapeHtml(p.rName)}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" style="width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid #E2E8F0;flex-shrink:0;"><div style="display:none;width:28px;height:28px;border-radius:6px;background:${isCurSelected ? '#BFDBFE' : '#FAF2F5'};color:#4A1228;align-items:center;justify-content:center;font-weight:800;font-size:10px;flex-shrink:0;">${escapeHtml(mono)}</div>` : `<div style="width:28px;height:28px;border-radius:6px;background:${isCurSelected ? '#BFDBFE' : '#FAF2F5'};color:#4A1228;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;flex-shrink:0;">${escapeHtml(mono)}</div>`}
             <div style="min-width:0;flex:1;overflow:hidden;">
               <div style="font-weight:700;color:#0F172A;font-size:12.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(p.rName)}">${escapeHtml(p.rName)}</div>
               <div style="font-size:11px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.unit || '')}</div>
@@ -717,7 +723,7 @@ async function renderDashboard() {
         </td>
         <td style="font-weight:800;color:#10B981;text-align:right;white-space:nowrap;padding:10px 12px;">₹${p.rNet.toLocaleString('en-IN')}</td>
       </tr>
-    `).join('');
+    `; }).join('');
 
       const btnRev = document.getElementById('btnHHSortRev');
       const btnProfit = document.getElementById('btnHHSortProfit');
@@ -1703,9 +1709,9 @@ async function renderDashboard() {
       ` : ''}
 
       <!-- ═══════════════════════════════════════════════════════════ -->
-      <!-- 🏡 AIRBNB HOST EXECUTIVE HUB (MATCHES OFFICIAL AIRBNB APP)    -->
+      <!-- 🏡 AIRBNB HOST EXECUTIVE HUB (CONVOLOGY + POS CLEAN CRAFT)    -->
       <!-- ═══════════════════════════════════════════════════════════ -->
-      <div class="airbnb-today-portal" style="max-width:860px;margin:0 auto 28px;padding:0 8px;">
+      <div class="airbnb-today-portal" style="max-width:1080px;margin:0 auto 28px;padding:0 6px;">
         <!-- OHSM Burgundy Curved Greeting Header -->
         <section class="ac-ops-hero" aria-label="Live Operations Overview">
           <div class="ac-hero-left">
@@ -1744,6 +1750,30 @@ async function renderDashboard() {
             </div>
           </div>
         </section>
+
+        <!-- Convology-Inspired 4-Card Live Operations KPI Strip -->
+        <div class="hh-kpi-ribbon-dash" aria-label="Operations Summary Metrics">
+          <div class="hh-kpi-card-v2 hh-kpi-hero" onclick="navigate('bookings')" style="cursor:pointer;">
+            <div class="hh-kpi-header">Active Today</div>
+            <div class="hh-kpi-main-val tabular-nums">${totalTodayReservations}</div>
+            <div class="hh-kpi-sub-note">${realCheckouts.length} out &middot; ${realCheckins.length} in &middot; ${activeNow.length} staying</div>
+          </div>
+          <div class="hh-kpi-card-v2" onclick="window.switchAirbnbFeedTab && window.switchAirbnbFeedTab('upcoming')" style="cursor:pointer;">
+            <div class="hh-kpi-header">Upcoming Stays</div>
+            <div class="hh-kpi-main-val tabular-nums">${upcomingReservations.length}</div>
+            <div class="hh-kpi-sub-note">Confirmed arrivals from tomorrow</div>
+          </div>
+          <div class="hh-kpi-card-v2" onclick="navigate('flats')" style="cursor:pointer;">
+            <div class="hh-kpi-header">Units In-House</div>
+            <div class="hh-kpi-main-val tabular-nums">${activeNow.length + realCheckins.length}<span style="font-size:14px;font-weight:600;color:#6B7280;"> / ${allFlats.length || 21}</span></div>
+            <div class="hh-kpi-sub-note">Active occupied portfolio units</div>
+          </div>
+          <div class="hh-kpi-card-v2" onclick="navigate(pendingWebsiteBookings.length ? 'pendingApprovals' : 'bookings')" style="cursor:pointer;">
+            <div class="hh-kpi-header">Follow-ups</div>
+            <div class="hh-kpi-main-val tabular-nums">${checkoutFollowups.length + pendingWebsiteBookings.length}</div>
+            <div class="hh-kpi-sub-note">${pendingWebsiteBookings.length ? `${pendingWebsiteBookings.length} awaiting approval` : 'Review & checkout reminders'}</div>
+          </div>
+        </div>
 
         <!-- OHSM-Grade 2x4 Module Launchpad (2 Columns on Mobile, 4 Columns on Desktop) -->
         <div class="ac-quick-grid">
@@ -1928,26 +1958,24 @@ async function renderDashboard() {
                   const propName = escapeHtml(propLabel(b.rooms) || b.room_id || 'Property');
                   return `
                     <div class="airbnb-res-card" style="cursor:pointer;" onclick="openBookingFromDashboard('${b.booking_id}')">
-                      <div class="airbnb-res-main">
-                        <div class="airbnb-res-time" style="color:#64748B;font-size:12px;font-weight:600;">
-                          ${daysLeft} days left
-                        </div>
-                        <div class="airbnb-res-details">
-                          <div class="airbnb-res-title" style="font-size:15px;font-weight:700;">Leave ${guestName} a review</div>
-                          <div class="airbnb-res-subtitle" style="font-size:13px;color:#64748B;">${propName}</div>
-                          <div class="airbnb-res-badges" onclick="event.stopPropagation()" style="margin-top:6px;">
-                            ${b.phone ? `
-                              <button type="button" class="airbnb-btn-action" onclick="event.stopPropagation(); shareBookingWhatsApp('${b.booking_id}');" style="background:#ECFDF5;border:1px solid #A7F3D0;color:#047857;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Request Review on WhatsApp">
-                                ⭐ Request Review
-                              </button>
-                            ` : ''}
-                            <button type="button" class="airbnb-btn-action" onclick="event.stopPropagation(); openBookingFromDashboard('${b.booking_id}');" style="background:#F1F5F9;border:1px solid #CBD5E1;color:#334155;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;">
-                              ⚡ View Booking
-                            </button>
-                          </div>
-                        </div>
-                        ${window.renderAirbnbOverlappingMedia(b)}
+                      <div class="airbnb-res-time" style="color:#64748B;font-size:12px;font-weight:700;">
+                        ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left
                       </div>
+                      <div class="airbnb-res-details">
+                        <div class="airbnb-res-title" style="font-size:15px;font-weight:700;">Leave ${guestName} a review</div>
+                        <div class="airbnb-res-subtitle" style="font-size:13px;color:#64748B;">${propName}</div>
+                        <div class="airbnb-res-badges" onclick="event.stopPropagation()" style="margin-top:6px;">
+                          ${b.phone ? `
+                            <button type="button" class="airbnb-btn-action" onclick="event.stopPropagation(); shareBookingWhatsApp('${b.booking_id}');" style="background:#ECFDF5;border:1px solid #A7F3D0;color:#047857;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Request Review on WhatsApp">
+                              ⭐ Request Review
+                            </button>
+                          ` : ''}
+                          <button type="button" class="airbnb-btn-action" onclick="event.stopPropagation(); openBookingFromDashboard('${b.booking_id}');" style="background:#F1F5F9;border:1px solid #CBD5E1;color:#334155;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;">
+                            ⚡ View Booking
+                          </button>
+                        </div>
+                      </div>
+                      ${window.renderAirbnbOverlappingMedia(b)}
                     </div>
                   `;
                 }).join('')}
@@ -2346,20 +2374,16 @@ window.renderExecutiveDashboard = async function () {
       return `<span class="hh-kpi-change-tag ${cls}">${sign}${Math.abs(num)}${unit}</span>`;
     }
 
-    function sparklineSvg(isPos, color) {
-      const stroke = color || (isPos ? '#10B981' : '#EF4444');
-      const fill = isPos ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.10)';
-      if (isPos) {
-        return `<svg viewBox="0 0 100 28" class="hh-kpi-sparkline">
-          <path d="M0 24 Q 25 18, 50 12 T 100 4" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round"/>
-          <path d="M0 24 Q 25 18, 50 12 T 100 4 L 100 28 L 0 28 Z" fill="${fill}"/>
-        </svg>`;
-      } else {
-        return `<svg viewBox="0 0 100 28" class="hh-kpi-sparkline">
-          <path d="M0 8 Q 25 14, 50 18 T 100 24" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round"/>
-          <path d="M0 8 Q 25 14, 50 18 T 100 24 L 100 28 L 0 28 Z" fill="${fill}"/>
-        </svg>`;
-      }
+    function sparklineSvg(isPos, color, isHero = false) {
+      const stroke = color || (isHero ? '#FDE68A' : (isPos ? '#10B981' : '#EF4444'));
+      const fill = isHero ? 'rgba(253,230,138,0.16)' : (isPos ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.10)');
+      const d = isPos
+        ? 'M0 22 C 16 20, 22 14, 36 16 C 50 18, 58 9, 72 11 C 84 13, 92 6, 100 4'
+        : 'M0 7 C 16 9, 24 14, 38 12 C 52 10, 62 19, 76 17 C 88 15, 94 21, 100 23';
+      return `<svg viewBox="0 0 100 28" class="hh-kpi-sparkline" preserveAspectRatio="none">
+        <path d="${d}" fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="${d} L 100 28 L 0 28 Z" fill="${fill}"/>
+      </svg>`;
     }
 
     // Channel Breakdown — Real-time & accurate
@@ -2435,7 +2459,7 @@ window.renderExecutiveDashboard = async function () {
 
       const rName = propLabel(fl.rooms) || fl.room_id || 'Unit';
       const thumb = (typeof window.getPropertyCoverUrl === 'function')
-        ? window.getPropertyCoverUrl(fl.rooms || fl.room_id)
+        ? window.getPropertyCoverUrl({ ...(fl.rooms || {}), room_id: rId })
         : '';
 
       return { rId, rName, rRev, rOcc, rNet, thumb, unit: fl.rooms?.unit_no || fl.unit_no || '' };
@@ -2450,11 +2474,14 @@ window.renderExecutiveDashboard = async function () {
         const isCurSelected = globalProp && matchesRoom(p, globalProp);
         const revVal = Math.round(p.rRev || 0);
         const netVal = Math.round(p.rNet || 0);
+        const mono = (typeof window.safeGuestInitials === 'function')
+          ? window.safeGuestInitials(p.rName, false)
+          : (p.rName || p.rId || 'U').slice(0, 2).toUpperCase();
         return `
           <tr onclick="window.setAnalyticsPropertyFilter('${escapeHtml(p.rId)}')" style="cursor:pointer;background:${isCurSelected ? '#EFF6FF' : 'transparent'};transition:background 0.15s ease;" title="Click to filter analytics to ${escapeHtml(p.rName)}">
             <td class="hh-prop-cell-name">
               <div class="hh-prop-cell-inner" style="display:flex;align-items:center;gap:8px;min-width:0;max-width:210px;">
-                ${p.thumb ? `<img src="${p.thumb}" alt="${escapeHtml(p.rName)}" style="width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid #E2E8F0;flex-shrink:0;">` : `<div style="width:28px;height:28px;border-radius:6px;background:${isCurSelected ? '#BFDBFE' : '#F1F5F9'};color:#0F172A;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;flex-shrink:0;">${escapeHtml(p.unit || p.rId)}</div>`}
+                ${p.thumb ? `<img src="${p.thumb}" alt="${escapeHtml(p.rName)}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" style="width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid #E2E8F0;flex-shrink:0;"><div style="display:none;width:28px;height:28px;border-radius:6px;background:${isCurSelected ? '#BFDBFE' : '#FAF2F5'};color:#4A1228;align-items:center;justify-content:center;font-weight:800;font-size:10px;flex-shrink:0;">${escapeHtml(mono)}</div>` : `<div style="width:28px;height:28px;border-radius:6px;background:${isCurSelected ? '#BFDBFE' : '#FAF2F5'};color:#4A1228;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;flex-shrink:0;">${escapeHtml(mono)}</div>`}
                 <div style="min-width:0;flex:1;overflow:hidden;">
                   <div style="font-weight:700;color:#0F172A;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(p.rName)}">${escapeHtml(p.rName)}</div>
                   <div style="font-size:10.5px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px;">
@@ -2758,8 +2785,8 @@ window.renderExecutiveDashboard = async function () {
 
               <!-- 5 KPI SPARKLINE RIBBON WITH CLEAR DESCRIPTIONS & INTERACTIVE ⓘ INFO BUTTONS -->
               <div class="hh-kpi-ribbon-5">
-                <!-- KPI 1: Net Revenue -->
-                <div class="hh-kpi-card-v2" onclick="navigate('claims')" style="cursor:pointer;" title="Gross booked guest tariff across Direct & OTA channels">
+                <!-- KPI 1: Net Revenue (Convology Signature Featured Hero Card) -->
+                <div class="hh-kpi-card-v2 hh-kpi-hero" onclick="navigate('claims')" style="cursor:pointer;" title="Gross booked guest tariff across Direct & OTA channels">
                   <div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
                       <div class="hh-kpi-header" style="margin:0;">Net revenue</div>
@@ -2770,13 +2797,13 @@ window.renderExecutiveDashboard = async function () {
                         <span class="crm-info-tip">Gross confirmed Direct + OTA booking revenue for this period. Tap for exact formula.</span>
                       </div>
                     </div>
-                    <div style="font-size:11.5px;color:#6B7280;font-weight:500;margin-bottom:8px;line-height:1.25;">Total confirmed booking revenue</div>
+                    <div class="hh-kpi-sub-desc" style="font-size:11.5px;color:rgba(255,255,255,0.72);font-weight:500;margin-bottom:8px;line-height:1.25;">Total confirmed booking revenue</div>
                   </div>
                   <div class="hh-kpi-val-row">
                     <div class="hh-kpi-main-val">₹${Math.round(monthRevenue).toLocaleString('en-IN')}</div>
                     ${formatDeltaTag(revChangePct)}
                   </div>
-                  ${sparklineSvg(parseFloat(revChangePct) >= 0)}
+                  ${sparklineSvg(parseFloat(revChangePct) >= 0, null, true)}
                 </div>
 
                 <!-- KPI 2: Net Operating Income -->
@@ -3940,6 +3967,9 @@ function initExecutiveDashboardCharts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        layout: {
+          padding: { top: 8, right: 16, bottom: 6, left: 6 }
+        },
         interaction: {
           mode: 'index',
           intersect: false
@@ -3963,14 +3993,17 @@ function initExecutiveDashboardCharts(data) {
         },
         scales: {
           x: {
+            offset: true,
             grid: { display: false },
-            ticks: { font: { size: 11 }, color: '#64748B' }
+            ticks: { font: { size: 11 }, color: '#64748B', padding: 6 }
           },
           y: {
+            beginAtZero: true,
             grid: { color: 'rgba(0, 0, 0, 0.04)' },
             ticks: {
               font: { size: 11 },
               color: '#64748B',
+              padding: 8,
               callback: function (val) {
                 return '₹' + (val >= 1000 ? (val / 1000) + 'k' : val);
               }
@@ -4046,11 +4079,19 @@ function initExecutiveDashboardCharts(data) {
       const isMobile = window.innerWidth <= 768;
       return {
         labels: top.map(p => {
-          const rawName = (p.rName || '').replace(/^The\s+/i, '').replace(/Luxury\s+Homestay.*$/i, '').trim();
+          const cleanName = (p.rName || '')
+            .replace(/\s*\([^)]*\)/g, '')
+            .replace(/^The\s+/i, '')
+            .replace(/Luxury\s+Homestay.*$/i, '')
+            .trim() || (p.rName || p.rId);
           if (isMobile) {
-            return p.unit ? `${p.unit} · ${rawName.slice(0, 10)}` : rawName.slice(0, 12);
+            return cleanName.length > 16 ? cleanName.slice(0, 15) + '…' : cleanName;
           }
-          return p.unit ? `${p.unit} · ${(p.rName || '').slice(0, 16)}` : (p.rName || '').slice(0, 18);
+          const shortUnit = String(p.unit || '').replace(/Residential|Presidential\s*Estate|Entire\s*Estate/i, '').trim();
+          const joined = shortUnit && !cleanName.toLowerCase().includes(shortUnit.toLowerCase()) && shortUnit.length <= 10
+            ? `${cleanName} · ${shortUnit}`
+            : cleanName;
+          return joined.length > 26 ? joined.slice(0, 25) + '…' : joined;
         }),
         values: top.map(p => Math.round(mode === 'revenue' ? p.rRev : p.rNet)),
         ids: top.map(p => p.rId)

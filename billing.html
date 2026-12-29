@@ -142,7 +142,7 @@
     <button class="tbtn" id="caBtn" style="display:none;" onclick="window.openCARegisterModal()">📊 CA Register</button>
     <button class="tbtn" onclick="loadBookings()">🔄 Refresh</button>
     <button class="tbtn gold" onclick="printCurrentDoc()">🖨️ Print PDF</button>
-    <a href="admin.html" class="tbtn" style="background:#EF4444;color:#fff;font-weight:800;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(239,68,68,0.4);" title="Close &amp; Return to CRM (ESC)">✕ Close</a>
+    <a href="admin.html" class="tbtn" style="background:#EF4444;color:#fff;font-weight:800;display:inline-flex;align-items:center;gap:5px;text-decoration:none;box-shadow:0 2px 8px rgba(239,68,68,0.4);" title="Close &amp; Return to CRM (ESC)">✕ Close</a>
   </div>
 </div>
 
@@ -161,8 +161,14 @@
         </span>
       </div>
       <div class="filter-row">
-        <input type="date" id="fFrom" class="finput" title="Check-in from"/>
-        <input type="date" id="fTo" class="finput" title="Check-in to"/>
+        <div>
+          <label for="fFrom" style="display:block;font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:3px;text-transform:uppercase;letter-spacing:0.4px;">From</label>
+          <input type="date" id="fFrom" class="finput" title="Check-in from"/>
+        </div>
+        <div>
+          <label for="fTo" style="display:block;font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:3px;text-transform:uppercase;letter-spacing:0.4px;">To</label>
+          <input type="date" id="fTo" class="finput" title="Check-in to"/>
+        </div>
       </div>
       <div class="search-row">
         <input type="text" id="fSearch" class="finput" placeholder="Search guest name or phone…" oninput="applyFilter()"/>
@@ -177,9 +183,9 @@
   <!-- ── MAIN ── -->
   <div class="main-area" id="mainArea">
     <div class="placeholder">
-      <div class="placeholder-icon">🧾</div>
+      <div class="placeholder-icon" id="billingPlaceholderIcon">📄</div>
       <div class="placeholder-title">Select a Direct Booking</div>
-      <div class="placeholder-sub">Choose a booking from the left panel to generate its GST tax invoice. Only direct (non-Airbnb) bookings with payment are shown.</div>
+      <div class="placeholder-sub" id="billingPlaceholderSub">Choose a booking from the left panel to generate its booking receipt. Only direct (non-Airbnb) bookings with payment are shown.</div>
     </div>
   </div>
 </div>
@@ -224,12 +230,16 @@ function setDocMode(mode) {
   const title = document.getElementById('pageHeaderTitle');
   const caBtn = document.getElementById('caBtn');
   const infoPill = document.querySelector('.info-pill');
+  const phIcon = document.getElementById('billingPlaceholderIcon');
+  const phSub = document.getElementById('billingPlaceholderSub');
 
   if (mode === 'receipt') {
     if (btnR) { btnR.style.background = '#fff'; btnR.style.color = '#0f172a'; btnR.style.fontWeight = '800'; }
     if (btnG) { btnG.style.background = 'transparent'; btnG.style.color = '#fff'; btnG.style.fontWeight = '500'; }
     if (title) title.innerHTML = '📄 Booking Receipt &amp; Advance Voucher (No GST)';
     if (caBtn) caBtn.style.display = 'none';
+    if (phIcon) phIcon.textContent = '📄';
+    if (phSub) phSub.textContent = 'Choose a booking from the left panel to generate its direct booking receipt & advance voucher. Only direct (non-Airbnb) bookings with payment are shown.';
     if (infoPill) {
       infoPill.innerHTML = `
         <strong>📄 Direct Booking Receipt &amp; Voucher</strong>
@@ -241,6 +251,8 @@ function setDocMode(mode) {
     if (btnR) { btnR.style.background = 'transparent'; btnR.style.color = '#fff'; btnR.style.fontWeight = '500'; }
     if (title) title.innerHTML = '🧾 GST Tax Invoice — Direct Bookings';
     if (caBtn) caBtn.style.display = 'inline-block';
+    if (phIcon) phIcon.textContent = '🧾';
+    if (phSub) phSub.textContent = 'Choose a booking from the left panel to generate its GST tax invoice. Only direct (non-Airbnb) bookings with payment are shown.';
     if (infoPill) {
       infoPill.innerHTML = `
         <strong>📋 GST Tax Invoice (Direct Bookings)</strong>
@@ -281,11 +293,11 @@ async function loadBookings() {
     const from = document.getElementById('fFrom').value;
     const to   = document.getElementById('fTo').value;
 
-    // Use primary guest_register table (with fallback to bookings if needed)
+    // Use primary guest_register table (with clean column-safe fallback if rooms embed fails)
     let bookings = [];
     try {
       let q = sb.from('guest_register')
-        .select('booking_id,guest_name,phone,room_id,check_in,check_out,total_amount,booking_mode,airbnb_confirmation_code,status,payment_status,guests,check_in_time,check_out_time,notes,booked_by,id_proof_type,rooms(*)')
+        .select('booking_id,guest_name,phone,room_id,check_in,check_out,total_amount,booking_mode,airbnb_confirmation_code,payment_status,verification_status,is_cancelled,guests,check_in_time,check_out_time,notes,booked_by,id_proof_type,rooms(*)')
         .eq('is_cancelled', false)
         .is('airbnb_confirmation_code', null)
         .neq('booking_mode','Online-Airbnb')
@@ -298,9 +310,9 @@ async function loadBookings() {
       if (error) throw error;
       bookings = data || [];
     } catch(err1) {
-      console.warn('Fallback to bookings table:', err1);
-      let q2 = sb.from('bookings')
-        .select('booking_id,guest_name,phone,room_id,check_in,check_out,total_amount,booking_mode,airbnb_confirmation_code,status,payment_status,rooms(*)')
+      console.warn('Fallback minimal guest_register query:', err1);
+      let q2 = sb.from('guest_register')
+        .select('booking_id,guest_name,phone,room_id,check_in,check_out,total_amount,booking_mode,airbnb_confirmation_code,payment_status,guests,check_in_time,check_out_time,notes')
         .eq('is_cancelled', false)
         .is('airbnb_confirmation_code', null)
         .neq('booking_mode','Online-Airbnb')
