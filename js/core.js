@@ -2727,7 +2727,7 @@ function renderShell(content, activePage = 'dashboard') {
                 ${visibleTopbarRooms.map(r => {
                   const isSel = (window.normalizeRoomKey ? window.normalizeRoomKey(validSelProp) : validSelProp.trim().toUpperCase()) === (window.normalizeRoomKey ? window.normalizeRoomKey(r.room_id) : (r.room_id || '').trim().toUpperCase());
                   return `<option value="${r.room_id}" ${isSel ? 'selected' : ''}>
-                    ${escapeHtml(r.nickname || r.room_id)} (${r.unit_no || '-'})
+                    ${escapeHtml(propLabel(r))}
                   </option>`;
                 }).join('')}
               </select>

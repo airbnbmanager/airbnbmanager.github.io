@@ -119,20 +119,25 @@ textarea:focus {
   box-shadow: 0 0 0 3px rgba(74, 18, 40, 0.10) !important;
 }
 
-/* Strip duplicate inner borders inside compound pill inputs */
-.sbk-live-search-pill input,
-.sbk-live-search-pill input:focus,
-.sbk-search-box input,
-.sbk-search-box input:focus,
-.search-bar input,
-.search-bar input:focus,
+/* Strip duplicate inner borders inside compound pill inputs (specificity > input:not(...)) */
+#sbkLiveSearch,
+#sbkLiveSearch:focus,
+.sbk-live-search-pill input:not([type="checkbox"]):not([type="radio"]),
+.sbk-live-search-pill input:not([type="checkbox"]):not([type="radio"]):focus,
+.sbk-search-box input:not([type="checkbox"]):not([type="radio"]),
+.sbk-search-box input:not([type="checkbox"]):not([type="radio"]):focus,
+.search-bar input:not([type="checkbox"]):not([type="radio"]),
+.search-bar input:not([type="checkbox"]):not([type="radio"]):focus,
 .homeyhuts-menu-search-input,
 .homeyhuts-menu-search-input:focus,
-.topbar-property-selector select,
-.topbar-property-selector select:focus,
-.hh-analytics-pill-select select,
-.hh-analytics-pill-select select:focus {
+#topbarPropertySelect,
+#topbarPropertySelect:focus,
+.topbar-property-selector select:not([type="checkbox"]),
+.topbar-property-selector select:not([type="checkbox"]):focus,
+.hh-analytics-pill-select select:not([type="checkbox"]),
+.hh-analytics-pill-select select:not([type="checkbox"]):focus {
   border: none !important;
+  outline: none !important;
   box-shadow: none !important;
   background: transparent !important;
   border-radius: 0 !important;
@@ -352,11 +357,19 @@ textarea:focus {
   z-index: 90 !important;
 }
 
+.topbar-left {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  flex: 0 1 auto !important;
+}
 .topbar-page-context {
   display: none;
   align-items: center;
   gap: 9px;
   min-width: 0;
+  max-width: 225px;
 }
 @media (min-width: 1200px) {
   .topbar-page-context {
@@ -376,12 +389,13 @@ textarea:focus {
   flex-shrink: 0;
 }
 .topbar-context-title {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--tuhh-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 185px;
 }
 
 .topbar-right {
@@ -676,17 +690,80 @@ textarea:focus {
   gap: 12px !important;
   margin-bottom: 18px !important;
 }
+.hh-kpi-ribbon-5 .hh-kpi-card-v2 {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+.hh-kpi-ribbon-5 .hh-kpi-card-v2:last-child {
+  grid-column: auto !important;
+}
 @media (max-width: 1180px) {
   .hh-kpi-ribbon-5 {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
   }
   .hh-kpi-ribbon-5 .hh-kpi-hero {
     grid-column: 1 / -1 !important;
   }
+  .hh-kpi-ribbon-5 .hh-kpi-card-v2:last-child {
+    grid-column: auto !important;
+  }
 }
-@media (max-width: 480px) {
-  .hh-kpi-ribbon-5 {
-    grid-template-columns: 1fr !important;
+
+/* Fix quick-action tile hover (prevent global button:hover dark fill) */
+button.ac-quick-tile,
+.ac-quick-tile,
+button.ac-quick-tile:focus,
+.ac-quick-tile:focus {
+  background: #FFFFFF !important;
+  color: #111827 !important;
+  border: 1px solid var(--tuhh-border) !important;
+  box-shadow: var(--tuhh-shadow-xs) !important;
+}
+button.ac-quick-tile:hover,
+.ac-quick-tile:hover {
+  background: #F8FAFC !important;
+  color: #111827 !important;
+  border-color: var(--tuhh-brand) !important;
+  box-shadow: 0 8px 20px -6px rgba(74, 18, 40, 0.14) !important;
+  transform: translateY(-2px) !important;
+}
+.ac-quick-tile:hover .ac-quick-label,
+.ac-quick-tile .ac-quick-label {
+  color: #111827 !important;
+}
+.ac-quick-tile:hover .ac-quick-sub,
+.ac-quick-tile .ac-quick-sub {
+  color: #6B7280 !important;
+}
+
+/* Clean Mobile Mac Titlebar & Analytics Leaderboard Spacing */
+@media (max-width: 767px) {
+  .hh-mac-titlebar {
+    padding: 10px 12px !important;
+    gap: 8px !important;
+    flex-wrap: wrap !important;
+  }
+  .hh-mac-dots {
+    gap: 5px !important;
+    flex-shrink: 0 !important;
+  }
+  .hh-mac-dot {
+    width: 9px !important;
+    height: 9px !important;
+  }
+  .hh-mac-title {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    font-size: 12px !important;
+  }
+  .hh-mac-title span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hh-leaderboard-table {
+    min-width: 520px !important;
   }
 }
 

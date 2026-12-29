@@ -208,6 +208,16 @@ const CO = {
   web:     'uniquehavenhomesstay.com'
 };
 
+// Safe HTML escaping helper
+function escapeHtml(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // GST — 56th GST Council (Sep 2025)
 function gstRate(perNight) { return perNight <= 7500 ? 5 : 18; }
 function gstHalf(perNight) { return gstRate(perNight) / 2; }

@@ -725,7 +725,14 @@ body {
   display: none;
 }
 
-@media (min-width: 768px) {
+@media (max-width: 767px) and (min-height: 561px) {
+  body.tuhh-portal-page footer,
+  body.tuhh-portal-page .pub-footer {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+@media (min-width: 768px), (max-height: 560px) {
   body {
     padding-bottom: 32px !important;
   }
