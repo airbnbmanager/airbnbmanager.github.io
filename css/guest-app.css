@@ -57,7 +57,7 @@ body {
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
-  padding: 12px 14px 36px;
+  padding: 12px 14px calc(120px + env(safe-area-inset-bottom, 0px)) !important;
   overflow-x: clip;
 }
 
