@@ -289,12 +289,27 @@
     }
     if (sc) {
       if (sc.cover_image && photos.indexOf(sc.cover_image) === -1) photos.push(sc.cover_image);
+      if (sc.slug) {
+        var localCover = 'assets/properties/' + sc.slug + '/cover.jpg';
+        if (photos.indexOf(localCover) === -1) photos.push(localCover);
+      }
       const scPhotos = sc.photos || {};
       const gal = scPhotos.all || [].concat(scPhotos.bedrooms || [], scPhotos.living_hall || []);
       gal.slice(0, 12).forEach(function (u) { if (u && photos.indexOf(u) === -1) photos.push(u); });
     }
-    if (!photos.length) photos.push('assets/properties/cover-fallback.jpg', 'assets/logo-emblem.png');
+    if (!photos.length) photos.push('assets/properties/the-brown/cover.jpg', 'assets/logo-emblem.png');
     return photos.slice(0, 12);
+  }
+
+  function getSlideBgCss(activePhoto, slug) {
+    var layers = ["url('" + String(activePhoto || '').replace(/'/g, '%27') + "')"];
+    if (slug) {
+      var localCover = 'assets/properties/' + slug + '/cover.jpg';
+      if (activePhoto !== localCover) {
+        layers.push("url('" + localCover.replace(/'/g, '%27') + "')");
+      }
+    }
+    return layers.join(', ');
   }
 
   function resolvePropertyDetails(cfg) {
@@ -696,8 +711,8 @@
     return `
       <header class="tv-topbar">
         <div class="tv-top-left">
-          <img src="assets/logo-emblem.png" alt="TUHH" class="tv-crest-logo">
-          <div style="min-width:0;">
+          <img src="assets/logo-emblem.png" alt="TUHH" width="44" height="44" class="tv-crest-logo">
+          <div class="tv-top-titles">
             <div class="tv-kicker">${esc(kickerLabel)}</div>
             <div class="tv-prop-chip">${mode === 'reception' ? 'All 21 Curated Residences · Lucknow' : `${esc(prop.nickname)}${prop.unitNo ? ' · ' + esc(prop.unitNo) : ''}`}</div>
           </div>
@@ -725,27 +740,27 @@
         <div class="tv-pair-card">
           <div>
             <div class="tv-brand-pill">
-              <img src="assets/logo-emblem.png" alt="TUHH">
+              <img src="assets/logo-emblem.png" alt="TUHH" width="24" height="24">
               <span>TUHH Welcome TV · Device Setup</span>
             </div>
-            <h1 style="font-family:var(--tv-font-display);font-size:clamp(28px,3vw,46px);font-weight:700;line-height:1.12;color:var(--tv-ink);">
+            <h1 class="tv-pair-h1">
               Pair this TV with a <em>residence</em>
             </h1>
-            <p style="font-size:clamp(14px,1.15vw,18px);color:var(--tv-muted);margin-top:10px;line-height:1.5;">
+            <p class="tv-pair-sub">
               Open <strong>CRM → Welcome TV Studio → Pair New TV</strong> on your phone and enter this 6-character code, or simply scan the QR code on the right.
             </p>
             <div class="tv-pair-code-box" aria-label="Pairing code ${esc(state.deviceCode)}">
               ${chars.map(ch => `<div class="tv-pair-char">${esc(ch)}</div>`).join('')}
             </div>
-            <div style="font-size:13px;color:var(--tv-soft);display:flex;align-items:center;gap:8px;">
-              <span>⏳ Waiting for CRM pairing...</span>
-              <span>·</span>
+            <div style="font-size:13px;color:var(--tv-soft);display:flex;align-items:center;flex-wrap:wrap;">
+              <span style="margin-right:8px;">⏳ Waiting for CRM pairing...</span>
+              <span style="margin-right:8px;">·</span>
               <span>Or launch directly via <code>?room=GOM-501</code></span>
             </div>
           </div>
           <div style="text-align:center;">
-            <div class="tv-qr-frame" style="width:210px;height:210px;margin:0 auto 10px;padding:10px;border-radius:18px;">
-              <img src="${qrSrc}" alt="Scan to Pair TV in CRM">
+            <div class="tv-qr-frame tv-pair-qr-box">
+              <img src="${qrSrc}" alt="Scan to Pair TV in CRM" width="176" height="176">
             </div>
             <div style="font-size:13px;font-weight:800;color:var(--tv-accent);">Scan to Pair Instantly</div>
             <div style="font-size:11.5px;color:var(--tv-muted);margin-top:2px;">Opens TUHH Admin with code ready</div>
@@ -802,12 +817,12 @@
     let bodyContent = '';
     if (state.officeTab === 'turnovers') {
       bodyContent = `
-        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+        <div class="tv-lucknow-head" style="margin-bottom:10px;">
           <div>
-            <h1 class="tv-welcome-h1" style="font-size:clamp(24px,2.5vw,38px);">Front Desk Live <em>Turnovers</em></h1>
-            <div style="font-size:13.5px;color:var(--tv-muted);">Office Master Console · Auto-updates by checkout time across all ${rooms.length} units</div>
+            <h1 class="tv-welcome-h1 tv-h1-sub">Front Desk Live <em>Turnovers</em></h1>
+            <div style="font-size:13px;color:var(--tv-muted);">Office Master Console · Auto-updates by checkout time across all ${rooms.length} units</div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div class="tv-chips-wrap">
             <span class="tv-chip">📥 Arrivals: ${arrivals.length}</span>
             <span class="tv-chip">🏡 In-House: ${inHouse.length}</span>
             <span class="tv-chip">📤 Departures: ${departures.length}</span>
@@ -835,20 +850,20 @@
       `;
     } else if (state.officeTab === 'properties') {
       bodyContent = `
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div class="tv-lucknow-head" style="margin-bottom:10px;align-items:center;">
           <div>
-            <h1 class="tv-welcome-h1" style="font-size:clamp(22px,2.3vw,34px);">Office Property <em>Live Status</em></h1>
-            <div style="font-size:13px;color:var(--tv-muted);">Select any residence below to inspect live occupant &amp; welcome status</div>
+            <h1 class="tv-welcome-h1 tv-h1-sub">Office Property <em>Live Status</em></h1>
+            <div style="font-size:12.5px;color:var(--tv-muted);">Select any residence below to inspect live occupant &amp; welcome status</div>
           </div>
           ${selRoom ? `
-            <div class="tv-card" style="padding:10px 16px;flex-direction:row;align-items:center;gap:14px;">
-              <div>
+            <div class="tv-card" style="padding:10px 14px;flex-direction:row;align-items:center;">
+              <div style="margin-right:12px;">
                 <div class="tv-card-label">${esc(selRoom.room_id)} · ${esc(selRoom.nickname)}</div>
-                <div style="font-size:13.5px;font-weight:700;color:var(--tv-ink);">
+                <div style="font-size:13px;font-weight:700;color:var(--tv-ink);">
                   ${selStay ? `Occupant: ${esc(firstNameOnly(selStay.guest_name))} (${esc(fmtShortDate(selStay.check_in))} → ${esc(fmtShortDate(selStay.check_out))} · Out ${esc(selStay.check_out_time || '11:00 AM')})` : 'Ready / Between Guests'}
                 </div>
               </div>
-              <span class="tv-chip">📶 ${esc(selRoom.wifi_ssid || ('UniqueHaven_' + (selRoom.nickname || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12)))} · ${esc(selRoom.wifi_password || defPass)}</span>
+              <span class="tv-chip" style="margin-bottom:0;">📶 ${esc(selRoom.wifi_ssid || ('UniqueHaven_' + (selRoom.nickname || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12)))} · ${esc(selRoom.wifi_password || defPass)}</span>
             </div>
           ` : ''}
         </div>
@@ -875,9 +890,9 @@
       `;
     } else if (state.officeTab === 'wifi') {
       bodyContent = `
-        <div>
-          <h1 class="tv-welcome-h1" style="font-size:clamp(22px,2.3vw,34px);">All Residences <em>Wi-Fi &amp; Caretakers</em></h1>
-          <div style="font-size:13px;color:var(--tv-muted);">Office reference board synced live from CRM Welcome TV Studio</div>
+        <div style="margin-bottom:10px;">
+          <h1 class="tv-welcome-h1 tv-h1-sub">All Residences <em>Wi-Fi &amp; Caretakers</em></h1>
+          <div style="font-size:12.5px;color:var(--tv-muted);">Office reference board synced live from CRM Welcome TV Studio</div>
         </div>
         <div class="tv-office-prop-grid">
           ${rooms.map(r => `
@@ -895,38 +910,38 @@
       const bookUrl = 'https://uniquehavenhomesstay.com/book.html';
       const guestUrl = 'https://uniquehavenhomesstay.com/guest.html';
       bodyContent = `
-        <div>
-          <h1 class="tv-welcome-h1" style="font-size:clamp(22px,2.3vw,34px);">Office Front Desk <em>Quick QRs</em></h1>
-          <div style="font-size:13px;color:var(--tv-muted);">For walk-in guests &amp; reception desk check-in assistance</div>
+        <div style="margin-bottom:10px;">
+          <h1 class="tv-welcome-h1 tv-h1-sub">Office Front Desk <em>Quick QRs</em></h1>
+          <div style="font-size:12.5px;color:var(--tv-muted);">For walk-in guests &amp; reception desk check-in assistance</div>
         </div>
         <div class="tv-cards-grid three-col">
           <div class="tv-card highlight">
             <div class="tv-card-label">📅 Direct Booking (0% Fee)</div>
-            <div class="tv-wifi-row">
-              <div class="tv-qr-frame"><img src="${qrImgUrl(bookUrl, 220)}" alt="Book Direct QR"></div>
+            <div class="tv-wifi-row tv-qr-card-stack">
+              <div class="tv-qr-frame sm"><img src="${qrImgUrl(bookUrl, 220)}" alt="Book Direct QR" width="76" height="76"></div>
               <div class="tv-wifi-meta">
-                <div style="font-size:15px;font-weight:800;color:var(--tv-ink);">Instant Booking</div>
-                <div style="font-size:12px;color:var(--tv-muted);margin-top:4px;">uniquehavenhomesstay.com/book.html</div>
+                <div class="tv-card-copy-title">Instant Booking</div>
+                <div class="tv-card-copy-desc">uniquehavenhomesstay.com/book.html</div>
               </div>
             </div>
           </div>
           <div class="tv-card">
             <div class="tv-card-label">🪪 Guest Stay Pass &amp; Wi-Fi</div>
-            <div class="tv-wifi-row">
-              <div class="tv-qr-frame"><img src="${qrImgUrl(guestUrl, 220)}" alt="Stay Pass QR"></div>
+            <div class="tv-wifi-row tv-qr-card-stack">
+              <div class="tv-qr-frame sm"><img src="${qrImgUrl(guestUrl, 220)}" alt="Stay Pass QR" width="76" height="76"></div>
               <div class="tv-wifi-meta">
-                <div style="font-size:15px;font-weight:800;color:var(--tv-ink);">WhatsApp OTP Pass</div>
-                <div style="font-size:12px;color:var(--tv-muted);margin-top:4px;">Scan to open ID &amp; directions on phone</div>
+                <div class="tv-card-copy-title">WhatsApp OTP Pass</div>
+                <div class="tv-card-copy-desc">Scan to open ID &amp; directions on phone</div>
               </div>
             </div>
           </div>
           <div class="tv-card">
             <div class="tv-card-label">⭐ Verified Google Review</div>
-            <div class="tv-wifi-row">
-              <div class="tv-qr-frame"><img src="${qrImgUrl(reviewUrl, 220)}" alt="Google Review QR"></div>
+            <div class="tv-wifi-row tv-qr-card-stack">
+              <div class="tv-qr-frame sm"><img src="${qrImgUrl(reviewUrl, 220)}" alt="Google Review QR" width="76" height="76"></div>
               <div class="tv-wifi-meta">
-                <div style="font-size:15px;font-weight:800;color:var(--tv-accent);">Share Stay Rating</div>
-                <div style="font-size:12px;color:var(--tv-muted);margin-top:4px;">Direct Office &amp; Reception Concierge: +91 91941 09911 · +91 94500 55554</div>
+                <div class="tv-card-copy-title accent">Share Stay Rating</div>
+                <div class="tv-card-copy-desc">Direct Concierge: +91 91941 09911 · +91 94500 55554</div>
               </div>
             </div>
           </div>
@@ -1002,7 +1017,7 @@
           ${showQr ? `<span class="tv-wifi-share-badge">📱 ${hasCustomUploadedQr ? 'Host Verified QR' : 'Mobile Wi-Fi Share'}</span>` : ''}
         </div>
         <div class="tv-wifi-row">
-          ${showQr ? `<div class="tv-qr-frame"><img src="${esc(wifiQr)}" alt="Wi-Fi QR Code"></div>` : ''}
+          ${showQr ? `<div class="tv-qr-frame"><img src="${esc(wifiQr)}" alt="Wi-Fi QR Code" width="88" height="88"></div>` : ''}
           <div class="tv-wifi-meta">
             <div class="tv-wifi-field">
               <div class="tv-wifi-key">Network Name (SSID)</div>
@@ -1027,7 +1042,7 @@
               <div style="font-size:11px;font-weight:800;color:var(--tv-accent);text-transform:uppercase;letter-spacing:0.06em;">📲 Arrival &amp; Host Help Ping</div>
               <div style="font-size:11.5px;color:var(--tv-muted);">Scan to notify host you settled in or open 24/7 WhatsApp butler</div>
             </div>
-            <div class="tv-wifi-ping-mini"><img src="${esc(pingQrImg)}" alt="Notify Host QR"></div>
+            <div class="tv-wifi-ping-mini"><img src="${esc(pingQrImg)}" alt="Notify Host QR" width="36" height="36"></div>
           </div>
         ` : ''}
       </div>
@@ -1071,11 +1086,11 @@
             ${showPerks ? `
               <div class="tv-card">
                 <div class="tv-card-label">📲 Book Direct · Save More</div>
-                <div class="tv-wifi-row">
-                  <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${bookQr}" alt="Book Direct QR"></div>
+                <div class="tv-wifi-row tv-qr-card-stack">
+                  <div class="tv-qr-frame sm"><img src="${bookQr}" alt="Book Direct QR" width="72" height="72"></div>
                   <div class="tv-wifi-meta">
-                    <div style="font-size:15px;font-weight:800;color:var(--tv-ink);">Code: ${esc(cfg.directPromoCode)}</div>
-                    <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">${esc(cfg.directPromoSub)}</div>
+                    <div class="tv-card-copy-title">Code: ${esc(cfg.directPromoCode)}</div>
+                    <div class="tv-card-copy-desc">${esc(cfg.directPromoSub)}</div>
                   </div>
                 </div>
               </div>
@@ -1112,28 +1127,28 @@
           <div class="tv-cards-grid three-col">
             <div class="tv-card highlight">
               <div class="tv-card-label">✅ Quick Check-Out Steps</div>
-              <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px;">
-                ${(cfg.checkoutSteps || []).slice(0, 4).map(st => `<div style="font-size:13.5px;color:var(--tv-ink);display:flex;gap:8px;"><span>${esc(st.icon || '✓')}</span><span>${esc(st.text || st)}</span></div>`).join('')}
+              <div class="tv-check-list">
+                ${(cfg.checkoutSteps || []).slice(0, 4).map(st => `<div class="tv-check-item"><span class="tv-check-ico">${esc(st.icon || '✓')}</span><span>${esc(st.text || st)}</span></div>`).join('')}
               </div>
             </div>
             ${showPerks ? `
               <div class="tv-card">
                 <div class="tv-card-label">⭐ Share a 5-Star Review</div>
-                <div class="tv-wifi-row">
-                  <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${revQr}" alt="Google Review QR"></div>
+                <div class="tv-wifi-row tv-qr-card-stack">
+                  <div class="tv-qr-frame sm"><img src="${revQr}" alt="Google Review QR" width="72" height="72"></div>
                   <div class="tv-wifi-meta">
-                    <div style="font-size:14.5px;font-weight:800;color:var(--tv-ink);">Scan with Camera</div>
-                    <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Your review helps our Lucknow hospitality team grow.</div>
+                    <div class="tv-card-copy-title">Scan with Camera</div>
+                    <div class="tv-card-copy-desc">Your review helps our Lucknow hospitality team grow.</div>
                   </div>
                 </div>
               </div>
               <div class="tv-card">
                 <div class="tv-card-label">💎 Book Direct Next Visit</div>
-                <div class="tv-wifi-row">
-                  <div class="tv-qr-frame" style="width:94px;height:94px;"><img src="${bookQr}" alt="Book Direct QR"></div>
+                <div class="tv-wifi-row tv-qr-card-stack">
+                  <div class="tv-qr-frame sm"><img src="${bookQr}" alt="Book Direct QR" width="72" height="72"></div>
                   <div class="tv-wifi-meta">
-                    <div style="font-size:14.5px;font-weight:800;color:var(--tv-accent);">Zero OTA Fees</div>
-                    <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Use code <strong>${esc(cfg.directPromoCode)}</strong> at uniquehavenhomesstay.com</div>
+                    <div class="tv-card-copy-title accent">Zero OTA Fees</div>
+                    <div class="tv-card-copy-desc">Use code <strong>${esc(cfg.directPromoCode)}</strong> at uniquehavenhomesstay.com</div>
                   </div>
                 </div>
               </div>
@@ -1173,12 +1188,12 @@
                 <div style="font-size:15px;font-weight:700;color:var(--tv-ink);">Enjoy your private stay at ${esc(prop.nickname)}</div>
               `}
               ${showCaretaker ? `
-                <div style="padding-top:8px;border-top:1px solid var(--tv-border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-                  <div style="min-width:0;flex:1 1 200px;">
-                    <div style="font-size:11px;text-transform:uppercase;color:var(--tv-soft);font-weight:700;">24/7 Host Caretaker</div>
-                    <div style="font-size:14px;font-weight:800;color:var(--tv-ink);word-break:break-word;">${esc(prop.caretakerName)} · ${esc(prop.caretakerPhone)}</div>
+                <div style="padding-top:8px;margin-top:8px;border-top:1px solid var(--tv-border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+                  <div style="min-width:0;flex:1 1 180px;padding-right:8px;">
+                    <div style="font-size:10.5px;text-transform:uppercase;color:var(--tv-soft);font-weight:700;">24/7 Host Caretaker</div>
+                    <div style="font-size:13.5px;font-weight:800;color:var(--tv-ink);word-break:break-word;">${esc(prop.caretakerName)} · ${esc(prop.caretakerPhone)}</div>
                   </div>
-                  ${showEveningReviewNudge ? `<span class="tv-chip" style="border-color:var(--tv-accent);color:var(--tv-accent);">⭐ Check-out tomorrow · Press ▶</span>` : `<span class="tv-chip">🛎️ Press ▶ for Guide</span>`}
+                  ${showEveningReviewNudge ? `<span class="tv-chip" style="border-color:var(--tv-accent);color:var(--tv-accent);margin-bottom:0;">⭐ Check-out tomorrow · Press ▶</span>` : `<span class="tv-chip" style="margin-bottom:0;">🛎️ Press ▶ for Guide</span>`}
                 </div>
               ` : ''}
             </div>
@@ -1199,7 +1214,7 @@
       return `
         <div>
           <span class="tv-status-badge">📜 Residence Guidelines &amp; Care</span>
-          <h1 class="tv-welcome-h1" style="font-size:clamp(28px,3vw,44px);margin-top:8px;">House Rules &amp; <em>Home Guide</em></h1>
+          <h1 class="tv-welcome-h1 tv-h1-sub">House Rules &amp; <em>Home Guide</em></h1>
         </div>
         <div class="tv-list-grid">
           ${(cfg.houseRules || []).slice(0, 6).map(rule => `
@@ -1218,17 +1233,17 @@
     // TAB 3: LUCKNOW CONCIERGE & PHONE STAY PASS QR
     if (state.activeTab === 'lucknow') {
       return `
-        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;">
-          <div>
+        <div class="tv-lucknow-head">
+          <div style="margin-bottom:6px;padding-right:12px;">
             <span class="tv-status-badge">🕌 Curated City Picks</span>
-            <h1 class="tv-welcome-h1" style="font-size:clamp(28px,3vw,44px);margin-top:8px;">Explore <em>Lucknow</em></h1>
+            <h1 class="tv-welcome-h1 tv-h1-sub">Explore <em>Lucknow</em></h1>
           </div>
-          <div class="tv-card" style="flex-direction:row;align-items:center;padding:10px 14px;gap:12px;">
-            <div class="tv-qr-frame" style="width:74px;height:74px;padding:4px;"><img src="${stayPassQr}" alt="Phone Stay Pass QR"></div>
+          <div class="tv-card tv-staypass-card">
+            <div class="tv-qr-frame tv-staypass-qr"><img src="${stayPassQr}" alt="Phone Stay Pass QR" width="60" height="60"></div>
             <div>
-              <div class="tv-card-label">📱 Digital Stay Pass</div>
-              <div style="font-size:13px;font-weight:700;color:var(--tv-ink);">Maps, Wi-Fi &amp; WhatsApp Butler</div>
-              <div style="font-size:11.5px;color:var(--tv-muted);">Scan to open on your phone</div>
+              <div class="tv-card-label" style="margin-bottom:3px;">📱 Digital Stay Pass</div>
+              <div style="font-size:12.5px;font-weight:700;color:var(--tv-ink);">Maps, Wi-Fi &amp; WhatsApp Butler</div>
+              <div style="font-size:11px;color:var(--tv-muted);">Scan to open on your phone</div>
             </div>
           </div>
         </div>
@@ -1248,34 +1263,34 @@
 
     // TAB 4: CHECK-OUT, REVIEW & BOOK DIRECT PERK
     return `
-      <div>
+      <div style="margin-bottom:10px;">
         <span class="tv-status-badge">💎 Departure, Review &amp; Member Rate</span>
-        <h1 class="tv-welcome-h1" style="font-size:clamp(28px,3vw,44px);margin-top:8px;">Check-Out &amp; <em>Direct Perks</em></h1>
+        <h1 class="tv-welcome-h1 tv-h1-sub">Check-Out &amp; <em>Direct Perks</em></h1>
       </div>
       <div class="tv-cards-grid three-col">
         <div class="tv-card highlight">
           <div class="tv-card-label">✅ Check-Out Checklist</div>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            ${(cfg.checkoutSteps || []).map(st => `<div style="font-size:13.5px;color:var(--tv-ink);display:flex;gap:8px;"><span>${esc(st.icon || '✓')}</span><span>${esc(st.text || st)}</span></div>`).join('')}
+          <div class="tv-check-list">
+            ${(cfg.checkoutSteps || []).map(st => `<div class="tv-check-item"><span class="tv-check-ico">${esc(st.icon || '✓')}</span><span>${esc(st.text || st)}</span></div>`).join('')}
           </div>
         </div>
         <div class="tv-card">
           <div class="tv-card-label">⭐ Rate Your Stay</div>
-          <div class="tv-wifi-row">
-            <div class="tv-qr-frame" style="width:104px;height:104px;"><img src="${revQr}" alt="Review QR"></div>
+          <div class="tv-wifi-row tv-qr-card-stack">
+            <div class="tv-qr-frame sm"><img src="${revQr}" alt="Review QR" width="72" height="72"></div>
             <div class="tv-wifi-meta">
-              <div style="font-size:15px;font-weight:800;color:var(--tv-ink);">Leave a Google Review</div>
-              <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Takes 20 seconds and helps fellow Lucknow travellers find us.</div>
+              <div class="tv-card-copy-title">Leave a Google Review</div>
+              <div class="tv-card-copy-desc">Takes 20 seconds and helps fellow Lucknow travellers find us.</div>
             </div>
           </div>
         </div>
         <div class="tv-card">
           <div class="tv-card-label">💎 Book Direct Next Stay</div>
-          <div class="tv-wifi-row">
-            <div class="tv-qr-frame" style="width:104px;height:104px;"><img src="${bookQr}" alt="Direct Booking QR"></div>
+          <div class="tv-wifi-row tv-qr-card-stack">
+            <div class="tv-qr-frame sm"><img src="${bookQr}" alt="Direct Booking QR" width="72" height="72"></div>
             <div class="tv-wifi-meta">
-              <div style="font-size:15px;font-weight:800;color:var(--tv-accent);">Zero Airbnb Markup</div>
-              <div style="font-size:12.5px;color:var(--tv-muted);margin-top:4px;">Direct WhatsApp Concierge &amp; priority late check-out on repeat visits.</div>
+              <div class="tv-card-copy-title accent">Zero Airbnb Markup</div>
+              <div class="tv-card-copy-desc">Direct WhatsApp Concierge &amp; priority late check-out on repeat visits.</div>
             </div>
           </div>
         </div>
@@ -1317,14 +1332,14 @@
 
     ssEl.innerHTML = `
       <div class="tv-ss-float">
-        ${showClock ? `<div id="tvSsClock" style="font-size:clamp(46px,5.6vw,84px);font-weight:800;font-variant-numeric:tabular-nums;color:#FBF7EF;line-height:1;">${esc(timeStr)}</div>` : ''}
-        <div id="tvSsProperty" style="font-family:var(--tv-font-display);font-size:clamp(22px,2.2vw,34px);color:#E3B45A;margin-top:10px;">
+        ${showClock ? `<div id="tvSsClock" class="tv-ss-clock">${esc(timeStr)}</div>` : ''}
+        <div id="tvSsProperty" class="tv-ss-prop">
           ${guestFirst ? `Welcome, ${esc(guestFirst)} · ` : ''}${esc(prop.nickname)}
         </div>
         <div style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:rgba(251,247,239,0.62);margin-top:4px;">${esc(brandName)}</div>
         ${(showQr || showPass) ? `
-          <div style="margin:18px auto 0;display:inline-flex;align-items:center;gap:14px;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(227,180,90,0.28);text-align:left;">
-            ${showQr ? `<div style="width:74px;height:74px;background:#fff;border-radius:10px;padding:4px;flex-shrink:0;"><img src="${esc(wifiQr)}" alt="Wi-Fi QR" style="width:100%;height:100%;object-fit:contain;"></div>` : ''}
+          <div style="margin:18px auto 0;display:inline-flex;align-items:center;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(227,180,90,0.28);text-align:left;">
+            ${showQr ? `<div style="width:74px;height:74px;background:#fff;border-radius:10px;padding:4px;flex-shrink:0;margin-right:14px;"><img src="${esc(wifiQr)}" alt="Wi-Fi QR" width="66" height="66" style="width:100%;height:100%;object-fit:contain;"></div>` : ''}
             <div>
               <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#E3B45A;font-weight:800;">📶 Residence Wi-Fi</div>
               <div style="font-size:15px;font-weight:800;color:#FBF7EF;margin-top:2px;">${esc(prop.wifiSsid)}</div>
@@ -1332,7 +1347,7 @@
             </div>
           </div>
         ` : ''}
-        <div id="tvSsWifi" style="font-size:clamp(12px,1vw,14px);color:rgba(251,247,239,0.62);margin-top:16px;">Press OK or tap screen for full welcome concierge</div>
+        <div id="tvSsWifi" class="tv-ss-hint">Press OK or tap screen for full welcome concierge</div>
       </div>
     `;
     ssEl.classList.toggle('active', Boolean(state.isAsleep || state.dreamMode));
@@ -1376,17 +1391,21 @@
     const bk = getSampleOrLiveBooking(mode);
     const photos = getPropertyPhotos();
     const activePhoto = photos[state.slideIndex % photos.length] || photos[0];
-    if (bgEl) bgEl.style.backgroundImage = `url("${activePhoto}")`;
+    const bgCss = getSlideBgCss(activePhoto, prop.slug);
+    if (bgEl) bgEl.style.backgroundImage = bgCss;
 
     const ytId = mode === 'between' ? extractYoutubeId(cfg.youtubeUrl) : '';
     const mediaLayer = ytId
       ? `<div class="tv-yt-wrap"><iframe src="https://www.youtube.com/embed/${ytId}?autoplay=1&mute=${cfg.youtubeMuted !== false ? '1' : '0'}&loop=1&playlist=${ytId}&controls=0&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>`
-      : `<div class="tv-photo-layer is-zooming" id="tvSlidePhoto" style="background-image:url('${esc(activePhoto)}');"></div>`;
+      : `<div class="tv-photo-layer is-zooming" id="tvSlidePhoto" style="background-image:${esc(bgCss)};"></div>`;
 
     const tabs = getVisibleTabs(cfg);
     if (!tabs.some(t => t.id === state.activeTab)) {
       state.activeTab = 'welcome';
-      state.focusedTabIdx = 0;
+    }
+    const activeTabIdx = tabs.findIndex(t => t.id === state.activeTab);
+    if (activeTabIdx >= 0) {
+      state.focusedTabIdx = activeTabIdx;
     }
 
     root.innerHTML = `
@@ -1396,7 +1415,7 @@
           ${mediaLayer}
           <div class="tv-media-scrim">
             <div class="tv-brand-pill">
-              <img src="assets/logo-emblem.png" alt="TUHH">
+              <img src="assets/logo-emblem.png" alt="TUHH" width="24" height="24">
               <span>${esc(state.brandSettings.brand_name || 'The Unique Haven Homes')}</span>
             </div>
             <div class="tv-prop-title">${esc(prop.nickname)}</div>
@@ -1530,11 +1549,13 @@
     if (!state.roomId || state.isAsleep || computeDisplayMode() === 'reception') return;
     const photos = getPropertyPhotos();
     if (!photos.length) return;
+    const prop = resolvePropertyDetails(getEffectiveConfig());
     const activePhoto = photos[state.slideIndex % photos.length] || photos[0];
+    const bgCss = getSlideBgCss(activePhoto, prop.slug);
     const slideEl = document.getElementById('tvSlidePhoto');
     const bgEl = document.getElementById('tvFullphotoBg');
-    if (slideEl) slideEl.style.backgroundImage = `url("${activePhoto}")`;
-    if (bgEl) bgEl.style.backgroundImage = `url("${activePhoto}")`;
+    if (slideEl) slideEl.style.backgroundImage = bgCss;
+    if (bgEl) bgEl.style.backgroundImage = bgCss;
     const dots = document.querySelectorAll('.tv-slide-dot');
     const activeDot = state.slideIndex % Math.min(photos.length, 6);
     dots.forEach((d, idx) => d.classList.toggle('active', idx === activeDot));
@@ -1548,6 +1569,9 @@
     if (params.get('room')) state.roomId = params.get('room').trim();
     if (params.get('mode')) state.modeOverride = params.get('mode').trim().toLowerCase();
     if (params.get('preview')) state.previewOverride = params.get('preview').trim().toLowerCase();
+    if (params.get('tab') && ['welcome', 'guide', 'lucknow', 'checkout'].includes(params.get('tab').trim().toLowerCase())) {
+      state.activeTab = params.get('tab').trim().toLowerCase();
+    }
     if (params.get('theme')) state.settings.theme = params.get('theme').trim().toLowerCase();
     if (params.get('layout')) state.settings.layout = params.get('layout').trim().toLowerCase();
     if (params.get('screensaver') === '1' || params.get('dream') === '1') {
