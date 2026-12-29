@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS private.immutable_audit_log (
 );
 CREATE INDEX IF NOT EXISTS idx_immutable_audit_table_time ON private.immutable_audit_log (table_name, changed_at DESC);
 CREATE INDEX IF NOT EXISTS idx_immutable_audit_time ON private.immutable_audit_log (changed_at DESC);
+ALTER TABLE private.immutable_audit_log ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.immutable_audit_log FROM PUBLIC, anon, authenticated;
 
 CREATE TABLE IF NOT EXISTS public."advance_tracker" (
@@ -426,7 +427,7 @@ CREATE TABLE IF NOT EXISTS public."flat_cleaning_log" (
   "clean_date" date NOT NULL,
   "flats_cleaned" integer DEFAULT 0,
   "rate_per_flat" numeric DEFAULT 0,
-  "amount" numeric DEFAULT ((flats_cleaned)::numeric * rate_per_flat),
+  "amount" numeric GENERATED ALWAYS AS ((flats_cleaned)::numeric * rate_per_flat) STORED,
   "notes" text,
   "created_at" timestamp without time zone DEFAULT now(),
   CONSTRAINT "flat_cleaning_log_pkey" PRIMARY KEY (id)
@@ -648,7 +649,7 @@ CREATE TABLE IF NOT EXISTS public."laundry_record_items" (
   "item_id" bigint,
   "quantity" integer DEFAULT 1 NOT NULL,
   "rate" numeric DEFAULT 0 NOT NULL,
-  "subtotal" numeric DEFAULT ((quantity)::numeric * rate),
+  "subtotal" numeric GENERATED ALWAYS AS ((quantity)::numeric * rate) STORED,
   CONSTRAINT "laundry_record_items_pkey" PRIMARY KEY (id)
 );
 ALTER TABLE public."laundry_record_items" ENABLE ROW LEVEL SECURITY;

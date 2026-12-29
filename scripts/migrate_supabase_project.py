@@ -173,6 +173,12 @@ def copy_tables(src_url, src_key, dst_url, dst_key, dry_run=False):
             print(f"  [DRY RUN] {tbl}: src={sc} dst={dc}")
         return
 
+    # Generated stored columns cannot receive explicit values via PostgREST INSERT/UPSERT
+    generated_cols = {
+        "flat_cleaning_log": {"amount"},
+        "laundry_record_items": {"subtotal"},
+    }
+
     mismatches = []
     for tbl in tables:
         if tbl not in dst_tables:
@@ -198,6 +204,10 @@ def copy_tables(src_url, src_key, dst_url, dst_key, dry_run=False):
         if not rows:
             print(f"  {tbl}: 0 rows")
             continue
+
+        skip_cols = generated_cols.get(tbl)
+        if skip_cols:
+            rows = [{k: v for k, v in row.items() if k not in skip_cols} for row in rows]
 
         # Upsert in chunks of 250 using resolution=merge-duplicates
         inserted = 0
