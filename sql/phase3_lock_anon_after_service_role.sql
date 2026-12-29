@@ -1,20 +1,13 @@
 -- ══════════════════════════════════════════════════════════════════════════════
--- TUHH PHASE 3 STRICT LOCKDOWN (Run ONLY AFTER SUPABASE_SERVICE_ROLE_KEY is
--- added to /root/whatsapp-bot/.env on the Cloud VPS 103.169.176.42!)
--- Zero data deletion: only locks anonymous REST reads/updates once VPS backend
--- routes (/api/public/availability, /api/public/guest-bookings, /api/otp/*,
--- /api/public/submit-utr, /api/public/welcome-card) use service_role.
+-- TUHH FINAL GUEST_REGISTER ANON LOCKDOWN
+-- (`employee_tasks`, `maintenance_log`, & `reminders` were already locked via
+--  migration `crm_security_lock_internal_ops_anon`!)
+--
+-- Run this final script ONLY AFTER you update Airbnb Auto Sync in Google Apps
+-- Script (signed in as praveensinghaws@gmail.com) with scripts/airbnb_gmail_sync.gs
+-- and add AIRBNB_SYNC_SECRET under Apps Script -> Project Settings -> Script Properties.
 -- ══════════════════════════════════════════════════════════════════════════════
 
 REVOKE SELECT, UPDATE ON public.guest_register FROM anon;
 DROP POLICY IF EXISTS "Public check availability" ON public.guest_register;
 DROP POLICY IF EXISTS "tuhh_anon_update_active_guest_register" ON public.guest_register;
-
-REVOKE SELECT ON public.employee_tasks FROM anon;
-DROP POLICY IF EXISTS "tuhh_anon_bot_read_tasks" ON public.employee_tasks;
-
-REVOKE SELECT ON public.maintenance_log FROM anon;
-DROP POLICY IF EXISTS "tuhh_anon_bot_read_maintenance" ON public.maintenance_log;
-
-REVOKE SELECT ON public.reminders FROM anon;
-DROP POLICY IF EXISTS "tuhh_anon_bot_read_reminders" ON public.reminders;
