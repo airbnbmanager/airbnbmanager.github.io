@@ -295,6 +295,7 @@
       .tga-overlay {
         position: fixed; inset: 0; z-index: 100050;
         display: flex; align-items: center; justify-content: center; padding: 16px;
+        overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
         background: radial-gradient(circle at 20% 20%, rgba(181, 136, 50, 0.22), transparent 50%), rgba(17, 10, 13, 0.78);
         backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
         opacity: 0; pointer-events: none; transition: opacity 0.22s ease;
@@ -303,16 +304,17 @@
       .tga-overlay.open { opacity: 1; pointer-events: auto; }
       .tga-card {
         width: 100%; max-width: 430px; background: #FFFFFF;
-        border-radius: 24px; padding: 28px 24px 24px; position: relative;
+        max-height: 90dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: auto;
+        border-radius: 24px; padding: 28px 24px calc(24px + env(safe-area-inset-bottom, 0px)); position: relative;
         box-shadow: 0 28px 70px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(181, 136, 50, 0.22);
         transform: translateY(14px) scale(0.97); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
         color: #18120F;
       }
       .tga-overlay.open .tga-card { transform: translateY(0) scale(1); }
       .tga-close {
-        position: absolute; top: 16px; right: 16px; width: 32px; height: 32px;
+        position: sticky; top: 0; float: right; z-index: 10; width: 36px; height: 36px;
         border-radius: 50%; border: 1px solid #EAE0D2; background: #FAF5EF;
-        color: #5A4E47; font-size: 18px; line-height: 1; cursor: pointer;
+        color: #5A4E47; font-size: 20px; line-height: 1; cursor: pointer;
         display: grid; place-items: center;
       }
       .tga-close:hover { background: #4A1228; color: #FFF8F2; border-color: #4A1228; }

@@ -1556,7 +1556,7 @@ html, body {
   }
 }
 
-/* Global Mobile/Desktop Background Scroll Lock when any modal is open */
+/* Global Mobile/Desktop Background Scroll Lock when any modal is open (never blocks modal scrolling) */
 html:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay),
 body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay),
 body.tuhh-modal-open {
@@ -1570,7 +1570,8 @@ body.tuhh-modal-open {
 #caretakerDeskSheetModalOverlay {
   z-index: 100100 !important;
   overscroll-behavior: contain !important;
-  touch-action: none !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
 }
 .modal-overlay > *,
 #waControlPanelModal > *,
@@ -5594,15 +5595,13 @@ html, body {
   }
 }
 
-/* ═══ ROCK-SOLID MOBILE & DESKTOP MODAL SCROLL LOCK (STOPS BACKGROUND SCROLLING) ═══ */
+/* ═══ ROCK-SOLID MOBILE & DESKTOP MODAL SCROLL LOCK (STOPS BACKGROUND SCROLLING, NEVER BLOCKS MODAL TOUCH SCROLL) ═══ */
 html:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal),
 body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal),
 html.tuhh-modal-open,
 body.tuhh-modal-open {
   overflow: hidden !important;
   overscroll-behavior: none !important;
-  height: 100% !important;
-  touch-action: none !important;
 }
 
 body.tuhh-modal-open #app,
@@ -5618,7 +5617,6 @@ body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCr
 body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) .content {
   overflow: hidden !important;
   overscroll-behavior: none !important;
-  touch-action: none !important;
 }
 
 body.tuhh-modal-open #pwa-bottom-nav,
@@ -5635,4 +5633,6 @@ body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCr
 #invPreviewModal {
   z-index: 200000 !important;
   overscroll-behavior: contain !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
 }

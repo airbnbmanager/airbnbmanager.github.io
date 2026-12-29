@@ -655,10 +655,10 @@
   <script src="js/showcase-data.js?v=646"></script>
   <script src="js/glassy-otp.js?v=635"></script>
   <script src="js/sms-service.js?v=677"></script>
-  <script src="js/guest-auth.js?v=681"></script>
+  <script src="js/guest-auth.js?v=696"></script>
   <script src="js/guest-app-ui.js?v=635"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
-<link rel="stylesheet" href="css/tuhh-public.css?v=689"/>
+<link rel="stylesheet" href="css/tuhh-public.css?v=696"/>
 </head>
 <body class="tuhh-portal-page">
 
@@ -1587,17 +1587,22 @@
       overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
 
       overlay.innerHTML = `
-        <div class="receipt-print-container" style="position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+      <div class="receipt-print-container" style="position:relative;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
           <img src="assets/logo-transparent.png?v=626" alt="" style="position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:240px;opacity:0.055;pointer-events:none;z-index:0;" />
           <div style="position:absolute;left:50%;top:54%;transform:translate(-50%,-50%) rotate(-28deg);font-family:'Fraunces',Georgia,serif;font-size:16px;font-weight:700;letter-spacing:2.5px;color:rgba(140,98,24,0.05);white-space:nowrap;pointer-events:none;z-index:0;text-transform:uppercase;">THE UNIQUE HAVEN HOMES · VERIFIED STAY VOUCHER</div>
-          <!-- Non-print action header -->
-          <div class="receipt-actions no-print">
-            <button type="button" class="receipt-btn print-btn" onclick="window.print()">
-              🖨️ Print / Save as PDF
-            </button>
+          <!-- Non-print sticky action header -->
+          <div class="receipt-actions no-print" style="position:sticky;top:0;z-index:20;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);padding:8px 0 10px;border-bottom:1px solid #E2E8F0;justify-content:space-between;align-items:center;">
             <button type="button" class="receipt-btn close-btn" onclick="document.getElementById('taxReceiptModalOverlay').remove()">
-              ✕ Close
+              ‹ Back
             </button>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button type="button" class="receipt-btn print-btn" onclick="window.print()">
+                🖨️ Print / PDF
+              </button>
+              <button type="button" class="receipt-btn close-btn" onclick="document.getElementById('taxReceiptModalOverlay').remove()">
+                ✕ Close
+              </button>
+            </div>
           </div>
 
           <!-- Official Corporate Letterhead -->
@@ -1807,7 +1812,8 @@
       window.addEventListener('keydown', escClose);
 
       overlay.innerHTML = `
-        <button class="guest-lightbox-close" onclick="this.closest('.guest-lightbox-overlay').remove()">✕</button>
+        <button type="button" class="guest-lightbox-close" style="right:auto;left:18px;font-size:16px;font-weight:800;width:auto;padding:0 14px;border-radius:999px;" onclick="this.closest('.guest-lightbox-overlay').remove()">‹ Back</button>
+        <button type="button" class="guest-lightbox-close" onclick="this.closest('.guest-lightbox-overlay').remove()">✕</button>
         <img class="guest-lightbox-img" src="${url}" alt="ID Full Photo" />
         <div class="guest-lightbox-footer">
           <a href="${url}" target="_blank" download="${title}.jpg" class="guest-lightbox-btn">

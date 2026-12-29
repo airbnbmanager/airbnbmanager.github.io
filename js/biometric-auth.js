@@ -474,12 +474,15 @@
     const overlay = document.createElement('div');
     overlay.className = 'notif-panel-overlay show tuhh-bio-modal-overlay';
     overlay.innerHTML = `
-      <div class="notif-panel" style="max-width:480px;max-height:90vh;display:flex;flex-direction:column;">
+      <div class="notif-panel" style="max-width:480px;max-height:90dvh;display:flex;flex-direction:column;">
         <div class="notif-panel-header" style="background:linear-gradient(135deg,#140B04 0%,#3A071E 100%);color:#FDE68A;">
-          <h3 style="color:#FDE68A;">🪪 Biometric Passkey (Touch ID / Face ID)</h3>
-          <button class="notif-panel-close" style="color:#FDE68A;">×</button>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" class="notif-panel-back-btn" onclick="this.closest('.notif-panel-overlay').querySelector('.notif-panel-close')?.click()" title="Back" aria-label="Back" style="background:rgba(255,255,255,0.16) !important;color:#FDE68A !important;border-color:rgba(253,230,138,0.35) !important;">‹</button>
+            <h3 style="color:#FDE68A;">🪪 Biometric Passkey (Touch ID / Face ID)</h3>
+          </div>
+          <button class="notif-panel-close" style="color:#FDE68A;" aria-label="Close">×</button>
         </div>
-        <div style="padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;">
+        <div style="padding:20px;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:14px;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));">
           <div style="padding:12px 14px;border-radius:12px;background:${available ? '#F0FDF4' : '#FEF2F2'};border:1px solid ${available ? '#BBF7D0' : '#FECACA'};color:${available ? '#166534' : '#991B1B'};font-size:12.5px;font-weight:700;">
             ${available
               ? `✅ Hardware Ready: ${getDeviceLabel()}`

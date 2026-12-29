@@ -714,7 +714,7 @@ window.COMPANY_LEGAL_NAME = COMPANY_LEGAL_NAME;
 window.COMPANY_CIN = COMPANY_CIN;
 window.COMPANY_ROC = COMPANY_ROC;
 window.COMPANY_REG_ADDRESS = COMPANY_REG_ADDRESS;
-const APP_VERSION = "v635";
+const APP_VERSION = "v696";
 
 // ============ OFFICIAL REPORT & EXPORT FOOTER HELPERS ============
 window.getOfficialReportFooterHTML = function(dateStr) {
@@ -2587,7 +2587,7 @@ function renderShell(content, activePage = 'dashboard') {
           <button class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close Sidebar"><i class="ti ti-chevron-left"></i></button>
         </div>
 
-        <div class="sidebar-user-card">
+        <div class="sidebar-user-card" onclick="navigate('menu')" title="Open Profile, Quick Actions &amp; Settings" style="cursor:pointer;">
           <div class="user-avatar">${shortName.charAt(0).toUpperCase()}</div>
           <div class="user-info">
             <span class="user-name">${shortName}</span>
@@ -5281,10 +5281,20 @@ async function renderSettings() {
   const compactOn = typeof window.isCompactListMode === 'function' ? window.isCompactListMode() : false;
 
   renderShell(`
+    <div class="tuhh-app-page-topbar">
+      <button type="button" class="tuhh-back-circle-btn" onclick="window.crmGoBack ? window.crmGoBack() : navigate('menu')" title="Go Back" aria-label="Back">
+        <i class="ti ti-chevron-left"></i>
+      </button>
+      <div class="tuhh-app-topbar-title">Settings</div>
+      <button type="button" class="tuhh-topbar-pill-btn" onclick="navigate('menu')">
+        <i class="ti ti-user-circle"></i> Profile
+      </button>
+    </div>
+
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div>
-          <h1 style="margin:0;font-size:22px;">⚙️ Settings &amp; Workspace Preferences</h1>
+          <h1 style="margin:0;font-size:21px;">⚙️ Settings &amp; Workspace Preferences</h1>
           <div class="sub">Brand identity, notification rules, display density &amp; system configuration</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
@@ -6365,12 +6375,15 @@ window.openPreferences = function() {
   }).join('');
 
   overlay.innerHTML = `
-    <div class="notif-panel" style="max-width:680px;max-height:90vh;display:flex;flex-direction:column;">
+    <div class="notif-panel" style="max-width:680px;max-height:90dvh;display:flex;flex-direction:column;">
       <div class="notif-panel-header">
-        <h3>⚙️ Display & Themes Preferences</h3>
-        <button class="notif-panel-close">×</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" class="notif-panel-back-btn" onclick="this.closest('.notif-panel-overlay').querySelector('.notif-panel-close')?.click()" title="Back" aria-label="Back">‹</button>
+          <h3>⚙️ Display & Themes Preferences</h3>
+        </div>
+        <button class="notif-panel-close" aria-label="Close">×</button>
       </div>
-      <div style="padding:20px;overflow-y:auto;flex:1;">
+      <div style="padding:20px;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
           <div>
             <div style="font-weight:700;font-size:15px;color:var(--text);">🎨 App Theme</div>
@@ -6566,10 +6579,11 @@ window.chartCard = function(canvasId, title, height) {
 
 // ═══════════════════════════════════════════════════════════
 // 🔙 BACK BUTTON HANDLER (PWA)
-// Prevents app close on back press — navigates back through pages
+// Prevents app close on back press — closes top modal first, then navigates back
 // ═══════════════════════════════════════════════════════════
 (function() {
   const NAV_HISTORY = [];
+  window._navHistory = NAV_HISTORY;
 
   // Wrap navigate() to track history
   if (typeof navigate === 'function' && !window._navigateWrapped) {
@@ -6580,8 +6594,9 @@ window.chartCard = function(canvasId, title, height) {
       const current = SESSION.currentPage || (window.SESSION?.role === 'caretaker' ? 'calendar' : 'dashboard');
       if (current !== effectivePage) {
         NAV_HISTORY.push(current);
+        if (NAV_HISTORY.length > 30) NAV_HISTORY.shift();
         try {
-          history.pushState({ page: current }, '', '#' + effectivePage);
+          history.pushState({ page: effectivePage, prev: current }, '', '#' + effectivePage);
         } catch(e) {}
       }
       return _origNavigate.call(this, effectivePage);
@@ -6589,8 +6604,43 @@ window.chartCard = function(canvasId, title, height) {
     window._navigateWrapped = true;
   }
 
-  // Handle browser back button
-  window.addEventListener('popstate', function(e) {
+  window.crmGoBack = function() {
+    if (typeof window.closeTopModal === 'function' && window.closeTopModal()) {
+      return;
+    }
+    const isCt = window.SESSION?.role === 'caretaker';
+    const fallbackPage = isCt ? 'calendar' : 'dashboard';
+    const current = SESSION?.currentPage;
+    while (NAV_HISTORY.length > 0) {
+      const prevPage = NAV_HISTORY.pop();
+      if (!prevPage || prevPage === current) continue;
+      if (isCt && !['calendar', 'menu'].includes(prevPage)) continue;
+      if (typeof window.navigate === 'function') {
+        const _cur = SESSION.currentPage;
+        // Navigate without duplicating onto NAV_HISTORY
+        if (NAV_HISTORY[NAV_HISTORY.length - 1] !== _cur) {
+          window.navigate(prevPage);
+          NAV_HISTORY.pop();
+        } else {
+          window.navigate(prevPage);
+        }
+        return;
+      }
+    }
+    if (typeof window.navigate === 'function' && SESSION?.currentPage !== fallbackPage) {
+      window.navigate(fallbackPage);
+    } else if (typeof window.navigate === 'function') {
+      window.navigate(fallbackPage);
+    }
+  };
+
+  // Handle hardware / browser back button cleanly (closes active popup BEFORE navigating)
+  window.addEventListener('popstate', function() {
+    if (typeof window.closeTopModal === 'function' && window.closeTopModal()) {
+      const curPage = SESSION?.currentPage || (window.SESSION?.role === 'caretaker' ? 'calendar' : 'dashboard');
+      try { history.pushState({ page: curPage }, '', '#' + curPage); } catch(e) {}
+      return;
+    }
     const isCt = window.SESSION?.role === 'caretaker';
     const fallbackPage = isCt ? 'calendar' : 'dashboard';
     while (NAV_HISTORY.length > 0) {
@@ -7921,19 +7971,111 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
 (function initUniversalModalManager() {
   'use strict';
 
+  const MODAL_ROOT_SELECTOR = [
+    '.modal-overlay',
+    '.modal-backdrop',
+    '.notif-panel-overlay',
+    '.upi-modal-overlay',
+    '.luxe-rev-modal-overlay',
+    '.sbk-drawer-overlay',
+    '.pos-modal-overlay',
+    '.photo-viewer-overlay',
+    '.od-deposit-modal-overlay',
+    '.od-return-modal-overlay',
+    '.od-edit-modal-overlay',
+    '#waControlPanelModal',
+    '#propAutoSyncModalOverlay',
+    '#pdfCreatorModalOverlay',
+    '#caretakerDeskSheetModalOverlay',
+    '#invPreviewModal',
+    '#guestSchedulePreviewModal',
+    '#staySupportGroupsModal',
+    '#guestPassModalOverlay',
+    '#tuhhLiveMapOverlay',
+    '#tuhhPricingRulesOverlay',
+    '#deletedVaultModalOverlay',
+    '#uhhPrintOverlay',
+    '#uhhCmdPaletteOverlay',
+    '#voiceBookingBackdrop',
+    '#dirModalBackdrop',
+    '[data-tuhh-modal-overlay="1"]'
+  ].join(', ');
+
+  window.cleanupBodyScrollLock = function() {
+    const activeOverlays = Array.from(document.querySelectorAll(MODAL_ROOT_SELECTOR)).filter(el => {
+      if (!el.isConnected) return false;
+      if (el.id === 'guestPassModalOverlay' && !el.innerHTML.trim()) return false;
+      if (el.id === 'dirModalBackdrop' && getComputedStyle(el).display === 'none') return false;
+      return getComputedStyle(el).display !== 'none';
+    });
+    if (activeOverlays.length > 0) return;
+
+    document.documentElement.classList.remove('tuhh-modal-open');
+    document.body.classList.remove('tuhh-modal-open');
+    if (document.body.style.position === 'fixed') {
+      const topOffset = Math.abs(parseInt(document.body.style.top || '0', 10)) || 0;
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.left = '';
+      document.body.style.right = '';
+      document.body.style.width = '';
+      if (topOffset > 0) {
+        try { window.scrollTo(0, topOffset); } catch (e) {}
+      }
+    }
+    window._tuhhWaScrollY = undefined;
+  };
+
+  function closeModalElement(node) {
+    if (!node) return;
+    if (node.id === 'waControlPanelModal' && typeof window._closeWaControlPanel === 'function') {
+      window._closeWaControlPanel();
+      window.cleanupBodyScrollLock();
+      return;
+    }
+    if (node.id === 'voiceBookingBackdrop' && typeof window.closeVoiceBookingModal === 'function') {
+      window.closeVoiceBookingModal();
+      window.cleanupBodyScrollLock();
+      return;
+    }
+    if (node.id === 'guestPassModalOverlay') {
+      node.innerHTML = '';
+      window.cleanupBodyScrollLock();
+      return;
+    }
+    if (node.id === 'dirModalBackdrop') {
+      node.style.display = 'none';
+      window.cleanupBodyScrollLock();
+      return;
+    }
+    if (node.classList.contains('sbk-drawer-overlay')) {
+      if (typeof window.closeBookingDrawer === 'function') window.closeBookingDrawer();
+      else node.closest('#sbkDrawerContainer')?.remove();
+      window.cleanupBodyScrollLock();
+      return;
+    }
+    if (node.classList.contains('notif-panel-overlay')) {
+      node.classList.remove('show');
+      setTimeout(() => { node.remove(); window.cleanupBodyScrollLock(); }, 180);
+      return;
+    }
+    node.remove();
+    setTimeout(window.cleanupBodyScrollLock, 20);
+  }
+
   window.closeTopModal = function() {
     // 1. In-app print/report overlay
     const printOverlay = document.getElementById('uhhPrintOverlay');
     if (printOverlay) {
       printOverlay.remove();
+      window.cleanupBodyScrollLock();
       return true;
     }
 
     // 2. Booking details drawer
     const drawerOverlay = document.querySelector('.sbk-drawer-overlay');
     if (drawerOverlay) {
-      if (typeof window.closeBookingDrawer === 'function') window.closeBookingDrawer();
-      else drawerOverlay.closest('#sbkDrawerContainer')?.remove();
+      closeModalElement(drawerOverlay);
       return true;
     }
 
@@ -7942,6 +8084,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     if (mobileSearch && mobileSearch.classList.contains('show')) {
       if (typeof window.closeMobileSearch === 'function') window.closeMobileSearch();
       else mobileSearch.classList.remove('show');
+      window.cleanupBodyScrollLock();
       return true;
     }
 
@@ -7949,22 +8092,31 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     const cmdPalette = document.getElementById('uhhCmdPaletteOverlay');
     if (cmdPalette) {
       cmdPalette.remove();
+      window.cleanupBodyScrollLock();
       return true;
     }
 
-    // 5. Standard modals (.modal-overlay, .upi-modal-overlay, etc.)
-    const modals = document.querySelectorAll('.modal-overlay, .upi-modal-overlay, .luxe-rev-modal-overlay, .od-deposit-modal-overlay, .od-return-modal-overlay, .od-edit-modal-overlay, .notif-panel-overlay');
-    if (modals && modals.length) {
-      const topModal = modals[modals.length - 1]; // topmost in DOM
-      topModal.remove();
+    // 5. All visible standard & custom modal overlays
+    const modals = Array.from(document.querySelectorAll(MODAL_ROOT_SELECTOR)).filter(el => {
+      if (!el.isConnected) return false;
+      if (el.id === 'guestPassModalOverlay' && !el.innerHTML.trim()) return false;
+      if (el.id === 'dirModalBackdrop' && getComputedStyle(el).display === 'none') return false;
+      if (el.id === 'authOverlay' || el.id === 'lockModal') return false;
+      return getComputedStyle(el).display !== 'none';
+    });
+    if (modals.length) {
+      const topModal = modals[modals.length - 1];
+      closeModalElement(topModal);
       return true;
     }
 
     // 6. Mobile sidebar drawer
-    const sidebar = document.querySelector('.sidebar.mobile-open');
+    const sidebar = document.querySelector('.sidebar.mobile-open, .sidebar.mobile-drawer-open');
     if (sidebar) {
-      sidebar.classList.remove('mobile-open');
+      sidebar.classList.remove('mobile-open', 'mobile-drawer-open');
+      document.getElementById('sidebarBackdrop')?.classList.remove('active');
       document.getElementById('mobileDrawerBackdrop')?.remove();
+      window.cleanupBodyScrollLock();
       return true;
     }
 
@@ -7983,8 +8135,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
   }, true);
 
   // Protected Form-Sheet & Dirty Modal Guard (Capture Phase)
-  // Prevents accidental backdrop clicks from closing form modals/bottom-sheets & losing typed input.
-  const OVERLAY_SELECTORS = '.modal-overlay, .upi-modal-overlay, .luxe-rev-modal-overlay, .sbk-drawer-overlay, .od-deposit-modal-overlay, .od-return-modal-overlay, .od-edit-modal-overlay, #invPreviewModal, #waControlPanelModal, #quickGuestPetModal';
+  const OVERLAY_SELECTORS = '.modal-overlay, .modal-backdrop, .upi-modal-overlay, .luxe-rev-modal-overlay, .sbk-drawer-overlay, .pos-modal-overlay, .od-deposit-modal-overlay, .od-return-modal-overlay, .od-edit-modal-overlay, #invPreviewModal, #guestSchedulePreviewModal, #staySupportGroupsModal, #waControlPanelModal, #tuhhLiveMapOverlay, #tuhhPricingRulesOverlay, #deletedVaultModalOverlay, #quickGuestPetModal, [data-tuhh-modal-overlay="1"]';
 
   function findBackdropTarget(el) {
     if (!el || !(el instanceof HTMLElement)) return null;
@@ -7996,7 +8147,6 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     if (!overlay) return false;
     if (overlay.getAttribute('data-sheet-lock') === 'true') return true;
     if (overlay.dataset.uhDirty === '1') return true;
-    // Detect active form sheets: editable inputs/textareas alongside a primary submit/save button
     const hasEditableFields = !!overlay.querySelector('input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([id*="Search" i]), textarea:not([readonly])');
     if (!hasEditableFields) return false;
     const actionBtns = Array.from(overlay.querySelectorAll('button'));
@@ -8004,7 +8154,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
   }
 
   function showSheetProtectedNudge(overlay) {
-    const box = overlay.querySelector('.modal-box, .sbk-drawer, .modal-content, [class*="modal-box"]') || overlay.firstElementChild;
+    const box = overlay.querySelector('.modal-box, .sbk-drawer, .modal-content, [class*="modal-box"], .card') || overlay.firstElementChild;
     if (!box) return;
     box.classList.remove('modal-sheet-nudge');
     void box.offsetWidth;
@@ -8015,7 +8165,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     if (!toast) {
       toast = document.createElement('div');
       toast.className = 'modal-sheet-guard-toast';
-      toast.innerHTML = '<span>🔒 Finish editing or tap <strong>✕</strong> to close</span>';
+      toast.innerHTML = '<span>🔒 Finish editing or tap <strong>✕ Close</strong></span>';
       box.insertBefore(toast, box.firstChild);
     }
     clearTimeout(overlay._guardToastTimer);
@@ -8045,7 +8195,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
       showSheetProtectedNudge(backdrop);
       return;
     }
-    backdrop.remove();
+    closeModalElement(backdrop);
   }, true);
 
   // Compact List Density Preference
@@ -8064,70 +8214,162 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
   };
   window.applyCompactListMode();
 
-  // Automatic Close Button Injector
-  // Ensures any modal that forgets to render a close button gets an immediate, prominent close button!
-  function ensureCloseButtonOnModal(modalNode) {
-    if (!modalNode || !(modalNode instanceof HTMLElement)) return;
-    const isModalOverlay = 
-      modalNode.classList.contains('modal-overlay') ||
-      modalNode.classList.contains('upi-modal-overlay') ||
-      modalNode.classList.contains('luxe-rev-modal-overlay') ||
-      modalNode.classList.contains('od-deposit-modal-overlay') ||
-      modalNode.classList.contains('od-return-modal-overlay') ||
-      modalNode.classList.contains('od-edit-modal-overlay');
-
-    if (!isModalOverlay) return;
-
-    const box = modalNode.querySelector('.modal-box, .modal-content, [class*="modal-box"]') || modalNode.firstElementChild;
-    if (!box) return;
-
-    // Check if a close button already exists
-    const hasCloseBtn = box.querySelector('.modal-close, .modal-close-prominent, [class*="close"], button[aria-label*="close" i], button[aria-label*="dismiss" i]') ||
-      Array.from(box.querySelectorAll('button')).find(b => {
-        const txt = (b.textContent || '').trim();
-        return txt === '✕' || txt === '×' || txt === 'X';
-      });
-    if (!hasCloseBtn) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'modal-close-prominent';
-      btn.title = 'Close (ESC)';
-      btn.setAttribute('aria-label', 'Close');
-      btn.innerHTML = '✕';
-      btn.onclick = function() {
-        modalNode.remove();
-      };
-      if (getComputedStyle(box).position === 'static') {
-        box.style.position = 'relative';
-      }
-      box.insertBefore(btn, box.firstChild);
+  function detectFullScreenFixedOverlay(el) {
+    if (!el || !(el instanceof HTMLElement) || el.nodeType !== 1) return false;
+    if (el.id === 'pwa-bottom-nav' || el.id === 'splashScreen' || el.id === 'notifToastContainer' || el.id === 'app' || el.classList.contains('offline-banner') || el.classList.contains('notif-toast')) {
+      return false;
+    }
+    if (el.matches(MODAL_ROOT_SELECTOR)) return true;
+    try {
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'fixed') return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width >= window.innerWidth * 0.78 && rect.height >= window.innerHeight * 0.7;
+    } catch (e) {
+      return false;
     }
   }
 
-  // Observe newly added modals
+  // Universal Scrollability & Sticky Close/Back Enforcer
+  function enforceModalAccessibility(modalNode) {
+    if (!modalNode || !(modalNode instanceof HTMLElement)) return;
+    if (modalNode.id === 'guestPassModalOverlay' && modalNode.firstElementChild) {
+      enforceModalAccessibility(modalNode.firstElementChild);
+      return;
+    }
+    if (!detectFullScreenFixedOverlay(modalNode)) return;
+    if (modalNode.id === 'uhhPrintOverlay' || modalNode.id === 'uhhCmdPaletteOverlay' || modalNode.id === 'authOverlay' || modalNode.id === 'lockModal') return;
+
+    modalNode.setAttribute('data-tuhh-modal-overlay', '1');
+
+    if (modalNode.style.touchAction === 'none') {
+      modalNode.style.touchAction = 'auto';
+    }
+    modalNode.style.overscrollBehavior = 'contain';
+
+    const isSideDrawer = modalNode.classList.contains('notif-panel-overlay') || modalNode.classList.contains('sbk-drawer-overlay');
+    if (!isSideDrawer) {
+      modalNode.style.overflowY = 'auto';
+      modalNode.style.webkitOverflowScrolling = 'touch';
+    }
+
+    const box = modalNode.querySelector('.modal-box, .sbk-drawer, .notif-panel, .modal-content, [class*="modal-box"], .voice-booking-card, .card') || modalNode.firstElementChild;
+    if (!box || !(box instanceof HTMLElement)) return;
+
+    box.setAttribute('data-tuhh-modal-card', '1');
+    if (box.style.touchAction === 'none') {
+      box.style.touchAction = 'pan-y';
+    }
+
+    const boxCs = getComputedStyle(box);
+    const isFlexColumnCard = boxCs.display === 'flex' && boxCs.flexDirection === 'column';
+    if (!isSideDrawer) {
+      box.style.maxHeight = 'min(90dvh, calc(100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))';
+      if (!box.style.marginTop && !box.style.margin) {
+        box.style.margin = 'auto';
+      }
+      if (isFlexColumnCard) {
+        const children = Array.from(box.children).filter(c => c instanceof HTMLElement && !c.classList.contains('tuhh-auto-modal-bar'));
+        const bodyCandidate = children.find(c => {
+          const cs = getComputedStyle(c);
+          return cs.overflowY === 'auto' || cs.overflowY === 'scroll' || c.id.toLowerCase().includes('body') || cs.flexGrow !== '0';
+        }) || (children.length > 1 ? children[1] : null);
+        if (bodyCandidate) {
+          bodyCandidate.style.flex = bodyCandidate.style.flex || '1 1 auto';
+          bodyCandidate.style.minHeight = '0';
+          bodyCandidate.style.overflowY = 'auto';
+          bodyCandidate.style.webkitOverflowScrolling = 'touch';
+          bodyCandidate.style.overscrollBehavior = 'contain';
+          bodyCandidate.style.touchAction = 'pan-y';
+        } else {
+          box.style.overflowY = 'auto';
+          box.style.webkitOverflowScrolling = 'touch';
+          box.style.overscrollBehavior = 'contain';
+        }
+      } else {
+        box.style.overflowY = 'auto';
+        box.style.webkitOverflowScrolling = 'touch';
+        box.style.overscrollBehavior = 'contain';
+      }
+    }
+
+    const existingClose = box.querySelector('.modal-close, .modal-close-prominent, .notif-panel-close, [class*="close"], button[aria-label*="close" i], button[aria-label*="dismiss" i], button[aria-label*="back" i]') ||
+      Array.from(box.querySelectorAll('button')).find(b => {
+        const txt = (b.textContent || '').trim();
+        const oc = (b.getAttribute('onclick') || '');
+        return txt === '✕' || txt === '×' || txt === 'X' || /^close$/i.test(txt) || oc.includes('.remove()') || oc.includes("innerHTML=''") || oc.includes('_closeWaControlPanel');
+      });
+
+    if (!existingClose && !box.querySelector('.tuhh-auto-modal-bar')) {
+      const bar = document.createElement('div');
+      bar.className = 'tuhh-auto-modal-bar';
+      const rawTitle = box.querySelector('h1, h2, h3, h4')?.textContent?.trim() || 'Details';
+      const shortTitle = rawTitle.length > 34 ? rawTitle.slice(0, 32) + '…' : rawTitle;
+      bar.innerHTML = `
+        <button type="button" class="tuhh-auto-modal-back" title="Back" aria-label="Back">
+          <i class="ti ti-chevron-left"></i> <span>Back</span>
+        </button>
+        <span class="tuhh-auto-modal-title">${escapeHtml(shortTitle)}</span>
+        <button type="button" class="tuhh-auto-modal-close" title="Close (ESC)" aria-label="Close">✕</button>
+      `;
+      const doClose = () => closeModalElement(modalNode);
+      bar.querySelector('.tuhh-auto-modal-back').onclick = doClose;
+      bar.querySelector('.tuhh-auto-modal-close').onclick = doClose;
+      box.insertBefore(bar, box.firstChild);
+    } else if (existingClose && !existingClose.classList.contains('tuhh-close-upgraded')) {
+      existingClose.classList.add('tuhh-close-upgraded');
+      if (!box.querySelector('.tuhh-modal-sticky-back-row') && !isSideDrawer && !isFlexColumnCard) {
+        const parentRow = existingClose.parentElement;
+        if (parentRow && parentRow.parentElement === box && box.firstElementChild === parentRow) {
+          parentRow.classList.add('tuhh-sticky-modal-head');
+        }
+      }
+    }
+  }
+
   if (typeof MutationObserver !== 'undefined') {
     const observer = new MutationObserver(function(mutations) {
+      let removedAny = false;
       for (const mutation of mutations) {
+        if (mutation.removedNodes && mutation.removedNodes.length) {
+          removedAny = true;
+        }
+        if (mutation.target && mutation.target instanceof HTMLElement && mutation.target.id === 'guestPassModalOverlay') {
+          enforceModalAccessibility(mutation.target);
+        }
         for (const node of mutation.addedNodes) {
           if (node.nodeType === 1) {
-            ensureCloseButtonOnModal(node);
-            node.querySelectorAll?.('.modal-overlay, .upi-modal-overlay, .luxe-rev-modal-overlay').forEach(ensureCloseButtonOnModal);
+            enforceModalAccessibility(node);
+            node.querySelectorAll?.(MODAL_ROOT_SELECTOR).forEach(enforceModalAccessibility);
           }
         }
+      }
+      if (removedAny) {
+        setTimeout(window.cleanupBodyScrollLock, 30);
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
-  // Initial pass
-  document.querySelectorAll('.modal-overlay, .upi-modal-overlay, .luxe-rev-modal-overlay').forEach(ensureCloseButtonOnModal);
+  document.querySelectorAll(MODAL_ROOT_SELECTOR).forEach(enforceModalAccessibility);
 })();
 
 // ═══════════════════════════════════════════════════════════
-// 📱 HOMEYHUTS SCREENSHOT 1 — MASTER APP MENU RENDERER
+// 📱 ZEPTO & MYJIO-STYLE PROFILE, SETTINGS & APP MENU RENDERER
 // ═══════════════════════════════════════════════════════════
 function renderAppMenu() {
-  // 🏠 SPECIALIZED MENU FOR CARETAKERS (Direct Access + Notifications & Push + Big Logout)
+  const versionStr = (typeof APP_VERSION !== 'undefined' && APP_VERSION)
+    ? (String(APP_VERSION).startsWith('v') ? APP_VERSION : `v${APP_VERSION}`)
+    : 'v696';
+  const shortName = (SESSION.displayName || 'Praveen Singh').split('(')[0].trim();
+  const initial = shortName.charAt(0).toUpperCase() || 'U';
+  const isPraveenAvatar = shortName.toLowerCase().includes('praveen') || (SESSION.email || '').toLowerCase().includes('praveen');
+  const avatarHtml = isPraveenAvatar
+    ? `<img src="assets/founders/praveen-singh.jpg" alt="${escapeHtml(shortName)}" class="tuhh-avatar-img" onerror="this.outerHTML='<div class=\\'tuhh-avatar-circle\\'>${initial}</div>'" />`
+    : `<div class="tuhh-avatar-circle">${initial}</div>`;
+  const contactSub = SESSION.phone || SESSION.email || 'The Unique Haven Homes';
+
+  // 🏠 SPECIALIZED CLEAN PROFILE MENU FOR CARETAKERS (Zepto / MyJio App Layout)
   if (SESSION.role === 'caretaker') {
     const assignedRooms = window._myAssignedRooms || [];
     const canonicalCount = (window._myAssignedRoomsSet instanceof Set && window._myAssignedRoomsSet.size) ? window._myAssignedRoomsSet.size : assignedRooms.length;
@@ -8137,68 +8379,115 @@ function renderAppMenu() {
     const ctPerm = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
 
     const ctHtml = `
-      <div style="max-width:540px;margin:0 auto;padding:16px 12px;">
-        <div class="card" style="background:linear-gradient(135deg, #065F46 0%, #047857 100%);color:#fff;border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:0 4px 14px rgba(6,95,70,0.25);">
-          <div style="display:flex;align-items:center;gap:14px;">
-            <div style="width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;border:2px solid #fff;">
-              ${(SESSION.displayName || 'C').charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <div style="font-size:18px;font-weight:800;color:#fff;">${escapeHtml(SESSION.displayName || 'Caretaker')}</div>
-              <div style="display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,0.25);padding:3px 9px;border-radius:8px;font-size:11.5px;font-weight:800;margin-top:4px;">
-                🏠 CARETAKER · ${escapeHtml(locStr)}
-              </div>
-            </div>
-          </div>
-          <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.2);font-size:12.5px;color:#D1FAE5;display:flex;justify-content:space-between;align-items:center;">
-            <span>Assigned Homestays Scope:</span>
-            <strong style="color:#fff;font-size:14px;">${canonicalCount} ${canonicalCount === 1 ? 'Property' : 'Properties'}</strong>
-          </div>
-        </div>
-
-        <div class="card" style="padding:16px;margin-bottom:16px;">
-          <h3 style="margin:0 0 12px;font-size:14px;color:#1E293B;font-weight:800;">🔔 Notifications &amp; Push Alerts</h3>
-          <div style="display:flex;flex-direction:column;gap:10px;">
-            <button type="button" onclick="window.notifications && window.notifications.openPanel();" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:12px;cursor:pointer;text-align:left;width:100%;">
-              <div style="display:flex;align-items:center;gap:12px;">
-                <span style="font-size:24px;">🔔</span>
-                <div>
-                  <div style="font-weight:800;font-size:14px;color:#92400E;">Notifications &amp; Alerts ${ctNotifCount > 0 ? `<span style="background:#DC2626;color:#fff;font-size:10.5px;padding:1px 7px;border-radius:99px;margin-left:4px;">${ctNotifCount}</span>` : ''}</div>
-                  <div style="font-size:11.5px;color:#B45309;">Check-in, check-out &amp; task alerts feed</div>
-                </div>
-              </div>
-              <i class="ti ti-chevron-right" style="color:#B45309;"></i>
-            </button>
-            <button type="button" onclick="window.notifSettings && window.notifSettings.openSettings();" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#EEF2FF;border:1.5px solid #C7D2FE;border-radius:12px;cursor:pointer;text-align:left;width:100%;">
-              <div style="display:flex;align-items:center;gap:12px;">
-                <span style="font-size:24px;">📲</span>
-                <div>
-                  <div style="font-weight:800;font-size:14px;color:#3730A3;">Notification Settings &amp; Web Push</div>
-                  <div style="font-size:11.5px;color:#4F46E5;">Status: ${ctPerm === 'granted' ? 'Push Active ✓' : (ctPerm === 'denied' ? 'Blocked in Browser' : 'Tap to Enable Push')} · Sound &amp; Categories</div>
-                </div>
-              </div>
-              <i class="ti ti-chevron-right" style="color:#4F46E5;"></i>
-            </button>
-          </div>
-        </div>
-
-        <div class="card" style="padding:16px;margin-bottom:16px;">
-          <h3 style="margin:0 0 12px;font-size:14px;color:#1E293B;font-weight:800;">📍 Fast Navigation</h3>
-          <div style="display:flex;flex-direction:column;gap:10px;">
-            <button type="button" onclick="navigate('calendar')" style="display:flex;align-items:center;gap:12px;padding:12px;background:#F0FDF4;border:1.5px solid #BBF7D0;border-radius:12px;cursor:pointer;text-align:left;width:100%;">
-              <span style="font-size:24px;">🗓️</span>
-              <div>
-                <div style="font-weight:800;font-size:14px;color:#065F46;">Homestay Calendar &amp; Desk Sheet</div>
-                <div style="font-size:11.5px;color:#047857;">Timeline view of your assigned rooms &amp; bookings</div>
-              </div>
-            </button>
-          </div>
-        </div>
-
-        <div class="card" style="padding:16px;">
-          <button type="button" onclick="if(confirm('Aap sure hain logout karna chahte hain?')) logout();" style="width:100%;padding:14px;background:#DC2626;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 3px 10px rgba(220,38,38,0.25);">
-            <i class="ti ti-logout" style="font-size:18px;"></i> 🚪 Logout from this Device
+      <div class="tuhh-menu-wrap tuhh-profile-page">
+        <!-- Sticky Circular Back Header Bar -->
+        <div class="tuhh-app-page-topbar">
+          <button type="button" class="tuhh-back-circle-btn" onclick="window.crmGoBack ? window.crmGoBack() : navigate('calendar')" title="Go Back" aria-label="Back">
+            <i class="ti ti-chevron-left"></i>
           </button>
+          <div class="tuhh-app-topbar-title">Profile</div>
+          <button type="button" class="tuhh-topbar-pill-btn" onclick="window.notifications && window.notifications.openPanel()">
+            <i class="ti ti-bell"></i> ${ctNotifCount > 0 ? `<span class="tuhh-pill-dot">${ctNotifCount}</span>` : 'Alerts'}
+          </button>
+        </div>
+
+        <!-- Identity Header -->
+        <div class="tuhh-identity-hero">
+          ${avatarHtml}
+          <div class="tuhh-identity-text">
+            <div class="tuhh-identity-name">${escapeHtml(shortName)}</div>
+            <div class="tuhh-identity-sub">${escapeHtml(contactSub)}</div>
+            <div class="tuhh-identity-chip"><span class="tuhh-online-dot"></span> Caretaker · ${escapeHtml(locStr)}</div>
+          </div>
+        </div>
+
+        <!-- 3-Column Quick Action Tiles -->
+        <div class="tuhh-quick-tiles">
+          <button type="button" class="tuhh-quick-tile" onclick="navigate('calendar')">
+            <span class="tuhh-tile-icon"><i class="ti ti-calendar-event"></i></span>
+            <span class="tuhh-tile-label">My Calendar</span>
+          </button>
+          <button type="button" class="tuhh-quick-tile" onclick="window.notifications && window.notifications.openPanel()">
+            <span class="tuhh-tile-icon"><i class="ti ti-bell"></i>${ctNotifCount > 0 ? `<span class="tuhh-tile-badge">${ctNotifCount}</span>` : ''}</span>
+            <span class="tuhh-tile-label">Alerts &amp; Feed</span>
+          </button>
+          <button type="button" class="tuhh-quick-tile" onclick="if(window.shareMyCurrentLocation) shareMyCurrentLocation({silent:false, label:'Caretaker Profile GPS'}).then(r=>{if(r && window.showToast) showToast('📍 Location updated on Admin Map','success');});">
+            <span class="tuhh-tile-icon"><i class="ti ti-map-pin"></i></span>
+            <span class="tuhh-tile-label">Share GPS</span>
+          </button>
+        </div>
+
+        <!-- Highlight Strip: Assigned Properties Scope -->
+        <div class="tuhh-menu-section">
+          <div class="tuhh-section-header">Assigned Property Scope</div>
+          <div class="tuhh-menu-group">
+            <div class="tuhh-menu-row" onclick="navigate('calendar')">
+              <div class="tuhh-row-icon"><i class="ti ti-building-estate"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">${escapeHtml(locStr)}</div>
+                <div class="tuhh-row-sub">Tap to view check-ins &amp; room desk sheet</div>
+              </div>
+              <span class="tuhh-row-value-badge">${canonicalCount} ${canonicalCount === 1 ? 'Property' : 'Properties'}</span>
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Notifications & Preferences -->
+        <div class="tuhh-menu-section">
+          <div class="tuhh-section-header">Preferences &amp; Alerts</div>
+          <div class="tuhh-menu-group">
+            <div class="tuhh-menu-row" onclick="window.notifications && window.notifications.openPanel()">
+              <div class="tuhh-row-icon"><i class="ti ti-bell-ringing"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">Notifications &amp; Task Feed</div>
+                <div class="tuhh-row-sub">Check-in alerts, room readiness &amp; reminders</div>
+              </div>
+              ${ctNotifCount > 0 ? `<span class="homeyhuts-badge-pill">${ctNotifCount} NEW</span>` : ''}
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
+            </div>
+            <div class="tuhh-menu-row" onclick="window.notifSettings && window.notifSettings.openSettings()">
+              <div class="tuhh-row-icon"><i class="ti ti-bell-cog"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">Notification Settings &amp; Web Push</div>
+                <div class="tuhh-row-sub">${ctPerm === 'granted' ? 'Background Push Active · Sound &amp; Vibrate' : 'Tap to enable alerts when app is closed'}</div>
+              </div>
+              <span class="tuhh-row-tag ${ctPerm === 'granted' ? 'is-ok' : 'is-muted'}">${ctPerm === 'granted' ? 'ACTIVE' : 'SETUP'}</span>
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
+            </div>
+            <div class="tuhh-menu-row" onclick="window.BiometricAuth?.openSettingsModal?.()">
+              <div class="tuhh-row-icon"><i class="ti ti-fingerprint"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">Biometric Passkey (Touch ID / Face ID)</div>
+                <div class="tuhh-row-sub">Quick device unlock security</div>
+              </div>
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: App & Device -->
+        <div class="tuhh-menu-section">
+          <div class="tuhh-section-header">Help &amp; App</div>
+          <div class="tuhh-menu-group">
+            <div class="tuhh-menu-row" onclick="if(typeof manualSync === 'function') manualSync(); else window.location.reload();">
+              <div class="tuhh-row-icon"><i class="ti ti-refresh"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">Sync Live Bookings &amp; Refresh</div>
+                <div class="tuhh-row-sub">Reload latest check-ins &amp; housekeeping tasks</div>
+              </div>
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Full-Width Log Out Button & App Version (Zepto / MyJio Style) -->
+        <button type="button" class="tuhh-logout-pill-btn" onclick="if(confirm('Aap sure hain logout karna chahte hain?')) logout();">
+          <i class="ti ti-logout"></i> Log Out
+        </button>
+        <div class="tuhh-app-version-foot">
+          <div>App version ${versionStr}</div>
+          <div class="tuhh-app-legal-sub">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</div>
         </div>
       </div>
     `;
@@ -8206,8 +8495,6 @@ function renderAppMenu() {
     return;
   }
 
-  const shortName = (SESSION.displayName || 'Praveen Singh').split('(')[0].trim();
-  const initial = shortName.charAt(0).toUpperCase() || 'P';
   const roleLabel = ({
     'developer': 'Developer',
     'admin': 'Admin',
@@ -8220,54 +8507,94 @@ function renderAppMenu() {
   const canSeeOpsFinance = isAdminRole || isPureOwner || SESSION.role === 'manager' || SESSION.role === 'moderator';
   const canSeeTeam = !isPureOwner && SESSION.role !== 'viewer' && SESSION.role !== 'subowner';
 
-  const notifCount = window._pendingCount || 0;
+  const unreadBellCount = window.notifications && window.notifications.getUnreadCount ? window.notifications.getUnreadCount() : 0;
+  const pendingApprovalCount = window._pendingCount || 0;
   const totalProps = (window._globalRoomsList || []).length || 21;
+  const permStatus = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
+  const compactOn = !!(window.isCompactListMode && window.isCompactListMode());
 
   const html = `
-    <div class="tuhh-menu-wrap">
-      <!-- Profile Header Card -->
-      <div class="tuhh-profile-card" onclick="window.openPreferences && window.openPreferences()">
-        ${(shortName.toLowerCase().includes('praveen') || (SESSION.email || '').toLowerCase().includes('praveen')) ? `
-          <img src="assets/founders/praveen-singh.jpg" alt="${escapeHtml(shortName)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #4A1228;flex-shrink:0;" onerror="this.outerHTML='<div class=\\\'tuhh-avatar-circle\\\'>${initial}</div>'" />
-        ` : `
-          <div class="tuhh-avatar-circle">${initial}</div>
-        `}
-        <div class="tuhh-profile-info">
-          <div class="tuhh-profile-name">${escapeHtml(shortName)}</div>
-          <div class="tuhh-profile-role"><span>●</span> ${roleLabel} · Account &amp; Preferences</div>
+    <div class="tuhh-menu-wrap tuhh-profile-page">
+      <!-- Sticky Circular Back Header Bar (Matching Reference Screenshots) -->
+      <div class="tuhh-app-page-topbar">
+        <button type="button" class="tuhh-back-circle-btn" onclick="window.crmGoBack ? window.crmGoBack() : navigate('dashboard')" title="Go Back" aria-label="Back">
+          <i class="ti ti-chevron-left"></i>
+        </button>
+        <div class="tuhh-app-topbar-title">Profile &amp; Menu</div>
+        <button type="button" class="tuhh-topbar-pill-btn" onclick="navigate('settings')">
+          <i class="ti ti-settings"></i> Settings
+        </button>
+      </div>
+
+      <!-- Identity Header (Clean Avatar + Bold Name + Role/Contact) -->
+      <div class="tuhh-identity-hero" onclick="navigate('settings')" style="cursor:pointer;" title="Open Global Settings">
+        ${avatarHtml}
+        <div class="tuhh-identity-text">
+          <div class="tuhh-identity-name">${escapeHtml(shortName)}</div>
+          <div class="tuhh-identity-sub">${escapeHtml(contactSub)}</div>
+          <div class="tuhh-identity-chip"><span class="tuhh-online-dot"></span> ${escapeHtml(roleLabel)} · ${totalProps} Properties</div>
         </div>
         <i class="ti ti-chevron-right tuhh-chevron"></i>
       </div>
 
-      <!-- Realtime Search Bar (Single Unified Search) -->
+      <!-- 3-Column Quick Action Tiles (Matches Screenshot #4) -->
+      <div class="tuhh-quick-tiles">
+        <button type="button" class="tuhh-quick-tile" onclick="navigate('${isPureOwner ? 'analytics' : 'dashboard'}')">
+          <span class="tuhh-tile-icon"><i class="ti ${isPureOwner ? 'ti-chart-bar' : 'ti-layout-dashboard'}"></i></span>
+          <span class="tuhh-tile-label">${isPureOwner ? 'Finances' : "Today's Ops"}</span>
+        </button>
+        <button type="button" class="tuhh-quick-tile" onclick="window.notifications && window.notifications.openPanel()">
+          <span class="tuhh-tile-icon"><i class="ti ti-bell"></i>${unreadBellCount > 0 ? `<span class="tuhh-tile-badge">${unreadBellCount}</span>` : ''}</span>
+          <span class="tuhh-tile-label">Notifications</span>
+        </button>
+        <button type="button" class="tuhh-quick-tile" onclick="navigate('${isPureOwner ? 'bookings' : 'settings'}')">
+          <span class="tuhh-tile-icon"><i class="ti ${isPureOwner ? 'ti-calendar-check' : 'ti-settings'}"></i></span>
+          <span class="tuhh-tile-label">${isPureOwner ? 'Bookings' : 'Settings'}</span>
+        </button>
+      </div>
+
+      <!-- Highlight Card (Approvals / Finance Hub) -->
+      ${(pendingApprovalCount > 0 && !isPureOwner) ? `
+      <div class="tuhh-highlight-banner" onclick="navigate('pendingApprovals')">
+        <div class="tuhh-highlight-left">
+          <span class="tuhh-highlight-pill">${pendingApprovalCount} PENDING</span>
+          <div class="tuhh-highlight-title">Website Booking Approvals</div>
+          <div class="tuhh-highlight-sub">Approve guest reservations before WhatsApp dispatch</div>
+        </div>
+        <i class="ti ti-chevron-right tuhh-chevron" style="color:#4A1228;"></i>
+      </div>` : ''}
+
+      <!-- Quick Menu Filter Bar -->
       <div class="tuhh-menu-search-bar">
         <i class="ti ti-search tuhh-search-icon"></i>
-        <input type="text" id="menuLiveSearch" placeholder="Search pages, features, actions..." oninput="window.filterAppMenuRows(this.value)" autocomplete="off" />
+        <input type="text" id="menuLiveSearch" placeholder="Search pages, settings, actions..." oninput="window.filterAppMenuRows(this.value)" autocomplete="off" />
         <kbd class="tuhh-kbd-pill" onclick="window.openCommandPalette && window.openCommandPalette()" title="Press Ctrl+K">⌘K</kbd>
       </div>
 
       <!-- SECTION 1: HOSPITALITY OPERATIONS -->
       <div class="tuhh-menu-section">
-        <div class="tuhh-section-header">HOSPITALITY OPERATIONS</div>
+        <div class="tuhh-section-header">Hospitality Operations</div>
         <div class="tuhh-menu-group">
           <div class="tuhh-menu-row" onclick="navigate('dashboard')">
-            <div class="tuhh-icon-box" style="background:#FAF2F5;color:#4A1228;"><i class="ti ti-layout-dashboard"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-layout-dashboard"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Today · Operations Hub</div>
+              <div class="tuhh-row-sub">Check-ins, check-outs &amp; live room status</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('bookings')">
-            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#B45309;"><i class="ti ti-calendar-check"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-calendar-check"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Bookings &amp; Reservations</div>
+              <div class="tuhh-row-sub">Direct, Airbnb, payments &amp; guest passes</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('calendar')">
-            <div class="tuhh-icon-box" style="background:#ECFDF5;color:#15803D;"><i class="ti ti-calendar"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-calendar"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Calendar &amp; Availability</div>
             </div>
@@ -8275,26 +8602,29 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('rooms')">
-            <div class="tuhh-icon-box" style="background:#FDF4FF;color:#9333EA;"><i class="ti ti-building"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-building"></i></div>
             <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Properties &amp; Units (${totalProps})</div>
+              <div class="tuhh-row-title">Properties &amp; Units</div>
+              <div class="tuhh-row-sub">${totalProps} properties across Lucknow</div>
             </div>
+            <span class="tuhh-row-value-badge">${totalProps}</span>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('welcome-tv')">
-            <div class="tuhh-icon-box" style="background:#1F0A10;color:#E3B45A;"><i class="ti ti-device-tv"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-device-tv"></i></div>
             <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Welcome TV Studio &amp; Smart TVs</div>
+              <div class="tuhh-row-title">Welcome TV Studio &amp; Wi-Fi QR</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
           ${(typeof window.canAccessWhatsAppAutomation === 'function' && window.canAccessWhatsAppAutomation()) ? `
             <div class="tuhh-menu-row" onclick="navigate('whatsapp-hub')">
-              <div class="tuhh-icon-box" style="background:#ECFDF5;color:#059669;"><i class="ti ti-brand-whatsapp"></i></div>
+              <div class="tuhh-row-icon" style="color:#059669;"><i class="ti ti-brand-whatsapp"></i></div>
               <div class="tuhh-row-content">
                 <div class="tuhh-row-title">WhatsApp Communications</div>
+                <div class="tuhh-row-sub">AI bot, Stay Support Groups &amp; schedules</div>
               </div>
               <i class="ti ti-chevron-right tuhh-chevron"></i>
             </div>
@@ -8305,10 +8635,10 @@ function renderAppMenu() {
       ${canSeeOpsFinance ? `
       <!-- SECTION 2: FINANCE, CLAIMS & AUDIT -->
       <div class="tuhh-menu-section">
-        <div class="tuhh-section-header">FINANCE, CLAIMS &amp; AUDIT</div>
+        <div class="tuhh-section-header">Money &amp; Finance</div>
         <div class="tuhh-menu-group">
           <div class="tuhh-menu-row" onclick="navigate('claims')">
-            <div class="tuhh-icon-box" style="background:#EEF2FF;color:#4F46E5;"><i class="ti ti-building-bank"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-building-bank"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">TUHH-OD &amp; Claims Hub</div>
             </div>
@@ -8316,7 +8646,7 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('investors')">
-            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#B45309;"><i class="ti ti-chart-pie"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-chart-pie"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Investor Reports &amp; P&amp;L</div>
             </div>
@@ -8324,7 +8654,7 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('expenses')">
-            <div class="tuhh-icon-box" style="background:#FFF1F2;color:#BE123C;"><i class="ti ti-receipt-2"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-receipt-2"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Company Expenses &amp; Outflows</div>
             </div>
@@ -8333,7 +8663,7 @@ function renderAppMenu() {
 
           ${!isPureOwner ? `
             <div class="tuhh-menu-row" onclick="navigate('laundry')">
-              <div class="tuhh-icon-box" style="background:#FAF2F5;color:#4A1228;"><i class="ti ti-wash-machine"></i></div>
+              <div class="tuhh-row-icon"><i class="ti ti-wash-machine"></i></div>
               <div class="tuhh-row-content">
                 <div class="tuhh-row-title">Laundry &amp; Linen Tracker</div>
               </div>
@@ -8342,7 +8672,7 @@ function renderAppMenu() {
           ` : ''}
 
           <div class="tuhh-menu-row" onclick="navigate('ca-audit')">
-            <div class="tuhh-icon-box" style="background:#F8FAFC;color:#475569;"><i class="ti ti-briefcase"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-briefcase"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">CA Audit Pack &amp; GST</div>
             </div>
@@ -8354,10 +8684,10 @@ function renderAppMenu() {
       ${canSeeTeam ? `
       <!-- SECTION 3: TEAM & FIELD OPERATIONS -->
       <div class="tuhh-menu-section">
-        <div class="tuhh-section-header">TEAM &amp; FIELD OPERATIONS</div>
+        <div class="tuhh-section-header">Team &amp; Field</div>
         <div class="tuhh-menu-group">
           <div class="tuhh-menu-row" onclick="navigate('directory-manager')">
-            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#D97706;"><i class="ti ti-edit"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-edit"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Directory Manager</div>
             </div>
@@ -8365,23 +8695,23 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="window.open('staff.html','_blank')">
-            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#4A1228;"><i class="ti ti-users"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-users"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Staff &amp; Caretaker Directory</div>
             </div>
-            <i class="ti ti-external-link tuhh-chevron" style="font-size:15px;color:#4A1228;"></i>
+            <i class="ti ti-external-link tuhh-chevron"></i>
           </div>
 
           <div class="tuhh-menu-row" onclick="window.open('vendors.html','_blank')">
-            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#B45309;"><i class="ti ti-tools"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-tools"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Emergency Vendors &amp; Maintenance</div>
             </div>
-            <i class="ti ti-external-link tuhh-chevron" style="font-size:15px;color:#B45309;"></i>
+            <i class="ti ti-external-link tuhh-chevron"></i>
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('attendance')">
-            <div class="tuhh-icon-box" style="background:#ECFDF5;color:#059669;"><i class="ti ti-clipboard-check"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-clipboard-check"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Staff Attendance &amp; Shifts</div>
             </div>
@@ -8389,7 +8719,7 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('tasks')">
-            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#B5892D;"><i class="ti ti-checklist"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-checklist"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Tasks &amp; Housekeeping</div>
             </div>
@@ -8397,7 +8727,7 @@ function renderAppMenu() {
           </div>
 
           <div class="tuhh-menu-row" onclick="navigate('advance')">
-            <div class="tuhh-icon-box" style="background:#FEF3C7;color:#B45309;"><i class="ti ti-gift"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-gift"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Staff Advances &amp; Petrol Claims</div>
             </div>
@@ -8406,89 +8736,94 @@ function renderAppMenu() {
         </div>
       </div>` : ''}
 
-      <!-- SECTION 4: SUPPORT & SYSTEM -->
+      <!-- SECTION 4: ACCOUNT & SYSTEM PREFERENCES -->
       <div class="tuhh-menu-section">
-        <div class="tuhh-section-header">SUPPORT &amp; SYSTEM</div>
+        <div class="tuhh-section-header">Other Information &amp; Settings</div>
         <div class="tuhh-menu-group">
-          <div class="tuhh-menu-row" onclick="window.toggleCompactListMode()">
-            <div class="tuhh-icon-box" style="background:#F1F5F9;color:#0F172A;"><i class="ti ti-layout-list"></i></div>
+          <div class="tuhh-menu-row" onclick="window.openPreferences ? window.openPreferences() : navigate('settings')">
+            <div class="tuhh-row-icon"><i class="ti ti-palette"></i></div>
             <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Compact List View</div>
-              <div class="tuhh-row-sub">Tighter spacing for tables &amp; booking rows</div>
+              <div class="tuhh-row-title">Display &amp; Themes</div>
+              <div class="tuhh-row-sub">Theme presets &amp; visual appearance</div>
             </div>
-            <span style="font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;background:${window.isCompactListMode && window.isCompactListMode() ? '#4A1228' : '#E2E8F0'};color:${window.isCompactListMode && window.isCompactListMode() ? '#fff' : '#475569'};">
-              ${window.isCompactListMode && window.isCompactListMode() ? 'ON' : 'OFF'}
-            </span>
+            <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
-          ${!isPureOwner ? `
-            <div class="tuhh-menu-row" onclick="navigate('help')">
-              <div class="tuhh-icon-box" style="background:#FAF2F5;color:#4A1228;"><i class="ti ti-help-circle"></i></div>
-              <div class="tuhh-row-content">
-                <div class="tuhh-row-title">Help Center &amp; Operating Guide</div>
-              </div>
-              <i class="ti ti-chevron-right tuhh-chevron"></i>
+          <div class="tuhh-menu-row" onclick="window.toggleCompactListMode()">
+            <div class="tuhh-row-icon"><i class="ti ti-layout-list"></i></div>
+            <div class="tuhh-row-content">
+              <div class="tuhh-row-title">Compact List View</div>
+              <div class="tuhh-row-sub">${compactOn ? 'Tighter table &amp; card spacing ON' : 'Standard comfortable spacing'}</div>
             </div>
-          ` : ''}
+            <span class="tuhh-row-tag ${compactOn ? 'is-ok' : 'is-muted'}">${compactOn ? 'ON' : 'OFF'}</span>
+          </div>
 
           <div class="tuhh-menu-row" onclick="window.notifications && window.notifications.openPanel()">
-            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#D97706;"><i class="ti ti-bell"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-bell"></i></div>
             <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Notifications &amp; Alerts ${notifCount > 0 ? `<span class="homeyhuts-badge-pill">${notifCount}</span>` : ''}</div>
+              <div class="tuhh-row-title">Notifications</div>
+              <div class="tuhh-row-sub">Activity feed, overdue reminders &amp; updates</div>
             </div>
+            ${unreadBellCount > 0 ? `<span class="homeyhuts-badge-pill">${unreadBellCount}</span>` : ''}
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
           <div class="tuhh-menu-row" onclick="${isAdminRole ? "window._settingsActiveTab='alerts';navigate('settings');" : "window.notifSettings && window.notifSettings.openSettings();"}">
-            <div class="tuhh-icon-box" style="background:#FAF2F5;color:#4A1228;"><i class="ti ti-bell-cog"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-bell-cog"></i></div>
             <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Notification Preferences &amp; Push</div>
+              <div class="tuhh-row-title">Push Alerts &amp; Sound Settings</div>
+              <div class="tuhh-row-sub">${permStatus === 'granted' ? 'Background Push Active' : 'Enable Push &amp; sound alerts'}</div>
             </div>
+            <span class="tuhh-row-tag ${permStatus === 'granted' ? 'is-ok' : 'is-muted'}">${permStatus === 'granted' ? 'ON' : 'SETUP'}</span>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
-          ${isAdminRole ? `
-            <div class="tuhh-menu-row" onclick="navigate('user-mgmt')">
-              <div class="tuhh-icon-box" style="background:#F8FAFC;color:#475569;"><i class="ti ti-users"></i></div>
-              <div class="tuhh-row-content">
-                <div class="tuhh-row-title">User Management &amp; Permissions</div>
-              </div>
-              <i class="ti ti-chevron-right tuhh-chevron"></i>
-            </div>
-
-            <div class="tuhh-menu-row" onclick="navigate('settings')">
-              <div class="tuhh-icon-box" style="background:#F8FAFC;color:#475569;"><i class="ti ti-settings"></i></div>
-              <div class="tuhh-row-content">
-                <div class="tuhh-row-title">Global Settings &amp; Brand</div>
-              </div>
-              <i class="ti ti-chevron-right tuhh-chevron"></i>
-            </div>
-          ` : ''}
-
           <div class="tuhh-menu-row" onclick="if(typeof closeMoreDrawer==='function')closeMoreDrawer();window.BiometricAuth?.openSettingsModal?.();">
-            <div class="tuhh-icon-box" style="background:#FFFBEB;color:#92400E;"><i class="ti ti-fingerprint"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-fingerprint"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Biometric Passkey (Touch ID / Face ID)</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
+          ${isAdminRole ? `
+            <div class="tuhh-menu-row" onclick="navigate('user-mgmt')">
+              <div class="tuhh-row-icon"><i class="ti ti-user-shield"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">User Management &amp; Permissions</div>
+              </div>
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
+            </div>
+          ` : ''}
+
           <div class="tuhh-menu-row" onclick="navigate('settings')">
-            <div class="tuhh-icon-box" style="background:#F8FAFC;color:#64748B;"><i class="ti ti-settings"></i></div>
+            <div class="tuhh-row-icon"><i class="ti ti-settings"></i></div>
             <div class="tuhh-row-content">
               <div class="tuhh-row-title">Global Settings &amp; Brand</div>
+              <div class="tuhh-row-sub">Check-in times, contacts &amp; system config</div>
             </div>
             <i class="ti ti-chevron-right tuhh-chevron"></i>
           </div>
 
-          <div class="tuhh-menu-row tuhh-logout-row" onclick="document.getElementById('logoutBtn')?.click()">
-            <div class="tuhh-icon-box" style="background:#FEF2F2;color:#DC2626;"><i class="ti ti-logout"></i></div>
-            <div class="tuhh-row-content">
-              <div class="tuhh-row-title" style="color:#DC2626;font-weight:700;">Logout Session</div>
+          ${!isPureOwner ? `
+            <div class="tuhh-menu-row" onclick="navigate('help')">
+              <div class="tuhh-row-icon"><i class="ti ti-help-circle"></i></div>
+              <div class="tuhh-row-content">
+                <div class="tuhh-row-title">Help Center &amp; Operating Guide</div>
+              </div>
+              <i class="ti ti-chevron-right tuhh-chevron"></i>
             </div>
-            <i class="ti ti-chevron-right tuhh-chevron" style="color:#DC2626;"></i>
-          </div>
+          ` : ''}
         </div>
+      </div>
+
+      <!-- Full-Width Rounded Log Out Button + App Version (Matching Zepto & MyJio Screenshots) -->
+      <button type="button" class="tuhh-logout-pill-btn" onclick="if(confirm('Aap sure hain logout karna chahte hain?')) document.getElementById('logoutBtn')?.click();">
+        <i class="ti ti-logout"></i> Log Out
+      </button>
+      <div class="tuhh-app-version-foot">
+        <div>App version ${versionStr}</div>
+        <div class="tuhh-app-legal-sub">THE UNIQUE HAVEN HOMES PRIVATE LIMITED &middot; CIN U55101UP2026PTC244637</div>
       </div>
     </div>
   `;

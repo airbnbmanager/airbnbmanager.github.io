@@ -3704,48 +3704,43 @@ _The Unique Haven Homes_`;
       document.body.classList.remove('tuhh-modal-open');
       document.documentElement.style.overflow = prevHtmlOverflow || '';
       document.body.style.overflow = prevBodyStyle.overflow || '';
-      document.body.style.position = prevBodyStyle.position || '';
-      document.body.style.top = prevBodyStyle.top || '';
-      document.body.style.left = prevBodyStyle.left || '';
-      document.body.style.right = prevBodyStyle.right || '';
-      document.body.style.width = prevBodyStyle.width || '';
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.left = '';
+      document.body.style.right = '';
+      document.body.style.width = '';
       try { window.scrollTo(0, scrollY); } catch (e) {}
       if (mainEl) mainEl.scrollTop = mainScrollTop;
+      if (typeof window.cleanupBodyScrollLock === 'function') window.cleanupBodyScrollLock();
     };
     window._closeWaControlPanel = closePanel;
     document.documentElement.classList.add('tuhh-modal-open');
     document.body.classList.add('tuhh-modal-open');
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    document.body.style.position = 'fixed';
-    document.body.style.top = `-${scrollY}px`;
-    document.body.style.left = '0';
-    document.body.style.right = '0';
-    document.body.style.width = '100%';
 
     const overlay = document.createElement('div');
     overlay.id = 'waControlPanelModal';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:200000;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;overscroll-behavior:none;touch-action:none;';
+    overlay.className = 'modal-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:200000;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;';
     overlay.onclick = e => { if (e.target === overlay) closePanel(); };
-    overlay.addEventListener('touchmove', (e) => {
-      if (!e.target.closest('#waControlPanelScrollBody')) {
-        e.preventDefault();
-      }
-    }, { passive: false });
 
     overlay.innerHTML = `
-      <div style="background:#fff;width:100%;max-width:740px;max-height:90vh;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.32);touch-action:none;" onclick="event.stopPropagation()">
-        <div style="padding:14px 18px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;touch-action:none;">
-          <div style="min-width:0;">
-            <div style="font-size:16px;font-weight:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span>💬 WhatsApp Control Panel</span>
-              <span id="waPanelGwBadge" style="font-size:10.5px;background:rgba(255,255,255,0.14);color:#E2E8F0;padding:2px 9px;border-radius:999px;font-weight:700;">Checking Gateway...</span>
+      <div style="background:#fff;width:100%;max-width:740px;max-height:90dvh;margin:auto;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.32);" onclick="event.stopPropagation()">
+        <div style="padding:14px 18px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-shrink:0;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <button type="button" onclick="window._closeWaControlPanel?.()" title="Back" aria-label="Back" style="background:rgba(255,255,255,0.14);color:#fff;border:none;border-radius:50%;width:34px;height:34px;font-size:16px;font-weight:800;cursor:pointer;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;">‹</button>
+            <div style="min-width:0;">
+              <div style="font-size:16px;font-weight:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span>💬 WhatsApp Control Panel</span>
+                <span id="waPanelGwBadge" style="font-size:10.5px;background:rgba(255,255,255,0.14);color:#E2E8F0;padding:2px 9px;border-radius:999px;font-weight:700;">Checking Gateway...</span>
+              </div>
             </div>
           </div>
-          <button type="button" onclick="window._closeWaControlPanel?.()" style="background:rgba(255,255,255,0.14);color:#fff;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
+          <button type="button" onclick="window._closeWaControlPanel?.()" title="Close" aria-label="Close" style="background:rgba(255,255,255,0.14);color:#fff;border:none;border-radius:50%;width:34px;height:34px;font-size:16px;font-weight:800;cursor:pointer;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;">✕</button>
         </div>
 
-        <div id="waControlPanelScrollBody" style="padding:14px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;flex:1;background:#F8FAFC;">
+        <div id="waControlPanelScrollBody" style="padding:14px 16px calc(22px + env(safe-area-inset-bottom,0px));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;flex:1 1 auto;min-height:0;background:#F8FAFC;">
           <!-- Active Rule Strip -->
           <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:11.5px;color:#3A071E;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <span>🛎️ <b>New Booking:</b> ${HUB.config?.send_booking_group === false ? 'Booking Group OFF' : '📒Booking Data Group ON'} · ${HUB.config?.send_welcome === false ? 'Guest Welcome OFF' : 'Guest Welcome ON'}</span>
@@ -4019,16 +4014,17 @@ _The Unique Haven Homes_`;
     document.getElementById('invPreviewModal')?.remove();
     const overlay = document.createElement('div');
     overlay.id = 'invPreviewModal';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
-    overlay.innerHTML = `<div style="background:#fff;width:100%;max-width:820px;max-height:90vh;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);">
-      <div style="padding:14px 18px;background:#0F172A;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+    overlay.className = 'modal-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;';
+    overlay.innerHTML = `<div style="background:#fff;width:100%;max-width:820px;max-height:90dvh;margin:auto;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);">
+      <div style="padding:14px 18px;background:#0F172A;color:#fff;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;gap:10px;">
         <div>
           <strong style="font-size:15px;">📤 Send to Investors (Booked + Khali Properties)</strong>
           <div style="font-size:11.5px;color:#CBD5E1;">Jo property book nahi hai unhe Khali jayega · Dobara send karne par sirf Pehle-Khali→Ab-Booked ya Pending groups me jayega</div>
         </div>
-        <button onclick="document.getElementById('invPreviewModal')?.remove()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('invPreviewModal')?.remove()" aria-label="Close" style="background:rgba(255,255,255,0.18);color:#fff;border:none;border-radius:50%;width:34px;height:34px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
       </div>
-      <div id="invPreviewBody" style="padding:16px;overflow-y:auto;flex:1;font-size:13px;">⏳ Loading live status from WhatsApp Gateway...</div>
+      <div id="invPreviewBody" style="padding:16px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1 1 auto;min-height:0;font-size:13px;">⏳ Loading live status from WhatsApp Gateway...</div>
     </div>`;
     document.body.appendChild(overlay);
 
@@ -4433,17 +4429,18 @@ _The Unique Haven Homes_`;
     document.getElementById('guestSchedulePreviewModal')?.remove();
     const overlay = document.createElement('div');
     overlay.id = 'guestSchedulePreviewModal';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;';
+    overlay.className = 'modal-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;overflow-y:auto;-webkit-overflow-scrolling:touch;';
     overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
-    overlay.innerHTML = `<div style="background:#fff;width:100%;max-width:780px;max-height:90vh;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);" onclick="event.stopPropagation()">
-      <div style="padding:14px 18px;background:${isVeh ? '#3A071E' : '#6D28D9'};color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+    overlay.innerHTML = `<div style="background:#fff;width:100%;max-width:780px;max-height:90dvh;margin:auto;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);" onclick="event.stopPropagation()">
+      <div style="padding:14px 18px;background:${isVeh ? '#3A071E' : '#6D28D9'};color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-shrink:0;">
         <div>
           <strong style="font-size:15px;">${title}</strong>
           <div style="font-size:11.5px;opacity:0.9;">${sub}</div>
         </div>
-        <button type="button" onclick="document.getElementById('guestSchedulePreviewModal')?.remove()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:50%;width:30px;height:30px;font-weight:800;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('guestSchedulePreviewModal')?.remove()" aria-label="Close" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:50%;width:34px;height:34px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
       </div>
-      <div id="guestSchedPreviewBody" style="padding:16px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;font-size:13px;">⏳ Loading live guest messages preview...</div>
+      <div id="guestSchedPreviewBody" style="padding:16px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1 1 auto;min-height:0;font-size:13px;">⏳ Loading live guest messages preview...</div>
     </div>`;
     document.body.appendChild(overlay);
 
@@ -4565,17 +4562,18 @@ _The Unique Haven Homes_`;
     document.getElementById('staySupportGroupsModal')?.remove();
     const modal = document.createElement('div');
     modal.id = 'staySupportGroupsModal';
-    modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    modal.className = 'modal-overlay';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;';
     modal.innerHTML = `
-      <div style="background:#FFFFFF;border-radius:16px;max-width:860px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);overflow:hidden;">
-        <div style="padding:14px 18px;background:linear-gradient(135deg,#0F766E,#0F172A);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+      <div style="background:#FFFFFF;border-radius:16px;max-width:860px;width:100%;max-height:90dvh;margin:auto;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);overflow:hidden;">
+        <div style="padding:14px 18px;background:linear-gradient(135deg,#0F766E,#0F172A);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-shrink:0;">
           <div>
             <div style="font-size:15.5px;font-weight:900;">👥 Auto Stay Support WhatsApp Groups (After ${escapeHtml(afterTimeLabel)} IST)</div>
             <div style="font-size:11.5px;opacity:0.9;margin-top:2px;">Guest + Cluster Caretaker + Praveen (${escapeHtml(ctCfg.manager_praveen || '9194109911')}) + Shahanshah (${escapeHtml(ctCfg.owner_shahanshah || '9450055554')}) + Firoz (${escapeHtml(ctCfg.owner_firoz || '8299600709')}) · From ${escapeHtml(startDateLabel)}</div>
           </div>
-          <button type="button" onclick="document.getElementById('staySupportGroupsModal')?.remove()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:8px;padding:6px 11px;font-weight:800;cursor:pointer;">✕ Close</button>
+          <button type="button" onclick="document.getElementById('staySupportGroupsModal')?.remove()" aria-label="Close" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:50%;width:34px;height:34px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
         </div>
-        <div id="stayGroupsModalBody" style="padding:16px;overflow-y:auto;flex:1;background:#F8FAFC;">
+        <div id="stayGroupsModalBody" style="padding:16px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1 1 auto;min-height:0;background:#F8FAFC;">
           <div style="padding:28px;text-align:center;color:#475569;font-weight:700;">⏳ Live Stay Groups plan load ho raha hai...</div>
         </div>
       </div>`;

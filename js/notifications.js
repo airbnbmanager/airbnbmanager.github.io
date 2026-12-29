@@ -926,6 +926,7 @@
       <div class="notif-panel">
         <div class="notif-panel-header">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="notif-panel-back-btn" onclick="this.closest('.notif-panel-overlay').querySelector('.notif-panel-close')?.click()" title="Back" aria-label="Back">‹</button>
             <h3 style="margin:0;font-size:16px;font-weight:800;">🔔 Notifications</h3>
             <button type="button" id="notifMuteToggle" title="Toggle sound alerts" style="background:${NOTIF.isMuted ? '#FEE2E2' : '#F1F5F9'};border:1px solid #CBD5E1;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;color:${NOTIF.isMuted ? '#DC2626' : '#334155'};display:inline-flex;align-items:center;gap:4px;">
               ${NOTIF.isMuted ? '🔇 Muted' : '🔊 Sound ON'}
@@ -1759,10 +1760,13 @@ window.notifSettings = (function() {
     overlay.innerHTML = `
       <div class="notif-panel" style="max-width:440px;">
         <div class="notif-panel-header">
-          <h3>🔔 Notification Settings</h3>
-          <button class="notif-panel-close">×</button>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" class="notif-panel-back-btn" onclick="this.closest('.notif-panel-overlay').querySelector('.notif-panel-close')?.click()" title="Back" aria-label="Back">‹</button>
+            <h3>🔔 Notification Settings</h3>
+          </div>
+          <button class="notif-panel-close" aria-label="Close">×</button>
         </div>
-        <div style="padding:18px;max-height:76vh;overflow-y:auto;">
+        <div style="padding:18px;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(28px + env(safe-area-inset-bottom, 0px));">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:10px;margin-bottom:14px;">
             <span style="font-size:12.5px;font-weight:700;color:#111827;">Browser Permission: ${perm}</span>
             <button type="button" class="btn-sm" style="background:#4A1228;color:#fff;border:none;" onclick="window.notifications?.requestPushPermission()">${perm === 'granted' ? 'Active ✓' : 'Enable Push'}</button>

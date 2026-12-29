@@ -1095,3 +1095,528 @@ textarea:focus {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ZEPTO / MYJIO APP-GRADE PROFILE, SETTINGS & MENU UI
+   ═══════════════════════════════════════════════════════════════════════ */
+.tuhh-profile-page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 2px 2px calc(36px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.tuhh-app-page-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px 12px;
+  margin: -4px 0 10px;
+  background: rgba(248, 250, 252, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.75);
+}
+
+.tuhh-back-circle-btn {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  border-radius: 50% !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  color: #0F172A !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 20px !important;
+  cursor: pointer !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+  transition: transform 0.16s ease, background 0.16s ease !important;
+}
+.tuhh-back-circle-btn:active {
+  transform: scale(0.93) !important;
+  background: #F1F5F9 !important;
+}
+
+.tuhh-app-topbar-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tuhh-topbar-pill-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  padding: 6px 12px !important;
+  min-height: 34px !important;
+  border-radius: 999px !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  color: #1E293B !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+}
+.tuhh-topbar-pill-btn .tuhh-pill-dot {
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+/* Identity Hero Header */
+.tuhh-identity-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 4px 16px;
+}
+.tuhh-avatar-img,
+.tuhh-profile-page .tuhh-avatar-circle {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 4px 12px rgba(74, 18, 40, 0.18);
+}
+.tuhh-profile-page .tuhh-avatar-circle {
+  background: linear-gradient(145deg, #1E0B13 0%, #4A1228 100%);
+  color: #FDE68A;
+  font-size: 21px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tuhh-identity-text {
+  flex: 1;
+  min-width: 0;
+}
+.tuhh-identity-name {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.tuhh-identity-sub {
+  font-size: 12.5px;
+  color: #64748B;
+  font-weight: 500;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tuhh-identity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #FAF2F5;
+  border: 1px solid rgba(74, 18, 40, 0.14);
+  color: #4A1228;
+  font-size: 11px;
+  font-weight: 700;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tuhh-online-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10B981;
+  flex-shrink: 0;
+}
+
+/* 3-Column Quick Action Tiles (Zepto Top Tiles) */
+.tuhh-quick-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.tuhh-quick-tile {
+  background: #FFFFFF !important;
+  border: 1px solid #E5E7EB !important;
+  border-radius: 14px !important;
+  padding: 14px 8px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  cursor: pointer !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease !important;
+  min-height: 82px !important;
+  position: relative !important;
+}
+.tuhh-quick-tile:hover {
+  border-color: #CBD5E1 !important;
+  background: #F8FAFC !important;
+}
+.tuhh-quick-tile:active {
+  transform: scale(0.96) !important;
+}
+.tuhh-tile-icon {
+  position: relative;
+  font-size: 22px;
+  color: #1E293B;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tuhh-tile-badge {
+  position: absolute;
+  top: -6px;
+  right: -11px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #FFFFFF;
+}
+.tuhh-tile-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1E293B;
+  text-align: center;
+  line-height: 1.25;
+}
+
+/* Feature Highlight Strip */
+.tuhh-highlight-banner {
+  background: linear-gradient(135deg, #FFFBEB 0%, #FAF5EF 100%);
+  border: 1px solid #FDE68A;
+  border-radius: 14px;
+  padding: 13px 15px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+.tuhh-highlight-pill {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: #4A1228;
+  color: #FDE68A;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+.tuhh-highlight-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #18120F;
+}
+.tuhh-highlight-sub {
+  font-size: 11.5px;
+  color: #5A4E47;
+  margin-top: 2px;
+}
+
+/* Clean Section Titles & Grouped Menu Rows (Zepto Dashed-Divider Cards) */
+.tuhh-profile-page .tuhh-section-header {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #0F172A;
+  text-transform: none;
+  margin: 0 0 8px;
+  padding-left: 4px;
+}
+.tuhh-profile-page .tuhh-menu-group {
+  border-radius: 16px;
+  border: 1px solid #E5E7EB;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+.tuhh-profile-page .tuhh-menu-row {
+  padding: 13px 15px;
+  border-bottom: 1px dashed #E5E7EB;
+  min-height: 48px;
+}
+.tuhh-profile-page .tuhh-menu-row:hover {
+  background: #FAFAFA;
+}
+.tuhh-row-icon {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  color: #334155;
+  flex-shrink: 0;
+}
+.tuhh-profile-page .tuhh-row-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0F172A;
+}
+.tuhh-profile-page .tuhh-row-sub {
+  font-size: 11.5px;
+  color: #64748B;
+  margin-top: 2px;
+}
+.tuhh-profile-page .tuhh-chevron {
+  font-size: 16px;
+  color: #94A3B8;
+}
+.tuhh-row-value-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0F172A;
+  margin-right: 2px;
+}
+.tuhh-row-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 7px;
+  letter-spacing: 0.04em;
+}
+.tuhh-row-tag.is-ok {
+  background: #DCFCE7;
+  color: #166534;
+}
+.tuhh-row-tag.is-muted {
+  background: #F1F5F9;
+  color: #475569;
+}
+
+/* Full-Width Rounded Log Out Pill & Version Footer */
+.tuhh-logout-pill-btn {
+  width: 100% !important;
+  min-height: 48px !important;
+  margin-top: 6px !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  border-radius: 14px !important;
+  color: #B91C1C !important;
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
+  transition: background 0.16s ease, transform 0.16s ease !important;
+}
+.tuhh-logout-pill-btn:hover {
+  background: #FEF2F2 !important;
+  border-color: #FECACA !important;
+}
+.tuhh-logout-pill-btn:active {
+  transform: scale(0.985) !important;
+}
+.tuhh-app-version-foot {
+  text-align: center;
+  padding: 16px 12px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748B;
+}
+.tuhh-app-legal-sub {
+  font-size: 10px;
+  color: #94A3B8;
+  margin-top: 4px;
+  letter-spacing: 0.04em;
+}
+
+/* Settings horizontal pill scroll on mobile */
+.settings-nav {
+  display: flex !important;
+  gap: 8px !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  flex-wrap: nowrap !important;
+  padding-bottom: 6px !important;
+  scrollbar-width: none !important;
+}
+.settings-nav::-webkit-scrollbar {
+  display: none !important;
+}
+.settings-tab-btn {
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   UNIVERSAL MODAL SCROLLABILITY & STICKY BACK/CLOSE CONTROLS
+   Fixes modals clipping top offscreen or locking touch scroll on mobile
+   ═══════════════════════════════════════════════════════════════════════ */
+[data-tuhh-modal-overlay="1"],
+.modal-overlay,
+.modal-backdrop,
+.pos-modal-overlay {
+  overscroll-behavior: contain !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+[data-tuhh-modal-card="1"]:not(.notif-panel):not(.sbk-drawer),
+.modal-overlay > .modal-box {
+  margin: auto !important;
+  max-height: min(90dvh, calc(100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))) !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+}
+
+.tuhh-auto-modal-bar {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 60 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 10px 14px !important;
+  margin: -12px -12px 12px !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+}
+
+.tuhh-auto-modal-back {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 6px 12px !important;
+  min-height: 36px !important;
+  border-radius: 999px !important;
+  background: #F1F5F9 !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #0F172A !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  cursor: pointer !important;
+}
+
+.tuhh-auto-modal-title {
+  flex: 1 !important;
+  text-align: center !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: #0F172A !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.tuhh-auto-modal-close {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  border-radius: 50% !important;
+  background: #FEF2F2 !important;
+  border: 1px solid #FECACA !important;
+  color: #B91C1C !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+}
+
+.tuhh-sticky-modal-head {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 40 !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+.tuhh-close-upgraded,
+.modal-close,
+.notif-panel-close {
+  min-width: 36px !important;
+  min-height: 36px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 50% !important;
+  cursor: pointer !important;
+}
+
+.notif-panel-back-btn {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(148, 163, 184, 0.35) !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  color: #0F172A !important;
+  font-size: 18px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+@media (max-width: 768px) {
+  .notif-panel {
+    width: 100% !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+  }
+  .notif-panel-list {
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .sbk-drawer {
+    max-height: 92dvh !important;
+  }
+  .sbk-drawer-body {
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}

@@ -264,6 +264,10 @@ button, input, select { font-family: inherit; }
   border-radius: var(--pub-radius-lg);
   box-shadow: var(--pub-shadow-lg);
   padding: 16px;
+  max-height: calc(100dvh - 108px - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   flex-direction: column;
   gap: 6px;
   transform-origin: top right;
@@ -1622,7 +1626,10 @@ button, input, select { font-family: inherit; }
   backdrop-filter: blur(8px);
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .prop-lightbox.open {
@@ -1633,10 +1640,13 @@ button, input, select { font-family: inherit; }
 .prop-lb-dialog {
   width: 100%;
   max-width: 920px;
+  max-height: 92dvh;
+  margin: auto;
   background: #1C110C;
   border: 1px solid rgba(255, 248, 242, 0.14);
   border-radius: var(--pub-radius-lg);
-  overflow: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   color: #FFF8F2;
   animation: pubModalEnter 240ms var(--ease-out) both;
 }
