@@ -17,8 +17,10 @@ import json
 import mimetypes
 import os
 from pathlib import Path
+import random
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -127,8 +129,9 @@ def discover_tables(url, key):
     spec = req_json(f"{url}/rest/v1/", key)
     paths = spec.get("paths", {})
     all_tbls = sorted(
-        p.lstrip("/") for p in paths.keys()
+        p.lstrip("/") for p, ops in paths.items()
         if p.startswith("/") and not p.startswith("/rpc/") and p != "/"
+        and isinstance(ops, dict) and "post" in ops
     )
     # Parent-first FK safe order
     priority = [
@@ -278,51 +281,64 @@ def copy_storage(src_url, src_key, dst_url, dst_key, dry_run=False):
     for b in buckets:
         bname = b.get("name") or b.get("id")
         files = list_bucket_files(src_url, src_key, bname)
-        print(f"  Bucket '{bname}': {len(files)} files")
+        print(f"  Bucket '{bname}': {len(files)} source files")
+        dst_files = list_bucket_files(dst_url, dst_key, bname)
         if dry_run:
-            try:
-                dst_files = list_bucket_files(dst_url, dst_key, bname)
-                print(f"  [DRY RUN] Target bucket '{bname}': {len(dst_files)} files")
-            except Exception as exc:
-                print(f"  [DRY RUN] Target bucket '{bname}' check failed: {exc}")
+            print(f"  [DRY RUN] Target bucket '{bname}': {len(dst_files)} files")
             continue
+
+        existing = {rel_path for rel_path, _ in dst_files}
+        pending = [(rel_path, mime) for rel_path, mime in files if rel_path not in existing]
+        print(f"  Bucket '{bname}': already={len(existing)}, missing={len(pending)}")
+        if not pending:
+            continue
+
         stats = {"copied": 0, "failed": 0}
         lock = threading.Lock()
 
         def transfer_one(item):
             rel_path, mime = item
             enc = "/".join(urllib.parse.quote(p, safe="") for p in rel_path.split("/"))
-            try:
-                dreq = urllib.request.Request(
-                    f"{src_url}/storage/v1/object/{urllib.parse.quote(bname)}/{enc}",
-                    headers=auth_headers(src_key),
-                )
-                with urllib.request.urlopen(dreq, timeout=30) as dresp:
-                    blob = dresp.read()
+            last_exc = None
+            for attempt in range(1, 5):
+                try:
+                    dreq = urllib.request.Request(
+                        f"{src_url}/storage/v1/object/{urllib.parse.quote(bname)}/{enc}",
+                        headers=auth_headers(src_key),
+                    )
+                    with urllib.request.urlopen(dreq, timeout=30) as dresp:
+                        blob = dresp.read()
 
-                ureq = urllib.request.Request(
-                    f"{dst_url}/storage/v1/object/{urllib.parse.quote(bname)}/{enc}",
-                    data=blob,
-                    method="POST",
-                    headers=auth_headers(dst_key, {"Content-Type": mime, "x-upsert": "true"}),
-                )
-                with urllib.request.urlopen(ureq, timeout=30):
-                    pass
-                with lock:
-                    stats["copied"] += 1
-            except Exception as exc:
-                print(f"    FAIL {bname}/{rel_path}: {exc}")
-                with lock:
-                    stats["failed"] += 1
+                    ureq = urllib.request.Request(
+                        f"{dst_url}/storage/v1/object/{urllib.parse.quote(bname)}/{enc}",
+                        data=blob,
+                        method="POST",
+                        headers=auth_headers(dst_key, {"Content-Type": mime, "x-upsert": "true"}),
+                    )
+                    with urllib.request.urlopen(ureq, timeout=30):
+                        pass
+                    with lock:
+                        stats["copied"] += 1
+                    return
+                except Exception as exc:
+                    last_exc = exc
+                    if attempt < 4:
+                        time.sleep((0.6 * (2 ** (attempt - 1))) + random.uniform(0.05, 0.35))
+            print(f"    FAIL {bname}/{rel_path}: {last_exc}")
+            with lock:
+                stats["failed"] += 1
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-            list(pool.map(transfer_one, files))
-        print(f"  Bucket '{bname}' done: {stats}")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(transfer_one, pending))
+        dst_after = list_bucket_files(dst_url, dst_key, bname)
+        print(f"  Bucket '{bname}' done: {stats} | verified total dst={len(dst_after)}/{len(files)}")
 
 
 def main():
     load_migration_env()
-    dry_run = "--dry-run" in sys.argv[1:]
+    args = set(sys.argv[1:])
+    dry_run = "--dry-run" in args
+    storage_only = "--storage-only" in args
     src_url = os.environ.get("SRC_URL", "").rstrip("/")
     src_key = os.environ.get("SRC_KEY", "").strip()
     dst_url = os.environ.get("DST_URL", "").rstrip("/")
@@ -333,8 +349,9 @@ def main():
     if src_url == dst_url:
         print("ERROR: SRC_URL and DST_URL cannot be identical.")
         sys.exit(1)
-    migrate_auth_users(src_url, src_key, dst_url, dst_key, dry_run=dry_run)
-    copy_tables(src_url, src_key, dst_url, dst_key, dry_run=dry_run)
+    if not storage_only:
+        migrate_auth_users(src_url, src_key, dst_url, dst_key, dry_run=dry_run)
+        copy_tables(src_url, src_key, dst_url, dst_key, dry_run=dry_run)
     copy_storage(src_url, src_key, dst_url, dst_key, dry_run=dry_run)
     if dry_run:
         print("\nDRY RUN COMPLETED (ZERO WRITES PERFORMED).")
