@@ -38,6 +38,8 @@ auth_session/
 whatsapp-bot/pdfs/
 .env
 .env.*
+!.env.example
+!whatsapp-bot/.env.example
 *.session*
 
 # Scratch & Temporary debug scripts
