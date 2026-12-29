@@ -320,7 +320,8 @@ window.syncTopbarPropertySelect = function() {
   sel.innerHTML = `<option value="">${allLabel}</option>` +
     data.map(r => {
       const isSel = (window.normalizeRoomKey ? window.normalizeRoomKey(r.room_id) : (r.room_id || '').trim().toUpperCase()) === (window.normalizeRoomKey ? window.normalizeRoomKey(selected) : selected);
-      return `<option value="${r.room_id}" ${isSel ? 'selected' : ''}>${escapeHtml(r.nickname || r.room_id)} (${r.unit_no || '-'})</option>`;
+      const label = typeof window.propLabel === 'function' ? window.propLabel(r) : `${r.nickname || r.room_id} (${r.unit_no || '-'})`;
+      return `<option value="${escapeHtml(r.room_id || '')}" ${isSel ? 'selected' : ''}>${escapeHtml(label)}</option>`;
     }).join('');
   
   const selWrap = document.getElementById('topbarPropSelector');

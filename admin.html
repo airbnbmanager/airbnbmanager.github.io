@@ -21,7 +21,7 @@
     /* Build 677 Multi-Device Force-Sync: wipes stale SW & Cache Storage once per device while keeping auth login intact */
     (function () {
       try {
-        var TARGET = '703';
+        var TARGET = '704';
         if (localStorage.getItem('tuhh_synced_build') !== TARGET) {
           localStorage.setItem('tuhh_synced_build', TARGET);
           var tasks = [];
@@ -118,7 +118,7 @@
   <!-- App Modules — order matters -->
   <script src="js/glassy-otp.js?v=635"></script>
   <script src="js/biometric-auth.js?v=696"></script>
-  <script src="js/core.js?v=703"></script>
+  <script src="js/core.js?v=704"></script>
   <script src="js/user-audit.js?v=691"></script>
   <script src="js/notifications.js?v=696"></script>
   <script src="js/live-location.js?v=694"></script>
