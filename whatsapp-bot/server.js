@@ -52,6 +52,8 @@ const {
   getPropertyDirectoryText
 } = require('./knowledge-rag');
 const { parseImageWithGemini } = require('./vision-parser');
+const { SafetyLimits } = require('./safety-limits');
+const { GuestInviteQueue, isOptOutText } = require('./guest-invite-queue');
 let _baileysModPromise = null;
 async function getBaileys() {
   if (!_baileysModPromise) {
@@ -469,6 +471,74 @@ let lastQr = null;
 let lastDisconnectReason = null;
 let consecutiveCloseCount = 0;
 
+// 🛡️ Anti-restriction safety limits (2026-12-31 incident: repeated
+// restriction + logout + 1851 QR generations in a day). Defaults:
+// reconnect/QR cap 5 then 30 min pause, backoff 5min+, send gap
+// 45-90s random, queue cap 10, max 20 new chats/day, direct group-add
+// OFF, new-chat initiation OFF (reply-only) until owner toggle ON,
+// restriction/logout = auto-stop (no auth clear, no QR loop).
+// See safety-limits.js + SAFETY-LIMITS.md.
+const waSafety = new SafetyLimits({
+  stateFile: path.join(AUTH_FOLDER, 'safety_state.json'),
+  getConfig: () => loadPersistentConfig() || {},
+  isExistingChat: (phone10) => Boolean(findChatEntryByPhone(phone10)),
+  isInternalPhone: (phone10) => getInternalPhoneExclusionSet().has(phone10)
+});
+
+// 👥 Guest stay-group invite queue (owner flow 2026-12-31): group is
+// staff-only, guest is NEVER direct-added. One invite-link message per
+// CRM booking stay, queued after 11:00 IST, 3–5 min random gap, daily
+// cap, opt-out stop, restriction auto-pause. See guest-invite-queue.js.
+const guestInviteQueue = new GuestInviteQueue({
+  stateFile: path.join(AUTH_FOLDER, 'guest_invite_queue.json'),
+  getConfig: () => loadPersistentConfig() || {},
+  onStatus: (item, status) => {
+    try {
+      const store = loadStaySupportGroupsStore();
+      const rec = store.groups?.[item.stayKey];
+      if (!rec) return;
+      rec.dmInviteStatus = status;
+      if (status === 'sent') { rec.dmInviteSent = true; rec.dmInviteSentAt = new Date().toISOString(); }
+      if (status === 'opted_out') rec.dmInviteSkipped = 'opted_out';
+      store.groups[item.stayKey] = rec;
+      saveStaySupportGroupsStore(store);
+    } catch (e) { /* status mirror only */ }
+  }
+});
+
+function startGuestInviteQueue() {
+  guestInviteQueue.start(
+    async (item, text) => {
+      const guestJid = formatJid(item.guestPhone);
+      // Narrow safety exception: verified CRM booking invite only.
+      const sentDm = await waSafety.enqueueSend(guestJid, async () => {
+        global._waInviteSendInFlight = true;
+        try { return await sock.sendMessage(guestJid, { text }); }
+        finally { global._waInviteSendInFlight = false; }
+      }, { guestInvite: true, bookingVerified: true });
+      appendOutgoingToChatStore(item.guestPhone, item.guestName, sentDm?.key?.id, text);
+      recordAuditLog({
+        id: sentDm?.key?.id, to: guestJid, isGroup: false, text,
+        type: 'stay_group_invite', bookingId: item.bookingIds?.[0] || null,
+        guestName: item.guestName, propertyName: item.property,
+        status: 'sent', gateway: 'Stay Group Invite Queue (11AM+, 3-5min gap)'
+      });
+      return sentDm;
+    },
+    () => {
+      const cfg = loadPersistentConfig() || {};
+      if (cfg.auto_send_enabled === false || cfg.send_stay_support_groups === false ||
+          cfg.stay_group_invite_enabled === false) {
+        return { ok: false, reason: 'automation_paused' };
+      }
+      const snap = waSafety.snapshot();
+      if (snap.halted) return { ok: false, halt: true, reason: snap.halted.reason };
+      if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+      return { ok: true };
+    }
+  );
+}
+
 function clearBaileysAuthKeysOnly() {
   try {
     if (!fs.existsSync(AUTH_FOLDER)) return;
@@ -482,6 +552,8 @@ function clearBaileysAuthKeysOnly() {
       'leads_store.json',
       'live_locations.json',
       'tv_welcome_store.json',
+      'safety_state.json',
+      'guest_invite_queue.json',
       'pricing_rules.json',
       'vapid_keys.json',
       'bot_runtime.log'
@@ -1185,6 +1257,17 @@ async function startWhatsApp() {
     console.log('⏳ startWhatsApp already in progress, skipping duplicate call.');
     return;
   }
+  const safetyGate = waSafety.canConnect();
+  if (!safetyGate.ok) {
+    if (safetyGate.halted) {
+      console.error(`🛑 [WA-SAFETY] Reconnect halted (${safetyGate.reason}). Owner action required — check the number in the WhatsApp app, then force-QR/restart manually.`);
+    } else {
+      console.warn(`⏸️ [WA-SAFETY] Reconnect cooldown (${safetyGate.reason}) — retrying in ${Math.ceil(safetyGate.retryAfterMs / 60000)} min.`);
+      if (global._waReconnectTimer) clearTimeout(global._waReconnectTimer);
+      global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, safetyGate.retryAfterMs);
+    }
+    return;
+  }
   isStarting = true;
 
   try {
@@ -1245,16 +1328,37 @@ async function startWhatsApp() {
     // Ensure EVERY outbound Baileys send from server.js records its ID so manual vs bot messages are distinguishable 100%
     const rawBaileysSend = sock.sendMessage.bind(sock);
     sock.sendMessage = async (...args) => {
-      const sendRes = await rawBaileysSend(...args);
-      recordBotSentId(sendRes?.key?.id);
-      rememberSentMessage(sendRes);
-      return sendRes;
+      // Invite queue already entered waSafety.enqueueSend with the
+      // verified-booking exception; its inner call is flagged so it is
+      // paced once, not re-gated as a cold new chat.
+      if (global._waInviteSendInFlight) {
+        const sendRes = await rawBaileysSend(...args);
+        recordBotSentId(sendRes?.key?.id);
+        rememberSentMessage(sendRes);
+        return sendRes;
+      }
+      return waSafety.enqueueSend(args[0], async () => {
+        const sendRes = await rawBaileysSend(...args);
+        recordBotSentId(sendRes?.key?.id);
+        rememberSentMessage(sendRes);
+        return sendRes;
+      });
     };
 
     sock.ev.on('connection.update', async (update) => {
       const { connection, lastDisconnect, qr } = update;
 
       if (qr) {
+        const qrGate = waSafety.onQr();
+        if (!qrGate.ok) {
+          lastQr = null;
+          connectionStatus = 'disconnected';
+          console.warn(`⏸️ [WA-SAFETY] QR cap reached — closing socket, pausing ${Math.round(qrGate.pauseMs / 60000)} min (no QR loop).`);
+          if (global._waReconnectTimer) clearTimeout(global._waReconnectTimer);
+          global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, qrGate.pauseMs);
+          cleanupSocket().catch(() => {});
+          return;
+        }
         lastQr = qr;
         connectionStatus = 'connecting';
         console.log('📱 [WhatsApp QR Ready] Scan via browser: http://localhost:' + PORT + '/qr');
@@ -1275,46 +1379,31 @@ async function startWhatsApp() {
         connectionStatus = 'disconnected';
         lastQr = null;
 
-        const shouldResetAuth =
-          isLoggedOut ||
-          statusCode === 401 ||
-          statusCode === 403 ||
-          statusCode === DisconnectReason.badSession ||
-          (statusCode === 405 && consecutiveCloseCount >= 2);
-
-        if (shouldResetAuth) {
-          console.log('🚪 Session invalid/logged out. Clearing Baileys session keys to prepare fresh QR (preserving config & logs)...');
-          clearBaileysAuthKeysOnly();
-          consecutiveCloseCount = 0;
-          if (global._waReconnectTimer) clearTimeout(global._waReconnectTimer);
-          global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, 1500);
+        // 🛡️ Safety decision: restriction/logout/bad-session HALTS
+        // reconnect (auth keys are NOT cleared, no QR loop — that loop
+        // is what generated 1851 QRs on 2026-12-31). Other drops get
+        // exponential backoff from 5 min, max 5 attempts, then 30 min
+        // cooldown. Owner recovers a halt via force-QR / restart.
+        const decision = waSafety.onClose(statusCode);
+        consecutiveCloseCount = decision.attempt;
+        if (decision.action === 'halt') {
+          guestInviteQueue.pause(`restriction_${decision.reason}_${statusCode}`);
+          console.error(`🛑 [WA-SAFETY] Auto-stopped reconnect (${decision.reason}, code ${statusCode}). Bot stays down until owner checks the number and recovers manually.`);
         } else {
-          // Anti-ban reconnect backoff: fast for transient 1-3 drops, then exponential jittered backoff (keeps 440 at 60s+)
-          const isReplaced = (statusCode === 440);
-          let delay;
-          if (isReplaced) {
-            delay = 60000 + Math.floor(Math.random() * 5000);
-          } else if (consecutiveCloseCount <= 3) {
-            delay = ((statusCode === 515 || statusCode === 408) ? 3000 : 5000) + Math.floor(Math.random() * 1200);
-          } else {
-            delay = Math.min(90000, 6000 * Math.pow(2, Math.min(consecutiveCloseCount - 4, 4))) + Math.floor(Math.random() * 3000);
-          }
-          if (isReplaced) {
-            console.warn('⚠️ [WhatsApp Session Conflict Reason 440] Another bot instance is using this session! Waiting 60s before retry — stop duplicate instance to prevent double messages.');
-          } else {
-            console.log(`🔄 Reconnecting WhatsApp in ${delay}ms (attempt #${consecutiveCloseCount})...`);
-          }
+          console.log(`🔄 [WA-SAFETY] Reconnect in ${Math.round(decision.delayMs / 1000)}s (${decision.reason}, attempt #${decision.attempt})...`);
           if (global._waReconnectTimer) clearTimeout(global._waReconnectTimer);
-          global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, delay);
+          global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, decision.delayMs);
         }
       } else if (connection === 'open') {
         connectionStatus = 'connected';
         lastQr = null;
         lastDisconnectReason = null;
         consecutiveCloseCount = 0;
+        waSafety.onOpen();
         // 🛡️ CRITICAL: Set boot timestamp right at connection so NO historical backlog messages get replied to!
         botBootTimestamp = Math.floor(Date.now() / 1000);
         console.log('✅ WHATSAPP CONNECTED SUCCESSFULLY!');
+        startGuestInviteQueue();
         console.log('👤 Connected as:', sock.user?.id || sock.user?.name);
         setTimeout(() => {
           runDailySchedulerTick().catch(e => console.warn('Scheduler tick notice:', e.message));
@@ -1414,6 +1503,11 @@ async function startWhatsApp() {
         }
 
         const text = textFromInner(innerMsg);
+        if (text && isOptOutText(text)) {
+          guestInviteQueue.markOptOut(senderPhone, 'guest_stop_message');
+          console.log('🛑 [GUEST-INVITE] Opt-out received; invites stopped for this number.');
+          continue;
+        }
         const hasImage = Boolean(innerMsg?.imageMessage);
         const hasDocument = Boolean(innerMsg?.documentMessage);
         if (text) {
@@ -1505,7 +1599,11 @@ async function startWhatsApp() {
 
   } catch (err) {
     console.error('❌ startWhatsApp error:', err);
-    setTimeout(() => startWhatsApp(), 5000);
+    const decision = waSafety.onClose(0);
+    if (decision.action !== 'halt') {
+      if (global._waReconnectTimer) clearTimeout(global._waReconnectTimer);
+      global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, decision.delayMs);
+    }
   } finally {
     isStarting = false;
   }
@@ -6347,6 +6445,8 @@ app.get('/status', async (req, res) => {
       authExists: fs.existsSync(AUTH_FOLDER),
       hasCreds: fs.existsSync(path.join(AUTH_FOLDER, 'creds.json')),
       lastDisconnectReason,
+      waSafety: waSafety.snapshot(),
+      guestInviteQueue: guestInviteQueue.snapshot(),
       isStarting
     } : {})
   });
@@ -6382,6 +6482,8 @@ async function checkAndApplyBotSelfUpdate({ force = false, restartOnUpdate = tru
       { rel: 'server.js', isJs: true },
       { rel: 'knowledge-rag.js', isJs: true },
       { rel: 'vision-parser.js', isJs: true },
+      { rel: 'safety-limits.js', isJs: true },
+      { rel: 'guest-invite-queue.js', isJs: true },
       { rel: 'package.json', isJs: false }
     ];
     const staged = [];
@@ -6500,6 +6602,7 @@ app.post(['/logout', '/api/wa/force-qr'], async (req, res) => {
     lastQr = null;
     lastDisconnectReason = null;
     consecutiveCloseCount = 0;
+    waSafety.resetByOwner('force_qr');
     connectionStatus = 'disconnected';
     await cleanupSocket();
     clearBaileysAuthKeysOnly();
@@ -7340,6 +7443,7 @@ app.post('/api/otp/send', async (req, res) => {
 
     // 1. Primary: Controlled Baileys WhatsApp OTP when gateway is connected (fast, reliable, rate-limited 3 per 15m)
     if (sock && connectionStatus === 'connected') {
+      waSafety.markConsented(phone); // user just requested this OTP — consent, not a cold new chat
       const sent = await sock.sendMessage(formatJid(phone), { text: otpText });
       _waOtpStore.set(phone, {
         code,
@@ -8660,6 +8764,7 @@ app.post('/api/config', (req, res) => {
     // Prevent older cached CRM tabs/phones from reverting protected toggles or gateway URL
     const protectedKeys = [
       'auto_send_enabled', 'send_welcome', 'send_booking_group', 'send_leads_group',
+      'allow_new_chat_initiation', 'stay_group_invite_enabled', 'stay_group_invite_message_template', 'stay_group_invite_daily_cap', 'stay_group_invite_until_time',
       'send_daily_1pm_checkin', 'send_daily_6pm_vehicle', 'send_daily_7pm_guest_details',
       'send_stay_support_groups', 'stay_group_start_date', 'stay_group_after_hour', 'stay_group_after_time',
       'caretaker_alerts_enabled', 'motor_reminder_3h_enabled', 'send_daily_checkout_list',
@@ -9110,7 +9215,16 @@ app.post('/api/create-group', async (req, res) => {
     if (!subject || !rawParticipants.length) {
       return res.status(400).json({ ok: false, error: 'subject and non-empty participants array required.' });
     }
-    const jids = [...new Set(rawParticipants.map(p => String(p).includes('@') ? String(p).trim() : formatJid(p)))];
+    const allJids = [...new Set(rawParticipants.map(p => String(p).includes('@') ? String(p).trim() : formatJid(p)))];
+    // 🛡️ Direct-add REMOVED (owner decision 2026-12-31): groups are
+    // created with internal/staff numbers only; everyone else gets
+    // the invite link. No toggle can re-enable direct-add.
+    const internalSet = getInternalPhoneExclusionSet();
+    const jids = allJids.filter(j => internalSet.has(String(j).split('@')[0].replace(/\D/g, '').slice(-10)));
+    const skippedParticipants = allJids.filter(j => !jids.includes(j));
+    if (!jids.length) {
+      return res.status(403).json({ ok: false, error: 'Direct group-add is removed. Create the group with staff numbers and share the invite link.', skippedParticipants });
+    }
     const group = await sock.groupCreate(subject, jids);
     const groupId = group.id;
     if (description) {
@@ -9122,10 +9236,11 @@ app.post('/api/create-group', async (req, res) => {
       if (code) inviteLink = `https://chat.whatsapp.com/${code}`;
     } catch (e) {}
     if (promoteAdmins.length) {
-      const adminJids = promoteAdmins.map(p => String(p).includes('@') ? String(p).trim() : formatJid(p));
+      const adminJids = promoteAdmins.map(p => String(p).includes('@') ? String(p).trim() : formatJid(p))
+        .filter(j => internalSet.has(String(j).split('@')[0].replace(/\D/g, '').slice(-10)));
       await sock.groupParticipantsUpdate(groupId, adminJids, 'promote').catch(() => {});
     }
-    res.json({ ok: true, id: groupId, subject: group.subject || subject, inviteLink, participants: group.participants || jids });
+    res.json({ ok: true, id: groupId, subject: group.subject || subject, inviteLink, participants: group.participants || jids, skippedParticipants });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -13157,25 +13272,16 @@ async function completeStaySupportGroupSetup(record, item, participantsInfo, opt
     await sock.groupParticipantsUpdate(groupId, participantsInfo.ownerMgrJids, 'promote').catch(() => {});
   }
 
+  // 🛡️ Guest is NEVER direct-added (removed 2026-12-31). Group stays
+  // staff-only; guest gets one invite-link message via the paced
+  // invite queue (11:00+ IST, 3–5 min gap, daily cap, opt-out stop).
   let inviteLink = record.inviteLink || '';
-  if (!record.guestAddedDirectly) {
-    await humanPaceDelay(1400, 2200);
+  if (!inviteLink) {
     try {
-      const addRes = await sock.groupParticipantsUpdate(groupId, [guestJid], 'add');
-      const st = String(addRes?.[0]?.status || '');
-      if (!addRes || !addRes.length || st === '200' || st === '409') {
-        record.guestAddedDirectly = true;
-      }
-    } catch (addErr) {
-      console.warn(`⚠️ Direct guest add blocked for ${item.guestPhone} in ${groupId}:`, addErr.message);
-    }
-    if (!record.guestAddedDirectly && !inviteLink) {
-      try {
-        const code = await sock.groupInviteCode(groupId);
-        if (code) inviteLink = `https://chat.whatsapp.com/${code}`;
-        record.inviteLink = inviteLink || null;
-      } catch {}
-    }
+      const code = await sock.groupInviteCode(groupId);
+      if (code) inviteLink = `https://chat.whatsapp.com/${code}`;
+      record.inviteLink = inviteLink || null;
+    } catch {}
   }
 
   const welcomeText = buildStayGroupWelcomeText(item, participantsInfo);
@@ -13200,21 +13306,22 @@ async function completeStaySupportGroupSetup(record, item, participantsInfo, opt
     }
   }
 
-  if (!record.guestAddedDirectly && !record.dmInviteSent && inviteLink) {
-    try {
-      await humanPaceDelay(1200, 1800);
-      const guestFirst = String(item.guestName || 'Guest').trim().split(/\s+/)[0] || 'Guest';
-      const dmText =
-        `Namaste *${guestFirst} ji*, *${item.propDisplay}* (${fmtShortDate(item.checkIn)} – ${fmtShortDate(item.checkOut)}) ke liye aapka Support Group ready hai.\n\n` +
-        `Join karne ke liye link open karein:\n${inviteLink}\n\n` +
-        `Kisi bhi help ke liye please isi group me message karein. Wi-Fi Password: *${item.wifiPassword || 'Airbnb.in1'}*`;
-      const sentDm = await sock.sendMessage(guestJid, { text: dmText });
-      rememberSentMessage(sentDm);
-      record.dmInviteSent = true;
-      appendOutgoingToChatStore(item.guestPhone, item.guestName, sentDm?.key?.id, dmText);
-    } catch (dmErr) {
-      console.warn(`⚠️ Group invite DM failed for ${item.guestPhone}:`, dmErr.message);
-    }
+  if (!record.dmInviteSent && inviteLink) {
+    const q = guestInviteQueue.enqueue({
+      stayKey: record.stayKey,
+      bookingIds: item.bookingIds || record.bookingIds || [],
+      guestPhone: item.guestPhone || record.guestPhone,
+      guestName: item.guestName,
+      property: item.propDisplay,
+      checkIn: item.checkIn,
+      checkOut: item.checkOut,
+      inviteLink,
+      wifiPassword: item.wifiPassword
+    });
+    record.dmInviteStatus = q.status;
+    if (q.status === 'opted_out') record.dmInviteSkipped = 'opted_out';
+    else delete record.dmInviteSkipped;
+    console.log(`👥 [Stay Group] Invite ${q.status} for stay ${record.stayKey} (queue position ${q.position || '-'})`);
   }
 
   store.groups[record.stayKey] = record;
@@ -13222,7 +13329,7 @@ async function completeStaySupportGroupSetup(record, item, participantsInfo, opt
   delete store.attempted[record.stayKey];
   saveStaySupportGroupsStore(store);
 
-  console.log(`👥 [Stay Group Ready] ${record.subject} (${groupId}) | Guest=${item.guestPhone} | DirectAdd=${record.guestAddedDirectly} | DmInvite=${record.dmInviteSent} | Welcome=${Boolean(record.welcomeMsgId)}`);
+  console.log(`👥 [Stay Group Ready] ${record.subject} (${groupId}) | Guest=${item.guestPhone} | InviteStatus=${record.dmInviteStatus || '-'} | DmInviteSent=${record.dmInviteSent} | Welcome=${Boolean(record.welcomeMsgId)}`);
   return { ok: true, created: opts.isNewCreation === true, repaired: opts.isNewCreation !== true, ...record };
 }
 
@@ -13238,7 +13345,7 @@ async function repairIncompleteStaySupportGroups(cfg = {}, { stayKeys = null, li
     if (!g?.groupId || !g.stayKey) return false;
     if (keyFilter && !keyFilter.has(g.stayKey)) return false;
     if (g.checkOut && String(g.checkOut).slice(0, 10) < hotelToday) return false;
-    return !g.welcomeMsgId || (!g.guestAddedDirectly && !g.dmInviteSent);
+    return !g.welcomeMsgId || (!g.dmInviteSent && g.dmInviteStatus !== 'queued' && g.dmInviteStatus !== 'opted_out' && g.dmInviteStatus !== 'already_queued_or_sent');
   }).slice(0, Math.max(1, Number(limit || 5)));
 
   if (!targets.length) return { ok: true, repairedCount: 0, results: [] };
@@ -13285,7 +13392,7 @@ async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {})
   const store = loadStaySupportGroupsStore();
   const existingRec = store.groups?.[item.stayKey];
   if (existingRec?.groupId) {
-    if (!existingRec.welcomeMsgId || (!existingRec.guestAddedDirectly && !existingRec.dmInviteSent)) {
+    if (!existingRec.welcomeMsgId || (!existingRec.dmInviteSent && existingRec.dmInviteStatus !== 'queued' && existingRec.dmInviteStatus !== 'opted_out')) {
       const participantsInfo = resolveStayParticipantsForRooms(item.roomIds, roomMap, item.guestPhone, cfg);
       existingRec.wifiSsid = existingRec.wifiSsid || item.wifiSsid || '';
       existingRec.wifiPassword = existingRec.wifiPassword || item.wifiPassword || 'Airbnb.in1';
@@ -14446,6 +14553,8 @@ app.get('/api/automation-health', (req, res) => {
     istNow: ist,
     hotelDate: hotelIst.dateStr,
     masterEnabled: cfg.auto_send_enabled !== false,
+    waSafety: waSafety.snapshot(),
+    guestInviteQueue: guestInviteQueue.snapshot(),
     aiAutoReply: cfg.ai_auto_reply_enabled === true,
     staySupportGroups: {
       enabled: cfg.send_stay_support_groups !== false,

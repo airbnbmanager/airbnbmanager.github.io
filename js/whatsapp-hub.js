@@ -45,10 +45,14 @@
     car_reg_delay_min: 30,
     send_daily_7pm_guest_details: true, // 🛡️ Daily Caretaker & Owners Contacts (All Active Guests)
     caretaker_contacts_time: '14:00',
-    send_stay_support_groups: true, // 👥 Auto Caretaker + Owners + Praveen + Guest Support Group (From 2026-12-27 · After 11 AM)
+    send_stay_support_groups: true, // 👥 Staff-only stay group + guest invite link (never direct-add)
     stay_group_start_date: '2026-12-27',
     stay_group_after_time: '11:00',
     stay_group_after_hour: 11,
+    stay_group_invite_enabled: true, // ✉️ One invite-link message per CRM booking guest, 11AM+ IST, 3-5 min gap
+    stay_group_invite_daily_cap: 20,
+    stay_group_invite_until_time: '21:00',
+    stay_group_invite_message_template: 'Namaste *{guest_name} ji*, *{property}* ({check_in} – {check_out}) ke liye aapka Support Group ready hai.\n\nJoin karne ke liye link open karein:\n{invite_link}\n\nKisi bhi help ke liye please isi group me message karein. Join karna bilkul aapki marzi hai.',
     cluster_caretakers: {
       shuaib: '8957725081',
       arman: '8467080284',
@@ -476,6 +480,10 @@
     if (HUB.config.send_daily_6pm_vehicle === undefined) HUB.config.send_daily_6pm_vehicle = true;
     if (HUB.config.send_daily_7pm_guest_details === undefined) HUB.config.send_daily_7pm_guest_details = true;
     if (HUB.config.send_stay_support_groups === undefined) HUB.config.send_stay_support_groups = true;
+    if (HUB.config.stay_group_invite_enabled === undefined) HUB.config.stay_group_invite_enabled = true;
+    if (!HUB.config.stay_group_invite_daily_cap) HUB.config.stay_group_invite_daily_cap = 20;
+    if (!HUB.config.stay_group_invite_until_time) HUB.config.stay_group_invite_until_time = '21:00';
+    if (!HUB.config.stay_group_invite_message_template) HUB.config.stay_group_invite_message_template = DEFAULT_WA_CONFIG.stay_group_invite_message_template;
     if (!HUB.config.stay_group_start_date) HUB.config.stay_group_start_date = '2026-12-27';
     if (HUB.config.stay_group_after_hour === undefined) HUB.config.stay_group_after_hour = 11;
     if (!HUB.config.stay_group_after_time) {
@@ -2991,7 +2999,7 @@ _The Unique Haven Homes_`;
       cfgDaily1PmCheckin: 'Daily Guest Check-in Batch',
       cfgDaily6PmVehicle: 'Car Registration Request (Check-in Day Only)',
       cfgDaily7PmGuestDetails: 'Caretaker & Owner Details (Check-in Day Only)',
-      cfgStaySupportGroups: 'Stay Support WhatsApp Groups (Guest + Caretaker + Praveen + Owners)',
+      cfgStaySupportGroups: 'Stay Support Groups (Staff-only + Guest Invite Link)',
       cfgMotorReminder3h: 'Periodic Motor Reminder (Booking Data)',
       cfgAuto1159PmInvestor: 'Auto Pending Investor Schedule',
       cfgInvestorReminder11Pm: 'Admin Investor Update Reminder',
@@ -3216,7 +3224,7 @@ _The Unique Haven Homes_`;
             checked: c.send_leads_group !== false,
             title: '🎯 Follow-up Leads Group Auto-Share',
             subtitle: 'Har new lead ka short card Follow-up Leads group me bhejta hai.',
-            footerHtml: `<label style="${tLblStyle}">⏱️ Update Cooldown <input type="number" id="cfgLeadCooldownMin" min="1" max="180" value="${Number(c.lead_update_cooldown_min || 10)}" onchange="window.updateHubScheduleSetting('lead_update_cooldown_min', Number(this.value)||10, {label:'Lead Cooldown (min)'})" style="${tInpStyle}width:52px;" /> min</label>`
+            footerHtml: `<label style="${tLblStyle}">⏱️ Update Cooldown <input type="number" id="cfgLeadCooldownMin" min="1" max="180" value="${Number(c.lead_update_cooldown_min || 10)}" onchange="window.updateHubScheduleSetting('lead_update_cooldown_min', Number(this.value)||20, {label:'Lead Cooldown (min)'})" style="${tInpStyle}width:52px;" /> min</label>`
           })}
           ${renderSwitchCard({
             id: 'cfgSendInvestorBooking',
@@ -3255,9 +3263,9 @@ _The Unique Haven Homes_`;
           ${renderSwitchCard({
             id: 'cfgStaySupportGroups',
             checked: c.send_stay_support_groups !== false,
-            title: '👥 Stay Support Groups (Guest + Caretaker + Praveen + Owners)',
-            subtitle: 'Phone update &amp; booking confirm par issue support WhatsApp group auto-create hota hai.',
-            footerHtml: `<label style="${tLblStyle}">🕒 After <input type="time" id="cfgStayGroupAfterTime" value="${escapeHtml(c.stay_group_after_time || '11:00')}" onchange="window.updateHubScheduleSetting('stay_group_after_time', this.value, {label:'Stay Groups After Time'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">📅 From <input type="date" id="cfgStayGroupStartDate" value="${escapeHtml(c.stay_group_start_date || '2026-12-27')}" onchange="window.updateHubScheduleSetting('stay_group_start_date', this.value, {label:'Stay Groups Start Date'})" style="${tInpStyle}" /></label>`
+            title: '👥 Stay Support Groups (Staff-only + Guest Invite Link)',
+            subtitle: 'Group staff-only banta hai, guest direct-add kabhi nahi. Booking guest ko ek invite-link message 11 baje ke baad 3–5 min gap se jata hai; join karna guest ki marzi.',
+            footerHtml: `<label style="${tLblStyle}">🕒 After <input type="time" id="cfgStayGroupAfterTime" value="${escapeHtml(c.stay_group_after_time || '11:00')}" onchange="window.updateHubScheduleSetting('stay_group_after_time', this.value, {label:'Stay Groups After Time'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">🌙 Invite Till <input type="time" id="cfgStayGroupInviteUntil" value="${escapeHtml(c.stay_group_invite_until_time || '21:00')}" onchange="window.updateHubScheduleSetting('stay_group_invite_until_time', this.value, {label:'Guest Invite Till Time'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">✉️ Daily Invite Cap <input type="number" id="cfgStayGroupInviteCap" min="1" max="20" value="${Number(c.stay_group_invite_daily_cap || 20)}" onchange="window.updateHubScheduleSetting('stay_group_invite_daily_cap', Math.min(20,Math.max(1,Number(this.value)||20)), {label:'Guest Invite Daily Cap'})" style="${tInpStyle}width:52px;" /></label><label style="${tLblStyle}">📅 From <input type="date" id="cfgStayGroupStartDate" value="${escapeHtml(c.stay_group_start_date || '2026-12-27')}" onchange="window.updateHubScheduleSetting('stay_group_start_date', this.value, {label:'Stay Groups Start Date'})" style="${tInpStyle}" /></label><div style="flex-basis:100%;"><label style="${tLblStyle}">✉️ Guest Invite Message (placeholders: {guest_name} {property} {check_in} {check_out} {invite_link} {wifi_password})</label><textarea id="cfgStayGroupInviteTemplate" rows="4" style="width:100%;box-sizing:border-box;border:1px solid #CBD5E1;border-radius:10px;padding:8px;font-size:12px;" onchange="window.updateHubScheduleSetting('stay_group_invite_message_template', this.value, {label:'Guest Invite Message'})">${escapeHtml(c.stay_group_invite_message_template || '')}</textarea></div>`
           })}
           ${renderSwitchCard({
             id: 'cfgMotorReminder3h',
@@ -3603,6 +3611,10 @@ _The Unique Haven Homes_`;
       stay_group_start_date: document.getElementById('cfgStayGroupStartDate')?.value || HUB.config.stay_group_start_date || '2026-12-27',
       stay_group_after_time: stayAfterTime,
       stay_group_after_hour: stayAfterHour,
+      stay_group_invite_enabled: HUB.config.stay_group_invite_enabled !== false,
+      stay_group_invite_daily_cap: Math.min(20, Math.max(1, Number(document.getElementById('cfgStayGroupInviteCap')?.value || HUB.config.stay_group_invite_daily_cap || 20))),
+      stay_group_invite_until_time: document.getElementById('cfgStayGroupInviteUntil')?.value || HUB.config.stay_group_invite_until_time || '21:00',
+      stay_group_invite_message_template: document.getElementById('cfgStayGroupInviteTemplate')?.value || HUB.config.stay_group_invite_message_template || '',
       motor_reminder_3h_enabled: document.getElementById('cfgMotorReminder3h') ? document.getElementById('cfgMotorReminder3h').checked : (HUB.config.motor_reminder_3h_enabled !== false),
       motor_interval_hours: document.getElementById('cfgMotorIntervalHours') ? (Number(document.getElementById('cfgMotorIntervalHours').value) || 3) : (HUB.config.motor_interval_hours ?? 3),
       motor_start_hour: document.getElementById('cfgMotorStartHour') ? Number(document.getElementById('cfgMotorStartHour').value) : (HUB.config.motor_start_hour ?? 0),
