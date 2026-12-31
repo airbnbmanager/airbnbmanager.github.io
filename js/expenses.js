@@ -14,16 +14,39 @@ window._pendingReceiptFile = null;
 
 async function tuhhUploadExpenseReceipt(file) {
   if (!file || !tuhhReceiptStorageEnabled()) return null;
+  window._lastReceiptError = null;
   try {
-    const ext = ((file.name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    // Phone photos can exceed the bucket 10MB limit / arrive as HEIC.
+    // Compress to JPEG (max 1600px) like ID uploads; fall back to original.
+    let blob = file;
+    let ext = ((file.name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    let contentType = file.type || 'image/jpeg';
+    if (typeof compressImage === 'function' && /^image\//.test(contentType)) {
+      try {
+        const compressed = await compressImage(file, 1600, 0.82);
+        if (compressed && compressed.size) { blob = compressed; ext = 'jpg'; contentType = 'image/jpeg'; }
+      } catch (ce) { console.warn('Receipt compress failed, using original:', ce); }
+    }
+    if (blob.size > 10 * 1024 * 1024) {
+      window._lastReceiptError = 'Photo 10MB se badi hai (' + (blob.size / 1048576).toFixed(1) + 'MB)';
+      return null;
+    }
     const now = new Date();
     const path = 'expenses/' + now.getFullYear() + '/' + String(now.getMonth() + 1).padStart(2, '0') +
       '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.' + ext;
     const { error } = await sb.storage.from('expense-receipts')
-      .upload(path, file, { contentType: file.type || 'image/jpeg', upsert: false });
-    if (error) { console.warn('Receipt upload failed:', error.message); return null; }
+      .upload(path, blob, { contentType, upsert: false });
+    if (error) {
+      console.warn('Receipt upload failed:', error.message);
+      window._lastReceiptError = error.message || 'upload failed';
+      return null;
+    }
     return path;
-  } catch (e) { console.warn('Receipt upload failed:', e); return null; }
+  } catch (e) {
+    console.warn('Receipt upload failed:', e);
+    window._lastReceiptError = (e && e.message) || String(e);
+    return null;
+  }
 }
 
 window.viewExpenseReceipt = async function(path) {
@@ -1887,7 +1910,7 @@ async function saveExpEntry() {
     if (window._pendingReceiptFile && tuhhReceiptStorageEnabled()) {
       const receiptPath = await tuhhUploadExpenseReceipt(window._pendingReceiptFile);
       if (receiptPath) expPayload.receipt_path = receiptPath;
-      else if (window.fsn) fsn.error('Receipt', '⚠️ Receipt photo save nahi hui, expense bina photo save hoga');
+      else if (window.fsn) fsn.error('Receipt', '⚠️ Receipt photo save nahi hui: ' + (window._lastReceiptError || 'unknown error') + ' — expense bina photo save hoga');
     }
     const { data: newExp, error } = await sb.from('expenses').insert(expPayload);
 
