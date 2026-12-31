@@ -6496,8 +6496,27 @@ window.offlineManager = (function() {
     }, 2500);
   }
 
+  let _pollTimer = null;
+  function hideBanner() {
+    if (!banner) return;
+    banner.classList.remove('show');
+    document.body.classList.remove('has-offline-banner');
+  }
+  // v708: navigator.onLine / 'online' event can get stuck (banner never
+  // cleared while data was live). Poll + real network probe every 5s.
+  async function verifyOnline() {
+    if (navigator.onLine) { hideBanner(); return; }
+    try {
+      const r = await fetch('/config.js?ping=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+      if (r && (r.ok || r.status < 500)) hideBanner();
+    } catch (e) { /* truly offline, keep banner */ }
+  }
   function init() {
-    if (!navigator.onLine) showOffline();
+    if (!navigator.onLine) { showOffline(); verifyOnline(); }
+    if (!_pollTimer) _pollTimer = setInterval(() => {
+      if (banner && banner.classList.contains('show') && !banner.classList.contains('online')) verifyOnline();
+      else if (!navigator.onLine) { showOffline(); verifyOnline(); }
+    }, 5000);
 
     window.addEventListener('online', () => {
       console.log('📶 Back online');
