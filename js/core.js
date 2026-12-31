@@ -3587,7 +3587,16 @@ function navigate(page) {
     'employee-pay-report': () => (window.renderEmployeePayReport || renderEmployeePayReport)(),
     'cleaner-report': () => (window.renderEmployeePayReport || renderEmployeePayReport)(),
     analytics: () => (window.renderExecutiveDashboard || window.renderAnalytics || renderAnalytics)(),
-    'whatsapp-hub': () => (window.renderWhatsAppHub || renderWhatsAppHub)(),
+    'whatsapp-hub': () => {
+      if (typeof window.renderWhatsAppHub === 'function') return window.renderWhatsAppHub();
+      const el = document.getElementById('page-content') || document.querySelector('main');
+      if (el) el.innerHTML = '<div style="padding:24px;text-align:center">WhatsApp Hub load ho raha hai…</div>';
+      const sc = document.createElement('script');
+      sc.src = 'js/whatsapp-hub.js?v=709&retry=' + Date.now();
+      sc.onload = () => { if (typeof window.renderWhatsAppHub === 'function') window.renderWhatsAppHub(); };
+      sc.onerror = () => { if (el) el.innerHTML = '<div style="padding:24px;text-align:center">WhatsApp Hub load nahi hua. Page refresh karein.</div>'; };
+      document.body.appendChild(sc);
+    },
     'welcome-tv': () => (window.renderWelcomeTVManager || renderWelcomeTVManager)(),
     'tv-pair': () => (window.renderWelcomeTVManager || renderWelcomeTVManager)(),
     settings: () => (window.renderSettings || renderSettings)(),
