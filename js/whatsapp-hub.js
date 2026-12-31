@@ -9,14 +9,13 @@
   const WA_LOCAL_CONFIG_KEY = 'uhhs_wa_clean_v8';
   const WA_LOCAL_LOGS_KEY = 'uhhs_wa_logs_v2';
   const VPS_GATEWAY_URL = 'https://tuhh-gw.103-169-176-42.sslip.io';
-  const PI_GATEWAY_URL = 'https://wa.uniquehavenhomesstay.com';
   const LOCAL_GATEWAY_URL = 'http://localhost:3000';
   const DEFAULT_GATEWAY_URL = VPS_GATEWAY_URL;
 
   const DEFAULT_WA_CONFIG = {
     auto_send_enabled: true, // 🟢 1-BUTTON MASTER AUTOMATION (ON/OFF)
     gateway_url: DEFAULT_GATEWAY_URL,
-    gateway_mode: 'raspberry', // 'raspberry' (24x7 Cloud VPS default) | 'local' (emergency Mac/Win backup) | 'custom'
+    gateway_mode: 'vps', // 'vps' (24x7 Cloud VPS default) | 'local' (emergency Mac/Win backup) | 'custom'
     gateway_type: 'baileys',
     meta_phone_number_id: '',
     meta_waba_id: '',
@@ -207,7 +206,6 @@
     const mode = String(cfg?.gateway_mode || '').toLowerCase();
     const gw = String(cfg?.gateway_url || '').toLowerCase();
     if (mode === 'local' || gw.includes('localhost') || gw.includes('127.0.0.1')) return 'local';
-    if (mode === 'pi' || gw.includes('wa.uniquehavenhomesstay.com')) return 'pi';
     if (mode === 'custom' && gw && !gw.includes('sslip.io') && !gw.includes('103-169-176-42')) return 'custom';
     return 'vps';
   }
@@ -222,7 +220,6 @@
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;${opts.compact ? '' : 'margin-top:8px;'}">
         <span style="font-size:10.5px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;margin-right:2px;">Shift Server:</span>
         ${pill('vps', 'Cloud VPS', '24×7 Cloud VPS (tuhh-gw.103-169-176-42.sslip.io)')}
-        ${pill('pi', 'Raspberry Pi', 'Raspberry Pi Tunnel (wa.uniquehavenhomesstay.com)')}
         ${pill('local', 'Mac / Windows PC', 'Local Computer Bot (http://localhost:3000)')}
       </div>
     `;
@@ -236,24 +233,21 @@
 
     if (key === 'local') {
       if (saved && saved.includes('localhost')) list.push(saved);
-      list.push(LOCAL_GATEWAY_URL, VPS_GATEWAY_URL, PI_GATEWAY_URL);
-    } else if (key === 'pi') {
-      list.push(PI_GATEWAY_URL, VPS_GATEWAY_URL, LOCAL_GATEWAY_URL);
+      list.push(LOCAL_GATEWAY_URL, VPS_GATEWAY_URL);
     } else if (key === 'custom') {
       if (saved) list.push(saved);
-      list.push(VPS_GATEWAY_URL, PI_GATEWAY_URL, LOCAL_GATEWAY_URL);
+      list.push(VPS_GATEWAY_URL, LOCAL_GATEWAY_URL);
     } else {
       if (saved && !saved.includes('onrender.com') && !saved.includes('localhost') && !saved.includes('127.0.0.1') && !saved.includes('wa.uniquehavenhomesstay.com')) {
         list.push(saved);
       }
-      list.push(VPS_GATEWAY_URL, PI_GATEWAY_URL);
+      list.push(VPS_GATEWAY_URL);
     }
     return [...new Set(list.filter(Boolean))];
   }
 
   function formatGatewayBadgeText(url) {
     if (!url) return 'Gateway';
-    if (url.includes('wa.uniquehavenhomesstay.com')) return 'Raspberry Pi';
     if (url.includes('sslip.io') || url.includes('103-169-176-42')) return 'Cloud VPS (103.169.176.42)';
     if (url.includes('localhost') || url.includes('127.0.0.1')) return 'Mac / Windows PC (localhost)';
     return 'Custom Server';
@@ -300,17 +294,17 @@
   }
 
   window.switchGatewayPreset = async function(mode = 'vps', opts = {}) {
-    const norm = mode === 'raspberry' ? 'vps' : mode;
+    const norm = (mode === 'pi') ? 'vps' : mode;
     const nextUrl = norm === 'local'
       ? LOCAL_GATEWAY_URL
-      : (norm === 'pi' ? PI_GATEWAY_URL : VPS_GATEWAY_URL);
+      : VPS_GATEWAY_URL;
     const label = norm === 'local'
       ? 'Mac / Windows PC (localhost:3000)'
-      : (norm === 'pi' ? 'Raspberry Pi (wa.uniquehavenhomesstay.com)' : '24×7 Cloud VPS (103.169.176.42)');
+      : '24×7 Cloud VPS (103.169.176.42)';
 
     HUB.config = {
       ...(HUB.config || DEFAULT_WA_CONFIG),
-      gateway_mode: norm === 'vps' ? 'raspberry' : norm,
+      gateway_mode: norm === 'vps' ? 'vps' : norm,
       gateway_url: nextUrl
     };
     try { localStorage.setItem('tuhh_wa_gateway_url', nextUrl); } catch (e) {}
@@ -322,7 +316,7 @@
         `Shifted to ${label}`,
         norm === 'local'
           ? 'Mac par start-mac.command ya Windows par start-windows.bat chalayein (localhost:3000).'
-          : (norm === 'pi' ? 'Raspberry Pi gateway active with Cloud VPS failover.' : '24×7 Cloud VPS primary server active.')
+          : '24×7 Cloud VPS primary server active.'
       );
     }
     if (document.getElementById('waControlPanelModal')) {
@@ -432,14 +426,14 @@
             const cVer = Number(cloudCfg.config_client_version || 0);
             if (cVer >= 589 && cloudCfg.gateway_url && !cloudCfg.gateway_url.includes('onrender.com')) {
               HUB.config.gateway_url = cloudCfg.gateway_url;
-              HUB.config.gateway_mode = cloudCfg.gateway_mode || (cloudCfg.gateway_url.includes('localhost') ? 'local' : (cloudCfg.gateway_url.includes('wa.uniquehavenhomesstay.com') ? 'pi' : 'raspberry'));
+              HUB.config.gateway_mode = cloudCfg.gateway_mode || (cloudCfg.gateway_url.includes('localhost') ? 'local' : 'vps');
             }
           }
         }
       }
     } catch (e) { console.warn('Supabase config load fallback:', e); }
 
-    // 2. Check active Gateway (Raspberry Pi default -> Mac/Windows Local fallback)
+    // 2. Check active Gateway (Cloud VPS default -> Mac/Windows Local fallback)
     let serverCfg = null;
     try {
       const { data: d } = await gatewayFetch('/api/config', {}, { timeoutMs: 3500 });
@@ -527,16 +521,16 @@
     }
     const mergedVer = Number(HUB.config.config_client_version || 0);
     const gwCur = String(HUB.config.gateway_url || '').trim();
-    const isStaleGw = !gwCur || gwCur.includes('onrender.com') ||
-      (mergedVer < 589 && (gwCur.includes('localhost:3000') || gwCur.includes('127.0.0.1:3000') || gwCur.includes('wa.uniquehavenhomesstay.com'))) ||
+    const isStaleGw = !gwCur || gwCur.includes('onrender.com') || gwCur.includes('wa.uniquehavenhomesstay.com') ||
+      (mergedVer < 589 && (gwCur.includes('localhost:3000') || gwCur.includes('127.0.0.1:3000'))) ||
       (HUB.config.gateway_mode !== 'local' && HUB.config.gateway_mode !== 'custom' && (gwCur.includes('localhost:3000') || gwCur.includes('127.0.0.1:3000')));
     if (isStaleGw) {
       HUB.config.gateway_url = VPS_GATEWAY_URL;
-      HUB.config.gateway_mode = 'raspberry';
+      HUB.config.gateway_mode = 'vps';
       HUB.config.config_client_version = 589;
     }
     if (!HUB.config.gateway_mode) {
-      HUB.config.gateway_mode = String(HUB.config.gateway_url || '').includes('localhost:3000') ? 'local' : 'raspberry';
+      HUB.config.gateway_mode = String(HUB.config.gateway_url || '').includes('localhost:3000') ? 'local' : 'vps';
     }
     delete HUB.config.dry_run_mode;
     setLocalConfig(HUB.config);
@@ -591,7 +585,7 @@
     const local = getLocalLogs();
     let dbLogs = [];
 
-    // 1. Fetch live persistent logs from active Gateway (Raspberry Pi default -> Mac/Windows Local fallback)
+    // 1. Fetch live persistent logs from active Gateway (Cloud VPS default -> Mac/Windows Local fallback)
     const logHdrs = (typeof window.getCrmBearerHeaders === 'function') ? await window.getCrmBearerHeaders() : {};
     for (const gwUrl of getGatewayCandidates()) {
       try {
@@ -911,7 +905,7 @@
       }
     }
 
-    // Dual-gateway resolution: Raspberry Pi (Default) -> Mac/Windows Local (Automatic Fallback)
+    // Dual-gateway resolution: Cloud VPS (Default) -> Mac/Windows Local (Automatic Fallback)
     let lastError = null;
     const sendHdrs = (typeof window.getCrmBearerHeaders === 'function')
       ? await window.getCrmBearerHeaders({ 'Content-Type': 'application/json' })
@@ -1693,7 +1687,7 @@ _The Unique Haven Homes_`;
         }
       }
     } catch (err) {
-      const altMode = url.includes('localhost') ? 'raspberry' : 'local';
+      const altMode = url.includes('localhost') ? 'vps' : 'local';
       const altUrl = altMode === 'local' ? LOCAL_GATEWAY_URL : VPS_GATEWAY_URL;
       let altLiveHtml = '';
       try {
@@ -1803,7 +1797,7 @@ _The Unique Haven Homes_`;
           <b>❌ Could not reach 24×7 Cloud VPS Gateway:</b><br>
           <code style="background:#FEE2E2;padding:2px 6px;border-radius:4px;display:inline-block;margin:4px 0;">${configuredGw}</code><br><br>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button onclick="window.switchGatewayPreset('raspberry');checkAndRenderModalContent();" style="flex:1;background:#0F766E;color:#fff;border:none;padding:8px 10px;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;">
+            <button onclick="window.switchGatewayPreset('vps');checkAndRenderModalContent();" style="flex:1;background:#0F766E;color:#fff;border:none;padding:8px 10px;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;">
               ☁️ Use 24×7 Cloud VPS (Default)
             </button>
             <button onclick="window.switchGatewayPreset('local');checkAndRenderModalContent();" style="flex:1;background:#0F172A;color:#fff;border:none;padding:8px 10px;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;">
@@ -1950,7 +1944,7 @@ _The Unique Haven Homes_`;
     HUB.config = {
       ...(HUB.config || DEFAULT_WA_CONFIG),
       gateway_url: cleanUrl,
-      gateway_mode: cleanUrl.includes('localhost:3000') ? 'local' : ((cleanUrl.includes('sslip.io') || cleanUrl.includes('wa.uniquehavenhomesstay.com')) ? 'raspberry' : 'custom')
+      gateway_mode: cleanUrl.includes('localhost:3000') ? 'local' : ((cleanUrl.includes('sslip.io')) ? 'vps' : 'custom')
     };
     await saveCloudAndLocalConfig(HUB.config);
     if (window.fsn?.info) fsn.info('Gateway Updated', cleanUrl);
@@ -2007,16 +2001,13 @@ _The Unique Haven Homes_`;
 
           <div style="margin-top:12px;background:#FFF;border:1px solid #FECDD3;padding:14px;border-radius:10px;text-align:left;color:#7F1D1D;font-size:12.5px;line-height:1.5;">
             <div style="font-weight:800;color:#991B1B;font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:6px;">
-              🔄 Switch Gateway (24×7 Cloud VPS / Pi Default · Mac &amp; Windows Backup)
+              🔄 Switch Gateway (24×7 Cloud VPS Default · Mac &amp; Windows Backup)
             </div>
-            By default 24×7 Cloud VPS / Pi server use hota hai; emergency me Mac ya Windows par Local Bot chala kar neeche switch kar sakte hain:
+            By default 24×7 Cloud VPS server use hota hai; emergency me Mac ya Windows par Local Bot chala kar neeche switch kar sakte hain:
             
             <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
               <button onclick="window.switchGatewayPreset('vps')" style="flex:1;background:#5E1438;color:#fff;border:none;padding:10px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">
                 Cloud VPS
-              </button>
-              <button onclick="window.switchGatewayPreset('pi')" style="flex:1;background:#0F766E;color:#fff;border:none;padding:10px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">
-                Raspberry Pi
               </button>
               <button onclick="window.switchGatewayPreset('local')" style="flex:1;background:#1E293B;color:#fff;border:none;padding:10px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">
                 Mac / Windows PC
@@ -2224,7 +2215,7 @@ _The Unique Haven Homes_`;
             <div style="flex:1;">
               <strong style="font-size:13px;color:#991B1B;">${selectedLabel} Unreachable</strong>
               <div style="font-size:11.5px;color:#7F1D1D;margin-top:2px;">
-                Shift to Raspberry Pi or run locally on Mac (<code>start-mac.command</code>) / Windows (<code>start-windows.bat</code>):
+                Cloud VPS check karein ya run locally on Mac (<code>start-mac.command</code>) / Windows (<code>start-windows.bat</code>):
               </div>
               ${renderServerShiftPills(HUB.config)}
             </div>
@@ -3510,14 +3501,11 @@ _The Unique Haven Homes_`;
           </button>
         </div>
 
-        <h4 style="margin:0 0 10px 0;color:#0F172A;">WhatsApp Gateway Server (Shift Anytime: Cloud VPS · Raspberry Pi · Mac / Windows PC)</h4>
+        <h4 style="margin:0 0 10px 0;color:#0F172A;">WhatsApp Gateway Server (Shift Anytime: Cloud VPS · Mac / Windows PC)</h4>
         <div class="form-group" style="margin-bottom:12px;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
             <button type="button" onclick="window.switchGatewayPreset('vps')" style="flex:1 1 160px;padding:9px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;border:1.5px solid ${getActiveServerKey(c) === 'vps' ? '#5E1438' : '#CBD5E1'};background:${getActiveServerKey(c) === 'vps' ? '#5E1438' : '#F8FAFC'};color:${getActiveServerKey(c) === 'vps' ? '#FFFFFF' : '#334155'};">
               Cloud VPS (103.169.176.42)
-            </button>
-            <button type="button" onclick="window.switchGatewayPreset('pi')" style="flex:1 1 160px;padding:9px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;border:1.5px solid ${getActiveServerKey(c) === 'pi' ? '#5E1438' : '#CBD5E1'};background:${getActiveServerKey(c) === 'pi' ? '#5E1438' : '#F8FAFC'};color:${getActiveServerKey(c) === 'pi' ? '#FFFFFF' : '#334155'};">
-              Raspberry Pi Tunnel
             </button>
             <button type="button" onclick="window.switchGatewayPreset('local')" style="flex:1 1 160px;padding:9px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;border:1.5px solid ${getActiveServerKey(c) === 'local' ? '#5E1438' : '#CBD5E1'};background:${getActiveServerKey(c) === 'local' ? '#5E1438' : '#F8FAFC'};color:${getActiveServerKey(c) === 'local' ? '#FFFFFF' : '#334155'};">
               Mac / Windows Local (PC)
@@ -3656,7 +3644,7 @@ _The Unique Haven Homes_`;
       meta_access_token: document.getElementById('cfgMetaToken')?.value?.trim() || '',
       meta_verify_token: HUB.config.meta_verify_token || '',
       gateway_url: document.getElementById('cfgGatewayUrl')?.value?.trim() || DEFAULT_GATEWAY_URL,
-      gateway_mode: (document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('localhost:3000') ? 'local' : (((document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('sslip.io') || (document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('wa.uniquehavenhomesstay.com')) ? 'raspberry' : 'custom'),
+      gateway_mode: (document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('localhost:3000') ? 'local' : (((document.getElementById('cfgGatewayUrl')?.value?.trim() || '').includes('sslip.io')) ? 'vps' : 'custom'),
       updated_at: new Date().toISOString()
     };
 
@@ -6068,7 +6056,7 @@ The Unique Haven Homes Property Management`;
 
   window.setVpsAsDefaultServer = async function() {
     HUB.config = HUB.config || {};
-    HUB.config.gateway_mode = 'raspberry';
+    HUB.config.gateway_mode = 'vps';
     HUB.config.gateway_url = VPS_GATEWAY_URL;
     await saveCloudAndLocalConfig(HUB.config);
     if (window.fsn?.success) fsn.success('Default Server Updated', '☁️ Cloud VPS (24×7) ab Default server set hai!');
