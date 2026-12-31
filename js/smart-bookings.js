@@ -2871,7 +2871,7 @@ async function renderSmartAddBooking(prefillOpts) {
   // Load rooms and recent bookings for conflict checking (exclude unapproved/rejected website requests)
   const [{ data: rawRooms }, { data: rawExistingBookings }] = await Promise.all([
     sb.from('rooms').select('room_id, unit_no, nickname, property_name, rent_per_night, bookable').order('unit_no'),
-    sb.from('guest_register').select('booking_id, room_id, check_in, check_out, guest_name, notes, is_cancelled, verification_status').gte('check_out', today).order('check_in', { ascending: true })
+    sb.from('guest_register').select('booking_id, room_id, check_in, check_out, guest_name, notes, is_cancelled, is_review_booking, verification_status').gte('check_out', today).order('check_in', { ascending: true })
   ]);
   const existingBookings = (rawExistingBookings || []).filter(b => {
     const vst = String(b.verification_status || '').trim().toLowerCase();
@@ -4125,6 +4125,10 @@ window.saveSmartBooking = async function() {
     errDiv.innerHTML = '<div class="error">⚠️ Check-in and Check-out dates are required.</div>';
     return;
   }
+  if (co <= ci && document.getElementById('checkoutConfirmed')?.value !== 'no') {
+    errDiv.innerHTML = '<div class="error">⚠️ Check-out date must be after Check-in date.</div>';
+    return;
+  }
   if (adv > 0 && !receivedBy) {
     errDiv.innerHTML = '<div class="error">⚠️ Since advance payment was taken, please select who received it.</div>';
     document.getElementById('advReceivedBy')?.focus();
@@ -4224,6 +4228,12 @@ window.saveSmartBooking = async function() {
       };
     } else if (typeof uploadIdPhotos === 'function') {
       photos = await uploadIdPhotos(bkId);
+      if (photos && photos.failedCount > 0) {
+        btn.disabled = false;
+        btn.textContent = '💾 Save Booking';
+        errDiv.innerHTML = '<div class="error">⚠️ ID photo upload fail ho gaya, booking save nahi hui. Dobara try karo.</div>';
+        return;
+      }
     }
 
     const payStatus = isOnline ? 'Paid' : (adv >= tot && tot > 0 ? 'Paid' : (adv > 0 ? 'Partial' : 'Unpaid'));
@@ -4293,7 +4303,9 @@ window.saveSmartBooking = async function() {
       has_vehicle: !!(document.getElementById('vehicleNumber')?.value?.trim()),
       vehicle_name: document.getElementById('vehicleName')?.value?.trim() || null,
       vehicle_number: document.getElementById('vehicleNumber')?.value?.trim() || null,
-      security_deposit: (hasSec && secAmt > 0) ? secAmt : 0,
+      security_deposit_amount: (hasSec && secAmt > 0) ? secAmt : 0,
+      security_deposit_status: (hasSec && secAmt > 0) ? 'collected' : 'none',
+      security_deposit_mode: (hasSec && secAmt > 0) ? secMode : null,
       security_deposit_received_by: (hasSec && secAmt > 0) ? (secReceivedBy || null) : null,
       security_deposit_received_date: (hasSec && secAmt > 0) ? new Date().toISOString().slice(0, 10) : null,
       notes: smartNotes || null,
@@ -4638,6 +4650,10 @@ window.saveMultiSmartBooking = async function() {
     errDiv.innerHTML = '<div class="error" style="color:#DC2626;background:#FEF2F2;padding:10px;border-radius:8px;">⚠️ Please select Check-in and Check-out dates.</div>';
     return;
   }
+  if (co <= ci) {
+    errDiv.innerHTML = '<div class="error" style="color:#DC2626;background:#FEF2F2;padding:10px;border-radius:8px;">⚠️ Check-out date must be after Check-in date.</div>';
+    return;
+  }
 
   const checkedBoxes = Array.from(document.querySelectorAll('.multi-room-cb:checked'));
   if (checkedBoxes.length === 0) {
@@ -4650,7 +4666,12 @@ window.saveMultiSmartBooking = async function() {
   const clashedNames = [];
   checkedBoxes.forEach(cb => {
     const rid = cb.dataset.rid;
-    const clash = bookings.find(b => b.room_id === rid && !b.is_cancelled && b.check_in && b.check_out && b.check_in < co && b.check_out > ci);
+    const clash = bookings.find(b => {
+      if (b.room_id !== rid || b.is_cancelled || b.is_review_booking || !b.check_in || !b.check_out) return false;
+      const vst = String(b.verification_status || '').trim().toLowerCase();
+      if (vst === 'rejected' || vst === 'pending' || vst === 'phone_verified') return false;
+      return b.check_in < co && b.check_out > ci;
+    });
     if (clash) {
       const room = (window._cachedRooms || []).find(r => r.room_id === rid);
       clashedNames.push(room?.nickname || room?.property_name || rid);
@@ -4678,7 +4699,7 @@ window.saveMultiSmartBooking = async function() {
 
   try {
     const cleanGuestSlug = guestName.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8);
-    const stayGroupId = `GRP-${cleanGuestSlug}-${cleanPhone.slice(-4)}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const stayGroupId = `GRP-${cleanGuestSlug}-${cleanPhoneDigits.slice(-4)}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     const idType = document.getElementById('idType')?.value || 'Aadhar';
     const idNo = document.getElementById('idNo')?.value?.trim() || null;
@@ -4741,7 +4762,7 @@ window.saveMultiSmartBooking = async function() {
         check_out: co,
         check_in_time: checkInTime,
         check_out_time: checkOutTime,
-        checkout_confirmed: 'yes',
+        checkout_confirmed: true,
         guests: r.guests,
         booking_mode: 'Offline',
         is_review_booking: isReview,
@@ -4753,7 +4774,9 @@ window.saveMultiSmartBooking = async function() {
         has_vehicle: !!vehicleNumber,
         vehicle_name: vehicleName,
         vehicle_number: vehicleNumber,
-        security_deposit: (hasSec && secAmt > 0 && idx === 0) ? secAmt : 0,
+        security_deposit_amount: (hasSec && secAmt > 0 && idx === 0) ? secAmt : 0,
+        security_deposit_status: (hasSec && secAmt > 0 && idx === 0) ? 'collected' : 'none',
+        security_deposit_mode: (hasSec && secAmt > 0 && idx === 0) ? secMode : null,
         security_deposit_received_by: (hasSec && secAmt > 0 && idx === 0) ? (secReceivedBy || null) : null,
         security_deposit_received_date: (hasSec && secAmt > 0 && idx === 0) ? new Date().toISOString().slice(0, 10) : null,
         notes: `Multi-Property Booking [Group: ${stayGroupId}] (${roomItems.length} Homestays: ${roomItems.map(x => x.room_name).join(', ')})${idNo ? ` | [ID: ${idType} - ${idNo}]` : ''}${isReview ? ' | [⭐ Review Booking]' : ''}${(hasSec && secAmt > 0 && idx === 0) ? ` | [SECURITY_DEPOSIT:{"amount":${secAmt},"status":"collected","mode":"${secMode}","receivedBy":"${secReceivedBy}"}]` : ''}. ${notes}`.trim(),
@@ -4809,13 +4832,17 @@ window.saveMultiSmartBooking = async function() {
       });
     }
 
-    // Update flats status
+    // Update flats status (non-blocking: a slow/flaky network here must
+    // never leave the button stuck on "Creating..." after bookings saved)
     for (const r of roomItems) {
       try {
-        await sb.from('flats_status').upsert({
-          room_id: r.room_id,
-          status: 'Booked'
-        }, { onConflict: 'room_id' });
+        await Promise.race([
+          sb.from('flats_status').upsert({
+            room_id: r.room_id,
+            status: 'Booked'
+          }, { onConflict: 'room_id' }),
+          new Promise(res => setTimeout(res, 5000))
+        ]);
       } catch (fsErr) {
         console.warn('Flats status update warning:', fsErr);
       }
@@ -4891,6 +4918,8 @@ window.saveMultiSmartBooking = async function() {
       advMode: advMode,
       advReceivedBy: advReceivedBy
     });
+    btn.disabled = false;
+    btn.textContent = `💾 Confirm & Save Multi-Property Booking (${checkedBoxes.length} Homestays)`;
 
   } catch (err) {
     console.error('Error saving multi-property booking:', err);

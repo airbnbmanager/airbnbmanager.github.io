@@ -3,6 +3,39 @@
  * THE UNIQUE HAVEN HOMES PRIVATE LIMITED
  */
 
+// ============ EXPENSE RECEIPT STORAGE (private bucket) ============
+// Bucket `expense-receipts` (private, staff RLS) + expenses.receipt_path
+// created in production Supabase on 2026-12-31 (owner-approved prod fix).
+// If upload ever fails, expense still saves and staff sees a warning.
+function tuhhReceiptStorageEnabled() {
+  return true;
+}
+window._pendingReceiptFile = null;
+
+async function tuhhUploadExpenseReceipt(file) {
+  if (!file || !tuhhReceiptStorageEnabled()) return null;
+  try {
+    const ext = ((file.name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const now = new Date();
+    const path = 'expenses/' + now.getFullYear() + '/' + String(now.getMonth() + 1).padStart(2, '0') +
+      '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.' + ext;
+    const { error } = await sb.storage.from('expense-receipts')
+      .upload(path, file, { contentType: file.type || 'image/jpeg', upsert: false });
+    if (error) { console.warn('Receipt upload failed:', error.message); return null; }
+    return path;
+  } catch (e) { console.warn('Receipt upload failed:', e); return null; }
+}
+
+window.viewExpenseReceipt = async function(path) {
+  if (!path) return;
+  try {
+    const { data, error } = await sb.storage.from('expense-receipts').createSignedUrl(path, 600);
+    if (error || !data?.signedUrl) { if (window.fsn) fsn.error('Error', '⚠️ Receipt load failed'); return; }
+    if (typeof showPhotoViewer === 'function') showPhotoViewer(data.signedUrl, path);
+    else window.open(data.signedUrl, '_blank');
+  } catch (e) { if (window.fsn) fsn.error('Error', '⚠️ Receipt load failed'); }
+};
+
 // ============ MAIN EXPENSES VIEW ============
 async function renderExpenses() {
   if (window.showLoadingSkeleton) window.showLoadingSkeleton('list');
@@ -747,6 +780,7 @@ function applyExpenseFilters() {
                           <span>⇄</span>
                         </button>
                       ` : ''}
+                      ${item.raw?.receipt_path ? `<button type="button" class="btn-sm" onclick="window.viewExpenseReceipt('${item.raw.receipt_path}')" title="View Receipt Photo" style="background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;border-radius:6px;padding:4px 8px;cursor:pointer;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:3px;margin-right:4px;"><span>🧾</span></button>` : ''}
                       <button type="button" class="btn-sm" onclick="window.delExpense('${item.id}', '${item.uniqId?.startsWith('adv_') ? 'advance' : item.channel}')" title="Delete Expense" style="background:#FEE2E2;color:#DC2626;border:1px solid #FECACA;border-radius:6px;padding:4px 8px;cursor:pointer;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:3px;">
                         <span>🗑️</span>
                       </button>
@@ -1500,6 +1534,7 @@ async function renderAddExpEntry() {
 window.handleReceiptScan = async function(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
+  window._pendingReceiptFile = file;
 
   const statusEl = document.getElementById('receiptScanStatus');
   if (statusEl) {
@@ -1838,7 +1873,7 @@ async function saveExpEntry() {
       }
     }
     
-    const { data: newExp, error } = await sb.from('expenses').insert({
+    const expPayload = {
       category_id: cid,
       room_id: roomId,
       month: mo,
@@ -1848,7 +1883,13 @@ async function saveExpEntry() {
       entry_date: date,
       notes: notes,
       created_by: SESSION.userId
-    });
+    };
+    if (window._pendingReceiptFile && tuhhReceiptStorageEnabled()) {
+      const receiptPath = await tuhhUploadExpenseReceipt(window._pendingReceiptFile);
+      if (receiptPath) expPayload.receipt_path = receiptPath;
+      else if (window.fsn) fsn.error('Receipt', '⚠️ Receipt photo save nahi hui, expense bina photo save hoga');
+    }
+    const { data: newExp, error } = await sb.from('expenses').insert(expPayload);
 
     if (error) {
       document.getElementById('exErr').innerHTML =
@@ -1875,6 +1916,7 @@ async function saveExpEntry() {
       });
     }
 
+    window._pendingReceiptFile = null;
     fsn.success('Success', '✅ Expense saved!');
     renderExpenses();
   } catch (err) {

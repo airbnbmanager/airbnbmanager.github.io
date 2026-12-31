@@ -4377,12 +4377,18 @@ async function uploadIdPhotos(bkId) {
       </div>`;
   }
 
+  if (failedUploads.length > 0) {
+    const detail = failedUploads.map(f => `Guest ${f.guestNum} ${f.side}: ${f.error || 'upload failed'}`).join('\n');
+    if (window.fsn) fsn.error('ID Upload Failed', `⚠️ ${failedUploads.length} ID photo upload nahi hui. Booking save nahi hogi, dobara try karo.`);
+    alert('⚠️ ID photo upload fail ho gaya:\n' + detail + '\n\nBooking save NAHI hui hai. Internet check karke dobara Save dabao.');
+  }
   return {
     frontPaths: stringifyIdPathArray(frontPaths),
     backPaths: stringifyIdPathArray(backPaths),
     allPaths: allPaths.length ? allPaths.join(',') : null,
     firstPath: allPaths[0] || null,
-    failedCount: failedUploads.length
+    failedCount: failedUploads.length,
+    failedUploads: failedUploads.map(f => ({ guestNum: f.guestNum, side: f.side, error: f.error }))
   };
 }
 
@@ -4606,6 +4612,11 @@ async function saveBooking() {
       console.log('♻️ Reusing photos from rebook');
     } else {
       photos = await uploadIdPhotos(bkId);
+      if (photos && photos.failedCount > 0) {
+        const btnEl = document.getElementById('saveBtn');
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = '💾 Save Booking'; }
+        return; // ID upload fail: booking NOT saved, error already shown
+      }
     }
     const vehiclePhotoPath = hasVehicle 
       ? (window._rebookedGuestData?.vehicle_photo_path || await uploadVehiclePhoto(bkId))
