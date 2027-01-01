@@ -1084,7 +1084,7 @@ async function renderInvestorReport(investorId, roomId, month) {
     <!-- 📄 BEAUTIFUL CONTINUOUS AUDITED STATEMENT (.report-doc)     -->
     <!-- ═══════════════════════════════════════════════════════════ -->
     <div id="invReportScaleWrap" style="overflow:hidden;"><div class="card report-doc" id="investorReportDoc" style="width:880px;max-width:880px;box-sizing:border-box;margin:0 auto;padding:26px 30px;background:#FFFFFF;box-shadow:0 10px 30px rgba(15,23,42,0.06);border:1px solid #E2E8F0;border-radius:12px;color:#0F172A;position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
-      <img src="https://uniquehavenhomesstay.com/assets/logo-transparent.png?v=626" onerror="this.src='assets/logo-transparent.png?v=626'" alt="" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:280px;opacity:0.05;pointer-events:none;z-index:0;" />
+      <img src="assets/logo-transparent.png?v=626" alt="" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:280px;opacity:0.05;pointer-events:none;z-index:0;" />
       <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-30deg);font-family:Georgia,serif;font-size:18px;font-weight:700;letter-spacing:3px;color:rgba(140,98,24,0.045);white-space:nowrap;pointer-events:none;z-index:0;text-transform:uppercase;">THE UNIQUE HAVEN HOMES · INVESTOR STATEMENT</div>
 
       <!-- Top Accent Stripe (Espresso-Burgundy & Gold Palette) -->
@@ -1093,7 +1093,7 @@ async function renderInvestorReport(investorId, roomId, month) {
       <!-- Header Banner -->
       <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:16px;">
         <div style="display:flex;align-items:center;gap:12px;">
-          <img src="https://uniquehavenhomesstay.com/assets/logo.png?v=626" onerror="this.src='assets/logo.png?v=626'" alt="TUHH Logo" style="width:48px;height:48px;border-radius:10px;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,0.08);background:#fff;padding:2px;border:1px solid #B5892D;" />
+          <img src="assets/logo.png?v=626" alt="TUHH Logo" style="width:48px;height:48px;border-radius:10px;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,0.08);background:#fff;padding:2px;border:1px solid #B5892D;" />
           <div>
             <div style="font-size:15px;font-weight:900;color:#0F172A;letter-spacing:0.8px;text-transform:uppercase;line-height:1.2;">
               THE UNIQUE HAVEN HOMES PRIVATE LIMITED
@@ -1295,7 +1295,7 @@ async function renderInvestorReport(investorId, roomId, month) {
           <span>💸</span> Monthly Operational Expenses
         </div>
 
-        ${useDefaults ? '<div style="font-size:10px;color:#D97706;font-style:italic;margin-bottom:6px;font-weight:600;">ℹ️ Standard recurring benchmark expenses applied for this unit.</div>' : ''}
+        ${useDefaults && (defaults||[]).length ? '<div style="font-size:10px;color:#D97706;font-style:italic;margin-bottom:6px;font-weight:600;">ℹ️ Standard recurring benchmark expenses applied for this unit.</div>' : ''}
         <div class="inv-report-table-scroll">
         <table style="width:100%;border-collapse:collapse;font-size:10px;">
           <thead>
@@ -1568,12 +1568,17 @@ async function renderInvestorReport(investorId, roomId, month) {
         page-break-inside: avoid !important;
         break-inside: avoid-page !important;
       }
-      @media screen and (max-width: 720px) {
-        .inv-sign-grid {
-          grid-template-columns: 1fr 1fr !important;
-          gap: 16px 12px !important;
-        }
-      }
+      /* Mobile pe bhi desktop layout, scale-fit se screen me aayega */
+      #investorReportDoc { width:880px !important; max-width:880px !important; padding:26px 30px !important; }
+      #investorReportDoc .inv-report-kpi-grid { display:grid !important; grid-template-columns:repeat(3,1fr) !important; gap:12px !important; }
+      #investorReportDoc .inv-sign-grid { grid-template-columns:1fr 1fr 125px 1fr !important; }
+      #investorReportDoc .inv-report-table-scroll { overflow:visible !important; }
+      #investorReportDoc table { display:table !important; width:100% !important; min-width:0 !important; table-layout:auto !important; }
+      #investorReportDoc thead { display:table-header-group !important; }
+      #investorReportDoc tbody { display:table-row-group !important; }
+      #investorReportDoc tr { display:table-row !important; }
+      #investorReportDoc th, #investorReportDoc td { display:table-cell !important; max-width:none !important; }
+      #investorReportDoc td:first-child, #investorReportDoc th:first-child { white-space:nowrap !important; min-width:32px !important; }
 
       @media print {
         @page {
@@ -1625,7 +1630,7 @@ async function renderInvestorReport(investorId, roomId, month) {
     </style>
   `, 'investors');
   fitInvestorReportToScreen();
-  window.addEventListener('resize', fitInvestorReportToScreen);
+  if (!window._invFitResizeBound) { window._invFitResizeBound = true; window.addEventListener('resize', fitInvestorReportToScreen); }
 }
 
 function fitInvestorReportToScreen() {
@@ -1634,10 +1639,13 @@ function fitInvestorReportToScreen() {
   if (!wrap || !doc) return;
   const avail = wrap.parentElement ? wrap.parentElement.clientWidth : window.innerWidth;
   const scale = Math.min(1, avail / 880);
+  const key = scale.toFixed(3) + 'x' + doc.offsetHeight;
+  if (wrap.dataset.fitKey === key) return; // scrollbar toggle se screen hilna band
+  wrap.dataset.fitKey = key;
   doc.style.transformOrigin = 'top left';
   doc.style.transform = scale < 1 ? `scale(${scale})` : '';
   doc.style.margin = scale < 1 ? '0' : '0 auto';
-  wrap.style.height = (doc.offsetHeight * scale) + 'px';
+  wrap.style.height = Math.ceil(doc.offsetHeight * scale) + 'px';
 }
 window.fitInvestorReportToScreen = fitInvestorReportToScreen;
 
@@ -2127,22 +2135,30 @@ window.downloadInvestorReport = async function(investorName, propertyName, month
     return;
   }
   if (window.fsn) fsn.info('PDF ban raha hai', 'Ek minute rukiye…');
-  const holder = document.createElement('div');
-  holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:880px;background:#fff;z-index:-1;';
-  const clone = reportEl.cloneNode(true);
-  clone.style.transform = ''; clone.style.margin = '0'; clone.style.width = '880px'; clone.style.maxWidth = '880px';
+  // Clone hang karta tha; original report ko temporarily unscale karke PDF banao, phir restore
+  const clone = reportEl;
+  const savedStyle = clone.getAttribute('style') || '';
+  const hiddenEls = [];
+  clone.style.transform = ''; clone.style.margin = '0 auto'; clone.style.width = '880px'; clone.style.maxWidth = '880px';
   clone.style.padding = '20px 24px'; clone.style.boxShadow = 'none'; clone.style.border = 'none';
-  // PDF fit: screen-only form hatao, rows compact, # number wrap band
-  clone.querySelectorAll('.no-print').forEach(el => { if (!el.querySelector('table')) el.remove(); });
-  const fitStyle = document.createElement('style');
-  fitStyle.textContent = '.report-doc table{width:100%;border-collapse:collapse}.report-doc th,.report-doc td{padding:5px 8px !important;font-size:11px !important;line-height:1.35 !important}.report-doc td:first-child,.report-doc th:first-child{white-space:nowrap;min-width:34px;text-align:center}';
-  clone.appendChild(fitStyle);
-  holder.appendChild(clone); document.body.appendChild(holder);
+  clone.querySelectorAll('.no-print').forEach(el => { if (!el.querySelector('table')) { hiddenEls.push([el, el.style.display]); el.style.display = 'none'; } });
+  // Style element html2canvas clone ko hang karta hai; inline fit lagao
+  clone.querySelectorAll('.inv-report-kpi-grid').forEach(el => { el.style.display='grid'; el.style.gridTemplateColumns='repeat(3,1fr)'; el.style.gap='12px'; });
+  clone.querySelectorAll('.inv-sign-grid').forEach(el => { el.style.display='grid'; el.style.gridTemplateColumns='1fr 1fr 125px 1fr'; });
+  clone.querySelectorAll('.inv-report-table-scroll').forEach(el => { el.style.overflow='visible'; });
+  clone.querySelectorAll('table').forEach(el => { el.style.setProperty('width','100%','important'); el.style.setProperty('min-width','0','important'); el.style.setProperty('max-width','100%','important'); el.style.setProperty('table-layout','fixed','important'); });
+  clone.querySelectorAll('th,td').forEach(el => { el.style.setProperty('max-width','none','important'); el.style.setProperty('display','table-cell','important'); });
+  clone.querySelectorAll('tr').forEach(el => { el.style.display='table-row'; });
   try {
-    // Row boundaries (canvas scale 2) taaki page break row ke beech me na kate
+    await Promise.race([
+      Promise.all([...clone.querySelectorAll('img')].map(img => img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; }))),
+      new Promise(r => setTimeout(r, 2500))
+    ]);
+    clone.querySelectorAll('img').forEach(img => { if (!img.complete || !img.naturalWidth) img.remove(); });
     const cloneTop = clone.getBoundingClientRect().top;
     const rowBreaks = [...clone.querySelectorAll('tr')].map(tr => Math.round((tr.getBoundingClientRect().bottom - cloneTop) * 2)).sort((a, b) => a - b);
-    const canvas = await html2canvas(clone, { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1200 });
+    const keepBlocks = [...clone.querySelectorAll('.inv-keep-together')].map(el => { const r = el.getBoundingClientRect(); return { top: Math.round((r.top - cloneTop) * 2), bottom: Math.round((r.bottom - cloneTop) * 2) }; });
+    const canvas = await html2canvas(clone, { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1200, imageTimeout: 5000, logging: false, onclone: (d) => { d.querySelectorAll('link[rel="stylesheet"]').forEach(l => l.remove()); } });
     const pageW = 595.28, pageH = 841.89, margin = 24;
     const imgW = pageW - margin * 2;
     const pxPerPt = canvas.width / imgW;
@@ -2153,6 +2169,8 @@ window.downloadInvestorReport = async function(investorName, propertyName, month
       if (end < canvas.height) {
         const candidates = rowBreaks.filter(b => b > y + pagePx * 0.55 && b <= end);
         if (candidates.length) end = candidates[candidates.length - 1];
+        const splitKeep = keepBlocks.find(k => k.top > y + pagePx * 0.4 && k.top < end && k.bottom > end);
+        if (splitKeep) end = splitKeep.top;
       }
       const h = end - y; const startY = y; y = end;
       const c = document.createElement('canvas'); c.width = canvas.width; c.height = h;
@@ -2188,7 +2206,7 @@ window.downloadInvestorReport = async function(investorName, propertyName, month
   } catch (e) {
     console.error('PDF generate error', e);
     window.printInvestorReport(investorName, propertyName, monthYear);
-  } finally { holder.remove(); }
+  } finally { hiddenEls.forEach(([el, d]) => { el.style.display = d; }); clone.setAttribute('style', savedStyle); if (typeof fitInvestorReportToScreen === 'function') fitInvestorReportToScreen(); }
 };
 
 window.downloadInvestorReportHTML = function(investorName, propertyName, monthYear) {
