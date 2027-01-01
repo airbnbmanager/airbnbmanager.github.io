@@ -13163,9 +13163,7 @@ async function handleInvestorGroupReportRequest(msg, groupJid) {
         const p = prorated(b, paid); rev += p.rev; nights += p.nights;
       });
       const expRows = (expenses || []).filter(e => e.room_id === rid);
-      const exp = expRows.length
-        ? expRows.reduce((s, e) => s + (Number(e.amount) || 0), 0)
-        : (defaults || []).filter(d => d.room_id === rid).reduce((s, d) => s + (Number(d.default_amount) || 0), 0);
+      const exp = expRows.reduce((s, e) => s + (Number(e.amount) || 0), 0); // Actual month expense only
       const profit = rev - exp;
       const pool = profit - Math.round(profit * 30 / 100);
       totRev += rev; totExp += exp; totNights += nights;

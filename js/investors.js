@@ -947,7 +947,7 @@ async function renderInvestorReport(investorId, roomId, month) {
   const totalNights = onNights + offNights + reviewNights;
   const totalRev = onRev + offRev + reviewRev;
 
-  const useDefaults = (expenses || []).length === 0;
+  const useDefaults = false; // Actual month expense only — default same har month nahi dikhega
   const expList = useDefaults ? (defaults || []) : (expenses || []);
   const totalExp = useDefaults
     ? (defaults || []).reduce((s, d) => s + (d.default_amount || 0), 0)
@@ -1295,7 +1295,7 @@ async function renderInvestorReport(investorId, roomId, month) {
           <span>💸</span> Monthly Operational Expenses
         </div>
 
-        ${useDefaults && (defaults||[]).length ? '<div style="font-size:10px;color:#D97706;font-style:italic;margin-bottom:6px;font-weight:600;">ℹ️ Standard recurring benchmark expenses applied for this unit.</div>' : ''}
+        ${useDefaults && (defaults||[]).length ? '<div style="font-size:10px;color:#D97706;font-style:italic;margin-bottom:6px;font-weight:600;">ℹ️ Is month ki actual expense entry nahi hai.</div>' : ''}
         <div class="inv-report-table-scroll">
         <table style="width:100%;border-collapse:collapse;font-size:10px;">
           <thead>
