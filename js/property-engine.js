@@ -826,7 +826,7 @@
         <div class="agoda-sub-metrics">
           <div class="agoda-metric-row"><span>Cleanliness &amp; Hygiene</span><span class="agoda-metric-val">9.9 / 10</span></div>
           <div class="agoda-metric-row"><span>🛎️ 24/7 Host Concierge</span><span class="agoda-metric-val">9.9 / 10</span></div>
-          <div class="agoda-metric-row"><span>❄️ 100% AC &amp; Power Backup</span><span class="agoda-metric-val">9.8 / 10</span></div>
+          <div class="agoda-metric-row"><span>❄️ AC &amp; Inverter Power Backup</span><span class="agoda-metric-val">9.8 / 10</span></div>
           <div class="agoda-metric-row"><span>📍 Prime Location &amp; Parking</span><span class="agoda-metric-val">9.9 / 10</span></div>
         </div>
       `;
@@ -1433,8 +1433,8 @@
         <div class="luxe-highlight-row">
           <div class="luxe-highlight-icon">❄️</div>
           <div class="luxe-highlight-text">
-            <h4>100% Air Conditioning &amp; Power Backup</h4>
-            <p>Every bedroom and living space features high-capacity split air conditioning with seamless inverter generator backup.</p>
+            <h4>Air Conditioning &amp; Inverter Power Backup</h4>
+            <p>Every bedroom and living space features high-capacity split air conditioning with inverter power backup.</p>
           </div>
         </div>
         <div class="luxe-highlight-row">
@@ -1502,14 +1502,20 @@
         'Hot Water Geyser in all baths',
         'Free Private Parking on site',
         '24/7 Host Concierge',
-        'Power Backup (Inverter/Gen)',
+        'Inverter Power Backup',
+        'Self-cooking allowed in kitchen',
+        'Daily cleaning, bedding & dusting',
+        '24/7 caretaker support',
+        'Cooking maid on prior request (extra charge)',
         'Fresh Luxury Linens & Towels',
         'Washing Machine & Iron',
         'Balcony with Green Foliage',
         'Couple & Family Friendly'
       ];
 
-      el.innerHTML = list.map(item => {
+      const standardAmenities = ['Inverter Power Backup', 'Self-cooking allowed in kitchen', 'Daily cleaning, bedding & dusting', '24/7 caretaker support', 'Cooking maid on prior request (extra charge)'];
+      const mergedList = [...list.filter(i => !/power backup/i.test(i)), ...standardAmenities];
+      el.innerHTML = mergedList.map(item => {
         let action = '';
         const itemLower = item.toLowerCase();
         if (itemLower.includes('kitchen')) {

@@ -716,7 +716,11 @@
         text: `📶 **Amenities & Comfort Standards:**\n\n` +
               `• **100+ Mbps Fiber WiFi:** Unlimited optical fiber internet (seamless for WFH, Zoom conferences, 4K streaming).\n` +
               `• **100% Air Conditioned:** Sabhi bedrooms aur living halls fully split-AC equipped hain.\n` +
-              `• **Uninterrupted Power Backup:** Inverter / generator backup taaki lights, fans aur WiFi bina rukaawat chalein.\n` +
+              `• **Inverter Power Backup:** Sabhi flats aur villas me inverter backup hai.\n` +
+              `• **Kitchen:** Guest khud khana bana sakta hai (self-cooking allowed).\n` +
+              `• **Daily Cleaning:** Bedding aur dusting ke saath daily cleaning hoti hai.\n` +
+              `• **Caretaker:** 24/7 caretaker support hai.\n` +
+              `• **Cooking Maid:** Khana banane ke liye maid chahiye to pehle batana hoga, charge alag se lagega.\n` +
               `• **Smart 43"–55" LED TVs:** Netflix, Prime Video, YouTube ready.`,
         quickReplies: ['Kitchen facility?', 'Rates list', 'Book now 📅']
       };
