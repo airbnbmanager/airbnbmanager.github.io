@@ -12796,12 +12796,22 @@ textarea:focus {
   }
 }
 
+/* v730 Staff Roster maroon/gold clean look (style only) */
+.emp-kpi-card { border-radius:12px !important; box-shadow:0 1px 3px rgba(74,18,40,.06) !important; }
+.emp-kpi-label { color:#8A7B6B !important; letter-spacing:.4px; }
+.emp-kpi-val { color:#4A1228; }
+.emp-roster-card table th { font-size:11px; text-transform:uppercase; letter-spacing:.4px; color:#8A7B6B; background:#FBF6EC; white-space:nowrap; }
+.emp-roster-card table td { vertical-align:middle; }
+.emp-roster-card table tbody tr:hover { background:#FBF6EC; }
+.hub-subnav-tab:hover { background:#FBF6EC !important; color:#4A1228 !important; border-color:#E7D3A8 !important; }
+.hub-subnav-tab.active { background:#4A1228 !important; color:#E3B45A !important; border-color:#4A1228 !important; box-shadow:none !important; }
+#tuhhLocConsentChip { left:16px !important; bottom:16px !important; padding:6px 11px !important; font-size:11px !important; opacity:.96; }
+.main-content { padding-bottom:72px !important; }
+@media (max-width:768px){
+  .emp-kpi-grid { grid-template-columns:repeat(3,1fr) !important; }
+  #tuhhLocConsentChip { left:10px !important; bottom:92px !important; }
+  .main-content { padding-bottom:150px !important; }
+}
 
-
-
-
-
-
-
-
-
+.emp-roster-card .badge.green, .emp-card .badge.green { background:#FBF6EC !important; color:#4A1228 !important; border:1px solid #E3B45A !important; }
+.emp-roster-card .badge.red, .emp-card .badge.red { background:#F7F3EE !important; color:#8A7B6B !important; border:1px solid #E2D8CC !important; }

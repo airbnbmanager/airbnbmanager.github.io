@@ -2206,11 +2206,11 @@ function renderShell(content, activePage = 'dashboard') {
       page: 'employees',
       pages: ['employees', 'attendance', 'att-summary', 'tasks', 'employee-pay-report', 'cleaner-report', 'employee-ledger', 'advance', 'sop', 'company-advances', 'my-ledger', 'task-and-housekeeping', 'housekeeping'],
       tabs: [
-        { id: 'employees', label: '👥 Staff Roster' },
-        { id: 'attendance', label: '📋 Attendance' },
-        { id: 'tasks', label: '🧰 Tasks' },
-        { id: 'employee-pay-report', label: '💰 Employee Pay Report' },
-        { id: 'advance', label: '💵 Staff Advances' }
+        { id: 'employees', label: 'Staff Roster' },
+        { id: 'attendance', label: 'Attendance' },
+        { id: 'tasks', label: 'Tasks' },
+        { id: 'employee-pay-report', label: 'Employee Pay Report' },
+        { id: 'advance', label: 'Staff Advances' }
       ]
     },
     ...(canAccessWA ? [{

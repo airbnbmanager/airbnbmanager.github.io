@@ -216,10 +216,10 @@
       document.body.appendChild(chip);
     }
     const granted = !!getConsent()?.granted;
-    chip.textContent = granted ? '📍 Location ON' : '📍 Allow Location';
-    chip.style.background = granted ? '#DCFCE7' : '#FFFBEB';
-    chip.style.color = granted ? '#15803D' : '#92400E';
-    chip.style.border = granted ? '1px solid #86EFAC' : '1px solid #FDE68A';
+    chip.textContent = granted ? 'Location ON' : 'Allow Location';
+    chip.style.background = granted ? '#4A1228' : '#FBF6EC';
+    chip.style.color = granted ? '#E3B45A' : '#4A1228';
+    chip.style.border = '1px solid #E3B45A';
     chip.onclick = () => { granted ? showConsentNotice(true) : showConsentNotice(false); };
   }
 

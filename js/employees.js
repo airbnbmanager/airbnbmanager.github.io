@@ -53,24 +53,10 @@ window.renderEmployeeSubNav = renderEmployeeSubNav;
 function getEmpRoleBadge(role) {
   const r = String(role || 'Other').trim();
   const lower = r.toLowerCase();
-  let bg = '#F1F5F9', color = '#475569', border = '#CBD5E1', icon = '👤';
-
-  if (lower.includes('manager')) {
-    bg = '#FFFBEB'; color = '#3A071E'; border = '#FDE68A'; icon = '👑';
-  } else if (lower.includes('caretaker') || lower.includes('care taker')) {
-    bg = '#ECFDF5'; color = '#047857'; border = '#A7F3D0'; icon = '🛡️';
-  } else if (lower.includes('clean') || lower.includes('housekeep')) {
-    bg = '#FAF5FF'; color = '#7E22CE'; border = '#E9D5FF'; icon = '🧹';
-  } else if (lower.includes('maid')) {
-    bg = '#FDF2F8'; color = '#BE185D'; border = '#FBCFE8'; icon = '🌸';
-  } else if (lower.includes('cook')) {
-    bg = '#FFFBEB'; color = '#B45309'; border = '#FDE68A'; icon = '🍳';
-  } else if (lower.includes('maintenance')) {
-    bg = '#FEF2F2'; color = '#B91C1C'; border = '#FECACA'; icon = '🔧';
-  } else if (lower.includes('driver')) {
-    bg = '#F0FDF4'; color = '#15803D'; border = '#BBF7D0'; icon = '🚗';
-  }
-  return `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:700;background:${bg};color:${color};border:1px solid ${border};">${icon} ${r}</span>`;
+  let bg = '#FBF6EC', color = '#4A1228', border = '#E7D3A8';
+  if (lower.includes('manager')) { bg = '#4A1228'; color = '#E3B45A'; border = '#4A1228'; }
+  else if (lower.includes('maid') || lower.includes('clean') || lower.includes('housekeep')) { bg = '#F7F3EE'; color = '#6B5B4F'; border = '#E2D8CC'; }
+  return `<span style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:700;background:${bg};color:${color};border:1px solid ${border};">${r}</span>`;
 }
 window.getEmpRoleBadge = getEmpRoleBadge;
 
@@ -216,39 +202,39 @@ async function renderManageEmployees() {
 
     <!-- KPI Ribbon -->
     <div class="emp-kpi-grid">
-      <div class="card emp-kpi-card" onclick="window._empFilterStatus='All';window._empRoleFilter='All';renderManageEmployees()" style="cursor:pointer;border-left:4px solid #4F46E5;transition:all 0.15s;${statusFilter==='All'&&roleFilter==='All'?'box-shadow:0 0 0 2px #4F46E5;':''}">
-        <div class="emp-kpi-label" style="color:var(--muted);">👥 Total Staff</div>
-        <div class="emp-kpi-val" style="color:var(--text);">${totalCount}</div>
+      <div class="card emp-kpi-card" onclick="window._empFilterStatus='All';window._empRoleFilter='All';renderManageEmployees()" style="cursor:pointer;border-top:3px solid #E3B45A;transition:all 0.15s;${statusFilter==='All'&&roleFilter==='All'?'box-shadow:0 0 0 2px #E3B45A;':''}">
+        <div class="emp-kpi-label">Total Staff</div>
+        <div class="emp-kpi-val">${totalCount}</div>
         <div class="emp-kpi-sub">All registered</div>
       </div>
 
-      <div class="card emp-kpi-card" onclick="window._empFilterStatus='Active';window._empRoleFilter='All';renderManageEmployees()" style="cursor:pointer;border-left:4px solid #059669;transition:all 0.15s;${statusFilter==='Active'&&roleFilter==='All'?'box-shadow:0 0 0 2px #059669;':''}">
-        <div class="emp-kpi-label" style="color:#059669;">🟢 Active</div>
-        <div class="emp-kpi-val" style="color:#059669;">${activeCount}</div>
+      <div class="card emp-kpi-card" onclick="window._empFilterStatus='Active';window._empRoleFilter='All';renderManageEmployees()" style="cursor:pointer;border-top:3px solid #4A1228;transition:all 0.15s;${statusFilter==='Active'&&roleFilter==='All'?'box-shadow:0 0 0 2px #4A1228;':''}">
+        <div class="emp-kpi-label">Active</div>
+        <div class="emp-kpi-val">${activeCount}</div>
         <div class="emp-kpi-sub">On-duty / live</div>
       </div>
 
-      <div class="card emp-kpi-card" onclick="window._empFilterStatus='Active';window._empRoleFilter='Caretaker';renderManageEmployees()" style="cursor:pointer;border-left:4px solid #10B981;transition:all 0.15s;${roleFilter==='Caretaker'?'box-shadow:0 0 0 2px #10B981;':''}">
-        <div class="emp-kpi-label" style="color:#047857;">🛡️ Caretakers</div>
-        <div class="emp-kpi-val" style="color:#047857;">${caretakersCount}</div>
+      <div class="card emp-kpi-card" onclick="window._empFilterStatus='Active';window._empRoleFilter='Caretaker';renderManageEmployees()" style="cursor:pointer;border-top:3px solid #E3B45A;transition:all 0.15s;${roleFilter==='Caretaker'?'box-shadow:0 0 0 2px #E3B45A;':''}">
+        <div class="emp-kpi-label">Caretakers</div>
+        <div class="emp-kpi-val">${caretakersCount}</div>
         <div class="emp-kpi-sub">On-ground care</div>
       </div>
 
-      <div class="card emp-kpi-card" onclick="window._empFilterStatus='Active';window._empRoleFilter='Cleaning Staff';renderManageEmployees()" style="cursor:pointer;border-left:4px solid #8B5CF6;transition:all 0.15s;${roleFilter==='Cleaning Staff'?'box-shadow:0 0 0 2px #8B5CF6;':''}">
-        <div class="emp-kpi-label" style="color:#7E22CE;">🧹 Cleaners</div>
-        <div class="emp-kpi-val" style="color:#7E22CE;">${cleanersCount}</div>
+      <div class="card emp-kpi-card" onclick="window._empFilterStatus='Active';window._empRoleFilter='Cleaning Staff';renderManageEmployees()" style="cursor:pointer;border-top:3px solid #E3B45A;transition:all 0.15s;${roleFilter==='Cleaning Staff'?'box-shadow:0 0 0 2px #E3B45A;':''}">
+        <div class="emp-kpi-label">Cleaners</div>
+        <div class="emp-kpi-val">${cleanersCount}</div>
         <div class="emp-kpi-sub">Housekeeping</div>
       </div>
 
-      <div class="card emp-kpi-card" onclick="window._empFilterStatus='Active';window._empRoleFilter='Maid';renderManageEmployees()" style="cursor:pointer;border-left:4px solid #EC4899;transition:all 0.15s;${roleFilter==='Maid'?'box-shadow:0 0 0 2px #EC4899;':''}">
-        <div class="emp-kpi-label" style="color:#BE185D;">🌸 Maids</div>
-        <div class="emp-kpi-val" style="color:#BE185D;">${maidsCount}</div>
+      <div class="card emp-kpi-card" onclick="window._empFilterStatus='Active';window._empRoleFilter='Maid';renderManageEmployees()" style="cursor:pointer;border-top:3px solid #E3B45A;transition:all 0.15s;${roleFilter==='Maid'?'box-shadow:0 0 0 2px #E3B45A;':''}">
+        <div class="emp-kpi-label">Maids</div>
+        <div class="emp-kpi-val">${maidsCount}</div>
         <div class="emp-kpi-sub">Daily turnover</div>
       </div>
 
-      <div class="card emp-kpi-card" onclick="window._empFilterStatus='Inactive';window._empRoleFilter='All';renderManageEmployees()" style="cursor:pointer;border-left:4px solid #DC2626;transition:all 0.15s;${statusFilter==='Inactive'?'box-shadow:0 0 0 2px #DC2626;':''}">
-        <div class="emp-kpi-label" style="color:#DC2626;">🔴 Inactive</div>
-        <div class="emp-kpi-val" style="color:#DC2626;">${inactiveCount}</div>
+      <div class="card emp-kpi-card" onclick="window._empFilterStatus='Inactive';window._empRoleFilter='All';renderManageEmployees()" style="cursor:pointer;border-top:3px solid #C9BBA8;transition:all 0.15s;${statusFilter==='Inactive'?'box-shadow:0 0 0 2px #C9BBA8;':''}">
+        <div class="emp-kpi-label">Inactive</div>
+        <div class="emp-kpi-val" style="color:#8A7B6B;">${inactiveCount}</div>
         <div class="emp-kpi-sub">Deactivated</div>
       </div>
     </div>
@@ -258,8 +244,8 @@ async function renderManageEmployees() {
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div>
           <div style="display:flex;align-items:center;gap:10px;">
-            <h1 style="margin:0;font-size:20px;font-weight:800;">👥 Team & Staff Directory</h1>
-            <span style="font-size:12px;padding:3px 10px;border-radius:20px;background:var(--card-sub-bg,#F1F5F9);color:var(--muted);font-weight:700;">
+            <h1 style="margin:0;font-size:20px;font-weight:800;color:#4A1228;">Team &amp; Staff Directory</h1>
+            <span style="font-size:12px;padding:3px 10px;border-radius:20px;background:#FBF6EC;color:#8A6D2F;border:1px solid #E7D3A8;font-weight:700;">
               ${filteredEmps.length} visible
             </span>
           </div>
@@ -272,15 +258,15 @@ async function renderManageEmployees() {
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <!-- View Switcher -->
           <div style="display:inline-flex;background:var(--card-sub-bg,#F1F5F9);padding:3px;border-radius:10px;border:1px solid var(--border,#E2E8F0);">
-            <button class="btn-sm" onclick="window._empViewMode='cards';renderManageEmployees()" style="border:none;border-radius:7px;padding:5px 10px;font-size:12px;${viewMode==='cards'?'background:var(--primary,#4F46E5);color:#fff;font-weight:700;':'background:transparent;color:var(--text);'}">
-              📱 Cards
+            <button class="btn-sm" onclick="window._empViewMode='cards';renderManageEmployees()" style="border:none;border-radius:7px;padding:5px 10px;font-size:12px;${viewMode==='cards'?'background:#4A1228;color:#E3B45A;font-weight:700;':'background:transparent;color:var(--text);'}">
+              Cards
             </button>
-            <button class="btn-sm" onclick="window._empViewMode='table';renderManageEmployees()" style="border:none;border-radius:7px;padding:5px 10px;font-size:12px;${viewMode==='table'?'background:var(--primary,#4F46E5);color:#fff;font-weight:700;':'background:transparent;color:var(--text);'}">
-              📋 Table
+            <button class="btn-sm" onclick="window._empViewMode='table';renderManageEmployees()" style="border:none;border-radius:7px;padding:5px 10px;font-size:12px;${viewMode==='table'?'background:#4A1228;color:#E3B45A;font-weight:700;':'background:transparent;color:var(--text);'}">
+              Table
             </button>
           </div>
 
-          ${isO ? `<button onclick="renderAddEmp()" style="background:#059669;color:#fff;font-weight:700;padding:8px 16px;border-radius:10px;box-shadow:0 2px 8px rgba(5,150,105,0.25);">➕ Add Employee</button>` : ''}
+          ${isO ? `<button onclick="renderAddEmp()" style="background:#4A1228;color:#fff;font-weight:700;padding:8px 16px;border:none;border-radius:10px;cursor:pointer;">Add Employee</button>` : ''}
         </div>
       </div>
 
@@ -291,7 +277,7 @@ async function renderManageEmployees() {
           <input
             type="text"
             id="empSearchInput"
-            placeholder="🔍 Search staff by name, phone, role, property..."
+            placeholder="Search staff by name, phone, role, property..."
             value="${escapeHtml(window._empSearchQuery || '')}"
             oninput="window._empSearchQuery=this.value;window.debounceFilterEmployees && window.debounceFilterEmployees()"
             style="width:100%;padding:9px 12px 9px 34px;border-radius:10px;font-size:13px;"
@@ -304,9 +290,9 @@ async function renderManageEmployees() {
 
         <!-- Status Filter Chips -->
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="${statusFilter === 'Active' ? '' : 'secondary'} btn-sm" onclick="window._empFilterStatus='Active';renderManageEmployees()" style="${statusFilter === 'Active' ? 'background:#059669;color:#fff;font-weight:700;' : ''}">🟢 Active (${activeCount})</button>
-          <button class="${statusFilter === 'Inactive' ? '' : 'secondary'} btn-sm" onclick="window._empFilterStatus='Inactive';renderManageEmployees()" style="${statusFilter === 'Inactive' ? 'background:#DC2626;color:#fff;font-weight:700;' : ''}">🔴 Inactive (${inactiveCount})</button>
-          <button class="${statusFilter === 'All' ? '' : 'secondary'} btn-sm" onclick="window._empFilterStatus='All';renderManageEmployees()" style="${statusFilter === 'All' ? 'background:#4F46E5;color:#fff;font-weight:700;' : ''}">📋 All (${totalCount})</button>
+          <button class="${statusFilter === 'Active' ? '' : 'secondary'} btn-sm" onclick="window._empFilterStatus='Active';renderManageEmployees()" style="${statusFilter === 'Active' ? 'background:#4A1228;color:#fff;font-weight:700;border:none;' : ''}">Active (${activeCount})</button>
+          <button class="${statusFilter === 'Inactive' ? '' : 'secondary'} btn-sm" onclick="window._empFilterStatus='Inactive';renderManageEmployees()" style="${statusFilter === 'Inactive' ? 'background:#6B5B4F;color:#fff;font-weight:700;border:none;' : ''}">Inactive (${inactiveCount})</button>
+          <button class="${statusFilter === 'All' ? '' : 'secondary'} btn-sm" onclick="window._empFilterStatus='All';renderManageEmployees()" style="${statusFilter === 'All' ? 'background:#4A1228;color:#E3B45A;font-weight:700;border:none;' : ''}">All (${totalCount})</button>
         </div>
 
         <!-- Role Filter Dropdown -->
@@ -314,10 +300,10 @@ async function renderManageEmployees() {
           <span style="font-size:11.5px;font-weight:600;color:var(--muted);">Role:</span>
           <select onchange="window._empRoleFilter=this.value;renderManageEmployees()" style="padding:7px 10px;border-radius:10px;font-size:12.5px;font-weight:600;">
             <option value="All" ${roleFilter==='All'?'selected':''}>All Roles</option>
-            <option value="Caretaker" ${roleFilter==='Caretaker'?'selected':''}>🛡️ Caretaker</option>
-            <option value="Cleaning Staff" ${roleFilter==='Cleaning Staff'?'selected':''}>🧹 Cleaning Staff</option>
-            <option value="Maid" ${roleFilter==='Maid'?'selected':''}>🌸 Maid</option>
-            <option value="Manager" ${roleFilter==='Manager'?'selected':''}>👑 Manager</option>
+            <option value="Caretaker" ${roleFilter==='Caretaker'?'selected':''}>Caretaker</option>
+            <option value="Cleaning Staff" ${roleFilter==='Cleaning Staff'?'selected':''}>Cleaning Staff</option>
+            <option value="Maid" ${roleFilter==='Maid'?'selected':''}>Maid</option>
+            <option value="Manager" ${roleFilter==='Manager'?'selected':''}>Manager</option>
           </select>
         </div>
       </div>
@@ -326,7 +312,7 @@ async function renderManageEmployees() {
     <!-- Staff Listing: Cards or Table -->
     ${filteredEmps.length === 0 ? `
       <div class="card" style="text-align:center;padding:48px 16px;">
-        <div style="font-size:36px;margin-bottom:10px;">👥</div>
+        
         <h3 style="margin:0 0 6px 0;">No employees found</h3>
         <p class="sub" style="margin:0;">No staff members match the selected search or filter criteria.</p>
         <button class="secondary btn-sm" onclick="window._empSearchQuery='';window._empFilterStatus='All';window._empRoleFilter='All';renderManageEmployees()" style="margin-top:14px;">
@@ -339,10 +325,10 @@ async function renderManageEmployees() {
     console.error('Error rendering employees directory:', err);
     renderShell(`
       <div class="card" style="padding:24px;text-align:center;">
-        <div style="font-size:36px;margin-bottom:10px;">⚠️</div>
-        <h3 style="margin:0 0 8px 0;color:#DC2626;">Failed to display staff directory</h3>
+        
+        <h3 style="margin:0 0 8px 0;color:#4A1228;">Failed to display staff directory</h3>
         <p style="color:#64748B;font-size:13px;margin:0 0 16px 0;">${err.message || 'An unexpected error occurred while loading employees.'}</p>
-        <button onclick="renderManageEmployees()" class="btn-sm" style="background:#4F46E5;color:#fff;">🔄 Retry Loading</button>
+        <button onclick="renderManageEmployees()" class="btn-sm" style="background:#4A1228;color:#fff;border:none;">Retry Loading</button>
       </div>
     `, 'employees');
   }
@@ -362,13 +348,13 @@ function renderEmployeeCardsView(emps, isO, roomMap) {
         const initial = (e.name || 'S').trim().charAt(0).toUpperCase();
 
         return `
-          <div class="card emp-card" style="padding:16px;border-top:3px solid ${isActive ? '#10B981' : '#EF4444'};">
+          <div class="card emp-card" style="padding:16px;border-top:3px solid ${isActive ? '#E3B45A' : '#C9BBA8'};">
             <!-- Top Content Area -->
             <div>
               <!-- Top Header: Avatar + Name + Badges + Salary -->
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;">
                 <div style="display:flex;align-items:center;gap:10px;">
-                  <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;box-shadow:0 2px 6px rgba(79,70,229,0.3);flex-shrink:0;">
+                  <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg, #4A1228 0%, #6E1F3D 100%);color:#E3B45A;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;flex-shrink:0;">
                     ${initial}
                   </div>
                   <div>
@@ -378,10 +364,10 @@ function renderEmployeeCardsView(emps, isO, roomMap) {
                     <div style="display:flex;align-items:center;gap:5px;margin-top:4px;flex-wrap:wrap;">
                       ${getEmpRoleBadge(e.role)}
                       ${(e.shift === 'night')
-                        ? `<span class="badge" style="background:#312E81;color:#E0E7FF;font-size:10px;padding:2px 7px;">🌙 Night</span>`
+                        ? `<span class="badge" style="background:#FBF6EC;color:#4A1228;border:1px solid #E7D3A8;font-size:10px;padding:2px 7px;">Night</span>`
                         : ((e.shift === 'full')
-                          ? `<span class="badge" style="background:#065F46;color:#D1FAE5;font-size:10px;padding:2px 7px;">🔄 24x7</span>`
-                          : `<span class="badge" style="background:#FEF3C7;color:#92400E;font-size:10px;padding:2px 7px;">☀️ Day</span>`)}
+                          ? `<span class="badge" style="background:#FBF6EC;color:#4A1228;border:1px solid #E7D3A8;font-size:10px;padding:2px 7px;">24x7</span>`
+                          : `<span class="badge" style="background:#FBF6EC;color:#4A1228;border:1px solid #E7D3A8;font-size:10px;padding:2px 7px;">Day</span>`)}
                       <span class="badge ${isActive ? 'green' : 'red'}" style="font-size:10px;padding:2px 7px;">
                         ${isActive ? 'Active' : (e.status || 'Disabled')}
                       </span>
@@ -392,12 +378,12 @@ function renderEmployeeCardsView(emps, isO, roomMap) {
                 <!-- Salary Tag -->
                 <div style="text-align:right;flex-shrink:0;">
                   ${isEmpCleanerPieceRate(e) ? `
-                    <div style="font-size:14px;font-weight:800;color:#4338CA;">
+                    <div style="font-size:14px;font-weight:800;color:#4A1228;">
                       ₹${Number(localStorage.getItem('tuhh_cleaner_rate_' + e.emp_id)) || e.per_flat_rate || 133} / flat
                     </div>
-                    <div style="font-size:10px;color:#4F46E5;font-weight:700;">🧹 Piece Rate</div>
+                    <div style="font-size:10px;color:#8A6D2F;font-weight:700;">Piece Rate</div>
                   ` : `
-                    <div style="font-size:15px;font-weight:800;color:#DC2626;">
+                    <div style="font-size:15px;font-weight:800;color:#4A1228;">
                       ₹${(e.monthly_salary || 0).toLocaleString('en-IN')}
                     </div>
                     <div style="font-size:10px;color:var(--muted);font-weight:600;">per month · Fixed</div>
@@ -409,10 +395,10 @@ function renderEmployeeCardsView(emps, isO, roomMap) {
               <div style="display:flex;gap:8px;margin-bottom:12px;">
                 ${cleanPhone ? `
                   <a href="tel:${escapeHtml(e.phone)}" class="btn-sm" style="flex:1;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--card-sub-bg,#F1F5F9);color:var(--text);border:1px solid var(--border,#CBD5E1);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;">
-                    📞 Call
+                    Call
                   </a>
-                  <a href="https://wa.me/${whatsappPhone}?text=${encodeURIComponent(`Hello ${e.name}, from The Unique Haven Homes:`)}" target="_blank" class="btn-sm" style="flex:1;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#25D366;color:#fff;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;box-shadow:0 2px 6px rgba(37,211,102,0.3);">
-                    💬 WhatsApp
+                  <a href="https://wa.me/${whatsappPhone}?text=${encodeURIComponent(`Hello ${e.name}, from The Unique Haven Homes:`)}" target="_blank" class="btn-sm" style="flex:1;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#4A1228;color:#E3B45A;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;">
+                    WhatsApp
                   </a>
                 ` : `
                   <div style="font-size:11.5px;color:var(--muted);padding:6px 0;">No phone number registered</div>
@@ -422,13 +408,13 @@ function renderEmployeeCardsView(emps, isO, roomMap) {
               <!-- Assigned Properties -->
               <div style="background:var(--card-sub-bg,#F8FAFC);padding:10px;border-radius:8px;border:1px solid var(--border,#E2E8F0);margin-bottom:10px;">
                 <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">
-                  🏢 Assigned Properties (${assignedArr.length})
+                  Assigned Properties (${assignedArr.length})
                 </div>
                 <div>
                   ${assignedArr.length === 0 ? `
                     <div style="font-size:12px;color:var(--muted);font-style:italic;">No properties assigned</div>
                   ` : (isAllAssigned ? `
-                    <span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:11.5px;background:#FFFBEB;color:#3A071E;font-weight:700;border:1px solid #FDE68A;">
+                    <span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:11.5px;background:#FBF6EC;color:#4A1228;font-weight:700;border:1px solid #E7D3A8;">
                       ✓ All Properties Assigned (${totalPropsCount} Units)
                     </span>
                   ` : `
@@ -463,8 +449,8 @@ function renderEmployeeCardsView(emps, isO, roomMap) {
               ${(e.id_proof_photo_front || e.id_proof_photo_back) ? `
                 <div style="display:flex;gap:6px;margin-bottom:12px;align-items:center;">
                   <span style="font-size:11px;font-weight:600;color:var(--muted);">ID Photos:</span>
-                  ${e.id_proof_photo_front ? `<button class="btn-sm outline" onclick="dlIdPhoto('${e.id_proof_photo_front}')" style="font-size:11px;padding:3px 8px;">📄 Front</button>` : ''}
-                  ${e.id_proof_photo_back ? `<button class="btn-sm outline" onclick="dlIdPhoto('${e.id_proof_photo_back}')" style="font-size:11px;padding:3px 8px;">📄 Back</button>` : ''}
+                  ${e.id_proof_photo_front ? `<button class="btn-sm outline" onclick="dlIdPhoto('${e.id_proof_photo_front}')" style="font-size:11px;padding:3px 8px;">Front</button>` : ''}
+                  ${e.id_proof_photo_back ? `<button class="btn-sm outline" onclick="dlIdPhoto('${e.id_proof_photo_back}')" style="font-size:11px;padding:3px 8px;">Back</button>` : ''}
                 </div>
               ` : ''}
             </div>
@@ -473,14 +459,14 @@ function renderEmployeeCardsView(emps, isO, roomMap) {
             ${isO ? `
               <div class="emp-card-actions">
                 <button class="btn-sm secondary" onclick="editEmp('${e.emp_id}')" style="flex:1;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:5px;">
-                  ✏️ Edit
+                  Edit
                 </button>
                 <button class="btn-sm ${isActive ? 'danger' : 'green-btn'}" onclick="toggleEmpStatus('${e.emp_id}', '${escapeHtml(e.name)}', ${isActive})" style="flex:1;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:5px;">
-                  ${isActive ? '🚫 Deactivate' : '🟢 Activate'}
+                  ${isActive ? 'Deactivate' : 'Activate'}
                 </button>
                 ${window.canDelete && window.canDelete() ? `
                   <button class="btn-sm danger" onclick="delEmp('${e.emp_id}','${escapeHtml(e.name)}')" title="Permanently Delete" style="padding:6px 10px;">
-                    🗑️
+                    Delete
                   </button>
                 ` : ''}
               </div>
@@ -495,7 +481,7 @@ function renderEmployeeCardsView(emps, isO, roomMap) {
 // 📋 Detailed Table View (Desktop friendly)
 function renderEmployeeTableView(emps, isO, roomMap) {
   return `
-    <div class="card" style="padding:0;overflow:hidden;">
+    <div class="card emp-roster-card" style="padding:0;overflow:hidden;">
       <div class="table-wrap" style="margin:0;">
         <table>
           <thead>
@@ -524,7 +510,7 @@ function renderEmployeeTableView(emps, isO, roomMap) {
                 <tr>
                   <td>
                     <div style="display:flex;align-items:center;gap:10px;">
-                      <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;">
+                      <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg, #4A1228 0%, #6E1F3D 100%);color:#E3B45A;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;">
                         ${initial}
                       </div>
                       <div>
@@ -538,14 +524,14 @@ function renderEmployeeTableView(emps, isO, roomMap) {
                     ${cleanPhone ? `
                       <div style="display:flex;align-items:center;gap:6px;">
                         <span>${escapeHtml(e.phone)}</span>
-                        <a href="https://wa.me/${whatsappPhone}?text=${encodeURIComponent(`Hello ${e.name}, from The Unique Haven Homes:`)}" target="_blank" style="text-decoration:none;font-size:14px;" title="Chat on WhatsApp">💬</a>
-                        <a href="tel:${escapeHtml(e.phone)}" style="text-decoration:none;font-size:14px;" title="Call">📞</a>
+                        <a href="https://wa.me/${whatsappPhone}?text=${encodeURIComponent(`Hello ${e.name}, from The Unique Haven Homes:`)}" target="_blank" style="text-decoration:none;font-size:11px;font-weight:700;color:#4A1228;" title="Chat on WhatsApp">WA</a>
+                        <a href="tel:${escapeHtml(e.phone)}" style="text-decoration:none;font-size:11px;font-weight:700;color:#4A1228;" title="Call">Call</a>
                       </div>
                     ` : '<span style="color:var(--muted);">-</span>'}
                   </td>
                   <td style="max-width:200px;">
                     ${assignedArr.length === 0 ? '<span style="color:var(--muted);font-size:11px;">None</span>' : (
-                      isAllAssigned ? `<span style="font-size:11px;font-weight:700;color:#3A071E;">All ${totalPropsCount} Properties</span>` : `
+                      isAllAssigned ? `<span style="font-size:11px;font-weight:700;color:#4A1228;">All ${totalPropsCount} Properties</span>` : `
                         <div style="font-size:11.5px;line-height:1.4;white-space:normal;">
                           ${assignedArr.map(id => escapeHtml(roomMap[id] || id)).join(', ')}
                         </div>
@@ -554,18 +540,18 @@ function renderEmployeeTableView(emps, isO, roomMap) {
                   </td>
                   <td style="font-weight:700;">
                     ${isEmpCleanerPieceRate(e) ? `
-                      <div style="color:#4338CA;font-weight:800;">₹${Number(localStorage.getItem('tuhh_cleaner_rate_' + e.emp_id)) || e.per_flat_rate || 133} / flat</div>
-                      <div style="font-size:10.5px;color:#4F46E5;font-weight:600;">🧹 Piece Rate (100 flats = ₹13,300)</div>
+                      <div style="color:#4A1228;font-weight:800;">₹${Number(localStorage.getItem('tuhh_cleaner_rate_' + e.emp_id)) || e.per_flat_rate || 133} / flat</div>
+                      <div style="font-size:10.5px;color:#8A6D2F;font-weight:600;">Piece Rate (100 flats = ₹13,300)</div>
                     ` : `
-                      <div style="color:#DC2626;">₹${(e.monthly_salary || 0).toLocaleString('en-IN')}</div>
+                      <div style="color:#4A1228;">₹${(e.monthly_salary || 0).toLocaleString('en-IN')}</div>
                       <div style="font-size:10px;color:var(--muted);font-weight:500;">Fixed Monthly</div>
                     `}
                   </td>
                   <td>
                     ${(e.id_proof_photo_front || e.id_proof_photo_back) ? `
                       <div style="display:flex;gap:4px;">
-                        ${e.id_proof_photo_front ? `<button class="btn-sm outline" onclick="dlIdPhoto('${e.id_proof_photo_front}')" title="Front Photo">📄 F</button>` : ''}
-                        ${e.id_proof_photo_back ? `<button class="btn-sm outline" onclick="dlIdPhoto('${e.id_proof_photo_back}')" title="Back Photo">📄 B</button>` : ''}
+                        ${e.id_proof_photo_front ? `<button class="btn-sm outline" onclick="dlIdPhoto('${e.id_proof_photo_front}')" title="Front Photo">Front</button>` : ''}
+                        ${e.id_proof_photo_back ? `<button class="btn-sm outline" onclick="dlIdPhoto('${e.id_proof_photo_back}')" title="Back Photo">Back</button>` : ''}
                       </div>
                     ` : `<span style="font-size:11px;color:var(--muted);">${e.id_proof_type || '-'}</span>`}
                   </td>
@@ -576,12 +562,12 @@ function renderEmployeeTableView(emps, isO, roomMap) {
                   </td>
                   ${isO ? `
                     <td class="table-actions" style="text-align:right;">
-                      <button class="btn-sm" onclick="editEmp('${e.emp_id}')" title="Edit Staff Member">✏️</button>
+                      <button class="btn-sm" onclick="editEmp('${e.emp_id}')" title="Edit Staff Member">Edit</button>
                       <button class="btn-sm ${isActive ? 'danger' : 'green-btn'}" onclick="toggleEmpStatus('${e.emp_id}', '${escapeHtml(e.name)}', ${isActive})" title="${isActive ? 'Deactivate' : 'Activate'}">
-                        ${isActive ? '🚫' : '🟢'}
+                        ${isActive ? 'Deactivate' : 'Activate'}
                       </button>
                       ${window.canDelete && window.canDelete() ? `
-                        <button class="btn-sm danger" onclick="delEmp('${e.emp_id}','${escapeHtml(e.name)}')" title="Permanently Delete">🗑️</button>
+                        <button class="btn-sm danger" onclick="delEmp('${e.emp_id}','${escapeHtml(e.name)}')" title="Permanently Delete">Delete</button>
                       ` : ''}
                     </td>
                   ` : ''}
