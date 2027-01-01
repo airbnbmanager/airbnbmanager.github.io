@@ -1083,7 +1083,7 @@ async function renderInvestorReport(investorId, roomId, month) {
     <!-- ═══════════════════════════════════════════════════════════ -->
     <!-- 📄 BEAUTIFUL CONTINUOUS AUDITED STATEMENT (.report-doc)     -->
     <!-- ═══════════════════════════════════════════════════════════ -->
-    <div class="card report-doc" id="investorReportDoc" style="max-width:880px;margin:0 auto;padding:26px 30px;background:#FFFFFF;box-shadow:0 10px 30px rgba(15,23,42,0.06);border:1px solid #E2E8F0;border-radius:12px;color:#0F172A;position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+    <div id="invReportScaleWrap" style="overflow:hidden;"><div class="card report-doc" id="investorReportDoc" style="width:880px;max-width:880px;box-sizing:border-box;margin:0 auto;padding:26px 30px;background:#FFFFFF;box-shadow:0 10px 30px rgba(15,23,42,0.06);border:1px solid #E2E8F0;border-radius:12px;color:#0F172A;position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
       <img src="https://uniquehavenhomesstay.com/assets/logo-transparent.png?v=626" onerror="this.src='assets/logo-transparent.png?v=626'" alt="" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:280px;opacity:0.05;pointer-events:none;z-index:0;" />
       <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-30deg);font-family:Georgia,serif;font-size:18px;font-weight:700;letter-spacing:3px;color:rgba(140,98,24,0.045);white-space:nowrap;pointer-events:none;z-index:0;text-transform:uppercase;">THE UNIQUE HAVEN HOMES · INVESTOR STATEMENT</div>
 
@@ -1556,6 +1556,7 @@ async function renderInvestorReport(investorId, roomId, month) {
 
     </div>
 
+    </div>
     <!-- ═══════════════════════════════════════════════════════════ -->
     <!-- 🖨️ SCREEN & PRINT PAGE FIT STYLES                         -->
     <!-- ═══════════════════════════════════════════════════════════ -->
@@ -1623,7 +1624,22 @@ async function renderInvestorReport(investorId, roomId, month) {
       }
     </style>
   `, 'investors');
+  fitInvestorReportToScreen();
+  window.addEventListener('resize', fitInvestorReportToScreen);
 }
+
+function fitInvestorReportToScreen() {
+  const wrap = document.getElementById('invReportScaleWrap');
+  const doc = document.getElementById('investorReportDoc');
+  if (!wrap || !doc) return;
+  const avail = wrap.parentElement ? wrap.parentElement.clientWidth : window.innerWidth;
+  const scale = Math.min(1, avail / 880);
+  doc.style.transformOrigin = 'top left';
+  doc.style.transform = scale < 1 ? `scale(${scale})` : '';
+  doc.style.margin = scale < 1 ? '0' : '0 auto';
+  wrap.style.height = (doc.offsetHeight * scale) + 'px';
+}
+window.fitInvestorReportToScreen = fitInvestorReportToScreen;
 
 
 // ============ INVESTOR VIEW (Read-Only) ============
@@ -2102,12 +2118,63 @@ function buildInvestorReportHTML(reportHTML, filename) {
 </html>`;
 }
 
-window.downloadInvestorReport = function(investorName, propertyName, monthYear) {
+// Desktop-jaisi report se asli PDF file (mobile pe bhi direct download, print dialog nahi)
+window.downloadInvestorReport = async function(investorName, propertyName, monthYear) {
   const filename = getInvestorReportFilename(investorName, propertyName, monthYear);
-  const prevTitle = document.title;
-  document.title = filename;
-  window.printInvestorReport(investorName, propertyName, monthYear);
-  setTimeout(() => { document.title = prevTitle; }, 3000);
+  const reportEl = document.querySelector('.report-doc');
+  if (!reportEl || typeof html2canvas !== 'function') {
+    window.printInvestorReport(investorName, propertyName, monthYear);
+    return;
+  }
+  if (window.fsn) fsn.info('PDF ban raha hai', 'Ek minute rukiye…');
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:880px;background:#fff;z-index:-1;';
+  const clone = reportEl.cloneNode(true);
+  clone.style.transform = ''; clone.style.margin = '0'; clone.style.width = '880px'; clone.style.maxWidth = '880px';
+  holder.appendChild(clone); document.body.appendChild(holder);
+  try {
+    const canvas = await html2canvas(clone, { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1200 });
+    const pageW = 595.28, pageH = 841.89, margin = 28;
+    const imgW = pageW - margin * 2;
+    const pxPerPt = canvas.width / imgW;
+    const pagePx = Math.floor((pageH - margin * 2) * pxPerPt);
+    const pages = [];
+    for (let y = 0; y < canvas.height; y += pagePx) {
+      const h = Math.min(pagePx, canvas.height - y);
+      const c = document.createElement('canvas'); c.width = canvas.width; c.height = h;
+      c.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+      pages.push({ bytes: new Uint8Array(await blob.arrayBuffer()), w: c.width, h, drawH: h / pxPerPt });
+    }
+    // Minimal PDF (JPEG pages)
+    const enc = new TextEncoder(); const chunks = []; let len = 0; const offsets = [];
+    const push = (d) => { const b = typeof d === 'string' ? enc.encode(d) : d; chunks.push(b); len += b.length; };
+    push('%PDF-1.4\n');
+    const total = 3 + pages.length * 3;
+    const obj = (n, body) => { offsets[n] = len; push(`${n} 0 obj\n`); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, `<< /Type /Pages /Kids [${pages.map((_, i) => (4 + i * 3) + ' 0 R').join(' ')}] /Count ${pages.length} >>`);
+    obj(3, '<< /Producer (TUHH CRM) >>');
+    pages.forEach((pg, i) => {
+      const pageObj = 4 + i * 3, imgObj = pageObj + 1, contObj = pageObj + 2;
+      obj(pageObj, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im${i} ${imgObj} 0 R >> >> /Contents ${contObj} 0 R >>`);
+      obj(imgObj, () => {
+        push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`);
+        push(pg.bytes); push('\nendstream');
+      });
+      const content = `q ${imgW.toFixed(2)} 0 0 ${pg.drawH.toFixed(2)} ${margin} ${(pageH - margin - pg.drawH).toFixed(2)} cm /Im${i} Do Q`;
+      obj(contObj, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    });
+    const xrefAt = len;
+    push(`xref\n0 ${total + 1}\n0000000000 65535 f \n`);
+    for (let n = 1; n <= total; n++) push(String(offsets[n]).padStart(10, '0') + ' 00000 n \n');
+    push(`trailer\n<< /Size ${total + 1} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xrefAt}\n%%EOF`);
+    const pdfBlob = new Blob(chunks, { type: 'application/pdf' });
+    await window.downloadExportFile(pdfBlob, filename + '.pdf', 'application/pdf');
+  } catch (e) {
+    console.error('PDF generate error', e);
+    window.printInvestorReport(investorName, propertyName, monthYear);
+  } finally { holder.remove(); }
 };
 
 window.downloadInvestorReportHTML = function(investorName, propertyName, monthYear) {

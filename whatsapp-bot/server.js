@@ -54,6 +54,7 @@ const {
 const { parseImageWithGemini } = require('./vision-parser');
 const { SafetyLimits } = require('./safety-limits');
 const { GuestInviteQueue, isOptOutText } = require('./guest-invite-queue');
+const { CampaignQueue } = require('./campaign-queue');
 let _baileysModPromise = null;
 async function getBaileys() {
   if (!_baileysModPromise) {
@@ -387,6 +388,11 @@ app.use(async (req, res, next) => {
   if (PUBLIC_GATEWAY_ROUTES.has(routeKey)) {
     return next();
   }
+  // Campaign control is loopback-only (campaignLocalOnly guards route)
+  if (normPath.startsWith('/api/campaign/newyear/')) {
+    const ip=String(req.ip||req.socket?.remoteAddress||'');
+    if (ip.includes('127.0.0.1')||ip.includes('::1')) return next();
+  }
 
   res.setHeader('Cache-Control', 'no-store');
   const allowAllApprovedStaff = STAFF_GATEWAY_ROUTES.has(routeKey);
@@ -533,10 +539,68 @@ function startGuestInviteQueue() {
       }
       const snap = waSafety.snapshot();
       if (snap.halted) return { ok: false, halt: true, reason: snap.halted.reason };
+      if (typeof campaignQueue !== 'undefined' && campaignQueue.isActiveWindow()) return { ok: false, reason: 'campaign_batch_active_invite_paused' };
       if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
       return { ok: true };
     }
   );
+}
+
+// 🎉 New Year poster campaign (owner approved 2027-01-01): all past guests
+// recent-first deduped, day1 cap 10 then 20/day, 3-5min gap, STOP,
+// strict circuit breaker. See campaign-queue.js.
+const campaignQueue = new CampaignQueue({
+  stateFile: path.join(AUTH_FOLDER, 'campaign_newyear_queue.json'),
+  onStatus: (item, status) => console.log(`[CAMPAIGN] ${status} countToday=${campaignQueue.snapshot().sentToday} queued=${campaignQueue.snapshot().queued}`)
+});
+const CAMPAIGN_POSTER = path.join(__dirname, 'assets', 'new-year-poster.jpg');
+function campaignCaption(name) {
+  const first = String(name || 'Guest').trim().split(/\s+/)[0] || 'Guest';
+  return `Namaste ${first} ji 🙏 Happy New Year 2027! ✨\nThe Unique Haven Homes me rukne ke liye dil se dhanyavaad. Naya saal, nayi yaadein! Lucknow aayein to direct booking pe special discount milega ❤️\n📸 Instagram follow + like karein: https://www.instagram.com/theuniquehavenhomes/\n⭐ Google pe review dein, bahut support milega: https://maps.app.goo.gl/4cwJy5yz4EtEa1e97\n📞 Shahanshah: 94500 55554 • Firoz: 82996 00709\n🌐 uniquehavenhomesstay.com\n(Messages band karne ke liye STOP likhein)`;
+}
+async function campaignSendOne(item) {
+  const jid = formatJid(item.phone10);
+  const caption = campaignCaption(item.name);
+  const sent = await Promise.race([
+    waSafety.enqueueSend(jid, async () => {
+      global._waInviteSendInFlight = true;
+      try { return await sock.sendMessage(jid, { image: fs.readFileSync(CAMPAIGN_POSTER), caption }); }
+      finally { global._waInviteSendInFlight = false; }
+    }, { guestInvite: true, bookingVerified: true }),
+    new Promise((_, rej) => setTimeout(() => { const e = new Error('campaign_send_timeout_240s'); e.code = 'SEND_TIMEOUT'; rej(e); }, 240000))
+  ]);
+  appendOutgoingToChatStore(item.phone10, item.name, sent?.key?.id, caption);
+  recordAuditLog({ id: sent?.key?.id, to: jid, isGroup: false, text: caption, type: 'newyear_campaign',
+    guestName: item.name, status: 'sent', gateway: 'NewYear Campaign Queue (3-5min gap)' });
+  return sent;
+}
+function startCampaignQueue() {
+  campaignQueue.start(campaignSendOne, () => {
+    const cfg = loadPersistentConfig() || {};
+    if (cfg.auto_send_enabled === false) return { ok: false, reason: 'automation_paused' };
+    const snap = waSafety.snapshot();
+    if (snap.halted) return { ok: false, halt: true, reason: snap.halted.reason };
+    if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
+    return { ok: true };
+  });
+}
+async function seedCampaignFromCrm() {
+  let rows = [];
+  for (let off = 0; off < 3000; off += 1000) {
+    const page = await fetchSupabaseJson(`guest_register?select=guest_name,phone,check_out,is_cancelled&order=check_out.desc&limit=1000&offset=${off}`);
+    rows = rows.concat(page || []);
+    if (!page || page.length < 1000) break;
+  }
+  const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  const internal = getInternalPhoneExclusionSet();
+  const recips = [];
+  for (const r of rows || []) {
+    if (r.is_cancelled || !r.check_out || String(r.check_out).slice(0, 10) > today) continue;
+    const p10 = String(r.phone || '').replace(/\D/g, '').slice(-10);
+    if (p10.length !== 10 || internal.has(p10)) continue;
+    recips.push({ phone: p10, name: r.guest_name, lastCheckout: String(r.check_out).slice(0, 10) });
+  }
+  return campaignQueue.seed(recips);
 }
 
 function clearBaileysAuthKeysOnly() {
@@ -554,6 +618,7 @@ function clearBaileysAuthKeysOnly() {
       'tv_welcome_store.json',
       'safety_state.json',
       'guest_invite_queue.json',
+      'campaign_newyear_queue.json',
       'pricing_rules.json',
       'vapid_keys.json',
       'bot_runtime.log'
@@ -1388,6 +1453,7 @@ async function startWhatsApp() {
         consecutiveCloseCount = decision.attempt;
         if (decision.action === 'halt') {
           guestInviteQueue.pause(`restriction_${decision.reason}_${statusCode}`);
+          campaignQueue.pause(`restriction_${decision.reason}_${statusCode}`);
           console.error(`🛑 [WA-SAFETY] Auto-stopped reconnect (${decision.reason}, code ${statusCode}). Bot stays down until owner checks the number and recovers manually.`);
         } else {
           console.log(`🔄 [WA-SAFETY] Reconnect in ${Math.round(decision.delayMs / 1000)}s (${decision.reason}, attempt #${decision.attempt})...`);
@@ -1404,6 +1470,7 @@ async function startWhatsApp() {
         botBootTimestamp = Math.floor(Date.now() / 1000);
         console.log('✅ WHATSAPP CONNECTED SUCCESSFULLY!');
         startGuestInviteQueue();
+        startCampaignQueue();
         console.log('👤 Connected as:', sock.user?.id || sock.user?.name);
         setTimeout(() => {
           runDailySchedulerTick().catch(e => console.warn('Scheduler tick notice:', e.message));
@@ -1503,8 +1570,16 @@ async function startWhatsApp() {
         }
 
         const text = textFromInner(innerMsg);
+        if (text && isInvestorReportRequest(text) && /investor/i.test(text)) {
+          try {
+            const sentR = await sock.sendMessage(replyJid, { text: 'Namaste ji 🙏 Investor report sirf aapke investor WhatsApp group me milti hai, direct chat pe nahi bheji jaati. Kripya group me *report* likhein, report wahin aa jayegi.' });
+            rememberSentMessage(sentR);
+          } catch {}
+          continue;
+        }
         if (text && isOptOutText(text)) {
           guestInviteQueue.markOptOut(senderPhone, 'guest_stop_message');
+          campaignQueue.markOptOut(senderPhone);
           console.log('🛑 [GUEST-INVITE] Opt-out received; invites stopped for this number.');
           continue;
         }
@@ -3747,6 +3822,17 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
   const lowerTrim = String(userText || '').toLowerCase().trim();
   const booking = crmCtx?.primaryBooking || null;
 
+  // Fast deterministic PDF/location: no Gemini wait
+  if (isPropertyPdfOrMapRequest(userText, chat)) {
+    const pool = crmCtx?.allRooms || STATIC_PROPERTIES;
+    const prop = findPropertyMatch(userText, pool) || pool.find(x=>x.roomId===chat?.lastPropertyId) || pool.find(x=>x.roomId===booking?.room_id);
+    if (prop) {
+      const wantsPdf=/\b(pdf|photo|photos|pic|brochure|catalog)/i.test(lowerTrim);
+      const wantsLoc=/\b(location|map|pin|direction|address|rasta)/i.test(lowerTrim);
+      return { reply: wantsPdf&&wantsLoc?`Ji, ${prop.name} ki PDF aur location bhej raha hoon.`:(wantsLoc?`Ji, ${prop.name} ki location bhej raha hoon.`:`Ji, ${prop.name} ki PDF bhej raha hoon.`),
+        action: wantsPdf&&wantsLoc?'send_pdf_and_location':(wantsLoc?'send_location':'send_pdf'), roomId: prop.roomId, engine:'fast_media' };
+    }
+  }
   // Step 0A: Inquiry onboarding & returning-guest lookup + Manager/Owner silent alert
   const onboardingDirect = await handleInquiryOnboardingTurn(userText, crmCtx, chat, opts);
   if (onboardingDirect) {
@@ -3924,7 +4010,7 @@ ${ragContext}`;
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: postData,
-            signal: AbortSignal.timeout(10000)
+            signal: AbortSignal.timeout(6000)
           });
           if (resp.ok) {
             const data = await resp.json();
@@ -5266,7 +5352,7 @@ function handleNightMissedCall(fromJid, phone, callId, isVideo = false) {
     if (repeatGuard && (Date.now() - repeatGuard.lastSentAt < NIGHT_CALL_NO_REPEAT_MS)) return;
 
     let crmCtx = null;
-    try { crmCtx = await fetchGuestCrmContext(phone); } catch {}
+    try { crmCtx = await Promise.race([fetchGuestCrmContext(phone), new Promise(r=>setTimeout(()=>r(null),5000))]); } catch {}
     const booking = crmCtx?.primaryBooking || null;
     const past = crmCtx?.pastBooking || null;
     const chat = findChatEntryByPhone(phone) || chatsStore.get(phone);
@@ -5386,26 +5472,29 @@ function startTypingPulse(jidTargets = []) {
     }
   };
   sendComposing();
-  const interval = setInterval(sendComposing, 3000);
+  const interval = setInterval(sendComposing, 4000);
+  const clearPresence = async () => {
+    if (sock && connectionStatus === 'connected') {
+      for (const j of jids) { try { await sock.sendPresenceUpdate('paused', j); } catch {} }
+    }
+  };
   const safetyTimer = setTimeout(() => {
-    if (!stopped) { stopped = true; clearInterval(interval); }
-  }, 25000);
-
+    if (!stopped) { stopped = true; clearInterval(interval); clearPresence(); }
+  }, 20000);
   return {
-    stop: async (sendPaused = true) => {
-      if (stopped) return;
+    stop: async () => {
+      const wasStopped = stopped;
       stopped = true;
       clearInterval(interval);
       clearTimeout(safetyTimer);
-      if (sendPaused && sock && connectionStatus === 'connected') {
-        for (const j of jids) {
-          try { await sock.sendPresenceUpdate('paused', j); } catch {}
-        }
-      }
+      await clearPresence();
     }
   };
 }
 
+function waSendWithTimeout(promise, ms, label) {
+  return Promise.race([promise, new Promise((_, rej) => setTimeout(() => { const e = new Error(label); e.code='WA_SEND_TIMEOUT'; rej(e); }, ms))]);
+}
 async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction, channel, chat, opts = {}) {
   let sentId = null;
   const now = Date.now();
@@ -5464,7 +5553,7 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
         try { await sock.presenceSubscribe(j); } catch {}
         try { await sock.sendPresenceUpdate('composing', j); } catch {}
       }
-      const typingDelayMs = Math.min(2800, Math.max(1200, 800 + Math.round(String(replyText || '').length * 12)));
+      const typingDelayMs = Math.min(1500, Math.max(600, 500 + Math.round(String(replyText || '').length * 6)));
       await sleep(typingDelayMs);
       for (const j of presenceJids) {
         try { await sock.sendPresenceUpdate('paused', j); } catch {}
@@ -5472,12 +5561,12 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
 
       let sent = null;
       try {
-        sent = await sock.sendMessage(activeJid, { text: replyText });
+        sent = await waSendWithTimeout(sock.sendMessage(activeJid, { text: replyText }), 30000, 'wa_text_timeout_30s');
       } catch (sendErr) {
         const fallbackJid = pnJid;
         if (fallbackJid && fallbackJid !== activeJid) {
           activeJid = fallbackJid;
-          sent = await sock.sendMessage(activeJid, { text: replyText });
+          sent = await waSendWithTimeout(sock.sendMessage(activeJid, { text: replyText }), 30000, 'wa_text_timeout_30s');
         } else {
           throw sendErr;
         }
@@ -5497,12 +5586,21 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
         try { await sock.sendPresenceUpdate('composing', activeJid); } catch {}
         await sleep(750);
         try { await sock.sendPresenceUpdate('paused', activeJid); } catch {}
-        const pdfSent = await sock.sendMessage(activeJid, {
-          document: fs.readFileSync(pdfPath),
-          mimetype: 'application/pdf',
-          fileName: prop.pdfTitle || `${prop.name} - TUHH.pdf`,
-          caption: `${prop.name} (${prop.area})\nIs PDF me saare rooms ki photos aur details hain ji.`
-        });
+        let pdfSent;
+        try {
+          pdfSent = await waSendWithTimeout(sock.sendMessage(activeJid, {
+            document: fs.readFileSync(pdfPath),
+            mimetype: 'application/pdf',
+            fileName: prop.pdfTitle || `${prop.name} - TUHH.pdf`,
+            caption: `${prop.name} (${prop.area})\nIs PDF me saare rooms ki photos aur details hain ji.`
+          }), 45000, 'wa_pdf_timeout_45s');
+        } catch (pdfErr) {
+          console.warn(`⚠️ PDF send failed/timeout (${prop.roomId}): ${pdfErr.message}; sending link fallback`);
+          const fbText = prop.driveUrl ? `${prop.name} Photos & PDF Guide:\n${prop.driveUrl}` : `${prop.name} ki PDF thodi der me bhej rahe hain ji.`;
+          pdfSent = await waSendWithTimeout(sock.sendMessage(activeJid, { text: fbText }), 30000, 'wa_pdf_fallback_timeout_30s');
+        } finally {
+          try { await sock.sendPresenceUpdate('paused', activeJid); } catch {}
+        }
         recordBotSentId(pdfSent?.key?.id);
         if (chat) {
           chat.lastPdfSentAt = Date.now();
@@ -5526,14 +5624,14 @@ async function sendHumanWhatsAppReply(fromJid, phone, rawReplyText, extraAction,
         try { await sock.sendPresenceUpdate('composing', activeJid); } catch {}
         await sleep(600);
         try { await sock.sendPresenceUpdate('paused', activeJid); } catch {}
-        const locSent = await sock.sendMessage(activeJid, {
+        const locSent = await waSendWithTimeout(sock.sendMessage(activeJid, {
           location: {
             degreesLatitude: Number(prop.lat),
             degreesLongitude: Number(prop.lng),
             name: `${prop.name} — The Unique Haven Homes`,
             address: prop.address || prop.area || 'Lucknow'
           }
-        });
+        }), 30000, 'wa_location_timeout_30s');
         recordBotSentId(locSent?.key?.id);
         if (chat) {
           chat.lastLocSentAt = Date.now();
@@ -5790,7 +5888,7 @@ async function handleGuestMessage(fromJid, phone, name, text, msgTime, channel =
 
     decision = await generateTuhhConciergeDecision(queryText, chat.history.slice(0, -1), crmCtx, chat, { phone, dryRun: false, hasImage: Boolean(opts?.hasImage) });
   } finally {
-    if (typingPulse) await typingPulse.stop(false).catch(() => {});
+    if (typingPulse) await typingPulse.stop(true).catch(() => {});
   }
 
   if (chat.inquiryProfile?.guestName && isPlausibleHumanName(chat.inquiryProfile.guestName)) {
@@ -6447,6 +6545,7 @@ app.get('/status', async (req, res) => {
       lastDisconnectReason,
       waSafety: waSafety.snapshot(),
       guestInviteQueue: guestInviteQueue.snapshot(),
+    newYearCampaign: campaignQueue.snapshot(),
       isStarting
     } : {})
   });
@@ -6457,7 +6556,7 @@ const BOT_COMMIT_SHA_FILE = path.join(__dirname, 'auth_session', 'bot_commit_sha
 let _autoUpdateInProgress = false;
 
 async function checkAndApplyBotSelfUpdate({ force = false, restartOnUpdate = true } = {}) {
-  if (_autoUpdateInProgress || process.env.SKIP_WA_CONNECT === '1') return { ok: false, skipped: true };
+  if (_autoUpdateInProgress || process.env.SKIP_WA_CONNECT === '1' || process.env.AUTO_UPDATE_BOT === '0') return { ok: false, skipped: true };
   // Only auto-apply in Linux Cloud VPS / Pi production or when explicitly enabled
   const autoAllowed = process.platform === 'linux' || process.env.AUTO_UPDATE_BOT === '1' || force;
   if (!autoAllowed) return { ok: false, skipped: 'dev_environment' };
@@ -6484,6 +6583,7 @@ async function checkAndApplyBotSelfUpdate({ force = false, restartOnUpdate = tru
       { rel: 'vision-parser.js', isJs: true },
       { rel: 'safety-limits.js', isJs: true },
       { rel: 'guest-invite-queue.js', isJs: true },
+      { rel: 'campaign-queue.js', isJs: true },
       { rel: 'package.json', isJs: false }
     ];
     const staged = [];
@@ -10462,7 +10562,7 @@ async function runNewBookingWatcherTick() {
 
 async function fetchSupabaseJson(relUrl) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${relUrl}`, {
-    headers: getSupabaseServiceHeaders()
+    headers: getSupabaseServiceHeaders(), signal: AbortSignal.timeout(8000)
   });
   if (!res.ok) {
     throw new Error(`Supabase REST ${res.status}: ${await res.text()}`);
@@ -11118,7 +11218,7 @@ async function buildInvestorDispatchPlan(targetDate, cfg) {
   const [todayActiveRaw, roomsRaw, groupData, maintTodayRaw] = await Promise.all([
     fetchSupabaseJson(`guest_register?select=*&check_in=lte.${dateStr}&check_out=gt.${dateStr}`),
     fetchSupabaseJson(`rooms?select=room_id,unit_no,nickname,property_name,caretaker_name,caretaker_phone,map_link,whatsapp_group_name&order=room_id`),
-    (connectionStatus === 'connected' && sock) ? sock.groupFetchAllParticipating().catch(() => ({})) : Promise.resolve({}),
+    (connectionStatus === 'connected' && sock) ? Promise.race([sock.groupFetchAllParticipating(), new Promise(r=>setTimeout(()=>r({}),8000))]).catch(() => ({})) : Promise.resolve({}),
     fetchSupabaseJson(`maintenance_log?select=room_id,issue_type,description,status,reported_date&or=(reported_date.eq.${dateStr},status.neq.Resolved)`).catch(() => [])
   ]);
   const maintByRoom = new Map();
@@ -11497,7 +11597,7 @@ CRM me *"Send to Investors"* kholein ya preview dekhein:
             continue;
           }
           try {
-            const sent = await sock.sendMessage(item.targetGroup, { text: item.message });
+            const sent = await Promise.race([sock.sendMessage(item.targetGroup, { text: item.message }), new Promise((_,rej)=>setTimeout(()=>rej(new Error("investor_send_timeout_120s")),120000))]);
             rememberSentMessage(sent);
             if (!ledger[today].investors.includes(item.invKey)) ledger[today].investors.push(item.invKey);
             if (!ledger[today].investorStatus) ledger[today].investorStatus = {};
@@ -12225,7 +12325,7 @@ async function runAuto1159PmPendingInvestorsDispatch({ force = false, triggerSou
       if (item.alreadySent) { skippedSent++; continue; }
       if (!item.isKhali && item.isZeroAmount) { skippedZero++; continue; }
       try {
-        const sent = await sock.sendMessage(item.targetGroup, { text: item.message });
+        const sent = await Promise.race([sock.sendMessage(item.targetGroup, { text: item.message }), new Promise((_,rej)=>setTimeout(()=>rej(new Error("investor_send_timeout_120s")),120000))]);
         rememberSentMessage(sent);
         const stKey = item.stateMapKey || `${item.room_id}_${item.targetGroup}`;
         const newStatus = item.statusKey || (item.isKhali ? 'khali' : `booked:${item.booking_id || ''}`);
@@ -12886,8 +12986,144 @@ function buildStayGroupWelcomeText(item, participantsInfo) {
   );
 }
 
+// ─── Investor group report request: report sirf usi group me, Nov 2026 se hi ───
+const _investorReportCooldown = new Map();
+const INVESTOR_REPORT_MIN_MONTH = '2026-11';
+function parseInvestorReportMonth(text) {
+  const t = String(text || '').toLowerCase();
+  const ist = getISTParts();
+  const [cy, cm] = ist.monthKey.split('-').map(Number);
+  const prev = new Date(cy, cm - 2, 1);
+  const prevKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+  if (/last month|pichl[ae] mahina|previous month/.test(t)) return prevKey;
+  if (/this month|is mahine|current month/.test(t)) return ist.monthKey;
+  const names = { jan:1, january:1, feb:2, february:2, mar:3, march:3, apr:4, april:4, may:5, jun:6, june:6, jul:7, july:7, aug:8, august:8, sep:9, sept:9, september:9, oct:10, october:10, nov:11, november:11, dec:12, december:12 };
+  for (const [name, num] of Object.entries(names)) {
+    const m = t.match(new RegExp('\\b' + name + '\\b\\s*(20\\d{2})?'));
+    if (m) {
+      let year = m[1] ? Number(m[1]) : cy;
+      if (!m[1] && num > cm) year = cy - 1;
+      return `${year}-${String(num).padStart(2, '0')}`;
+    }
+  }
+  const mm = t.match(/\b(0?[1-9]|1[0-2])[\/\-](20\d{2})\b/);
+  if (mm) return `${mm[2]}-${String(Number(mm[1])).padStart(2, '0')}`;
+  return prevKey;
+}
+function isInvestorReportRequest(text) {
+  return /\b(report|statement|hisab|hisaab|earning|earnings|profit|p&l|pnl|settlement|revenue)\b/i.test(String(text || ''));
+}
+async function handleInvestorGroupReportRequest(msg, groupJid) {
+  try {
+    if (msg.key?.fromMe) return false;
+    const cfg = loadPersistentConfig() || {};
+    const map = { ...DEFAULT_INVESTOR_GROUPS_BOT, ...(cfg.investor_groups || {}) };
+    const roomIds = Object.entries(map)
+      .filter(([k, v]) => normalizeGroupTargets(v).includes(groupJid) && (/^[A-Z]{3}-\d+$/.test(k) || k === 'Flat 402'))
+      .map(([k]) => k);
+    if (!roomIds.length) return false;
+    const msgTime = Number(msg.messageTimestamp || 0);
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (msgTime > 0 && (nowSec - msgTime > 120)) return true;
+    const innerMsg = msg.message?.ephemeralMessage?.message || msg.message?.documentWithCaptionMessage?.message || msg.message;
+    const text = textFromInner(innerMsg) || '';
+    if (!isInvestorReportRequest(text)) return true;
+    if (cfg.auto_send_enabled === false || connectionStatus !== 'connected' || !sock) return true;
+    const last = Number(_investorReportCooldown.get(groupJid) || 0);
+    if (Date.now() - last < 60 * 1000) return true;
+    _investorReportCooldown.set(groupJid, Date.now());
+    const sendGroup = async (txt) => {
+      const sent = await sock.sendMessage(groupJid, { text: txt }, { quoted: msg });
+      rememberSentMessage(sent);
+      recordAuditLog({ id: sent?.key?.id, to: groupJid, isGroup: true, text: txt.slice(0, 300), type: 'investor_group_report', status: 'sent', gateway: 'Investor Group Report' });
+    };
+    const selMonth = parseInvestorReportMonth(text);
+    if (selMonth < INVESTOR_REPORT_MIN_MONTH) {
+      await sendGroup('Namaste ji 🙏 November 2026 se pehle ki report ke liye kripya Manager / Developer se sampark karein. November 2026 se aage ki report aap yahin group me maang sakte hain, jaise: *Nov report*');
+      return true;
+    }
+    if (selMonth > getISTParts().monthKey) {
+      await sendGroup('Namaste ji 🙏 Ye month abhi aaya nahi hai. Pichhle month ki report ke liye *report* likh dein.');
+      return true;
+    }
+    const [y, mo] = selMonth.split('-').map(Number);
+    const monthStart = selMonth + '-01';
+    const lastDay = new Date(y, mo, 0).getDate();
+    const monthEnd = `${selMonth}-${String(lastDay).padStart(2, '0')}`;
+    const monthLabel = new Date(y, mo - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+    const monthShort = new Date(y, mo - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' }).replace(' ', '-');
+    const inList = roomIds.map(r => `"${r}"`).join(',');
+    const [rooms, bookings, expenses, defaults] = await Promise.all([
+      fetchSupabaseJson(`rooms?select=room_id,nickname,property_name&room_id=in.(${inList})`).catch(() => []),
+      fetchSupabaseJson(`guest_register?select=booking_id,room_id,guest_name,check_in,check_out,total_amount,booking_mode,is_cancelled,show_to_investor,verification_status,notes&room_id=in.(${inList})&check_in=lte.${monthEnd}&check_out=gt.${monthStart}`).catch(() => []),
+      fetchSupabaseJson(`expenses?select=room_id,amount&room_id=in.(${inList})&month=eq.${encodeURIComponent(monthShort)}`).catch(() => []),
+      fetchSupabaseJson(`property_default_expenses?select=room_id,default_amount&room_id=in.(${inList})`).catch(() => [])
+    ]);
+    const bkIds = (bookings || []).map(b => b.booking_id).filter(Boolean);
+    let payments = [];
+    if (bkIds.length) {
+      payments = await fetchSupabaseJson(`payment_history?select=booking_id,amount,verification_status&booking_id=in.(${bkIds.map(id => `"${id}"`).join(',')})`).catch(() => []) || [];
+    }
+    const pm = {};
+    (payments || []).forEach(p => {
+      if (String(p.verification_status || '').trim().toLowerCase() === 'rejected') return;
+      pm[p.booking_id] = (pm[p.booking_id] || 0) + (Number(p.amount) || 0);
+    });
+    const excl = ['(friends)', '(complimentary)', '(comp)', '(free)', '(owner)', '(family)'];
+    const isExcluded = (b) => {
+      if (!b || b.is_cancelled === true || b.is_cancelled === 'true') return true;
+      const vst = String(b.verification_status || '').trim().toLowerCase();
+      if (['rejected', 'pending', 'phone_verified'].includes(vst)) return true;
+      if (b.show_to_investor === false) return true;
+      const mode = String(b.booking_mode || '').toLowerCase();
+      const name = String(b.guest_name || '').toLowerCase();
+      if (String(b.booking_id || '').startsWith('BLK_') || mode.includes('blocked') || name.includes('blocked') || name.includes('🔒')) return true;
+      return excl.some(k => name.includes(k) || String(b.notes || '').toLowerCase().includes(k));
+    };
+    const prorated = (b, paid) => {
+      const ci = String(b.check_in || '').slice(0, 10), co = String(b.check_out || '').slice(0, 10);
+      if (!ci || !co) return { nights: 0, rev: 0 };
+      const total = Math.max(1, Math.round((new Date(co) - new Date(ci)) / 86400000));
+      let mn = 0;
+      for (let i = 0; i < total; i++) {
+        const d = new Date(ci + 'T00:00:00'); d.setDate(d.getDate() + i);
+        if (`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` === selMonth) mn++;
+      }
+      return { nights: mn, rev: mn ? Math.round(paid * mn / total) : 0 };
+    };
+    const roomName = {};
+    (rooms || []).forEach(r => { roomName[r.room_id] = r.nickname || r.property_name || r.room_id; });
+    let lines = [], totRev = 0, totExp = 0, totNights = 0;
+    for (const rid of roomIds) {
+      const bks = (bookings || []).filter(b => b.room_id === rid && !isExcluded(b));
+      let rev = 0, nights = 0;
+      bks.forEach(b => {
+        const paid = pm[b.booking_id] > 0 ? pm[b.booking_id] : (Number(b.total_amount) || 0);
+        const p = prorated(b, paid); rev += p.rev; nights += p.nights;
+      });
+      const expRows = (expenses || []).filter(e => e.room_id === rid);
+      const exp = expRows.length
+        ? expRows.reduce((s, e) => s + (Number(e.amount) || 0), 0)
+        : (defaults || []).filter(d => d.room_id === rid).reduce((s, d) => s + (Number(d.default_amount) || 0), 0);
+      const profit = rev - exp;
+      const pool = profit - Math.round(profit * 30 / 100);
+      totRev += rev; totExp += exp; totNights += nights;
+      lines.push(`🏠 *${roomName[rid] || rid}*\n• Booked nights: ${nights} · Revenue: ₹${rev.toLocaleString('en-IN')}\n• Expenses: ₹${exp.toLocaleString('en-IN')} · Profit: ₹${profit.toLocaleString('en-IN')}\n• Investor pool (70%): ₹${pool.toLocaleString('en-IN')}`);
+    }
+    const totProfit = totRev - totExp;
+    const totPool = totProfit - Math.round(totProfit * 30 / 100);
+    const report = `📊 *Investor Report — ${monthLabel}*\nThe Unique Haven Homes\n━━━━━━━━━━━━━━\n${lines.join('\n\n')}\n━━━━━━━━━━━━━━\n*Total:* ${totNights} nights · Revenue ₹${totRev.toLocaleString('en-IN')} · Expenses ₹${totExp.toLocaleString('en-IN')}\n*Profit:* ₹${totProfit.toLocaleString('en-IN')} · *Investor pool (70%):* ₹${totPool.toLocaleString('en-IN')}\n\nDetail PDF report CRM se milegi. Dhanyavaad 🙏`;
+    await sendGroup(report);
+    return true;
+  } catch (err) {
+    console.warn('Investor group report warning:', err.message);
+    return true;
+  }
+}
+
 async function handleIncomingStayGroupMessage(msg, groupJid) {
   try {
+    if (await handleInvestorGroupReportRequest(msg, groupJid)) return;
     const rec = getStaySupportGroupByJid(groupJid);
     if (!rec) return;
     if (msg.key?.fromMe) return;
@@ -14145,7 +14381,7 @@ app.post('/api/send-approved-investor-batch', async (req, res) => {
     }
 
     try {
-      const sent = await sock.sendMessage(item.targetGroup, { text: item.message });
+      const sent = await Promise.race([sock.sendMessage(item.targetGroup, { text: item.message }), new Promise((_,rej)=>setTimeout(()=>rej(new Error("investor_send_timeout_120s")),120000))]);
       rememberSentMessage(sent);
       if (item.invKey && !ledger[dateStr].investors.includes(item.invKey)) {
         ledger[dateStr].investors.push(item.invKey);
@@ -14173,7 +14409,11 @@ app.post('/api/send-approved-investor-batch', async (req, res) => {
   res.json({ ok: true, sentCount: results.filter(r => r.ok && !r.skipped).length, skippedCount: results.filter(r => r.skipped).length, results });
 });
 
+let _investorSendRunning=false;
 app.post('/api/send-investors-smart', async (req, res) => {
+  if (_investorSendRunning) return res.status(409).json({ok:false,error:'investor_send_already_running'});
+  _investorSendRunning=true;
+  res.on('finish',()=>{_investorSendRunning=false;});
   if (connectionStatus !== 'connected' || !sock) {
     return res.status(503).json({ ok: false, error: 'WhatsApp is not connected yet.' });
   }
@@ -14192,7 +14432,7 @@ app.post('/api/send-investors-smart', async (req, res) => {
     for (const item of toSend) {
       if (!item.targetGroup || !item.message || !String(item.message).trim()) continue;
       try {
-        const sent = await sock.sendMessage(item.targetGroup, { text: item.message });
+        const sent = await Promise.race([sock.sendMessage(item.targetGroup, { text: item.message }), new Promise((_,rej)=>setTimeout(()=>rej(new Error("investor_send_timeout_120s")),120000))]);
         rememberSentMessage(sent);
         if (item.invKey && !ledger[dateStr].investors.includes(item.invKey)) {
           ledger[dateStr].investors.push(item.invKey);
@@ -14540,6 +14780,36 @@ app.post('/api/run-stay-support-groups', async (req, res) => {
 app.get('/api/booking-watcher-status', (req, res) => {
   res.json({ ok: true, botVersion: BOT_VERSION, ..._bookingWatcherState });
 });
+
+const campaignLocalOnly = (req, res, next) => {
+  const ip = String(req.ip || req.socket?.remoteAddress || '');
+  if (ip.includes('127.0.0.1') || ip.includes('::1')) return next();
+  return res.status(403).json({ ok: false, error: 'local_only' });
+};
+app.get('/api/campaign/newyear/status', campaignLocalOnly, (req, res) => res.json({ ok: true, connected: connectionStatus === 'connected', campaign: campaignQueue.snapshot() }));
+app.post('/api/campaign/newyear/start', campaignLocalOnly, async (req, res) => {
+  try {
+    if (connectionStatus !== 'connected' || !sock) return res.status(503).json({ ok: false, error: 'whatsapp_disconnected' });
+    const seeded = await seedCampaignFromCrm();
+    startCampaignQueue();
+    if (req.body?.skipOwnerTest) { campaignQueue.ownerTestSent=true; campaignQueue._save(); }
+    if (!campaignQueue.ownerTestSent) {
+      await campaignSendOne({ phone10: '9450055554', name: 'Shahanshah (Owner Test)' });
+      campaignQueue.ownerTestSent = true; campaignQueue._save();
+      campaignQueue.lastSentAt = Date.now(); campaignQueue._save();
+    }
+    campaignQueue.begin(2);
+    res.json({ ok: true, seeded, campaign: campaignQueue.snapshot() });
+  } catch (e) { campaignQueue.pause('start_failed_' + e.message); res.status(500).json({ ok: false, error: e.message, campaign: campaignQueue.snapshot() }); }
+});
+app.post('/api/campaign/newyear/test-firoz', campaignLocalOnly, async (req,res)=>{
+  try{ startCampaignQueue(); const sent=await campaignSendOne({phone10:'8299600709',name:'Firoz'});
+    campaignQueue.lastSentAt=Date.now(); campaignQueue._save();
+    res.json({ok:true,messageId:sent?.key?.id||null,campaign:campaignQueue.snapshot()});
+  }catch(e){res.status(500).json({ok:false,error:e.message,campaign:campaignQueue.snapshot()});}
+});
+app.post('/api/campaign/newyear/pause', campaignLocalOnly, (req, res) => { campaignQueue.pause('owner_manual_pause'); res.json({ ok: true, campaign: campaignQueue.snapshot() }); });
+app.post('/api/campaign/newyear/resume', campaignLocalOnly, (req, res) => { startCampaignQueue(); campaignQueue.resumeByOwner(); res.json({ ok: true, campaign: campaignQueue.snapshot() }); });
 
 app.get('/api/automation-health', (req, res) => {
   const cfg = loadPersistentConfig() || {};

@@ -303,7 +303,7 @@ class SafetyLimits {
         reject(err);
         return;
       }
-      const item = { jid, fn, priority, skipGap, resolve, reject };
+      const item = { jid, fn, priority, skipGap, kind: gate.kind, resolve, reject };
       if (priority) {
         const idx = this.queue.findIndex(q => !q.priority);
         if (idx === -1) this.queue.push(item); else this.queue.splice(idx, 0, item);
@@ -314,9 +314,12 @@ class SafetyLimits {
     });
   }
 
-  _nextGapMs() {
+  _nextGapMs(item) {
     if (!this.lastSendAt) return 0;
-    const gap = this.minGapMs + this.random() * (this.maxGapMs - this.minGapMs);
+    // Existing chats/groups/internal: short human gap. Cold new chats keep 45-90s.
+    const fast = item && ['existing','group','internal','lid'].includes(item.kind);
+    const gap = fast ? (3000 + this.random()*3000)
+      : this.minGapMs + this.random() * (this.maxGapMs - this.minGapMs);
     return Math.max(0, this.lastSendAt + gap - this.now());
   }
 
@@ -324,7 +327,7 @@ class SafetyLimits {
     if (this.sending || this._timer) return;
     const item = this.queue[0];
     if (!item) return;
-    const wait = item.skipGap ? 0 : this._nextGapMs();
+    const wait = item.skipGap ? 0 : this._nextGapMs(item);
     if (wait > 0) {
       this._timer = this.setTimeoutFn(() => { this._timer = null; this._pump(); }, wait);
       if (this._timer && this._timer.unref) this._timer.unref();
@@ -332,8 +335,12 @@ class SafetyLimits {
     }
     this.queue.shift();
     this.sending = true;
-    Promise.resolve()
-      .then(item.fn)
+    // A hung Baileys send must never block the whole queue (AI replies,
+    // investor alerts, campaign) forever: 60s timeout, then move on.
+    Promise.race([
+      Promise.resolve().then(item.fn),
+      new Promise((_, rej) => setTimeout(() => { const e = new Error('wa_send_timeout_60s'); e.code = 'WA_SEND_TIMEOUT'; rej(e); }, 60000))
+    ])
       .then(res => { this.stats.sent += 1; item.resolve(res); })
       .catch(err => item.reject(err))
       .finally(() => {
