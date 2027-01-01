@@ -385,7 +385,7 @@ app.use(async (req, res, next) => {
     return res.status(429).json({ ok: false, error: 'Rate limit exceeded. Slow down briefly.' });
   }
 
-  if (PUBLIC_GATEWAY_ROUTES.has(routeKey)) {
+  if (PUBLIC_GATEWAY_ROUTES.has(routeKey) || (req.method === 'GET' && /^\/api\/public\/investor-report\/[a-f0-9]{32}(\.pdf)?$/.test(normPath))) {
     return next();
   }
   // Campaign control is loopback-only (campaignLocalOnly guards route)
@@ -13082,6 +13082,22 @@ function buildStayGroupWelcomeText(item, participantsInfo) {
 
 // Investor report PDF download links (token, 7 din expiry)
 const _investorPdfStore = new Map();
+const _investorPdfDir = path.join(AUTH_FOLDER, 'investor-pdfs');
+function saveInvestorPdf(token, rec) {
+  _investorPdfStore.set(token, rec);
+  try { fs.mkdirSync(_investorPdfDir, { recursive: true }); fs.writeFileSync(path.join(_investorPdfDir, token + '.pdf'), rec.buf); fs.writeFileSync(path.join(_investorPdfDir, token + '.json'), JSON.stringify({ filename: rec.filename, exp: rec.exp })); } catch (e) { console.warn('Investor PDF persist:', e.message); }
+}
+function loadInvestorPdf(token) {
+  let rec = _investorPdfStore.get(token);
+  if (rec) return rec;
+  try {
+    const meta = JSON.parse(fs.readFileSync(path.join(_investorPdfDir, token + '.json'), 'utf8'));
+    if (meta.exp < Date.now()) return null;
+    rec = { buf: fs.readFileSync(path.join(_investorPdfDir, token + '.pdf')), filename: meta.filename, exp: meta.exp };
+    _investorPdfStore.set(token, rec);
+    return rec;
+  } catch { return null; }
+}
 function makeSimplePdf(title, bodyLines) {
   const esc = t => String(t).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)').replace(/[^\x20-\x7E]/g,'');
   const lines=[title,'The Unique Haven Homes','',...bodyLines];
@@ -13096,7 +13112,7 @@ function makeSimplePdf(title, bodyLines) {
   return Buffer.from(pdf,'latin1');
 }
 app.get('/api/public/investor-report/:token', (req,res)=>{
-  const rec=_investorPdfStore.get(String(req.params.token||'').replace(/\.pdf$/,''));
+  const rec=loadInvestorPdf(String(req.params.token||'').replace(/\.pdf$/,''));
   if(!rec || rec.exp < Date.now()) return res.status(404).send('Link expired. Group me dobara report maangein.');
   res.setHeader('Content-Type','application/pdf');
   res.setHeader('Content-Disposition',`attachment; filename="${rec.filename}"`);
@@ -13230,7 +13246,10 @@ async function handleInvestorGroupReportRequest(msg, groupJid) {
         const p = prorated(b, paid); rev += p.rev; nights += p.nights;
       });
       const expRows = (expenses || []).filter(e => e.room_id === rid);
-      const exp = expRows.reduce((s, e) => s + (Number(e.amount) || 0), 0); // Actual month expense only
+      // Actual month expense if entered, else property defaults (Nov proper report jaisa)
+      const exp = expRows.length
+        ? expRows.reduce((s, e) => s + (Number(e.amount) || 0), 0)
+        : (defaults || []).filter(d => d.room_id === rid).reduce((s, d) => s + (Number(d.default_amount) || 0), 0);
       const profit = rev - exp;
       const pool = profit - Math.round(profit * 30 / 100);
       totRev += rev; totExp += exp; totNights += nights;
@@ -13241,7 +13260,7 @@ async function handleInvestorGroupReportRequest(msg, groupJid) {
     const report = `📊 *Investor Report — ${monthLabel}*\nThe Unique Haven Homes\n━━━━━━━━━━━━━━\n${lines.join('\n\n')}\n━━━━━━━━━━━━━━\n*Total:* ${totNights} nights · Revenue ₹${totRev.toLocaleString('en-IN')} · Expenses ₹${totExp.toLocaleString('en-IN')}\n*Profit:* ₹${totProfit.toLocaleString('en-IN')} · *Investor pool (70%):* ₹${totPool.toLocaleString('en-IN')}\n\nDetail PDF report CRM se milegi. Dhanyavaad 🙏`;
     const token = require('crypto').randomBytes(16).toString('hex');
     const plain = report.replace(/\*/g,'').split('\n').filter(l=>l && !l.includes('━'));
-    _investorPdfStore.set(token,{buf:makeSimplePdf(`Investor Report - ${monthLabel}`,plain.slice(2)),filename:`Investor-Report-${monthShort}.pdf`,exp:Date.now()+7*864e5});
+    saveInvestorPdf(token,{buf:makeSimplePdf(`Investor Report - ${monthLabel}`,plain.slice(2)),filename:`Investor-Report-${monthShort}.pdf`,exp:Date.now()+7*864e5});
     await sendGroup(report.replace('Detail PDF report CRM se milegi.',`PDF download (7 din valid): https://tuhh-gw.103-169-176-42.sslip.io/api/public/investor-report/${token}.pdf`));
     return true;
   } catch (err) {

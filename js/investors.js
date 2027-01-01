@@ -947,7 +947,7 @@ async function renderInvestorReport(investorId, roomId, month) {
   const totalNights = onNights + offNights + reviewNights;
   const totalRev = onRev + offRev + reviewRev;
 
-  const useDefaults = false; // Actual month expense only — default same har month nahi dikhega
+  const useDefaults = !(expenses || []).length; // Actual entry hai to wahi, nahi to property defaults
   const expList = useDefaults ? (defaults || []) : (expenses || []);
   const totalExp = useDefaults
     ? (defaults || []).reduce((s, d) => s + (d.default_amount || 0), 0)
