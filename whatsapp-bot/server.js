@@ -1570,7 +1570,7 @@ async function startWhatsApp() {
         }
 
         const text = textFromInner(innerMsg);
-        if (text && isInvestorReportRequest(text) && /investor/i.test(text)) {
+        if (text && isInvestorReportRequest(text) && /investor/i.test(text) && (loadPersistentConfig() || {}).investor_group_report_enabled === true) {
           try {
             const sentR = await sock.sendMessage(replyJid, { text: 'Namaste ji 🙏 Investor report sirf aapke investor WhatsApp group me milti hai, direct chat pe nahi bheji jaati. Kripya group me *report* likhein, report wahin aa jayegi.' });
             rememberSentMessage(sentR);
@@ -13028,6 +13028,7 @@ async function handleInvestorGroupReportRequest(msg, groupJid) {
     const innerMsg = msg.message?.ephemeralMessage?.message || msg.message?.documentWithCaptionMessage?.message || msg.message;
     const text = textFromInner(innerMsg) || '';
     if (!isInvestorReportRequest(text)) return true;
+    if (cfg.investor_group_report_enabled !== true) return true; // Admin approval toggle OFF = report nahi jayegi
     if (cfg.auto_send_enabled === false || connectionStatus !== 'connected' || !sock) return true;
     const last = Number(_investorReportCooldown.get(groupJid) || 0);
     if (Date.now() - last < 60 * 1000) return true;

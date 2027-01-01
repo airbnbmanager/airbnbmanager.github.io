@@ -91,6 +91,7 @@
     reminder_phones: '919454470872',
     send_housekeeping_checkout: false, // OFF
     send_investor_reports: false, // OFF
+    investor_group_report_enabled: false, // OFF — admin approve kare tabhi investor group me report jayegi
     send_arrival: false, // OFF
     send_checkout: false, // OFF
 
@@ -2974,6 +2975,7 @@ _The Unique Haven Homes_`;
     else if (id === 'cfgCarPhoto10Pm') HUB.config.car_photo_10pm_enabled = isChecked;
     else if (id === 'cfgLaptopReminder1230') HUB.config.laptop_reminder_1230_enabled = isChecked;
     else if (id === 'cfgSendInvestor') HUB.config.send_investor_reports = isChecked;
+    else if (id === 'cfgInvestorGroupReport') HUB.config.investor_group_report_enabled = isChecked;
     else if (id === 'cfgSendCheckout') HUB.config.send_checkout = isChecked;
 
     await saveCloudAndLocalConfig(HUB.config);
@@ -3001,6 +3003,7 @@ _The Unique Haven Homes_`;
       cfgCarPhoto10Pm: 'Car Photo Reminder (Group)',
       cfgLaptopReminder1230: 'Gateway Startup Reminder',
       cfgSendInvestor: 'Investor Monthly Reports',
+      cfgInvestorGroupReport: 'Investor Group Report (Admin Approval)',
       cfgSendCheckout: 'Checkout Review Message'
     };
     const sName = switchNames[id] || 'Automation Rule';
@@ -3229,6 +3232,12 @@ _The Unique Haven Homes_`;
             title: '🕚 Investor Auto-Schedule (Night + Morning)',
             subtitle: 'Pending / Khali→Booked Investor updates auto-send karta hai.',
             footerHtml: `<label style="${tLblStyle}">🌙 Night <input type="time" id="cfgInvestorAutoTime" value="${escapeHtml(c.investor_auto_time || '23:59')}" onchange="window.updateHubScheduleSetting('investor_auto_time', this.value, {label:'Investor Night Time'})" style="${tInpStyle}" /></label><label style="${tLblStyle}">☀️ Morning <input type="time" id="cfgInvestorMorningTime" value="${escapeHtml(c.investor_morning_time || '10:00')}" onchange="window.updateHubScheduleSetting('investor_morning_time', this.value, {label:'Investor Morning Time'})" style="${tInpStyle}" /></label>`
+          })}
+          ${renderSwitchCard({
+            id: 'cfgInvestorGroupReport',
+            checked: c.investor_group_report_enabled === true,
+            title: '📊 Investor Group Report (Admin Approval)',
+            subtitle: 'OFF (default): investor group me report maangne par bhi report nahi jayegi. Admin ON kare tabhi group member ke report likhne par usi group me Nov 2026 se report jayegi.'
           })}
           ${renderSwitchCard({
             id: 'cfgInvestorReminder11Pm',
@@ -3631,6 +3640,7 @@ _The Unique Haven Homes_`;
       reminder_phones: document.getElementById('cfgReminderPhones')?.value?.trim() || HUB.config.reminder_phones || '919454470872',
       send_housekeeping_checkout: false,
       send_investor_reports: document.getElementById('cfgSendInvestor')?.checked === true,
+      investor_group_report_enabled: document.getElementById('cfgInvestorGroupReport') ? document.getElementById('cfgInvestorGroupReport').checked : (HUB.config.investor_group_report_enabled === true),
       send_checkout: document.getElementById('cfgSendCheckout')?.checked === true,
       booking_group_id: document.getElementById('cfgBookingGroup')?.value?.trim() || '120363425834560086@g.us',
       leads_group_id: document.getElementById('cfgLeadsGroup')?.value?.trim() || '120363431219140163@g.us',
