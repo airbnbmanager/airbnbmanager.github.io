@@ -4536,8 +4536,8 @@ async function renderEmployeePayReport() {
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
             <button class="btn-sm" style="background:#0F172A;color:#fff;font-weight:800;padding:7px 14px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"
-              onclick="printEmployeePayReportConsolidated()" title="Print / PDF Consolidated Report">
-              🖨️ PDF Report
+              onclick="downloadEmployeePayReportPDF()" title="PDF Report download karo">
+              📥 PDF Report
             </button>
             <button class="btn-sm" style="background:#059669;color:#fff;font-weight:700;padding:7px 12px;border-radius:8px;border:none;cursor:pointer;"
               onclick="exportEmployeePayReportCSV()">
@@ -5028,6 +5028,146 @@ window.printEmployeePaySlip = function(empId) {
       setTimeout(() => { w.print(); }, 400);
     }
   }
+};
+
+// ============================================================
+// 📥 DIRECT PDF DOWNLOAD — EMPLOYEE PAY REPORT (mobile + desktop)
+// Print dialog nahi, asli PDF file download hoti hai (investor report jaisa)
+// ============================================================
+window.downloadEmployeePayReportPDF = async function() {
+  const data = window._currentPayReportData;
+  if (!data || !data.items || !data.items.length) {
+    if (window.fsn) fsn.error('Error', 'Report data not loaded');
+    return;
+  }
+  if (typeof html2canvas !== 'function') { window.printEmployeePayReportConsolidated(); return; }
+  if (window.fsn) fsn.info('PDF ban raha hai', 'Ek minute rukiye…');
+
+  const inr = n => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+  const todayStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const fmtDate = d => { const x = new Date(d + 'T00:00:00'); return isNaN(x) ? d : x.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); };
+  const tot = k => data.items.reduce((s, i) => s + (Number(i[k]) || 0), 0);
+  const totalOpening = tot('opening'), totalEarned = tot('earned'), totalPaid = tot('paid');
+  const totalAdv = data.items.reduce((s, i) => s + (i.advanceGiven || 0) + (i.advanceExtra || 0), 0);
+  const totalBal = tot('balance');
+  const balTxt = b => b > 0 ? inr(b) + ' Baki' : b < 0 ? inr(Math.abs(b)) + ' Zyada' : 'Clear';
+  const balCol = b => b > 0 ? '#B91C1C' : b < 0 ? '#B45309' : '#059669';
+
+  const rows = data.items.map((i, idx) => {
+    const work = i.isPerFlat ? `${i.doneFlats} flats` : String(i.workDetails || '').split('@')[0].trim();
+    const adv = (i.advanceGiven || 0) + (i.advanceExtra || 0);
+    const td = 'padding:9px 6px;border-bottom:1px solid #E7DFD3;vertical-align:middle;';
+    return `<tr>
+      <td style="${td}text-align:center;color:#8A7A6A;">${idx + 1}</td>
+      <td style="${td}"><div style="font-weight:800;font-size:13.5px;color:#2B0A1A;">${escapeHtml(i.name)}</div>
+        <div style="font-size:10.5px;color:#8A7A6A;margin-top:1px;">${escapeHtml(i.role || 'Staff')} · ${i.isPerFlat ? 'Per-Flat' : 'Fixed'} · ${escapeHtml(i.rateDisplay || '')}</div></td>
+      <td style="${td}text-align:center;font-size:12px;font-weight:700;color:#4A3728;">${escapeHtml(work)}</td>
+      <td style="${td}text-align:right;font-weight:700;color:#7C3AED;">${inr(i.opening)}</td>
+      <td style="${td}text-align:right;font-weight:800;color:#3A071E;">${inr(i.earned)}</td>
+      <td style="${td}text-align:right;font-weight:700;color:#059669;">${inr(i.paid)}</td>
+      <td style="${td}text-align:right;font-weight:700;color:#B45309;">${inr(adv)}</td>
+      <td style="${td}text-align:right;font-weight:900;color:${balCol(i.balance)};">${balTxt(i.balance)}</td>
+    </tr>`;
+  }).join('');
+
+  const kpi = (lbl, val, col) => `<div style="flex:1;background:#FBF6EC;border:1px solid #E7D9BE;border-radius:10px;padding:10px 6px;text-align:center;">
+    <div style="font-size:9.5px;font-weight:800;color:#8A7A6A;letter-spacing:.6px;">${lbl}</div>
+    <div style="font-size:16px;font-weight:900;color:${col};margin-top:3px;">${val}</div></div>`;
+
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#2B0A1A;';
+  wrap.innerHTML = `<div style="padding:28px 24px;">
+    <div style="display:flex;align-items:center;gap:14px;background:#3A071E;border-radius:14px;padding:16px 18px;">
+      <img src="assets/logo-emblem.png" style="width:54px;height:54px;object-fit:contain;" />
+      <div style="flex:1;">
+        <div style="font-size:19px;font-weight:900;color:#F3D9A4;letter-spacing:.3px;">THE UNIQUE HAVEN HOMES PVT. LTD.</div>
+        <div style="font-size:12px;color:#E8DCC8;margin-top:2px;">Employee Pay Report · ${fmtDate(data.dateFrom)} to ${fmtDate(data.dateTo)}</div>
+      </div>
+      <div style="text-align:right;font-size:11px;color:#E8DCC8;">${data.items.length} Staff<br/>${todayStr}</div>
+    </div>
+    <div style="display:flex;gap:8px;margin:14px 0;">
+      ${kpi('OPENING', inr(totalOpening), '#7C3AED')}
+      ${kpi('EARNED', inr(totalEarned), '#3A071E')}
+      ${kpi('SALARY PAID', inr(totalPaid), '#059669')}
+      ${kpi('ADVANCE', inr(totalAdv), '#B45309')}
+      ${kpi('NET PAYABLE', balTxt(totalBal), balCol(totalBal))}
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed;">
+      <colgroup><col style="width:30px"/><col style="width:172px"/><col style="width:118px"/><col style="width:80px"/><col style="width:82px"/><col style="width:82px"/><col style="width:80px"/><col style="width:102px"/></colgroup>
+      <thead><tr style="background:#3A071E;color:#F3D9A4;">
+        ${['#','Employee','Work','Opening','Earned','Paid','Advance','Net Payable'].map((h, j) =>
+          `<th style="padding:10px 6px;font-size:11px;letter-spacing:.4px;text-align:${j < 2 ? 'left' : j === 2 ? 'center' : 'right'};">${h}</th>`).join('')}
+      </tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr style="background:#FBF6EC;font-weight:900;border-top:2px solid #3A071E;">
+        <td colspan="3" style="padding:11px 6px;">TOTAL (${data.items.length} Staff)</td>
+        <td style="padding:11px 6px;text-align:right;color:#7C3AED;">${inr(totalOpening)}</td>
+        <td style="padding:11px 6px;text-align:right;color:#3A071E;">${inr(totalEarned)}</td>
+        <td style="padding:11px 6px;text-align:right;color:#059669;">${inr(totalPaid)}</td>
+        <td style="padding:11px 6px;text-align:right;color:#B45309;">${inr(totalAdv)}</td>
+        <td style="padding:11px 6px;text-align:right;color:${balCol(totalBal)};">${balTxt(totalBal)}</td>
+      </tr></tfoot>
+    </table>
+    <div style="margin-top:14px;font-size:11px;color:#8A7A6A;line-height:1.5;">
+      Salary earned attendance / per-flat hisab se hai (1 Jan 2027 se). Due tak mila paisa salary payment, due se zyada advance.
+    </div>
+    <div style="display:flex;gap:60px;margin-top:44px;text-align:center;">
+      <div style="flex:1;border-top:1.5px solid #3A071E;padding-top:6px;font-size:11.5px;font-weight:700;">Prepared By<div style="font-size:10px;color:#8A7A6A;font-weight:600;">HR &amp; Operations</div></div>
+      <div style="flex:1;border-top:1.5px solid #3A071E;padding-top:6px;font-size:11.5px;font-weight:700;">Authorized Signatory<div style="font-size:10px;color:#8A7A6A;font-weight:600;">The Unique Haven Homes Pvt. Ltd.</div></div>
+    </div>
+  </div>`;
+  document.body.appendChild(wrap);
+  try {
+    await Promise.race([
+      Promise.all([...wrap.querySelectorAll('img')].map(img => img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; }))),
+      new Promise(r => setTimeout(r, 2500))
+    ]);
+    wrap.querySelectorAll('img').forEach(img => { if (!img.complete || !img.naturalWidth) img.remove(); });
+    const top = wrap.getBoundingClientRect().top;
+    const rowBreaks = [...wrap.querySelectorAll('tr')].map(tr => Math.round((tr.getBoundingClientRect().bottom - top) * 2)).sort((a, b) => a - b);
+    const canvas = await html2canvas(wrap, { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 900, imageTimeout: 5000, logging: false });
+    const pageW = 595.28, pageH = 841.89, margin = 24;
+    const imgW = pageW - margin * 2;
+    const pxPerPt = canvas.width / imgW;
+    const pagePx = Math.floor((pageH - margin * 2) * pxPerPt);
+    const pages = [];
+    for (let y = 0; y < canvas.height;) {
+      let end = Math.min(y + pagePx, canvas.height);
+      if (end < canvas.height) {
+        const cand = rowBreaks.filter(b => b > y + pagePx * 0.55 && b <= end);
+        if (cand.length) end = cand[cand.length - 1];
+      }
+      const h = end - y, startY = y; y = end;
+      const c = document.createElement('canvas'); c.width = canvas.width; c.height = h;
+      c.getContext('2d').drawImage(canvas, 0, startY, canvas.width, h, 0, 0, canvas.width, h);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+      pages.push({ bytes: new Uint8Array(await blob.arrayBuffer()), w: c.width, h, drawH: h / pxPerPt });
+    }
+    const enc = new TextEncoder(); const chunks = []; let len = 0; const offsets = [];
+    const push = d => { const b = typeof d === 'string' ? enc.encode(d) : d; chunks.push(b); len += b.length; };
+    push('%PDF-1.4\n');
+    const total = 3 + pages.length * 3;
+    const obj = (n, body) => { offsets[n] = len; push(`${n} 0 obj\n`); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, `<< /Type /Pages /Kids [${pages.map((_, i) => (4 + i * 3) + ' 0 R').join(' ')}] /Count ${pages.length} >>`);
+    obj(3, '<< /Producer (TUHH CRM) >>');
+    pages.forEach((pg, i) => {
+      const pO = 4 + i * 3, iO = pO + 1, cO = pO + 2;
+      obj(pO, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im${i} ${iO} 0 R >> >> /Contents ${cO} 0 R >>`);
+      obj(iO, () => { push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`); push(pg.bytes); push('\nendstream'); });
+      const content = `q ${imgW.toFixed(2)} 0 0 ${pg.drawH.toFixed(2)} ${margin} ${(pageH - margin - pg.drawH).toFixed(2)} cm /Im${i} Do Q`;
+      obj(cO, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    });
+    const xrefAt = len;
+    push(`xref\n0 ${total + 1}\n0000000000 65535 f \n`);
+    for (let n = 1; n <= total; n++) push(String(offsets[n]).padStart(10, '0') + ' 00000 n \n');
+    push(`trailer\n<< /Size ${total + 1} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xrefAt}\n%%EOF`);
+    const pdfBlob = new Blob(chunks, { type: 'application/pdf' });
+    await window.downloadExportFile(pdfBlob, `TUHH_Employee_Pay_Report_${data.dateFrom}_to_${data.dateTo}.pdf`, 'application/pdf');
+  } catch (e) {
+    console.error('Pay report PDF error', e);
+    window.printEmployeePayReportConsolidated();
+  } finally { wrap.remove(); }
 };
 
 // ============================================================
