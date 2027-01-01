@@ -12815,3 +12815,26 @@ textarea:focus {
 
 .emp-roster-card .badge.green, .emp-card .badge.green { background:#FBF6EC !important; color:#4A1228 !important; border:1px solid #E3B45A !important; }
 .emp-roster-card .badge.red, .emp-card .badge.red { background:#F7F3EE !important; color:#8A7B6B !important; border:1px solid #E2D8CC !important; }
+
+/* User Management clean look v731 */
+.um-users-card{margin-bottom:96px}
+.um-users-table th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#6B7280;background:#FBF6EC;white-space:nowrap}
+.um-users-table td{vertical-align:middle;white-space:nowrap}
+.um-users-table tbody tr:hover{background:#FFFBEB}
+.um-user-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px}
+.um-user-email{display:block!important;font-size:12.5px;color:#4B5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.um-role-badge{display:inline-flex;align-items:center;max-width:260px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.35;background:#FBF6EC;color:#4A1228;border:1px solid #E7D9B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.um-mini-badge{display:inline-flex;align-items:center;flex-shrink:0;padding:2px 7px;border-radius:999px;font-size:9.5px;font-weight:800;letter-spacing:.03em;background:#FFFBEB;color:#92400E;border:1px solid #E7D9B8;white-space:nowrap}
+.um-mini-badge.is-former{background:#FEF2F2;color:#991B1B;border-color:#FECACA}
+.um-status{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.um-status.is-active{background:#FFFBEB;color:#92400E;border:1px solid #E7D9B8}
+.um-status.is-blocked{background:#FEF2F2;color:#991B1B;border:1px solid #FECACA}
+.user-act-btn{background:#fff!important;color:#374151!important;border:1px solid #D8CDBB!important;box-shadow:none!important;white-space:nowrap}
+.user-act-btn:hover{background:#FBF6EC!important;color:#4A1228!important;transform:none}
+.user-act-btn.btn-audit,.user-act-btn.btn-activate{background:#fff!important;color:#4A1228!important;border-color:#D8CDBB!important}
+.user-act-btn.btn-suspend,.user-act-btn.btn-block,.user-act-btn.btn-delete{background:#fff!important;color:#991B1B!important;border-color:#FECACA!important}
+.user-act-btn.btn-logout{background:#fff!important;color:#92400E!important;border-color:#E7D9B8!important}
+.user-mgmt-tab-btn.tab-alerts,.user-mgmt-tab-btn.tab-work{background:#F3F4F6!important;color:#4B5563!important;border-color:#D1D5DB!important}
+.user-mgmt-tab-btn.tab-alerts.active,.user-mgmt-tab-btn.tab-work.active{background:var(--primary,#4A1228)!important;color:#FDE68A!important;border-color:var(--primary,#4A1228)!important}
+@media(max-width:768px){.um-users-table td{display:block!important;flex-wrap:wrap}.um-user-email{flex-basis:100%}.um-provider{display:block!important;flex-basis:100%}.um-user-name{max-width:190px}.um-user-email{max-width:190px}.um-role-badge{max-width:200px}.um-users-card{margin-bottom:110px}}
+@media(max-width:768px){.card .um-users-table tbody td>.um-user-email,.card .um-users-table tbody td>.um-provider{display:block!important}}

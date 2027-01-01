@@ -2820,7 +2820,7 @@ function renderShell(content, activePage = 'dashboard') {
             </div>
 
             ${SESSION.role === 'caretaker' ? `
-              <button type="button" class="btn-sm" onclick="if(window.shareMyCurrentLocation) shareMyCurrentLocation({silent:false, label:'Caretaker Topbar GPS'}).then(r=>{if(r && window.showToast) showToast('📍 Location updated on Admin Map','success');});" style="display:inline-flex;align-items:center;gap:5px;background:#FFFBEB;color:#4A1228;border:1px solid #FDE68A;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;" title="Share current location with Admin">
+              <button type="button" class="btn-sm" onclick="if(window.shareMyCurrentLocation) shareMyCurrentLocation({silent:false, label:'Caretaker Topbar GPS'}).then(r=>{if(r && window.showToast) showToast('📍 Location updated on Admin Map','success');});" style="display:inline-flex;align-items:center;gap:5px;background:#FFFBEB;color:#4A1228;border:1px solid #E7D9B8;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;" title="Share current location with Admin">
                 <i class="ti ti-map-pin" style="font-size:14px;"></i> Share GPS
               </button>
               <button type="button" class="btn-sm" onclick="if(confirm('Aap sure hain logout karna chahte hain?')) logout();" style="display:inline-flex;align-items:center;gap:6px;background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;" title="Sign out from this device">
@@ -4058,25 +4058,25 @@ window.getRoleBadgeHTML = function(role) {
       if (names.length) desc = `${names.join(' + ')} (${totalProps} Units)`;
     }
 
-    return `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:800;background:#D1FAE5;color:#065F46;border:1px solid #6EE7B7;" title="Caretaker: ${escapeHtml(desc)}">🏠 Caretaker: ${escapeHtml(desc)}</span>`;
+    return `<span class="um-role-badge" title="Caretaker: ${escapeHtml(desc)}">Caretaker · ${escapeHtml(desc)}</span>`;
   }
 
   const map = {
-    developer: { label: '🔴 Developer', bg: '#FEE2E2', color: '#991B1B', border: '#FCA5A5' },
-    admin: { label: '🔵 Admin', bg: '#EDE9FE', color: '#5B21B6', border: '#C4B5FD' },
-    owner: { label: '👑 Owner', bg: '#FEF3C7', color: '#92400E', border: '#FCD34D' },
-    manager: { label: '👔 Manager', bg: '#FEF3C7', color: '#3A071E', border: '#B5892D' },
-    moderator: { label: '🟡 Moderator', bg: '#FEF9C3', color: '#854D0E', border: '#FDE047' },
-    booking_staff: { label: '📋 Booking Staff', bg: '#E0E7FF', color: '#3730A3', border: '#A5B4FC' },
-    caretaker: { label: '🏠 Caretaker', bg: '#D1FAE5', color: '#065F46', border: '#6EE7B7' },
-    checkin_manager: { label: '🏠 Caretaker', bg: '#D1FAE5', color: '#065F46', border: '#6EE7B7' },
-    investor: { label: '📈 Investor', bg: '#ECFCCB', color: '#365314', border: '#BEF264' },
-    employee: { label: '👷 Employee', bg: '#F3E8FF', color: '#6B21A8', border: '#D8B4FE' },
-    ca: { label: '📑 CA / Audit', bg: '#CCFBF1', color: '#115E59', border: '#5EEAD4' },
-    viewer: { label: '👁️ Viewer', bg: '#F3F4F6', color: '#374151', border: '#D1D5DB' }
+    developer: { label: 'Developer' },
+    admin: { label: 'Admin' },
+    owner: { label: 'Owner' },
+    manager: { label: 'Manager' },
+    moderator: { label: 'Moderator' },
+    booking_staff: { label: 'Booking Staff' },
+    caretaker: { label: 'Caretaker' },
+    checkin_manager: { label: 'Caretaker' },
+    investor: { label: 'Investor' },
+    employee: { label: 'Employee' },
+    ca: { label: 'CA / Audit' },
+    viewer: { label: 'Viewer' }
   };
-  const r = map[role] || { label: role || 'Unknown', bg: '#F3F4F6', color: '#374151', border: '#D1D5DB' };
-  return `<span style="display:inline-flex;align-items:center;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:700;background:${r.bg};color:${r.color};border:1px solid ${r.border};">${r.label}</span>`;
+  const r = map[role] || { label: role || 'Unknown' };
+  return `<span class="um-role-badge">${escapeHtml(r.label)}</span>`;
 };
 
 window.setUserViewMode = function(mode) {
@@ -4198,7 +4198,7 @@ async function renderUserManagement() {
     <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
       <div>
         <h1 style="margin:0;font-size:22px;display:flex;align-items:center;gap:8px;">
-          <span>👤 User Management & Staff Activity</span>
+          <span>User Management & Staff Activity</span>
         </h1>
         <div class="sub" style="margin:4px 0 0;">
           System users, permissions, former staff access termination & daily screen time tracking.
@@ -4206,27 +4206,27 @@ async function renderUserManagement() {
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <button class="btn-sm outline" onclick="renderUserManagement()">
-          🔁 Refresh
+          Refresh
         </button>
         ${currentTab === 'users' ? `
           <div style="display:inline-flex;background:var(--border);padding:2px;border-radius:8px;">
             <button type="button" class="btn-sm" onclick="setUserViewMode('cards')"
               style="min-height:28px;padding:4px 10px;font-size:12px;border-radius:6px;${viewMode === 'cards' ? 'background:#fff;color:var(--dark);box-shadow:0 1px 3px rgba(0,0,0,0.1);font-weight:700;' : 'background:transparent;color:var(--muted);border:none;'}">
-              📱 Cards
+              Cards
             </button>
             <button type="button" class="btn-sm" onclick="setUserViewMode('table')"
               style="min-height:28px;padding:4px 10px;font-size:12px;border-radius:6px;${viewMode === 'table' ? 'background:#fff;color:var(--dark);box-shadow:0 1px 3px rgba(0,0,0,0.1);font-weight:700;' : 'background:transparent;color:var(--muted);border:none;'}">
-              📋 Table
+              Table
             </button>
           </div>
         ` : `
-          <button class="btn-sm" onclick="exportActivityLogsCSV('${selectedDate}')" style="background:#059669;color:#fff;font-weight:700;">
-            📥 Export Log CSV
+          <button class="btn-sm" onclick="exportActivityLogsCSV('${selectedDate}')" style="background:#4A1228;color:#fff;font-weight:700;">
+            Export Log CSV
           </button>
         `}
         ${window.canDelete && window.canDelete() ? `
-          <button class="btn-sm danger" onclick="forceLogoutAll()" style="background:#dc2626;color:#fff;" title="Force logout all other users">
-            🚪 Logout All
+          <button class="btn-sm danger" onclick="forceLogoutAll()" style="background:#fff;color:#991B1B;border:1px solid #FCA5A5;" title="Force logout all other users">
+            Logout All
           </button>
         ` : ''}
       </div>
@@ -4235,17 +4235,17 @@ async function renderUserManagement() {
     <!-- PRIMARY TAB SWITCHER -->
     <div class="user-mgmt-tabs-wrap">
       <button type="button" class="btn-sm user-mgmt-tab-btn ${currentTab === 'users' ? 'active' : ''}" onclick="setUserMgmtTab('users')">
-        👥 System Users &amp; Roles (${totalUsers})
+        System Users &amp; Roles (${totalUsers})
       </button>
       <button type="button" class="btn-sm user-mgmt-tab-btn ${currentTab === 'activity' ? 'active' : ''}" onclick="setUserMgmtTab('activity')">
-        ⏱️ Daily Logins &amp; Screen Time Logs
+        Daily Logins &amp; Screen Time Logs
       </button>
       ${(window.isDeveloperUser && window.isDeveloperUser()) ? `
         <button type="button" class="btn-sm user-mgmt-tab-btn tab-alerts ${currentTab === 'alerts' ? 'active' : ''}" onclick="setUserMgmtTab('alerts')">
-          🔔 Developer Login Alerts
+          Developer Login Alerts
         </button>
         <button type="button" class="btn-sm user-mgmt-tab-btn tab-work ${currentTab === 'work' ? 'active' : ''}" onclick="setUserMgmtTab('work')">
-          🛠️ Staff Daily Work &amp; Actions
+          Staff Daily Work &amp; Actions
         </button>
       ` : ''}
     </div>
@@ -4311,50 +4311,50 @@ async function renderUserManagement() {
       <div class="user-mgmt-kpi-grid">
         <div class="stat-card" onclick="setUserFilter('all')" style="cursor:pointer;border-left:4px solid #B5892D;${activeFilter === 'all' ? 'background:#FFFBEB;box-shadow:0 0 0 2px #B5892D;' : ''}">
           <div class="stat-num" style="color:#3A071E;">${totalUsers}</div>
-          <div class="stat-label">👥 Total Users</div>
+          <div class="stat-label">Total Users</div>
         </div>
-        <div class="stat-card" onclick="setUserFilter('active')" style="cursor:pointer;border-left:4px solid #10B981;${activeFilter === 'active' ? 'background:#ECFDF5;box-shadow:0 0 0 2px #10B981;' : ''}">
-          <div class="stat-num" style="color:#047857;">${activeCount}</div>
-          <div class="stat-label">✅ Active Access</div>
+        <div class="stat-card" onclick="setUserFilter('active')" style="cursor:pointer;border-left:4px solid #B5892D;${activeFilter === 'active' ? 'background:#FFFBEB;box-shadow:0 0 0 2px #B5892D;' : ''}">
+          <div class="stat-num" style="color:#4A1228;">${activeCount}</div>
+          <div class="stat-label">Active Access</div>
         </div>
         ${firedCount > 0 ? `
           <div class="stat-card" onclick="setUserFilter('fired')" style="cursor:pointer;border-left:4px solid #DC2626;${activeFilter === 'fired' ? 'background:#FEF2F2;box-shadow:0 0 0 2px #DC2626;' : ''}">
             <div class="stat-num" style="color:#B91C1C;">${firedCount}</div>
-            <div class="stat-label">🚫 Former Staff</div>
+            <div class="stat-label">Former Staff</div>
           </div>
         ` : ''}
         ${pendingCount > 0 ? `
-          <div class="stat-card" onclick="setUserFilter('pending')" style="cursor:pointer;border-left:4px solid #F59E0B;background:#FFFBEB;box-shadow:0 0 0 2px #F59E0B;animation:pulse 2s infinite;">
-            <div class="stat-num" style="color:#B45309;">${pendingCount}</div>
-            <div class="stat-label">⏳ Pending Approvals</div>
+          <div class="stat-card" onclick="setUserFilter('pending')" style="cursor:pointer;border-left:4px solid #B5892D;background:#FFFBEB;box-shadow:0 0 0 2px #B5892D;animation:pulse 2s infinite;">
+            <div class="stat-num" style="color:#92400E;">${pendingCount}</div>
+            <div class="stat-label">Pending Approvals</div>
           </div>
         ` : ''}
-        <div class="stat-card" onclick="setUserFilter('admin')" style="cursor:pointer;border-left:4px solid #8B5CF6;${activeFilter === 'admin' ? 'background:#F5F3FF;box-shadow:0 0 0 2px #8B5CF6;' : ''}">
-          <div class="stat-num" style="color:#6D28D9;">${adminCount}</div>
-          <div class="stat-label">🛡️ Admins & Devs</div>
+        <div class="stat-card" onclick="setUserFilter('admin')" style="cursor:pointer;border-left:4px solid #4A1228;${activeFilter === 'admin' ? 'background:#FFFBEB;box-shadow:0 0 0 2px #4A1228;' : ''}">
+          <div class="stat-num" style="color:#4A1228;">${adminCount}</div>
+          <div class="stat-label">Admins & Devs</div>
         </div>
         <div class="stat-card" onclick="setUserFilter('manager')" style="cursor:pointer;border-left:4px solid #3A071E;${activeFilter === 'manager' ? 'background:#FFFBEB;box-shadow:0 0 0 2px #3A071E;' : ''}">
           <div class="stat-num" style="color:#5E1438;">${managerCount}</div>
-          <div class="stat-label">👑 Owners & Mgrs</div>
+          <div class="stat-label">Owners & Mgrs</div>
         </div>
         <div class="stat-card" onclick="setUserFilter('suspended')" style="cursor:pointer;border-left:4px solid #EF4444;${activeFilter === 'suspended' ? 'background:#FEF2F2;box-shadow:0 0 0 2px #EF4444;' : ''}">
           <div class="stat-num" style="color:#B91C1C;">${suspendedCount}</div>
-          <div class="stat-label">⏸️ Suspended</div>
+          <div class="stat-label">Suspended</div>
         </div>
       </div>
 
       <!-- PENDING APPROVAL SECTION -->
       ${pendingRequests.length ? `
-        <div class="card" style="border-left:4px solid #F59E0B;background:#FFFDF7;margin-bottom:14px;">
+        <div class="card" style="border-left:4px solid #B5892D;background:#FFFDF7;margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
             <div style="font-weight:800;font-size:16px;color:#92400E;display:flex;align-items:center;gap:6px;">
-              <span>⏳</span> <span>Pending Access Requests (${pendingRequests.length})</span>
+              <span></span> <span>Pending Access Requests (${pendingRequests.length})</span>
             </div>
             <span style="font-size:12px;color:#B45309;font-weight:600;">Assign role to grant access</span>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:10px;">
             ${pendingRequests.map(p => `
-              <div style="background:#fff;border:1px solid #FDE68A;border-radius:10px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+              <div style="background:#fff;border:1px solid #E7D9B8;border-radius:10px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
                 <div>
                   <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
                     <div style="width:38px;height:38px;border-radius:50%;background:#F3F4F6;color:#4B5563;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;border:1px solid #E5E7EB;">
@@ -4374,11 +4374,11 @@ async function renderUserManagement() {
                   </div>
                 </div>
                 <div style="display:flex;gap:8px;">
-                  <button class="btn-sm" onclick="approveUser('${p.user_id}','${(p.full_name || '').replace(/'/g, "\\'")}')" style="flex:1;background:#10B981;color:#fff;border:none;font-weight:700;">
-                    ✅ Approve & Role
+                  <button class="btn-sm" onclick="approveUser('${p.user_id}','${(p.full_name || '').replace(/'/g, "\\'")}')" style="flex:1;background:#4A1228;color:#fff;border:none;font-weight:700;">
+                    Approve & Role
                   </button>
                   <button class="btn-sm danger" onclick="rejectUser('${p.user_id}')" style="flex:1;">
-                    ❌ Reject
+                    Reject
                   </button>
                 </div>
               </div>
@@ -4391,7 +4391,7 @@ async function renderUserManagement() {
       <div class="card" style="margin-bottom:14px;padding:12px 14px;">
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <div style="position:relative;flex:1;min-width:220px;">
-            <input type="text" id="userSearchInput" value="${sq}" placeholder="🔍 Search user by name, email or role..."
+            <input type="text" id="userSearchInput" value="${sq}" placeholder="Search user by name, email or role..."
               oninput="window._userSearchQuery = this.value; renderUserManagement();"
               style="width:100%;padding:8px 12px;border:1px solid #D1D5DB;border-radius:8px;font-size:14px;box-sizing:border-box;" />
             ${sq ? `<span onclick="window._userSearchQuery='';renderUserManagement();" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;color:#999;font-weight:bold;">✕</span>` : ''}
@@ -4417,7 +4417,7 @@ async function renderUserManagement() {
           <button class="btn-sm" onclick="window._userSearchQuery='';window._userFilter='all';renderUserManagement();" style="margin-top:12px;">Reset Filters</button>
         </div>
       ` : viewMode === 'cards' ? `
-        <div class="user-mgmt-card-grid">
+        <div class="user-mgmt-card-grid um-users-card">
           ${filtered.map(u => {
             const userEmail = emailMap[u.user_id] || (u.auth_provider === 'google' ? 'Google Account' : 'Direct Email');
             const isCurrentUser = u.user_id === SESSION.userId;
@@ -4429,19 +4429,17 @@ async function renderUserManagement() {
                       ${u.avatar_url ? `
                         <img src="${u.avatar_url}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #E5E7EB;" />
                       ` : `
-                        <div style="width:42px;height:42px;border-radius:50%;background:#E0E7FF;color:#4338CA;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;border:1px solid #C7D2FE;">
+                        <div style="width:42px;height:42px;border-radius:50%;background:#F7E8EC;color:#4A1228;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;border:1px solid #E7C9D2;">
                           ${(u.display_name || 'U').charAt(0).toUpperCase()}
                         </div>
                       `}
                       <div>
-                        <div style="font-weight:700;font-size:15px;color:#111827;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                          <span>${escapeHtml(u.display_name || 'User')}</span>
-                          ${isCurrentUser ? `<span style="background:#FFFBEB;color:#3A071E;font-size:10px;padding:2px 6px;border-radius:6px;font-weight:700;">YOU</span>` : ''}
-                          ${u.isFiredStaff ? `<span style="background:#FEE2E2;color:#991B1B;font-size:10px;padding:2px 6px;border-radius:6px;font-weight:800;border:1px solid #FCA5A5;">🚫 FORMER STAFF</span>` : ''}
+                        <div style="font-weight:700;font-size:15px;color:#111827;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;">
+                          <span class="um-user-name">${escapeHtml(u.display_name || 'User')}</span>
+                          ${isCurrentUser ? `<span class="um-mini-badge">YOU</span>` : ''}
+                          ${u.isFiredStaff ? `<span class="um-mini-badge is-former">FORMER</span>` : ''}
                         </div>
-                        <div style="font-size:12px;color:#6B7280;margin-top:2px;">
-                          ${userEmail}
-                        </div>
+                        <div class="um-user-email" title="${userEmail}">${userEmail}</div>
                       </div>
                     </div>
                     <div>
@@ -4455,13 +4453,9 @@ async function renderUserManagement() {
                     </div>
                     <div>
                       ${u.isFiredStaff ? `
-                        <span class="badge ${u.is_approved ? 'red' : 'green'}" style="font-size:11px;">
-                          ${u.is_approved ? '⚠️ Access Active (Revoke)' : '🔒 Access Blocked (Data Safe)'}
-                        </span>
+                        <span class="um-status ${u.is_approved ? 'is-blocked' : 'is-blocked'}">${u.is_approved ? 'Access Active' : 'Access Blocked'}</span>
                       ` : `
-                        <span class="badge ${u.is_approved ? 'green' : 'red'}" style="font-size:11px;">
-                          ${u.is_approved ? '● Active' : '✕ Suspended'}
-                        </span>
+                        <span class="um-status ${u.is_approved ? 'is-active' : 'is-blocked'}">${u.is_approved ? 'Active' : 'Suspended'}</span>
                       `}
                     </div>
                   </div>
@@ -4470,24 +4464,24 @@ async function renderUserManagement() {
                 <!-- ACTIONS -->
                 <div style="display:flex;gap:6px;align-items:center;padding-top:10px;border-top:1px solid #F3F4F6;flex-wrap:wrap;">
                   <button type="button" class="user-act-btn" onclick="changeUserRole('${u.user_id}','${(u.display_name || '').replace(/'/g, "\\'")}')" style="flex:1 1 auto;min-width:65px;height:32px !important;">
-                    🔧 Role
+                    Role
                   </button>
                   ${(window.isDeveloperUser && window.isDeveloperUser()) ? `
                     <button type="button" class="user-act-btn btn-audit" onclick="window.openUserAuditModal('${u.user_id}','${(u.display_name || '').replace(/'/g, "\\'")}', '${u.role}', '${(emailMap[u.user_id] || u.email || '').replace(/'/g, "\\'")}')" style="flex:1 1 auto;min-width:70px;height:32px !important;" title="View Monthly Audit & Pages Visited">
-                      📊 Audit
+                      Audit
                     </button>
                   ` : ''}
                   ${!isCurrentUser ? `
                     ${u.isFiredStaff && u.is_approved ? `
                       <button type="button" class="user-act-btn btn-block" onclick="window.terminateStaffAccess('${u.user_id}','${(u.display_name || '').replace(/'/g, "\\'")}')"
                         style="flex:1.4 1 auto;min-width:100px;height:32px !important;" title="Terminate login access while preserving all records">
-                        🚫 Block Access
+                        Block Access
                       </button>
                     ` : `
                       <button type="button" class="user-act-btn ${u.is_approved ? 'btn-suspend' : 'btn-activate'}" onclick="toggleUserActive('${u.user_id}', ${u.is_approved ? 'true' : 'false'}, '${(u.display_name || '').replace(/'/g, "\\'")}')"
                         style="flex:1 1 auto;min-width:85px;height:32px !important;"
                         title="${u.is_approved ? 'Suspend User' : 'Activate User'}">
-                        ${u.is_approved ? '⏸️ Suspend' : '▶️ Activate'}
+                        ${u.is_approved ? 'Suspend' : 'Activate'}
                       </button>
                     `}
                     ${window.canDelete && window.canDelete() ? `
@@ -4505,9 +4499,9 @@ async function renderUserManagement() {
           }).join('')}
         </div>
       ` : `
-        <div class="card" style="padding:0;overflow:hidden;">
+        <div class="card um-users-card" style="padding:0;overflow:hidden;">
           <div class="table-wrap" style="width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;">
-            <table style="width:100%;min-width:620px;">
+            <table class="um-users-table" style="width:100%;min-width:880px;">
               <thead>
                 <tr>
                   <th>User / Name</th>
@@ -4528,49 +4522,47 @@ async function renderUserManagement() {
                           ${u.avatar_url ? `
                             <img src="${u.avatar_url}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;" />
                           ` : `
-                            <div style="width:32px;height:32px;border-radius:50%;background:#E0E7FF;color:#4338CA;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">
+                            <div style="width:32px;height:32px;border-radius:50%;background:#F7E8EC;color:#4A1228;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">
                               ${(u.display_name || 'U').charAt(0).toUpperCase()}
                             </div>
                           `}
                           <div>
-                            <div style="font-weight:700;display:flex;align-items:center;gap:6px;">
-                              <span>${escapeHtml(u.display_name || 'User')}</span>
-                              ${isCurrentUser ? ` <span style="background:#FFFBEB;color:#3A071E;font-size:10px;padding:1px 5px;border-radius:4px;font-weight:700;">YOU</span>` : ''}
-                              ${u.isFiredStaff ? ` <span style="background:#FEE2E2;color:#991B1B;font-size:10px;padding:1px 5px;border-radius:4px;font-weight:800;border:1px solid #FCA5A5;">🚫 FORMER</span>` : ''}
+                            <div style="font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;">
+                              <span class="um-user-name">${escapeHtml(u.display_name || 'User')}</span>
+                              ${isCurrentUser ? ` <span class="um-mini-badge">YOU</span>` : ''}
+                              ${u.isFiredStaff ? ` <span class="um-mini-badge is-former">FORMER</span>` : ''}
                             </div>
                           </div>
                         </div>
                       </td>
                       <td>${window.getRoleBadgeHTML(u.role)}</td>
                       <td>
-                        <div style="font-size:13px;">${userEmail}</div>
-                        <div style="font-size:11px;color:#9CA3AF;">${u.auth_provider || 'google'}</div>
+                        <div class="um-user-email" title="${userEmail}">${userEmail}</div>
+                        <div class="um-provider" style="font-size:11px;color:#9CA3AF;">${u.auth_provider || 'google'}</div>
                       </td>
                       <td>
                         ${u.isFiredStaff ? `
-                          <span class="badge ${u.is_approved ? 'red' : 'green'}" style="font-size:11px;font-weight:700;">
-                            ${u.is_approved ? '⚠️ Active (Revoke Needed)' : '🔒 Access Blocked'}
-                          </span>
+                          <span class="um-status is-blocked">${u.is_approved ? 'Access Active' : 'Access Blocked'}</span>
                         ` : `
-                          <span class="badge ${u.is_approved ? 'green' : 'red'}" style="cursor:pointer;" onclick="toggleUserActive('${u.user_id}', ${u.is_approved ? 'true' : 'false'}, '${(u.display_name || '').replace(/'/g, "\\'")}')" title="Click to toggle status">
-                            ${u.is_approved ? '● Active' : '✕ Suspended'}
+                          <span class="um-status ${u.is_approved ? 'is-active' : 'is-blocked'}" style="cursor:pointer;" onclick="toggleUserActive('${u.user_id}', ${u.is_approved ? 'true' : 'false'}, '${(u.display_name || '').replace(/'/g, "\\'")}')" title="Click to toggle status">
+                            ${u.is_approved ? 'Active' : 'Suspended'}
                           </span>
                         `}
                       </td>
                       <td style="text-align:right;white-space:nowrap;">
                         <div class="user-act-group">
-                          <button type="button" class="user-act-btn" onclick="changeUserRole('${u.user_id}','${(u.display_name || '').replace(/'/g, "\\'")}')">🔧 Role</button>
+                          <button type="button" class="user-act-btn" onclick="changeUserRole('${u.user_id}','${(u.display_name || '').replace(/'/g, "\\'")}')">Role</button>
                           ${(window.isDeveloperUser && window.isDeveloperUser()) ? `
-                            <button type="button" class="user-act-btn btn-audit" onclick="window.openUserAuditModal('${u.user_id}','${(u.display_name || '').replace(/'/g, "\\'")}', '${u.role}', '${(emailMap[u.user_id] || u.email || '').replace(/'/g, "\\'")}')" title="View Monthly Audit & Pages Visited">📊 Audit</button>
+                            <button type="button" class="user-act-btn btn-audit" onclick="window.openUserAuditModal('${u.user_id}','${(u.display_name || '').replace(/'/g, "\\'")}', '${u.role}', '${(emailMap[u.user_id] || u.email || '').replace(/'/g, "\\'")}')" title="View Monthly Audit & Pages Visited">Audit</button>
                           ` : ''}
                           ${!isCurrentUser ? `
                             ${u.isFiredStaff && u.is_approved ? `
                               <button type="button" class="user-act-btn btn-block" onclick="window.terminateStaffAccess('${u.user_id}','${(u.display_name || '').replace(/'/g, "\\'")}')" title="Terminate login access while preserving historical data">
-                                🚫 Block
+                                Block
                               </button>
                             ` : `
                               <button type="button" class="user-act-btn ${u.is_approved ? 'btn-suspend' : 'btn-activate'}" onclick="toggleUserActive('${u.user_id}', ${u.is_approved ? 'true' : 'false'}, '${(u.display_name || '').replace(/'/g, "\\'")}')" title="${u.is_approved ? 'Suspend Access' : 'Restore Access'}">
-                                ${u.is_approved ? '⏸️ Suspend' : '▶️ Activate'}
+                                ${u.is_approved ? 'Suspend' : 'Activate'}
                               </button>
                             `}
                             ${window.canDelete && window.canDelete() ? `
@@ -4656,7 +4648,7 @@ async function renderUserManagement() {
           <div class="stat-label">👥 Staff Logged In</div>
         </div>
         <div class="stat-card" style="border-left:4px solid #8B5CF6;">
-          <div class="stat-num" style="color:#6D28D9;">${totalLoginsRecorded}</div>
+          <div class="stat-num" style="color:#4A1228;">${totalLoginsRecorded}</div>
           <div class="stat-label">🔑 Total Logins Recorded</div>
         </div>
         <div class="stat-card" style="border-left:4px solid #10B981;">
@@ -4708,7 +4700,7 @@ async function renderUserManagement() {
                     <tr>
                       <td>
                         <div style="display:flex;align-items:center;gap:10px;">
-                          <div style="width:34px;height:34px;border-radius:50%;background:#E0E7FF;color:#4338CA;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;">
+                          <div style="width:34px;height:34px;border-radius:50%;background:#F7E8EC;color:#4A1228;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;">
                             ${(r.displayName || 'U').charAt(0).toUpperCase()}
                           </div>
                           <div>
@@ -6212,7 +6204,7 @@ function initDrawerSearch() {
                       ${item.sub ? `<span style="font-size:10.5px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.sub}</span>` : ''}
                     </div>
                   </div>
-                  <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#FEF3C7;color:#3A071E;border:1px solid #FDE68A;white-space:nowrap;margin-left:6px;flex-shrink:0;">
+                  <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#FEF3C7;color:#3A071E;border:1px solid #E7D9B8;white-space:nowrap;margin-left:6px;flex-shrink:0;">
                     ${item.hub}
                   </span>
                 </a>
