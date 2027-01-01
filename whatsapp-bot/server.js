@@ -1586,6 +1586,14 @@ async function startWhatsApp() {
         const hasImage = Boolean(innerMsg?.imageMessage);
         const hasDocument = Boolean(innerMsg?.documentMessage);
         if (text) {
+          const vehSaved = await saveVehicleReplyToCrm(normalizePhoneDigits10(senderPhone), text).catch(() => null);
+          if (vehSaved) {
+            const ack = vehSaved.hasVehicle
+              ? `Dhanyavaad ji, aapki gaadi ki details CRM me save ho gayi hain${vehSaved.vehicleName ? ` (${vehSaved.vehicleName}` : ' ('}${vehSaved.vehicleNumber}). Parking arrange kar di jayegi.`
+              : 'Dhanyavaad ji, note kar liya hai ki aapke paas gaadi nahi hai. Parking ka message dobara nahi aayega.';
+            try { const sentV = await sock.sendMessage(replyJid, { text: ack }); rememberSentMessage(sentV); } catch {}
+            continue;
+          }
           await handleGuestMessage(replyJid, senderPhone, senderName, text, msgTime || nowSec, 'baileys', { hasImage, hasDocument, rawRemoteJid: from });
           continue;
         }
@@ -10329,7 +10337,7 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
     const co = String(fresh.check_out || '').slice(0, 10);
     const hotelToday = getHotelISTParts().dateStr;
     const calToday = getISTParts().dateStr;
-    const isActiveOrToday = (ci && co && ((ci <= hotelToday && co > hotelToday) || ci === calToday));
+    const isActiveOrToday = (ci && co && co > ci && (ci === hotelToday || ci === calToday)); // parking prompt ONLY on check-in day, never daily mid-stay
     const hasVeh = !!(fresh.vehicle_number && String(fresh.vehicle_number).trim());
     if (isActiveOrToday && guestPhone && !hasVeh && cfg.send_daily_6pm_vehicle !== false) {
       const delayMins = (Number.isFinite(Number(cfg.car_reg_delay_min)) && Number(cfg.car_reg_delay_min) >= 1 && Number(cfg.car_reg_delay_min) <= 360)
@@ -10952,6 +10960,57 @@ function resolveBookingContactDigits(booking) {
     if (alt) return alt;
   }
   return null;
+}
+
+
+function parseVehicleReply(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  if (/^(no vehicle|no car|koi gaadi nahi|gaadi nahi hai|car nahi hai|bike nahi|nahi hai gaadi)\b/i.test(raw)) {
+    return { hasVehicle: false, vehicleName: '', vehicleNumber: '' };
+  }
+  const plateRe = /\b([A-Z]{2})[\s-]?(\d{1,2})[\s-]?([A-Z]{1,3})[\s-]?(\d{4})\b/i;
+  const m = raw.match(plateRe);
+  if (!m) return null;
+  const plate = `${m[1].toUpperCase()}${m[2]}${m[3].toUpperCase()}${m[4]}`;
+  let model = raw.replace(m[0], ' ').replace(/^(car|vehicle|gaadi|gadi|bike|model|number|no\.?|registration|reg\.?)\s*[:\-]?\s*/i, '')
+    .replace(/[\-:|,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (model.length > 40 || /^(hai|hai ji|ji|please|parking)$/i.test(model)) model = '';
+  return { hasVehicle: true, vehicleName: model, vehicleNumber: plate };
+}
+
+async function saveVehicleReplyToCrm(phone10, text, bookingIdsHint = []) {
+  const parsed = parseVehicleReply(text);
+  if (!parsed) return null;
+  const today = getISTParts().dateStr;
+  let rows = [];
+  if (Array.isArray(bookingIdsHint) && bookingIdsHint.length) {
+    const ids = bookingIdsHint.map(id => `"${String(id).replace(/"/g, '')}"`).join(',');
+    rows = await fetchSupabaseJson(`guest_register?select=booking_id,guest_name,phone,check_in,check_out,is_cancelled,vehicle_number&booking_id=in.(${encodeURIComponent(ids)})`).catch(() => []);
+  }
+  if (!rows.length) {
+    const active = await fetchSupabaseJson(`guest_register?select=booking_id,guest_name,phone,check_in,check_out,is_cancelled,vehicle_number&check_in=lte.${today}&check_out=gt.${today}&limit=200`).catch(() => []);
+    rows = (active || []).filter(b => resolveBookingContactDigits(b) === phone10);
+  }
+  rows = (rows || []).filter(b => b && b.is_cancelled !== true);
+  if (!rows.length) return null;
+  const savedIds = [];
+  for (const b of rows) {
+    await mutateSupabaseJson(`guest_register?booking_id=eq.${encodeURIComponent(b.booking_id)}`, 'PATCH', {
+      has_vehicle: parsed.hasVehicle,
+      vehicle_name: parsed.vehicleName || null,
+      vehicle_number: parsed.vehicleNumber || null
+    });
+    savedIds.push(b.booking_id);
+  }
+  // Mark asked so parking prompt never repeats for these bookings
+  updateDailyLedger(l => {
+    if (!Array.isArray(l._askedVehicleIds)) l._askedVehicleIds = [];
+    savedIds.forEach(id => { if (!l._askedVehicleIds.includes(id)) l._askedVehicleIds.push(id); });
+    if (Array.isArray(l._pendingVehicleQueue)) l._pendingVehicleQueue = l._pendingVehicleQueue.filter(x => x && !savedIds.includes(x.booking_id));
+  });
+  console.log(`🚗 [Vehicle CRM Save] ${savedIds.length} booking(s) updated, hasVehicle=${parsed.hasVehicle}`);
+  return { ...parsed, bookingIds: savedIds };
 }
 
 function buildVehicleRequestMessage(guestName, propList) {
@@ -12728,6 +12787,8 @@ async function runPendingPostBookingVehicleDispatches() {
       const rows = await fetchSupabaseJson(`guest_register?select=*&booking_id=eq.${encodeURIComponent(bid)}&limit=1`).catch(() => []);
       const b = Array.isArray(rows) && rows[0] ? rows[0] : null;
       if (!b || !isValidDispatchBooking(b)) continue;
+      const bCi = String(b.check_in || '').slice(0, 10);
+      if (bCi !== hotelToday && bCi !== getISTParts().dateStr) continue; // stale/mid-stay queue entry: never send parking prompt after check-in day
       if (b.vehicle_number && String(b.vehicle_number).trim()) continue;
       const digits = resolveBookingContactDigits(b) || normalizePhoneDigits10(item.phone);
       if (!digits) continue;
@@ -13272,6 +13333,16 @@ async function handleIncomingStayGroupMessage(msg, groupJid) {
       return;
     }
 
+    const vehSavedGrp = await saveVehicleReplyToCrm(sender10, snippet, rec.bookingIds || []).catch(() => null);
+    if (vehSavedGrp) {
+      try {
+        const ackG = vehSavedGrp.hasVehicle
+          ? `Dhanyavaad ji, gaadi ki details CRM me save ho gayi hain (${vehSavedGrp.vehicleNumber}). Parking arrange kar di jayegi.`
+          : 'Dhanyavaad ji, note kar liya hai ki gaadi nahi hai.';
+        const sentVG = await sock.sendMessage(groupJid, { text: ackG }); rememberSentMessage(sentVG);
+      } catch {}
+      return;
+    }
     const wantsWifi = /\b(wi[\s\-]?fi|wifi|password|passwd|passcode|internet|hotspot|network\s*name)\b/i.test(textLower);
     const wantsExtend = /\b(extend|extension|aur\s*ruk|extra\s*(day|night|din|raat)|one\s*more\s*(day|night|din)|1\s*more\s*(day|night)|kal\s*tak|stay\s*badh|aage\s*badh|late\s*check[\s\-]?out|continue\s*stay|book\s*for\s*today|rukna\s*hai)\b/i.test(textLower);
 
