@@ -18,51 +18,30 @@ window.EMPLOYEE_LEDGER = {
   // Check if an employee is cleaning / per-flat staff
   isPerFlatStaff(emp) {
     if (!emp) return false;
-    // Explicit override in localStorage
-    const savedType = localStorage.getItem('tuhh_emp_type_' + emp.emp_id);
-    if (savedType === 'per_flat') return true;
-    if (savedType === 'monthly') return false;
-
-    // Database employee_type
-    if (emp.employee_type === 'per_flat') return true;
-
-    // Specific staff names check
-    const name = (emp.name || '').toLowerCase();
-    if (name.includes('praveen') || name.includes('arman') || name.includes('shuaib') || name.includes('aniket')) return false;
-    if (name.includes('kanchan') || name.includes('shalu') || name.includes('laxmi')) return true;
-
-    // Maid / Cleaning role
-    const role = (emp.role || '').toLowerCase();
-    if (role.includes('maid') || role.includes('clean') || role.includes('housekeep')) return true;
-    const propRole = (emp.property_role || '').toLowerCase();
-    if (propRole.includes('maid') || propRole.includes('clean')) return true;
-
-    return false;
+    // DB employee_type hi truth hai (1 Jan 2027 se). Naam/role/localStorage se guess nahi,
+    // warna Kanchan Whitehouse/Shalu jaise fixed staff bhi per-flat dikh jate the.
+    return emp.employee_type === 'per_flat';
   },
 
   // Get flats cleaned count for given cleaner and month
-  getFlatsCleanedCount(empId, monthStr) {
+  async getFlatsCleanedCount(empId, monthStr) {
     const curMonth = monthStr || new Date().toISOString().slice(0, 7);
-    // 1. Month-specific manual count or override
-    const mKey = 'tuhh_cleaner_flats_' + empId + '_' + curMonth;
-    const savedMonth = localStorage.getItem(mKey);
+    // Manual month override (edit modal) ho to wahi, warna DB se actual count.
+    const savedMonth = localStorage.getItem('tuhh_cleaner_flats_' + empId + '_' + curMonth);
     if (savedMonth !== null && !isNaN(Number(savedMonth)) && Number(savedMonth) >= 0) {
       return Number(savedMonth);
     }
-
-    // 2. Count turnarounds logged in tuhh_cleaner_turnovers for this month
+    // Actual flats = employee_tasks me Cleaning Completed us month me. Default 100 nahi.
     try {
-      const logs = JSON.parse(localStorage.getItem('tuhh_cleaner_turnovers') || '[]');
-      const monthLogs = logs.filter(l => (l.cleaner_id === empId || (l.cleaner_name && l.cleaner_name.toLowerCase().includes('kanchan'))) && (!curMonth || l.month === curMonth || (l.date && l.date.startsWith(curMonth))));
-      if (monthLogs.length > 0) return monthLogs.length;
-    } catch(e) {}
-
-    // 3. Fallback to general saved count for employee
-    const generalSaved = Number(localStorage.getItem('tuhh_cleaner_flats_' + empId));
-    if (generalSaved > 0) return generalSaved;
-
-    // 4. Default baseline for Kanchan / active cleaner: 100 flats
-    return 100;
+      const [y, m] = curMonth.split('-').map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      const { count } = await sb.from('employee_tasks')
+        .select('id', { count: 'exact', head: true })
+        .eq('emp_id', empId).eq('task_type', 'Cleaning').eq('status', 'Completed')
+        .gte('assigned_date', curMonth + '-01')
+        .lte('assigned_date', curMonth + '-' + String(lastDay).padStart(2, '0'));
+      return count || 0;
+    } catch(e) { return 0; }
   },
 
   // Set flats cleaned count for given cleaner and month (Supports any count: 10, 50, 100, 200 flats)
@@ -75,21 +54,15 @@ window.EMPLOYEE_LEDGER = {
   },
 
   // Get configured per-flat rate and flat count for an employee
-  getPerFlatConfig(emp, monthStr) {
+  async getPerFlatConfig(emp, monthStr) {
     const isCleaner = this.isPerFlatStaff(emp);
     const assignedRooms = (emp.assigned_rooms || '').split(',').map(s => s.trim()).filter(Boolean);
     const curMonth = monthStr || new Date().toISOString().slice(0, 7);
 
     // Rate: Default ₹133 per flat cleaned (User standard: ₹133/flat, e.g. 100 flats = ₹13,300)
-    const savedRate = Number(localStorage.getItem('tuhh_cleaner_rate_' + emp.emp_id));
-    let ratePerFlat = 133;
-    if (savedRate > 0) {
-      ratePerFlat = savedRate;
-    } else if (emp.per_flat_rate > 0) {
-      ratePerFlat = emp.per_flat_rate;
-    }
+    const ratePerFlat = Number(emp.per_flat_rate) > 0 ? Number(emp.per_flat_rate) : 133;
 
-    const flatsCleaned = isCleaner ? this.getFlatsCleanedCount(emp.emp_id, curMonth) : 0;
+    const flatsCleaned = isCleaner ? await this.getFlatsCleanedCount(emp.emp_id, curMonth) : 0;
     const flatsCount = flatsCleaned;
     const flatMonthlyRate = Math.round(ratePerFlat * 30);
     const dailyPerFlat = ratePerFlat;
@@ -133,7 +106,7 @@ window.EMPLOYEE_LEDGER = {
     let earned = 0;
     let breakdown = '';
     let calculationType = 'fixed_monthly';
-    const flatConfig = this.getPerFlatConfig(emp, monthStr);
+    const flatConfig = await this.getPerFlatConfig(emp, monthStr);
 
     if (flatConfig.isCleaner) {
       // ═══════════════════════════════════════════════════════════
@@ -214,7 +187,10 @@ window.EMPLOYEE_LEDGER = {
   // Explicit [RAPIDO-DEDUCTIBLE] stays salary-deductible.
   isNonDeductibleAdvance(reason) {
     const r = String(reason || '').toUpperCase();
-    return r.includes('[PETROL]') || r.includes('[RAPIDO]') || r.includes('[ITEMS]') || r.includes('NON-DEDUCTIBLE');
+    // Salary/final payment entries advance_tracker me padi hain — wo salary paid hai,
+    // advance deduction me dobara minus nahi hoga (opening/paid me count hota hai).
+    return r.includes('[PETROL]') || r.includes('[RAPIDO]') || r.includes('[ITEMS]') || r.includes('NON-DEDUCTIBLE')
+      || r.includes('SALARY') || r.includes('FINAL PAYMENT');
   },
 
   // Get pending advances (outstanding balance that employee has taken)
@@ -255,16 +231,13 @@ window.EMPLOYEE_LEDGER = {
 
   // Get opening balance (previous months pending salary)
   async getOpeningBalance(empId, monthStr) {
-    const monthStart = monthStr + '-01';
     try {
       const { data } = await sb.from('salary_tracker')
-        .select('salary_due, salary_paid')
+        .select('salary_due, salary_paid, month, is_opening_balance')
         .eq('emp_id', empId)
-        .lt('payment_date', monthStart);
-
-      const totalDue = (data || []).reduce((s, r) => s + Number(r.salary_due || 0), 0);
-      const totalPaid = (data || []).reduce((s, r) => s + Number(r.salary_paid || 0), 0);
-      return totalDue - totalPaid;
+        .lt('month', monthStr);
+      // Opening row (jaise Dec-2026 pending) Jan-2027 se carry forward hota hai.
+      return (data || []).reduce((sum, r) => sum + Number(r.salary_due || 0) - Number(r.salary_paid || 0), 0);
     } catch(e) {
       return 0;
     }

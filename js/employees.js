@@ -1,17 +1,8 @@
 
 function isEmpCleanerPieceRate(e) {
   if (!e) return false;
-  if (window.EMPLOYEE_LEDGER && typeof window.EMPLOYEE_LEDGER.isPerFlatStaff === 'function') {
-    return window.EMPLOYEE_LEDGER.isPerFlatStaff(e);
-  }
-  const savedType = localStorage.getItem('tuhh_emp_type_' + e.emp_id);
-  if (savedType === 'per_flat') return true;
-  if (savedType === 'monthly') return false;
-  const name = (e.name || '').toLowerCase();
-  if (name.includes('praveen') || name.includes('arman') || name.includes('shuaib') || name.includes('aniket')) return false;
-  if (name.includes('kanchan') || name.includes('shalu') || name.includes('laxmi')) return true;
-  const role = (e.role || '').toLowerCase();
-  return role.includes('maid') || role.includes('clean');
+  // DB employee_type hi truth hai, naam/role se guess nahi.
+  return e.employee_type === 'per_flat';
 }
 window.isEmpCleanerPieceRate = isEmpCleanerPieceRate;
 
@@ -4215,12 +4206,14 @@ async function renderEmployeePayReport() {
       { data: emps, error: empErr },
       { data: tasks, error: taskErr },
       { data: salaries, error: salErr },
-      { data: advances, error: advErr }
+      { data: advances, error: advErr },
+      { data: attendance }
     ] = await Promise.all([
       sb.from('employees').select('emp_id,name,role,per_flat_rate,employee_type,monthly_salary,status,is_active,phone').order('name'),
       sb.from('employee_tasks').select('emp_id,status,assigned_date,task_type').gte('assigned_date', dateFrom).lte('assigned_date', dateTo),
       sb.from('salary_tracker').select('emp_id,salary_paid,payment_date,month'),
-      sb.from('advance_tracker').select('emp_id,advance_amount,repaid_amount,date_given,reason')
+      sb.from('advance_tracker').select('emp_id,advance_amount,repaid_amount,date_given,reason,is_deducted'),
+      sb.from('attendance_log').select('emp_id,status,att_date').gte('att_date', dateFrom).lte('att_date', dateTo)
     ]);
 
     if (empErr) console.error('Error fetching employees:', empErr);
@@ -4251,12 +4244,24 @@ async function renderEmployeePayReport() {
       }
     });
 
-    // 4. Filter advances within date range
+    // 3b. Opening balance: pichhle month tak ka pending (Dec-2026 se Jan-2027 carry)
+    const openingByEmp = {};
+    (salaries || []).forEach(s => {
+      if (s.month && s.month < dateFrom.slice(0,7)) {
+        openingByEmp[s.emp_id] = (openingByEmp[s.emp_id] || 0) + Number(s.salary_due || 0) - Number(s.salary_paid || 0);
+      }
+    });
+    const attByEmp = {};
+    (attendance || []).forEach(a => { (attByEmp[a.emp_id] = attByEmp[a.emp_id] || []).push(a); });
+
+    // 4. Outstanding advance up to dateTo (salary/final-payment entries advance nahi)
     const advByEmp = {};
     (advances || []).forEach(a => {
       const aDate = (a.date_given || '').slice(0, 10);
-      if (aDate && aDate >= dateFrom && aDate <= dateTo) {
-        advByEmp[a.emp_id] = (advByEmp[a.emp_id] || 0) + Number(a.advance_amount || 0);
+      const r = String(a.reason || '').toUpperCase();
+      const nonDeduct = r.includes('[PETROL]') || r.includes('[RAPIDO]') || r.includes('[ITEMS]') || r.includes('NON-DEDUCTIBLE') || r.includes('SALARY') || r.includes('FINAL PAYMENT');
+      if (aDate && aDate <= dateTo && !a.is_deducted && !nonDeduct) {
+        advByEmp[a.emp_id] = (advByEmp[a.emp_id] || 0) + Math.max(0, Number(a.advance_amount || 0) - Number(a.repaid_amount || 0));
       }
     });
 
@@ -4277,7 +4282,7 @@ async function renderEmployeePayReport() {
 
     targetEmps.forEach(e => {
       const savedType = localStorage.getItem('tuhh_emp_type_' + e.emp_id);
-      const isPerFlat = (savedType === 'per_flat') || (e.employee_type === 'per_flat') || isEmpCleanerPieceRate(e);
+      const isPerFlat = isEmpCleanerPieceRate(e);
 
       // Apply type filter
       if (typeFilter === 'per_flat' && !isPerFlat) return;
@@ -4285,7 +4290,7 @@ async function renderEmployeePayReport() {
 
       const isActive = isEmployeeActive(e);
       const empTasks = tasksByEmp[e.emp_id] || [];
-      const doneFlats = empTasks.filter(t => t.status === 'Completed').length;
+      const doneFlats = empTasks.filter(t => t.status === 'Completed' && t.task_type === 'Cleaning').length;
       const pendFlats = empTasks.filter(t => t.status === 'Pending').length;
 
       let earned = 0;
@@ -4293,7 +4298,7 @@ async function renderEmployeePayReport() {
       let workDetails = '';
 
       if (isPerFlat) {
-        const rate = Number(localStorage.getItem('tuhh_cleaner_rate_' + e.emp_id)) || e.per_flat_rate || 133;
+        const rate = Number(e.per_flat_rate) > 0 ? Number(e.per_flat_rate) : 133;
         earned = doneFlats * rate;
         rateDisplay = `₹${rate}/flat`;
         workDetails = `${doneFlats} flats cleaned`;
@@ -4301,9 +4306,13 @@ async function renderEmployeePayReport() {
       } else {
         const mSal = Number(e.monthly_salary) || 0;
         rateDisplay = `₹${mSal.toLocaleString('en-IN')}/mo`;
+        const att = attByEmp[e.emp_id] || [];
+        const absent = att.filter(a => a.status === 'Absent').length;
+        const half = att.filter(a => a.status === 'Half Day').length;
         if (diffDays >= 27 && diffDays <= 31) {
-          earned = mSal;
-          workDetails = '1 Full Month';
+          const deduction = Math.round((absent + half * 0.5) * (mSal / 30));
+          earned = Math.max(0, mSal - deduction);
+          workDetails = absent || half ? `1 Month · ${absent} absent${half ? ' · ' + half + ' half' : ''} (-₹${deduction.toLocaleString('en-IN')})` : '1 Full Month (100% attendance)';
         } else {
           earned = Math.round((mSal / 30) * diffDays);
           workDetails = `${diffDays} Days (@ ₹${Math.round(mSal / 30)}/day)`;
@@ -4313,7 +4322,8 @@ async function renderEmployeePayReport() {
       const paid = salByEmp[e.emp_id] || 0;
       const advance = advByEmp[e.emp_id] || 0;
       const totalRcvd = paid + advance;
-      const balance = earned - totalRcvd;
+      const opening = openingByEmp[e.emp_id] || 0;
+      const balance = opening + earned - totalRcvd;
 
       grandEarned += earned;
       grandPaid += paid;
@@ -4329,6 +4339,7 @@ async function renderEmployeePayReport() {
         rateDisplay,
         workDetails,
         earned,
+        opening,
         paid,
         advance,
         totalRcvd,
