@@ -1,8 +1,8 @@
-// Missing Data Bookings — aaj se future tak, all properties (v732)
+// Missing Data Bookings — aaj se future tak, all properties (v734)
 // Kaun si booking me kya missing hai: mobile, guest naam, guests, amount, ID.
 // Calendar blocks (Offline-Blocked) default me nahi dikhte — wo guest booking nahi hain.
 (function () {
-  var state = { from: null, filter: 'core', showBlocks: false, rows: [], rooms: {}, loading: false };
+  var state = { from: null, filter: 'all', showBlocks: false, rows: [], rooms: {}, loading: false };
 
   function todayIST() {
     try {
@@ -23,6 +23,27 @@
     return m;
   }
   var LABELS = { mobile: 'Mobile missing/galat', name: 'Guest naam adhoora', guests: 'Guests khali', amount: 'Amount ₹0', id: 'ID missing' };
+
+  function mobileStatus(b) {
+    var raw = String(b.phone || '').trim();
+    var digits = raw.replace(/\D/g, '');
+    if (!raw || !digits) return 'missing';
+    if (raw.indexOf('*') >= 0) return 'wrong';
+    if (digits.length === 10) return 'filled';
+    if (digits.length === 12 && digits.indexOf('91') === 0) return 'filled';
+    if (digits.length === 11 && digits.indexOf('0') === 0) return 'filled';
+    return 'wrong';
+  }
+  function maskedMobile(b) {
+    var digits = String(b.phone || '').replace(/\D/g, '');
+    if (!digits) return 'Mobile nahi hai';
+    return '•••• ' + digits.slice(-4);
+  }
+  var MOBILE_BADGE = {
+    filled: { label: 'Mobile Filled', bg: '#FFF3D6', fg: '#7A5A00', bd: '#E5C766' },
+    missing: { label: 'Mobile Missing', bg: '#FDF0EC', fg: '#9C2B2B', bd: '#F0C9C0' },
+    wrong: { label: 'Mobile Wrong / Masked', bg: '#FFF4E5', fg: '#9A5B00', bd: '#F0D9B5' }
+  };
 
   function sourceOf(b) {
     var mode = String(b.booking_mode || '');
@@ -55,19 +76,19 @@
   }
 
   function visible() {
-    return state.rows.map(function (b) { return { b: b, m: missingOf(b) }; })
+    return state.rows.map(function (b) { return { b: b, m: missingOf(b), ms: mobileStatus(b) }; })
       .filter(function (x) {
         if (!state.showBlocks && /blocked/i.test(String(x.b.booking_mode || ''))) return false;
-        if (state.filter === 'core') return x.m.some(function (k) { return k !== 'id'; });
-        if (state.filter === 'all') return x.m.length > 0;
-        return x.m.indexOf(state.filter) >= 0;
+        if (state.filter === 'all') return true;
+        return x.ms === state.filter;
       });
   }
   function counts() {
-    var c = { total: 0, core: 0, all: 0, mobile: 0, name: 0, guests: 0, amount: 0, id: 0 };
+    var c = { total: 0, core: 0, all: 0, mobile: 0, name: 0, guests: 0, amount: 0, id: 0, filled: 0, missing: 0, wrong: 0 };
     state.rows.forEach(function (b) {
       if (/blocked/i.test(String(b.booking_mode || ''))) return;
       c.total++;
+      c[mobileStatus(b)]++;
       var m = missingOf(b);
       if (m.some(function (k) { return k !== 'id'; })) c.core++;
       if (m.length) c.all++;
@@ -88,7 +109,9 @@
     var list = visible();
     var cards = list.map(function (x) {
       var b = x.b;
-      var badges = x.m.map(function (k) {
+      var mb = MOBILE_BADGE[x.ms];
+      var mobileBadge = '<span style="background:' + mb.bg + ';color:' + mb.fg + ';border:1px solid ' + mb.bd + ';padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:800;">' + mb.label + ' · ' + esc(maskedMobile(b)) + '</span>';
+      var badges = mobileBadge + ' ' + x.m.filter(function (k) { return k !== 'mobile'; }).map(function (k) {
         return '<span style="background:#FDF0EC;color:#9C2B2B;border:1px solid #F0C9C0;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;">' + LABELS[k] + '</span>';
       }).join(' ');
       return '<div style="background:#FFFDF7;border:1px solid #EDE0C8;border-left:4px solid #C9A227;border-radius:12px;padding:13px 15px;margin-bottom:10px;">' +
@@ -107,7 +130,7 @@
         '<div style="font-size:20px;font-weight:900;">Missing Data Bookings</div>' +
         '<div style="font-size:13px;opacity:.92;margin-top:3px;">Saari properties · aaj se future tak ki bookings me kya missing hai. Calendar blocks isme nahi aate.</div>' +
         '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:13px;">' +
-          '<span>Total bookings: <b>' + c.total + '</b></span><span>Core data missing: <b>' + c.core + '</b></span><span>ID missing: <b>' + c.id + '</b></span>' +
+           '<span>Total bookings: <b>' + c.total + '</b></span><span>Mobile Filled: <b>' + c.filled + '</b></span><span>Mobile Missing: <b>' + c.missing + '</b></span><span>Mobile Wrong: <b>' + c.wrong + '</b></span>' +
         '</div></div>' +
 
       '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 10px;">' +
@@ -118,14 +141,13 @@
       '</div>' +
 
       '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px;">' +
-        chip('core', 'Core missing', c.core) + chip('mobile', 'Mobile', c.mobile) + chip('name', 'Naam', c.name) +
-        chip('guests', 'Guests', c.guests) + chip('amount', 'Amount', c.amount) + chip('id', 'ID', c.id) + chip('all', 'Sab missing', c.all) +
+        chip('all', 'All', c.total) + chip('missing', 'Mobile Missing', c.missing) + chip('wrong', 'Mobile Wrong', c.wrong) + chip('filled', 'Mobile Filled', c.filled) +
       '</div>' +
 
       '<div style="font-size:12.5px;color:#6B5B4F;margin-bottom:12px;">Airbnb booking ka naam/guests/amount Gmail confirmation email se har 15 minute me auto-fill hota hai. Mobile Airbnb email me nahi hota — wo guest se lekar Edit me bharna padega. ID aam taur par check-in par aati hai, isliye future booking me ID missing normal hai.</div>' +
 
       (state.loading ? '<div style="text-align:center;padding:40px;color:#6B5B4F;font-weight:700;">Load ho raha hai…</div>'
-        : (cards || '<div style="text-align:center;padding:40px;background:#FFFDF7;border:1px solid #EDE0C8;border-radius:14px;color:#4A1228;font-weight:800;">Is filter me koi booking missing nahi hai. Sab proper hai.</div>')) +
+        : (cards || '<div style="text-align:center;padding:40px;background:#FFFDF7;border:1px solid #EDE0C8;border-radius:14px;color:#4A1228;font-weight:800;">Is filter me koi booking nahi hai.</div>')) +
       '</div>';
 
     if (typeof renderShell === 'function') renderShell(html, 'missing-data');
