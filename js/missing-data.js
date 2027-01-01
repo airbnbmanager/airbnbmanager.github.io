@@ -39,7 +39,7 @@
   function missingOf(b, groups) {
     var m = [];
     var digits = String(b.phone || '').replace(/\D/g, '');
-    var intl = String(b.phone || '').trim().charAt(0) === '+' && digits.length >= 8 && digits.length <= 15;
+    var intl = String(b.phone || '').replace(/[^+0-9]/g,'').charAt(0) === '+' && digits.length >= 8 && digits.length <= 15;
     if (!intl && (!b.phone || String(b.phone).indexOf('*') >= 0 || digits.length < 10)) m.push('mobile');
     var grp = groups && b.stay_group_id ? groups[String(b.stay_group_id)] : null;
     var isGroup = !!(grp && grp.rows > 1);
@@ -52,7 +52,7 @@
   var LABELS = { mobile: 'Mobile missing/galat', name: 'Guest naam adhoora', guests: 'Guests khali', amount: 'Amount ₹0', id: 'ID missing' };
 
   function mobileStatus(b) {
-    var raw = String(b.phone || '').trim();
+    var raw = String(b.phone || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
     var digits = raw.replace(/\D/g, '');
     if (!raw || !digits) return 'missing';
     if (raw.indexOf('*') >= 0) return 'wrong';
