@@ -1877,6 +1877,8 @@ body.tuhh-modal-open {
     display: table !important;
     width: max-content !important;
     min-width: max-content !important;
+    border-collapse: separate !important;
+    overflow: visible !important;
   }
 
   /* 2. Unified Timeline & Calendar Fixes */
@@ -2527,7 +2529,12 @@ body.tuhh-modal-open {
 .hh-timeline-viewport {
   overflow-x: auto !important;
   overflow-y: auto !important;
-  max-height: min(760px, calc(100vh - 210px)) !important;
+  /* Fit inside the visible screen (toolbar+legend+KPI above) so the
+     internal scroll is what moves — that is what keeps the frozen
+     property column and date header on screen while scrolling. */
+  height: min(760px, calc(100dvh - 330px)) !important;
+  min-height: 380px !important;
+  max-height: min(760px, calc(100dvh - 330px)) !important;
   position: relative !important;
   overscroll-behavior: contain !important;
   -webkit-overflow-scrolling: touch !important;
@@ -2542,6 +2549,10 @@ body.tuhh-modal-open {
   min-width: 100%;
   border-collapse: separate !important;
   border-spacing: 0 !important;
+  /* Global table rule sets overflow:hidden — that creates a scroll
+     container on the table itself and breaks position:sticky freeze
+     panes. Must stay visible for property/date freeze to work. */
+  overflow: visible !important;
 }
 
 /* 1. TOP-LEFT INTERSECTION CELL (Frozen Both Top & Left) */
@@ -3435,6 +3446,11 @@ body.tuhh-modal-open {
 }
 
 @media (max-width: 768px) {
+  .hh-timeline-viewport {
+    height: calc(100dvh - 300px) !important;
+    min-height: 340px !important;
+    max-height: calc(100dvh - 300px) !important;
+  }
   .hh-kpi-ribbon-5 {
     grid-template-columns: repeat(2, 1fr) !important;
   }

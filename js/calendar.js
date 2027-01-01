@@ -445,7 +445,9 @@ async function renderReports(forceRefresh = false) {
            ════════════════════════════════════════════════════════════ */
         .hh-timeline-viewport {
           overflow: auto !important;
-          max-height: min(760px, calc(100vh - 210px)) !important;
+          height: min(760px, calc(100dvh - 330px)) !important;
+          min-height: 380px !important;
+          max-height: min(760px, calc(100dvh - 330px)) !important;
           position: relative !important;
           overscroll-behavior: contain !important;
           -webkit-overflow-scrolling: touch !important;
@@ -456,6 +458,7 @@ async function renderReports(forceRefresh = false) {
           position: static !important;
           border-collapse: separate !important;
           border-spacing: 0 !important;
+          overflow: visible !important;
         }
 
         /* 1. TOP-LEFT CORNER (Frozen Both Top & Left) */
@@ -527,6 +530,13 @@ async function renderReports(forceRefresh = false) {
         }
         .hh-today-vertical-line {
           z-index: 10 !important;
+        }
+        @media (max-width: 768px) {
+          .hh-timeline-viewport {
+            height: calc(100dvh - 300px) !important;
+            min-height: 340px !important;
+            max-height: calc(100dvh - 300px) !important;
+          }
         }
       </style>
 
