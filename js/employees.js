@@ -4404,50 +4404,50 @@ async function renderEmployeePayReport() {
     };
 
     const rows = processed.map(item => {
-      const balColor = item.balance > 0 ? '#B91C1C' : item.balance < 0 ? '#B45309' : '#059669';
-      const balLabel = item.balance > 0 ? `₹${item.balance.toLocaleString('en-IN')} बाकी ⬆️` :
-                       item.balance < 0 ? `₹${Math.abs(item.balance).toLocaleString('en-IN')} ज़्यादा दिया ⬇️` :
-                                          '✅ Clear';
+      const balColor = item.balance > 0 ? '#7A1F2B' : item.balance < 0 ? '#9A6B1F' : '#5F7052';
+      const balLabel = item.balance > 0 ? `₹${item.balance.toLocaleString('en-IN')} बाकी ` :
+                       item.balance < 0 ? `₹${Math.abs(item.balance).toLocaleString('en-IN')} ज़्यादा दिया ` :
+                                          'Clear';
 
       const typeBadge = item.isPerFlat ?
-        `<span style="font-size:10px;font-weight:700;color:#7E22CE;background:#FAF5FF;border:1px solid #E9D5FF;padding:2px 6px;border-radius:12px;">🧹 Per-Flat</span>` :
-        `<span style="font-size:10px;font-weight:700;color:#3A071E;background:#FFFBEB;border:1px solid #FDE68A;padding:2px 6px;border-radius:12px;">💼 Fixed Monthly</span>`;
+        `<span style="font-size:10px;font-weight:700;color:#8A6414;background:#FBF3DF;border:1px solid #E8D5A8;padding:2px 6px;border-radius:12px;">Per-Flat</span>` :
+        `<span style="font-size:10px;font-weight:700;color:#3A071E;background:#FBF3DF;border:1px solid #E8D5A8;padding:2px 6px;border-radius:12px;">Fixed Monthly</span>`;
 
       return `
-        <tr style="border-bottom:1px solid var(--border);background:${item.isActive ? 'transparent' : '#FFF1F2'};">
+        <tr style="border-bottom:1px solid var(--border);background:${item.isActive ? 'transparent' : '#FBF3EC'};">
           <td style="padding:10px 8px;">
             <div style="font-weight:700;font-size:13.5px;color:var(--dark);">${escapeHtml(item.name)}</div>
             <div style="display:flex;align-items:center;gap:5px;margin-top:2px;flex-wrap:wrap;">
               ${getEmpRoleBadge(item.role)}
               ${typeBadge}
-              ${!item.isActive ? '<span style="font-size:9.5px;color:#DC2626;background:#FEE2E2;padding:1px 5px;border-radius:4px;font-weight:800;">DISABLED / FIRED</span>' : ''}
+              ${!item.isActive ? '<span style="font-size:9.5px;color:#9B2226;background:#F7E3E0;padding:1px 5px;border-radius:4px;font-weight:800;">DISABLED / FIRED</span>' : ''}
             </div>
           </td>
           <td style="text-align:center;padding:10px 8px;">
             ${item.isPerFlat ? `
-              <span style="font-size:18px;font-weight:800;color:#4F46E5;">${item.doneFlats}</span>
+              <span style="font-size:18px;font-weight:800;color:#4A1228;">${item.doneFlats}</span>
               <div style="font-size:10px;color:var(--muted);font-weight:600;">flats</div>
-              ${item.pendFlats > 0 ? `<div style="font-size:10px;color:#B45309;font-weight:600;">${item.pendFlats} pend</div>` : ''}
+              ${item.pendFlats > 0 ? `<div style="font-size:10px;color:#9A6B1F;font-weight:600;">${item.pendFlats} pend</div>` : ''}
             ` : `
-              <span style="font-size:13px;font-weight:700;color:#334155;">${item.workDetails}</span>
+              <span style="font-size:13px;font-weight:700;color:#3D2C2C;">${item.workDetails}</span>
             `}
           </td>
-          <td style="text-align:center;padding:10px 8px;color:#64748B;font-weight:700;font-size:12.5px;">${item.rateDisplay}</td>
-          <td style="text-align:right;padding:10px 8px;color:#7C3AED;font-weight:700;font-size:13px;white-space:nowrap;">₹${item.opening.toLocaleString('en-IN')}
-            <button class="btn-sm" style="background:#EDE9FE;color:#5B21B6;padding:2px 7px;font-size:10.5px;font-weight:800;border:1px solid #DDD6FE;border-radius:6px;cursor:pointer;margin-left:4px;"
-              onclick="editOpeningBalance('${item.emp_id}','${escapeHtml(item.name).replace(/'/g,"\\'")}',${item.opening})" title="Opening balance set karo">✏️ Set</button>
+          <td style="text-align:center;padding:10px 8px;color:#8A7A72;font-weight:700;font-size:12.5px;">${item.rateDisplay}</td>
+          <td style="text-align:right;padding:10px 8px;color:#8A6414;font-weight:700;font-size:13px;white-space:nowrap;">₹${item.opening.toLocaleString('en-IN')}
+            <button class="btn-sm" style="background:#FBF3DF;color:#6B4E12;padding:2px 7px;font-size:10.5px;font-weight:800;border:1px solid #E8D5A8;border-radius:6px;cursor:pointer;margin-left:4px;"
+              onclick="editOpeningBalance('${item.emp_id}','${escapeHtml(item.name).replace(/'/g,"\\'")}',${item.opening})" title="Opening balance set karo">Set</button>
           </td>
           <td style="text-align:right;padding:10px 8px;font-weight:800;color:#3A071E;font-size:14px;">₹${item.earned.toLocaleString('en-IN')}</td>
-          <td style="text-align:right;padding:10px 8px;color:#059669;font-weight:700;font-size:13px;">₹${item.paid.toLocaleString('en-IN')}</td>
-          <td style="text-align:right;padding:10px 8px;color:#B45309;font-weight:700;font-size:13px;">₹${(item.advanceGiven + item.advanceExtra).toLocaleString('en-IN')}</td>
-          <td style="text-align:right;padding:10px 8px;color:#DC2626;font-weight:800;font-size:13px;">₹${item.advance.toLocaleString('en-IN')}</td>
+          <td style="text-align:right;padding:10px 8px;color:#5F7052;font-weight:700;font-size:13px;">₹${item.paid.toLocaleString('en-IN')}</td>
+          <td style="text-align:right;padding:10px 8px;color:#9A6B1F;font-weight:700;font-size:13px;">₹${(item.advanceGiven + item.advanceExtra).toLocaleString('en-IN')}</td>
+          <td style="text-align:right;padding:10px 8px;color:#9B2226;font-weight:800;font-size:13px;">₹${item.advance.toLocaleString('en-IN')}</td>
           <td style="text-align:right;padding:10px 8px;font-weight:800;color:${balColor};font-size:13px;">${balLabel}</td>
           <td style="text-align:center;padding:10px 8px;white-space:nowrap;">
-            <button class="btn-sm" style="background:#0F172A;color:#fff;padding:4px 9px;font-size:11px;font-weight:700;border:none;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;"
+            <button class="btn-sm" style="background:#4A1228;color:#fff;padding:4px 9px;font-size:11px;font-weight:700;border:none;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;"
               onclick="printEmployeePaySlip('${item.emp_id}')" title="Print or Save PDF Salary Slip">
               <span>📄</span> PDF Slip
             </button>
-            <button class="btn-sm" style="background:#25D366;color:#fff;padding:4px 8px;font-size:11px;font-weight:700;border:none;border-radius:6px;cursor:pointer;margin-left:4px;"
+            <button class="btn-sm" style="background:#8A6414;color:#fff;padding:4px 8px;font-size:11px;font-weight:700;border:none;border-radius:6px;cursor:pointer;margin-left:4px;"
               onclick="shareEmployeePaySlip('${item.emp_id}')" title="Send WhatsApp Salary Slip">
               <span>📲</span>
             </button>
@@ -4458,69 +4458,69 @@ async function renderEmployeePayReport() {
 
     // 📱 Native Mobile Staff Cards for high-end phone experience
     const mobileCards = processed.map(item => {
-      const balColor = item.balance > 0 ? '#B91C1C' : item.balance < 0 ? '#B45309' : '#059669';
-      const balBadge = item.balance > 0 ? `<span style="background:#FEE2E2;color:#991B1B;font-weight:800;padding:3px 8px;border-radius:6px;font-size:11.5px;">₹${item.balance.toLocaleString('en-IN')} बाकी ⬆️</span>` :
-                       item.balance < 0 ? `<span style="background:#FEF3C7;color:#92400E;font-weight:800;padding:3px 8px;border-radius:6px;font-size:11.5px;">₹${Math.abs(item.balance).toLocaleString('en-IN')} ज़्यादा ⬇️</span>` :
-                                          `<span style="background:#DCFCE7;color:#166534;font-weight:800;padding:3px 8px;border-radius:6px;font-size:11.5px;">✅ Clear</span>`;
+      const balColor = item.balance > 0 ? '#7A1F2B' : item.balance < 0 ? '#9A6B1F' : '#5F7052';
+      const balBadge = item.balance > 0 ? `<span style="background:#F7E3E0;color:#7A1F2B;font-weight:800;padding:3px 8px;border-radius:6px;font-size:11.5px;">₹${item.balance.toLocaleString('en-IN')} बाकी </span>` :
+                       item.balance < 0 ? `<span style="background:#FBF3DF;color:#6B4E12;font-weight:800;padding:3px 8px;border-radius:6px;font-size:11.5px;">₹${Math.abs(item.balance).toLocaleString('en-IN')} ज़्यादा </span>` :
+                                          `<span style="background:#EDF2E6;color:#4E6440;font-weight:800;padding:3px 8px;border-radius:6px;font-size:11.5px;">Clear</span>`;
 
       const typeBadge = item.isPerFlat ?
-        `<span style="font-size:10px;font-weight:700;color:#7E22CE;background:#FAF5FF;border:1px solid #E9D5FF;padding:2px 6px;border-radius:12px;">🧹 Per-Flat</span>` :
-        `<span style="font-size:10px;font-weight:700;color:#3A071E;background:#FFFBEB;border:1px solid #FDE68A;padding:2px 6px;border-radius:12px;">💼 Fixed</span>`;
+        `<span style="font-size:10px;font-weight:700;color:#8A6414;background:#FBF3DF;border:1px solid #E8D5A8;padding:2px 6px;border-radius:12px;">Per-Flat</span>` :
+        `<span style="font-size:10px;font-weight:700;color:#3A071E;background:#FBF3DF;border:1px solid #E8D5A8;padding:2px 6px;border-radius:12px;">Fixed</span>`;
 
       return `
-        <div class="card" style="padding:14px;border-radius:14px;border-left:4px solid ${item.balance > 0 ? '#EF4444' : item.balance < 0 ? '#F59E0B' : '#10B981'};margin-bottom:10px;background:${item.isActive ? '#fff' : '#FFF1F2'};">
+        <div class="card" style="padding:14px;border-radius:14px;border-left:4px solid ${item.balance > 0 ? '#9B2226' : item.balance < 0 ? '#C9973F' : '#7C8B6F'};margin-bottom:10px;background:${item.isActive ? '#fff' : '#FBF3EC'};">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
             <div>
               <div style="font-weight:800;font-size:15px;color:var(--dark);">${escapeHtml(item.name)}</div>
               <div style="display:flex;align-items:center;gap:5px;margin-top:3px;flex-wrap:wrap;">
                 ${getEmpRoleBadge(item.role)}
                 ${typeBadge}
-                ${!item.isActive ? '<span style="font-size:9.5px;color:#DC2626;background:#FEE2E2;padding:1px 5px;border-radius:4px;font-weight:800;">FIRED</span>' : ''}
+                ${!item.isActive ? '<span style="font-size:9.5px;color:#9B2226;background:#F7E3E0;padding:1px 5px;border-radius:4px;font-weight:800;">FIRED</span>' : ''}
               </div>
             </div>
             <div>${balBadge}</div>
           </div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;background:#F8FAFC;padding:10px;border-radius:10px;border:1px solid #E2E8F0;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;background:#FBF8F3;padding:10px;border-radius:10px;border:1px solid #EADFC8;">
             <div>
-              <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Work Done</div>
-              <div style="font-size:13px;font-weight:800;color:#334155;margin-top:2px;">
-                ${item.isPerFlat ? `🧹 ${item.doneFlats} flats <span style="font-size:10.5px;color:#64748B;">(@ ${item.rateDisplay})</span>` : `💼 ${item.workDetails}`}
+              <div style="font-size:10px;font-weight:700;color:#8A7A72;text-transform:uppercase;">Work Done</div>
+              <div style="font-size:13px;font-weight:800;color:#3D2C2C;margin-top:2px;">
+                ${item.isPerFlat ? `${item.doneFlats} flats <span style="font-size:10.5px;color:#8A7A72;">(@ ${item.rateDisplay})</span>` : `${item.workDetails}`}
               </div>
             </div>
             <div>
-              <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Gross Earned</div>
+              <div style="font-size:10px;font-weight:700;color:#8A7A72;text-transform:uppercase;">Gross Earned</div>
               <div style="font-size:14px;font-weight:900;color:#3A071E;margin-top:2px;">₹${item.earned.toLocaleString('en-IN')}</div>
             </div>
             <div>
-              <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Opening Balance</div>
-              <div style="font-size:13px;font-weight:800;color:#7C3AED;margin-top:2px;">₹${item.opening.toLocaleString('en-IN')}
-                <button type="button" style="background:#EDE9FE;color:#5B21B6;padding:2px 8px;font-size:10.5px;font-weight:800;border:1px solid #DDD6FE;border-radius:6px;cursor:pointer;margin-left:4px;"
-                  onclick="editOpeningBalance('${item.emp_id}','${escapeHtml(item.name).replace(/'/g,"\\'")}',${item.opening})">✏️ Set</button>
+              <div style="font-size:10px;font-weight:700;color:#8A7A72;text-transform:uppercase;">Opening Balance</div>
+              <div style="font-size:13px;font-weight:800;color:#8A6414;margin-top:2px;">₹${item.opening.toLocaleString('en-IN')}
+                <button type="button" style="background:#FBF3DF;color:#6B4E12;padding:2px 8px;font-size:10.5px;font-weight:800;border:1px solid #E8D5A8;border-radius:6px;cursor:pointer;margin-left:4px;"
+                  onclick="editOpeningBalance('${item.emp_id}','${escapeHtml(item.name).replace(/'/g,"\\'")}',${item.opening})">Set</button>
               </div>
             </div>
             <div>
-              <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Salary Paid</div>
-              <div style="font-size:13px;font-weight:800;color:#059669;margin-top:2px;">₹${item.paid.toLocaleString('en-IN')}</div>
+              <div style="font-size:10px;font-weight:700;color:#8A7A72;text-transform:uppercase;">Salary Paid</div>
+              <div style="font-size:13px;font-weight:800;color:#5F7052;margin-top:2px;">₹${item.paid.toLocaleString('en-IN')}</div>
             </div>
             <div>
-              <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Advance Diya</div>
-              <div style="font-size:13px;font-weight:800;color:#B45309;margin-top:2px;">₹${(item.advanceGiven + item.advanceExtra).toLocaleString('en-IN')}</div>
+              <div style="font-size:10px;font-weight:700;color:#8A7A72;text-transform:uppercase;">Advance Diya</div>
+              <div style="font-size:13px;font-weight:800;color:#9A6B1F;margin-top:2px;">₹${(item.advanceGiven + item.advanceExtra).toLocaleString('en-IN')}</div>
             </div>
             <div>
-              <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Advance Outstanding</div>
-              <div style="font-size:13px;font-weight:800;color:#DC2626;margin-top:2px;">₹${item.advance.toLocaleString('en-IN')}</div>
+              <div style="font-size:10px;font-weight:700;color:#8A7A72;text-transform:uppercase;">Advance Outstanding</div>
+              <div style="font-size:13px;font-weight:800;color:#9B2226;margin-top:2px;">₹${item.advance.toLocaleString('en-IN')}</div>
             </div>
           </div>
 
           <div style="display:flex;gap:8px;align-items:center;">
-            <button type="button" class="btn-sm" style="flex:1;background:#0F172A;color:#fff;padding:8px 12px;font-size:12px;font-weight:800;border:none;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;"
+            <button type="button" class="btn-sm" style="flex:1;background:#4A1228;color:#fff;padding:8px 12px;font-size:12px;font-weight:800;border:none;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;"
               onclick="printEmployeePaySlip('${item.emp_id}')">
-              📄 PDF Salary Slip
+              PDF Salary Slip
             </button>
-            <button type="button" class="btn-sm" style="background:#25D366;color:#fff;padding:8px 14px;font-size:12px;font-weight:800;border:none;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;"
+            <button type="button" class="btn-sm" style="background:#8A6414;color:#fff;padding:8px 14px;font-size:12px;font-weight:800;border:none;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;"
               onclick="shareEmployeePaySlip('${item.emp_id}')" title="Share WhatsApp Slip">
-              📲 WhatsApp
+              WhatsApp
             </button>
           </div>
         </div>
@@ -4531,40 +4531,49 @@ async function renderEmployeePayReport() {
       <style>
         .epr-mobile-cards { display: none; }
         .epr-desktop-table { display: block; }
+        .epr-head { border-top: 4px solid #C9973F; }
+        .epr-head h1 { letter-spacing: .2px; }
+        .epr-kpis .card { border-radius: 14px; padding: 14px 10px !important; }
+        .epr-table th { text-transform: uppercase; letter-spacing: .6px; font-size: 10.5px !important; padding: 12px 8px !important; }
+        .epr-table tbody tr:hover { background: #FBF6EA !important; }
+        .epr-table td { padding: 12px 8px !important; }
+        .epr-note li { margin-bottom: 3px; }
         @media (max-width: 768px) {
           .epr-mobile-cards { display: flex; flex-direction: column; gap: 8px; }
           .epr-desktop-table { display: none; }
           .epr-view-toggle { display: inline-flex !important; }
+          .epr-kpis { grid-template-columns: repeat(2, 1fr) !important; }
+          .epr-head { padding: 14px !important; }
         }
       </style>
 
       <!-- Header -->
-      <div class="card" style="padding:14px;border-radius:14px;margin-bottom:12px;">
+      <div class="card epr-head" style="padding:18px;border-radius:16px;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
-            <h1 style="margin:0;font-size:clamp(18px, 4.5vw, 22px);font-weight:800;color:var(--dark);">💰 Employee Pay Report</h1>
+            <h1 style="margin:0;font-size:clamp(18px, 4.5vw, 22px);font-weight:800;color:var(--dark);">Employee Pay Report</h1>
             <div class="sub" style="margin-top:2px;font-size:12px;">
               Per-Flat Cleaners + Fixed Monthly Staff &bull; <strong>${dateFrom} to ${dateTo}</strong>
             </div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <button class="btn-sm" style="background:#0F172A;color:#fff;font-weight:800;padding:7px 14px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"
+            <button class="btn-sm" style="background:#4A1228;color:#fff;font-weight:800;padding:7px 14px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"
               onclick="downloadEmployeePayReportPDF()" title="PDF Report download karo">
-              📥 PDF Report
+              PDF Report
             </button>
-            <button class="btn-sm" style="background:#059669;color:#fff;font-weight:700;padding:7px 12px;border-radius:8px;border:none;cursor:pointer;"
+            <button class="btn-sm" style="background:#5F7052;color:#fff;font-weight:700;padding:7px 12px;border-radius:8px;border:none;cursor:pointer;"
               onclick="exportEmployeePayReportCSV()">
-              📥 CSV
+              CSV
             </button>
-            <button class="btn-sm outline" onclick="renderEmployeePayReport()">🔄</button>
+            <button class="btn-sm outline" onclick="renderEmployeePayReport()"></button>
           </div>
         </div>
 
         <!-- Filter Controls -->
-        <div style="display:flex;align-items:stretch;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding:12px;background:#F8FAFC;border-radius:10px;border:1px solid var(--border);">
+        <div style="display:flex;align-items:stretch;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding:12px;background:#FBF8F3;border-radius:10px;border:1px solid var(--border);">
           <!-- Date Range Controls -->
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;">
-            <span style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;">📅 Dates:</span>
+            <span style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;">Dates:</span>
             <input type="date" id="eprFrom" value="${dateFrom}" min="2027-01-01" max="${today}"
               style="padding:6px 9px;border-radius:7px;border:1px solid var(--border);font-size:12.5px;font-weight:600;"
               onchange="sessionStorage.setItem('tuhh_epr_from',this.value);renderEmployeePayReport();" />
@@ -4576,7 +4585,7 @@ async function renderEmployeePayReport() {
             <div style="display:flex;gap:4px;flex-wrap:wrap;">
               <button class="btn-sm" style="font-size:11px;background:#3A071E;color:#fff;padding:5px 9px;border-radius:6px;border:none;"
                 onclick="sessionStorage.setItem('tuhh_epr_from','${today.slice(0,7)}-01');sessionStorage.setItem('tuhh_epr_to','${today}');renderEmployeePayReport();">This Month</button>
-              <button class="btn-sm" style="font-size:11px;background:#7C3AED;color:#fff;padding:5px 9px;border-radius:6px;border:none;"
+              <button class="btn-sm" style="font-size:11px;background:#8A6414;color:#fff;padding:5px 9px;border-radius:6px;border:none;"
                 onclick="sessionStorage.setItem('tuhh_epr_from','${new Date(new Date().setDate(new Date().getDate()-29)).toISOString().slice(0,10)}');sessionStorage.setItem('tuhh_epr_to','${today}');renderEmployeePayReport();">Last 30 Days</button>
             </div>
           </div>
@@ -4586,11 +4595,11 @@ async function renderEmployeePayReport() {
             <select onchange="sessionStorage.setItem('tuhh_epr_type',this.value);renderEmployeePayReport();"
               style="padding:6px 9px;border-radius:7px;border:1px solid var(--border);font-size:12px;font-weight:600;">
               <option value="ALL" ${typeFilter==='ALL'?'selected':''}>All Staff Types</option>
-              <option value="per_flat" ${typeFilter==='per_flat'?'selected':''}>🧹 Per-Flat Staff Only</option>
-              <option value="monthly" ${typeFilter==='monthly'?'selected':''}>💼 Fixed Monthly Staff Only</option>
+              <option value="per_flat" ${typeFilter==='per_flat'?'selected':''}>Per-Flat Staff Only</option>
+              <option value="monthly" ${typeFilter==='monthly'?'selected':''}>Fixed Monthly Staff Only</option>
             </select>
 
-            <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#64748B;cursor:pointer;user-select:none;">
+            <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#8A7A72;cursor:pointer;user-select:none;">
               <input type="checkbox" id="eprShowInactive" ${showInactive ? 'checked' : ''}
                 onchange="sessionStorage.setItem('tuhh_epr_show_inact', this.checked);renderEmployeePayReport();" />
               <span>Include Fired (${inactiveStaff.length})</span>
@@ -4600,30 +4609,30 @@ async function renderEmployeePayReport() {
       </div>
 
       <!-- KPI Ribbon -->
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px;">
-        <div class="card" style="padding:10px;text-align:center;border-left:4px solid #4F46E5;">
-          <div style="font-size:22px;font-weight:800;color:#4F46E5;">${countedEmployees}</div>
+      <div class="epr-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px;">
+        <div class="card" style="padding:10px;text-align:center;border-left:4px solid #4A1228;">
+          <div style="font-size:22px;font-weight:800;color:#4A1228;">${countedEmployees}</div>
           <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Active Staff</div>
         </div>
-        <div class="card" style="padding:10px;text-align:center;border-left:4px solid #7E22CE;">
-          <div style="font-size:22px;font-weight:800;color:#7E22CE;">${grandFlats}</div>
+        <div class="card" style="padding:10px;text-align:center;border-left:4px solid #8A6414;">
+          <div style="font-size:22px;font-weight:800;color:#8A6414;">${grandFlats}</div>
           <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Flats Cleaned</div>
         </div>
         <div class="card" style="padding:10px;text-align:center;border-left:4px solid #3A071E;">
           <div style="font-size:18px;font-weight:800;color:#3A071E;">₹${grandEarned.toLocaleString('en-IN')}</div>
           <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Total Earned</div>
         </div>
-        <div class="card" style="padding:10px;text-align:center;border-left:4px solid #059669;">
-          <div style="font-size:18px;font-weight:800;color:#059669;">₹${grandPaid.toLocaleString('en-IN')}</div>
+        <div class="card" style="padding:10px;text-align:center;border-left:4px solid #5F7052;">
+          <div style="font-size:18px;font-weight:800;color:#5F7052;">₹${grandPaid.toLocaleString('en-IN')}</div>
           <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Salary Paid</div>
         </div>
-        <div class="card" style="padding:10px;text-align:center;border-left:4px solid #B45309;">
-          <div style="font-size:18px;font-weight:800;color:#B45309;">₹${grandAdv.toLocaleString('en-IN')}</div>
+        <div class="card" style="padding:10px;text-align:center;border-left:4px solid #9A6B1F;">
+          <div style="font-size:18px;font-weight:800;color:#9A6B1F;">₹${grandAdv.toLocaleString('en-IN')}</div>
           <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Advance Outstanding</div>
         </div>
         <div class="card" style="padding:10px;text-align:center;border-left:4px solid ${grandBalColor};">
           <div style="font-size:18px;font-weight:800;color:${grandBalColor};">₹${Math.abs(grandBalance).toLocaleString('en-IN')}</div>
-          <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">${grandBalance > 0 ? 'Total Baki ⬆️' : grandBalance < 0 ? 'ज़्यादा दिया ⬇️' : 'All Clear ✅'}</div>
+          <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">${grandBalance > 0 ? 'Total Baki ' : grandBalance < 0 ? 'ज़्यादा दिया ' : 'All Clear ✅'}</div>
         </div>
       </div>
 
@@ -4632,21 +4641,21 @@ async function renderEmployeePayReport() {
         ${mobileCards || '<div class="card" style="padding:20px;text-align:center;color:var(--muted);">No staff found matching current filters.</div>'}
       </div>
 
-      <!-- 📊 Desktop Table View -->
+      <!-- Desktop Table View -->
       <div class="epr-desktop-table card" style="padding:0;overflow:hidden;border-radius:14px;">
         <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
-          <table style="width:100%;border-collapse:collapse;min-width:980px;">
+          <table class="epr-table" style="width:100%;border-collapse:collapse;min-width:980px;">
             <thead>
-              <tr style="background:#F1F5F9;border-bottom:2px solid var(--border);">
-                <th style="padding:10px 8px;text-align:left;font-size:11.5px;color:var(--muted);">👤 Employee</th>
-                <th style="padding:10px 8px;text-align:center;font-size:11.5px;color:var(--muted);">🏠 Work / Flats</th>
-                <th style="padding:10px 8px;text-align:center;font-size:11.5px;color:var(--muted);">💰 Salary Rate</th>
-                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">📅 Opening Balance</th>
-                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">📊 Salary Earned</th>
-                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">✅ Salary Paid</th>
-                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">🔸 Advance Diya</th>
-                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">🎁 Advance Outstanding</th>
-                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">⚖️ Net Payable</th>
+              <tr style="background:#F6EEDD;border-bottom:2px solid var(--border);">
+                <th style="padding:10px 8px;text-align:left;font-size:11.5px;color:var(--muted);">Employee</th>
+                <th style="padding:10px 8px;text-align:center;font-size:11.5px;color:var(--muted);">Work / Flats</th>
+                <th style="padding:10px 8px;text-align:center;font-size:11.5px;color:var(--muted);">Salary Rate</th>
+                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">Opening Balance</th>
+                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">Salary Earned</th>
+                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">Salary Paid</th>
+                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">Advance Diya</th>
+                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">Advance Outstanding</th>
+                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">Net Payable</th>
                 <th style="padding:10px 8px;text-align:center;font-size:11.5px;color:var(--muted);">📲</th>
               </tr>
             </thead>
@@ -4654,17 +4663,17 @@ async function renderEmployeePayReport() {
               ${rows || '<tr><td colspan="11" style="padding:28px;text-align:center;color:var(--muted);">No active staff found matching current filters.</td></tr>'}
             </tbody>
             <tfoot>
-              <tr style="background:#F8FAFC;border-top:2px solid var(--border);font-weight:800;">
-                <td style="padding:10px 8px;font-size:13px;">📊 GRAND TOTAL (${countedEmployees} Staff)</td>
-                <td style="text-align:center;padding:10px 8px;color:#7E22CE;font-size:16px;">${grandFlats > 0 ? `${grandFlats} flats` : '-'}</td>
+              <tr style="background:#FBF8F3;border-top:2px solid var(--border);font-weight:800;">
+                <td style="padding:10px 8px;font-size:13px;">GRAND TOTAL (${countedEmployees} Staff)</td>
+                <td style="text-align:center;padding:10px 8px;color:#8A6414;font-size:16px;">${grandFlats > 0 ? `${grandFlats} flats` : '-'}</td>
                 <td></td>
-                <td style="text-align:right;padding:10px 8px;color:#7C3AED;font-size:13px;">₹${grandOpening.toLocaleString('en-IN')}</td>
+                <td style="text-align:right;padding:10px 8px;color:#8A6414;font-size:13px;">₹${grandOpening.toLocaleString('en-IN')}</td>
                 <td style="text-align:right;padding:10px 8px;color:#3A071E;font-size:14px;">₹${grandEarned.toLocaleString('en-IN')}</td>
-                <td style="text-align:right;padding:10px 8px;color:#059669;font-size:13px;">₹${grandPaid.toLocaleString('en-IN')}</td>
-                <td style="text-align:right;padding:10px 8px;color:#B45309;font-size:13px;">₹${grandAdvGiven.toLocaleString('en-IN')}</td>
-                <td style="text-align:right;padding:10px 8px;color:#DC2626;font-size:13px;">₹${grandAdv.toLocaleString('en-IN')}</td>
+                <td style="text-align:right;padding:10px 8px;color:#5F7052;font-size:13px;">₹${grandPaid.toLocaleString('en-IN')}</td>
+                <td style="text-align:right;padding:10px 8px;color:#9A6B1F;font-size:13px;">₹${grandAdvGiven.toLocaleString('en-IN')}</td>
+                <td style="text-align:right;padding:10px 8px;color:#9B2226;font-size:13px;">₹${grandAdv.toLocaleString('en-IN')}</td>
                 <td style="text-align:right;padding:10px 8px;color:${grandBalColor};font-size:14px;">
-                  ${grandBalance > 0 ? `₹${grandBalance.toLocaleString('en-IN')} बाकी` : grandBalance < 0 ? `₹${Math.abs(grandBalance).toLocaleString('en-IN')} ज़्यादा` : '✅ Clear'}
+                  ${grandBalance > 0 ? `₹${grandBalance.toLocaleString('en-IN')} बाकी` : grandBalance < 0 ? `₹${Math.abs(grandBalance).toLocaleString('en-IN')} ज़्यादा` : 'Clear'}
                 </td>
                 <td></td>
               </tr>
@@ -4674,26 +4683,26 @@ async function renderEmployeePayReport() {
       </div>
 
       <!-- Explanatory note -->
-      <div style="margin-top:12px;padding:10px;background:#FFFBEB;border-radius:10px;border:1px solid #FDE68A;font-size:12px;color:#92400E;">
-        <strong>📌 Calculation Rules:</strong>
+      <div class="epr-note" style="margin-top:12px;padding:14px 16px;background:#FBF8F3;border-radius:12px;border:1px solid #EADFC8;font-size:12.5px;line-height:1.6;color:#5C4A42;">
+        <strong>Calculation Rules:</strong>
         <ul style="margin:4px 0 0 16px;padding:0;">
-          <li><strong>🧹 Per-Flat Staff:</strong> Earned = Completed Flats × Rate per flat.</li>
-          <li><strong>💼 Fixed Monthly Staff:</strong> Earned = Monthly salary (pro-rated if custom date range selected).</li>
-          <li><strong>📅 Opening Balance:</strong> Owner ✏️ Set button se har employee ka opening balance set kar sakta hai (abhi sabka ₹0 hai).</li>
-          <li><strong>✅ Salary Paid:</strong> Jitni salary banti hai (Opening + Earned) utna mila hua paisa salary payment mana jayega.</li>
-          <li><strong>🔸 Advance:</strong> Salary se zyada mila to extra hissa advance mana jayega. Example: salary ₹12,000 banti hai, ₹14,000 mila to ₹12,000 salary + ₹2,000 advance. Advance outstanding aage ki salary se minus hoga.</li>
-          <li><strong style="color:#B91C1C;">बाकी ⬆️:</strong> Amount payable to employee (Company due).</li>
-          <li><strong style="color:#B45309;">ज़्यादा दिया ⬇️:</strong> Employee overpaid or advance balance recoverable.</li>
+          <li><strong>Per-Flat Staff:</strong> Earned = Completed Flats × Rate per flat.</li>
+          <li><strong>Fixed Monthly Staff:</strong> Earned = (Monthly salary ÷ 30) × present din. Attendance mark nahi to earned ₹0.</li>
+          <li><strong>Opening Balance:</strong> Owner Set button se har employee ka opening balance set kar sakta hai.</li>
+          <li><strong>Salary Paid:</strong> Jitni salary banti hai (Opening + Earned) utna mila hua paisa salary payment mana jayega.</li>
+          <li><strong>Advance:</strong> Salary se zyada mila to extra hissa advance mana jayega. Example: salary ₹12,000 banti hai, ₹14,000 mila to ₹12,000 salary + ₹2,000 advance. Advance outstanding aage ki salary se minus hoga.</li>
+          <li><strong style="color:#7A1F2B;">बाकी:</strong> Amount payable to employee (Company due).</li>
+          <li><strong style="color:#9A6B1F;">ज़्यादा दिया:</strong> Employee overpaid or advance balance recoverable.</li>
         </ul>
       </div>
     `, 'employee-pay-report');
 
   } catch(err) {
     console.error('Error rendering Employee Pay Report:', err);
-    renderShell(`<div class="card" style="padding:20px;text-align:center;color:#DC2626;">
+    renderShell(`<div class="card" style="padding:20px;text-align:center;color:#9B2226;">
       <div style="font-size:18px;">❌ Error loading report</div>
       <div style="font-size:13px;margin-top:8px;">${err.message || err}</div>
-      <button class="btn-sm" style="margin-top:12px;" onclick="renderEmployeePayReport()">🔄 Retry</button>
+      <button class="btn-sm" style="margin-top:12px;" onclick="renderEmployeePayReport()"> Retry</button>
     </div>`, 'employee-pay-report');
   }
 }
