@@ -438,7 +438,7 @@
           <span class="tga-brand-title">The Unique Haven Homes</span>
         </div>
         <h2 class="tga-h2" id="tgaModalHeading">Welcome back</h2>
-        <p class="tga-sub">Sign in with instant 6-digit WhatsApp OTP — view your bookings, Stay Pass, Wi-Fi &amp; auto-fill details.</p>
+        <p class="tga-sub">WhatsApp OTP se sign in karein — apni booking aur Stay Pass dekhein.</p>
 
         <div class="tga-tabs">
           <button type="button" class="tga-tab-btn ${isPhoneTab ? 'active' : ''}" onclick="window.TUHHGuestAuth._switchTab('phone')">📱 WhatsApp OTP</button>
@@ -455,7 +455,7 @@
               onkeydown="if(event.key==='Enter'){event.preventDefault();window.TUHHGuestAuth._sendOtp();}" />
           </div>
           <button type="button" id="tgaSendOtpBtn" class="tga-cta" onclick="window.TUHHGuestAuth._sendOtp()">
-            📲 Send Instant WhatsApp OTP
+            Send OTP on WhatsApp
           </button>
         </div>
 
@@ -491,11 +491,6 @@
         </div>
 
         <div id="tgaStatusMsg" class="tga-status"></div>
-
-        <div class="tga-wa-chip">
-          <span>🔒</span>
-          <span>Zero password needed &middot; Secured by TUHH WhatsApp Gateway (+91 91941 09911)</span>
-        </div>
       </div>
     `;
     wireOtpDigitInputs();
@@ -575,11 +570,11 @@
     const resendBtn = document.getElementById('tgaResendBtn');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending WhatsApp OTP...'; }
     if (resendBtn) { resendBtn.disabled = true; resendBtn.textContent = 'Sending...'; }
-    setStatus('Connecting to WhatsApp OTP Gateway...');
+    setStatus('OTP bhej rahe hain...');
 
     const ready = await ensureSmsServiceLoaded();
     if (!ready) {
-      if (btn) { btn.disabled = false; btn.textContent = '📲 Send Instant WhatsApp OTP'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Send OTP on WhatsApp'; }
       setStatus('OTP service failed to load. Please refresh and try again.', 'err');
       return;
     }
@@ -590,7 +585,7 @@
       purpose
     );
 
-    if (btn) { btn.disabled = false; btn.textContent = '📲 Send Instant WhatsApp OTP'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Send OTP on WhatsApp'; }
     if (!res.success) {
       setStatus(res.error || 'Could not send OTP right now. Please try again.', 'err');
       if (resendBtn) { resendBtn.disabled = false; resendBtn.textContent = 'Resend OTP'; }
