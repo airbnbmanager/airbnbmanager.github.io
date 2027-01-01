@@ -2025,47 +2025,49 @@ async function loginWithEmail() {
 
 // ============ SHELL ============
 // ============ TABLER VECTOR ICONS HELPER ============
-function getTablerIcon(key) {
+// Safe page runner: module missing/cached-old ho to lazy-load, error pe wahi page pe retry (return nahi)
+const __PAGE_SCRIPTS = {
+  renderManageInvestors:'js/investors.js', renderExpenses:'js/expenses.js', renderClaims:'js/claims.js',
+  renderDashboard:'js/dashboard.js', renderFlatsStatus:'js/properties.js', renderEmployeeTasks:'js/employees.js',
+  renderDailyReport:'js/daily-report.js', renderReminders:'js/reminders.js', renderManageEmployees:'js/employees.js',
+  renderAttendance:'js/employees.js', renderAttendanceSummary:'js/employees.js', renderSalaryTracker:'js/employees.js',
+  renderAdvanceTracker:'js/employees.js', renderEmpExpenses:'js/expenses.js', renderMonthlyExpenses:'js/expenses.js',
+  renderStore:'js/store.js', renderCAAuditPack:'js/ca-audit-pack.js', renderPropertyReport:'js/properties.js',
+  renderPropertyShifts:'js/properties.js', renderFinancialSheet:'js/analytics.js', renderAirbnbSync:'js/airbnb-sync.js',
+  renderIcalSync:'js/ical-sync.js', renderLaundry:'js/laundry.js', renderPropertySetup:'js/property-setup.js',
+  renderShowcaseAdmin:'js/showcase-admin.js', renderCompanyAdvances:'js/company-advances.js', renderMyLedger:'js/my-ledger.js',
+  renderEmployeePayReport:'js/employees.js', renderWelcomeTVManager:'js/welcome-tv-admin.js', renderMaintenanceLog:'js/maintenance.js',
+  renderReviewFollowupHub:'js/review-followup.js', renderSOPPage:'js/sop.js', renderHelpAndGuide:'js/help-guide.js',
+  renderManageBookings:'js/bookings.js', renderAnalytics:'js/analytics.js'
+};
+const __runPage = (fnName, page, arg) => {
+  const call = () => {
+    const fn = window[fnName];
+    if (typeof fn !== 'function') throw new Error(fnName + ' load nahi hua');
+    const r = (arg === undefined) ? fn() : fn(arg);
+    if (r && typeof r.catch === 'function') r.catch(err => __pageError(page, err));
+    return r;
+  };
+  const __pageError = (pg, err) => {
+    console.error('Page error', pg, err);
+    try { renderShell('<div class="card" style="padding:28px;text-align:center"><h3>Page load nahi hua</h3><p style="color:#666">' + String(err && err.message || err) + '</p><button class="btn" onclick="navigate(\'' + pg + '\')">Dobara try karein</button></div>', pg); } catch(e) {}
+  };
+  if (typeof window[fnName] === 'function') {
+    try { return call(); } catch (err) { __pageError(page, err); return; }
+  }
+  try { renderShell('<div class="loading">Load ho raha hai…</div>', page); } catch(e) {}
+  const src = __PAGE_SCRIPTS[fnName];
+  if (!src) { __pageError(page, new Error(fnName + ' missing')); return; }
+  const sc = document.createElement('script');
+  sc.src = src + '?v=712&retry=' + Date.now();
+  sc.onload = () => { try { call(); } catch (err) { __pageError(page, err); } };
+  sc.onerror = () => __pageError(page, new Error('Network se module load nahi hua'));
+  document.body.appendChild(sc);
+};
 
-  // Safe page runner: module missing/cached-old ho to lazy-load, error pe wahi page pe retry (return nahi)
-  const __PAGE_SCRIPTS = {
-    renderManageInvestors:'js/investors.js', renderExpenses:'js/expenses.js', renderClaims:'js/claims.js',
-    renderDashboard:'js/dashboard.js', renderFlatsStatus:'js/properties.js', renderEmployeeTasks:'js/employees.js',
-    renderDailyReport:'js/daily-report.js', renderReminders:'js/reminders.js', renderManageEmployees:'js/employees.js',
-    renderAttendance:'js/employees.js', renderAttendanceSummary:'js/employees.js', renderSalaryTracker:'js/employees.js',
-    renderAdvanceTracker:'js/employees.js', renderEmpExpenses:'js/expenses.js', renderMonthlyExpenses:'js/expenses.js',
-    renderStore:'js/store.js', renderCAAuditPack:'js/ca-audit-pack.js', renderPropertyReport:'js/properties.js',
-    renderPropertyShifts:'js/properties.js', renderFinancialSheet:'js/analytics.js', renderAirbnbSync:'js/airbnb-sync.js',
-    renderIcalSync:'js/ical-sync.js', renderLaundry:'js/laundry.js', renderPropertySetup:'js/property-setup.js',
-    renderShowcaseAdmin:'js/showcase-admin.js', renderCompanyAdvances:'js/company-advances.js', renderMyLedger:'js/my-ledger.js',
-    renderEmployeePayReport:'js/employees.js', renderWelcomeTVManager:'js/welcome-tv-admin.js', renderMaintenanceLog:'js/maintenance.js',
-    renderReviewFollowupHub:'js/review-followup.js', renderSOPPage:'js/sop.js', renderHelpAndGuide:'js/help-guide.js',
-    renderManageBookings:'js/bookings.js', renderAnalytics:'js/analytics.js'
-  };
-  const __runPage = (fnName, page, arg) => {
-    const call = () => {
-      const fn = window[fnName];
-      if (typeof fn !== 'function') throw new Error(fnName + ' load nahi hua');
-      const r = (arg === undefined) ? fn() : fn(arg);
-      if (r && typeof r.catch === 'function') r.catch(err => __pageError(page, err));
-      return r;
-    };
-    const __pageError = (pg, err) => {
-      console.error('Page error', pg, err);
-      try { renderShell('<div class="card" style="padding:28px;text-align:center"><h3>Page load nahi hua</h3><p style="color:#666">' + String(err && err.message || err) + '</p><button class="btn" onclick="navigate(\'' + pg + '\')">Dobara try karein</button></div>', pg); } catch(e) {}
-    };
-    if (typeof window[fnName] === 'function') {
-      try { return call(); } catch (err) { __pageError(page, err); return; }
-    }
-    try { renderShell('<div class="loading">Load ho raha hai…</div>', page); } catch(e) {}
-    const src = __PAGE_SCRIPTS[fnName];
-    if (!src) { __pageError(page, new Error(fnName + ' missing')); return; }
-    const sc = document.createElement('script');
-    sc.src = src + '?v=711&retry=' + Date.now();
-    sc.onload = () => { try { call(); } catch (err) { __pageError(page, err); } };
-    sc.onerror = () => __pageError(page, new Error('Network se module load nahi hua'));
-    document.body.appendChild(sc);
-  };
+window.__runPage = __runPage;
+
+function getTablerIcon(key) {
 
   const map = {
     dashboard: 'ti-calendar-event',
