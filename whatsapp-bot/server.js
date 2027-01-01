@@ -13269,8 +13269,69 @@ async function handleInvestorGroupReportRequest(msg, groupJid) {
   }
 }
 
+
+// 🔧 VENDOR QUERY — sirf Booking Data (staff) group me. Guest/stay/investor group me kabhi nahi.
+const _vendorQueryCooldown = new Map();
+function parseVendorQuery(text) {
+  const t = String(text || '').toLowerCase();
+  const cats = [
+    ['plumber', /\b(plumber|plumbing|nal|pipeline|geyser leak|tap|flush|cistern)\b/],
+    ['electrician', /\b(electrician|bijli|electric|inverter|switchboard|power trip|ac repair|ac service)\b/],
+    ['carpenter', /\b(carpenter|badhai|badhaai|furniture|door lock|almirah)\b/],
+    ['cleaning', /\b(cleaning|deep clean|sofa clean|sofa wash|safai)\b/]
+  ];
+  const cat = cats.find(([, re]) => re.test(t));
+  if (!cat) return null;
+  let cluster = null, areaLabel = 'sab area';
+  if (/\b(chinhat|vikalp|blossom)\b/.test(t)) { cluster = 'vikalp'; areaLabel = 'Chinhat / Vikalp Khand'; }
+  else if (/\b(vishesh|vishek|gomti nagar)\b/.test(t)) { cluster = 'vishesh'; areaLabel = 'Vishesh Khand, Gomti Nagar'; }
+  else if (/\b(madhav|lulu|golf city|shaheed|celebrity)\b/.test(t)) { cluster = 'shaheed'; areaLabel = 'Madhav Kunj / Lulu Mall side'; }
+  return { category: cat[0], cluster, areaLabel };
+}
+async function handleVendorQueryInBookingGroup(msg, groupJid) {
+  try {
+    const cfg = loadPersistentConfig() || {};
+    const bookingGroupId = String(cfg.booking_group_id || '120363425834560086@g.us').trim();
+    if (!bookingGroupId || groupJid !== bookingGroupId) return false; // pakki pehchan nahi to reply nahi
+    if (msg.key?.fromMe) return true;
+    const msgTime = Number(msg.messageTimestamp || 0);
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (msgTime > 0 && (nowSec - msgTime > 120)) return true;
+    const innerMsg = msg.message?.ephemeralMessage?.message || msg.message?.documentWithCaptionMessage?.message || msg.message;
+    const text = textFromInner(innerMsg) || '';
+    const q = parseVendorQuery(text);
+    if (!q) return false;
+    if (cfg.auto_send_enabled === false || connectionStatus !== 'connected' || !sock) return true;
+    const last = Number(_vendorQueryCooldown.get(groupJid) || 0);
+    if (Date.now() - last < 30 * 1000) return true;
+    _vendorQueryCooldown.set(groupJid, Date.now());
+    const rows = await fetchSupabaseJson('app_settings?key=eq.tuhh_vendors_directory&select=value').catch(() => []);
+    let list = [];
+    try { list = typeof rows?.[0]?.value === 'string' ? JSON.parse(rows[0].value) : (rows?.[0]?.value || []); } catch {}
+    if (!Array.isArray(list)) list = [];
+    const catWord = { plumber: 'plumber', electrician: 'electrician', carpenter: 'carpenter', cleaning: 'clean' }[q.category];
+    const matched = list.filter(v => String(v.category || '').toLowerCase().includes(catWord) && (!q.cluster || v.cluster === q.cluster));
+    const areaName = { vikalp: 'Chinhat / Vikalp Khand', vishesh: 'Vishesh Khand', shaheed: 'Madhav Kunj / Lulu side' };
+    let reply;
+    if (!matched.length) {
+      reply = `🔧 *${q.category} — ${q.areaLabel}*\nIs area/category ka vendor CRM list me abhi nahi hai. Owner ko naam + number de dein, list me add ho jayega.`;
+    } else {
+      const lines = matched.map(v => `• *${v.name}* (${areaName[v.cluster] || v.cluster})\n  📞 ${v.phone || v.whatsapp || ''}${v.meta ? `\n  ${v.meta}` : ''}`);
+      reply = `🔧 *${q.category.charAt(0).toUpperCase() + q.category.slice(1)} — ${q.areaLabel}*\n${lines.join('\n')}`;
+    }
+    const sent = await sock.sendMessage(groupJid, { text: reply }, { quoted: msg });
+    rememberSentMessage(sent);
+    recordAuditLog({ id: sent?.key?.id, to: groupJid, isGroup: true, text: reply.slice(0, 300), type: 'vendor_query_reply', status: 'sent', gateway: 'Vendor Query' });
+    return true;
+  } catch (err) {
+    console.warn('Vendor query warning:', err.message);
+    return true;
+  }
+}
+
 async function handleIncomingStayGroupMessage(msg, groupJid) {
   try {
+    if (await handleVendorQueryInBookingGroup(msg, groupJid)) return;
     if (await handleInvestorGroupReportRequest(msg, groupJid)) return;
     const rec = getStaySupportGroupByJid(groupJid);
     if (!rec) return;

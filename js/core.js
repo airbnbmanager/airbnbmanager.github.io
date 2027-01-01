@@ -2207,9 +2207,6 @@ function renderShell(content, activePage = 'dashboard') {
       pages: ['employees', 'attendance', 'att-summary', 'tasks', 'employee-pay-report', 'cleaner-report', 'employee-ledger', 'advance', 'sop', 'company-advances', 'my-ledger', 'task-and-housekeeping', 'housekeeping'],
       tabs: [
         { id: 'employees', label: '👥 Staff Roster' },
-        { id: 'directory-manager', label: '📱 Staff & Vendor CRUD' },
-        { id: 'staff-portal', label: '📱 Staff Directory', externalUrl: 'staff.html' },
-        { id: 'vendor-portal', label: '🔧 Emergency Vendors', externalUrl: 'vendors.html' },
         { id: 'attendance', label: '📋 Attendance' },
         { id: 'tasks', label: '🧰 Tasks' },
         { id: 'employee-pay-report', label: '💰 Employee Pay Report' },
@@ -8786,29 +8783,8 @@ function renderAppMenu() {
       <div class="tuhh-menu-section">
         <div class="tuhh-section-header">Team &amp; Field</div>
         <div class="tuhh-menu-group">
-          <div class="tuhh-menu-row" onclick="navigate('directory-manager')">
-            <div class="tuhh-row-icon"><i class="ti ti-edit"></i></div>
-            <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Directory Manager</div>
-            </div>
-            <i class="ti ti-chevron-right tuhh-chevron"></i>
-          </div>
 
-          <div class="tuhh-menu-row" onclick="window.open('staff.html','_blank')">
-            <div class="tuhh-row-icon"><i class="ti ti-users"></i></div>
-            <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Staff &amp; Caretaker Directory</div>
-            </div>
-            <i class="ti ti-external-link tuhh-chevron"></i>
-          </div>
 
-          <div class="tuhh-menu-row" onclick="window.open('vendors.html','_blank')">
-            <div class="tuhh-row-icon"><i class="ti ti-tools"></i></div>
-            <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Emergency Vendors &amp; Maintenance</div>
-            </div>
-            <i class="ti ti-external-link tuhh-chevron"></i>
-          </div>
 
           <div class="tuhh-menu-row" onclick="navigate('attendance')">
             <div class="tuhh-row-icon"><i class="ti ti-clipboard-check"></i></div>
