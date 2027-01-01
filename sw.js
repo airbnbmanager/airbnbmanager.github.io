@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tuhh-live-v721';
+const CACHE_NAME = 'tuhh-live-v722';
 const RUNTIME_CACHE = 'tuhh-runtime-v711';
 const SW_PREFS_CACHE = 'tuhh-prefs-v1';
 

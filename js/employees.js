@@ -4211,8 +4211,8 @@ async function renderEmployeePayReport() {
     ] = await Promise.all([
       sb.from('employees').select('emp_id,name,role,per_flat_rate,employee_type,monthly_salary,status,is_active,phone').order('name'),
       sb.from('employee_tasks').select('emp_id,status,assigned_date,task_type').gte('assigned_date', dateFrom).lte('assigned_date', dateTo),
-      sb.from('salary_tracker').select('emp_id,salary_paid,payment_date,month'),
-      sb.from('advance_tracker').select('emp_id,advance_amount,repaid_amount,date_given,reason,is_deducted'),
+      sb.from('salary_tracker').select('emp_id,salary_due,salary_paid,payment_date,month,is_opening_balance'),
+      sb.from('advance_tracker').select('emp_id,advance_amount,repaid_amount,date_given,reason,is_deducted,deducted_in_month'),
       sb.from('attendance_log').select('emp_id,status,att_date').gte('att_date', dateFrom).lte('att_date', dateTo)
     ]);
 
@@ -4236,6 +4236,7 @@ async function renderEmployeePayReport() {
     // 3. Filter salaries within date range
     const salByEmp = {};
     (salaries || []).forEach(s => {
+      if (s.is_opening_balance) return;
       const pDate = (s.payment_date || '').slice(0, 10);
       const isDateInRange = pDate && (pDate >= dateFrom && pDate <= dateTo);
       const isMonthInRange = s.month && (s.month >= dateFrom.slice(0,7) && s.month <= dateTo.slice(0,7));
@@ -4247,21 +4248,31 @@ async function renderEmployeePayReport() {
     // 3b. Opening balance: pichhle month tak ka pending (Dec-2026 se Jan-2027 carry)
     const openingByEmp = {};
     (salaries || []).forEach(s => {
-      if (s.month && s.month < dateFrom.slice(0,7)) {
+      // Sirf owner-set opening balance row count hoga (1 Jan 2027 se carry).
+      // Purani salary payment rows opening me nahi judengi.
+      if (s.is_opening_balance) {
         openingByEmp[s.emp_id] = (openingByEmp[s.emp_id] || 0) + Number(s.salary_due || 0) - Number(s.salary_paid || 0);
       }
     });
     const attByEmp = {};
     (attendance || []).forEach(a => { (attByEmp[a.emp_id] = attByEmp[a.emp_id] || []).push(a); });
 
-    // 4. Outstanding advance up to dateTo (salary/final-payment entries advance nahi)
-    const advByEmp = {};
+    // 4. Advance split: period me diya gaya vs purana outstanding (salary/final-payment entries advance nahi)
+    // Rule (owner, 1 Jan 2027): jitni salary banti hai utna salary payment, usse zyada mila to advance.
+    const advGivenByEmp = {};
+    const advPuranaByEmp = {};
     (advances || []).forEach(a => {
       const aDate = (a.date_given || '').slice(0, 10);
       const r = String(a.reason || '').toUpperCase();
       const nonDeduct = r.includes('[PETROL]') || r.includes('[RAPIDO]') || r.includes('[ITEMS]') || r.includes('NON-DEDUCTIBLE') || r.includes('SALARY') || r.includes('FINAL PAYMENT');
-      if (aDate && aDate <= dateTo && !a.is_deducted && !nonDeduct) {
-        advByEmp[a.emp_id] = (advByEmp[a.emp_id] || 0) + Math.max(0, Number(a.advance_amount || 0) - Number(a.repaid_amount || 0));
+      if (!aDate || aDate > dateTo || nonDeduct) return;
+      const pending = Math.max(0, Number(a.advance_amount || 0) - Number(a.repaid_amount || 0));
+      if (aDate >= dateFrom) {
+        // Is period me diya advance total mila me count hoga (settle ho gaya ho tab bhi)
+        advGivenByEmp[a.emp_id] = (advGivenByEmp[a.emp_id] || 0) + pending;
+      } else if (!a.is_deducted || a.deducted_in_month === dateFrom.slice(0,7)) {
+        // Purana advance jo is month ki salary se minus hona hai
+        advPuranaByEmp[a.emp_id] = (advPuranaByEmp[a.emp_id] || 0) + pending;
       }
     });
 
@@ -4275,6 +4286,8 @@ async function renderEmployeePayReport() {
     let grandEarned = 0;
     let grandPaid = 0;
     let grandAdv = 0;
+    let grandOpening = 0;
+    let grandAdvGiven = 0;
     let countedEmployees = 0;
 
     // Prepare processed list
@@ -4309,7 +4322,9 @@ async function renderEmployeePayReport() {
         const att = attByEmp[e.emp_id] || [];
         const absent = att.filter(a => a.status === 'Absent').length;
         const half = att.filter(a => a.status === 'Half Day').length;
-        if (diffDays >= 27 && diffDays <= 31) {
+        const isMonthStartRange = dateFrom.slice(8,10) === '01' && dateFrom.slice(0,7) === dateTo.slice(0,7);
+        if (isMonthStartRange || (diffDays >= 27 && diffDays <= 31)) {
+          // Month ki salary poori banti hai (attendance deduction ke saath), din ke hisab se pro-rata nahi.
           const deduction = Math.round((absent + half * 0.5) * (mSal / 30));
           earned = Math.max(0, mSal - deduction);
           workDetails = absent || half ? `1 Month · ${absent} absent${half ? ' · ' + half + ' half' : ''} (-₹${deduction.toLocaleString('en-IN')})` : '1 Full Month (100% attendance)';
@@ -4319,15 +4334,23 @@ async function renderEmployeePayReport() {
         }
       }
 
-      const paid = salByEmp[e.emp_id] || 0;
-      const advance = advByEmp[e.emp_id] || 0;
-      const totalRcvd = paid + advance;
+      const salaryPayments = salByEmp[e.emp_id] || 0;
+      const advanceGiven = advGivenByEmp[e.emp_id] || 0;
+      const puranaAdvance = advPuranaByEmp[e.emp_id] || 0;
       const opening = openingByEmp[e.emp_id] || 0;
-      const balance = opening + earned - totalRcvd;
+      const due = opening + earned;
+      const totalRcvd = salaryPayments + advanceGiven;
+      // Owner rule: due tak salary payment, due se zyada mila to advance
+      const paid = Math.min(totalRcvd, Math.max(due, 0));
+      const advanceExtra = Math.max(0, totalRcvd - Math.max(due, 0));
+      const advance = puranaAdvance + advanceExtra;
+      const balance = due - totalRcvd - puranaAdvance;
 
       grandEarned += earned;
       grandPaid += paid;
       grandAdv += advance;
+      grandOpening += opening;
+      grandAdvGiven += advanceGiven + advanceExtra;
       countedEmployees++;
 
       processed.push({
@@ -4340,14 +4363,19 @@ async function renderEmployeePayReport() {
         workDetails,
         earned,
         opening,
+        due,
         paid,
+        salaryPayments,
+        advanceGiven,
+        advanceExtra,
+        puranaAdvance,
         advance,
         totalRcvd,
         balance
       });
     });
 
-    const grandBalance = grandEarned - grandPaid - grandAdv;
+    const grandBalance = processed.reduce((sum, i) => sum + i.balance, 0);
     const grandBalColor = grandBalance > 0 ? '#B91C1C' : grandBalance < 0 ? '#B45309' : '#059669';
 
     // Store in window for CSV export
@@ -4387,9 +4415,14 @@ async function renderEmployeePayReport() {
             `}
           </td>
           <td style="text-align:center;padding:10px 8px;color:#64748B;font-weight:700;font-size:12.5px;">${item.rateDisplay}</td>
+          <td style="text-align:right;padding:10px 8px;color:#7C3AED;font-weight:700;font-size:13px;white-space:nowrap;">₹${item.opening.toLocaleString('en-IN')}
+            <button class="btn-sm" style="background:#EDE9FE;color:#5B21B6;padding:2px 7px;font-size:10.5px;font-weight:800;border:1px solid #DDD6FE;border-radius:6px;cursor:pointer;margin-left:4px;"
+              onclick="editOpeningBalance('${item.emp_id}','${escapeHtml(item.name).replace(/'/g,"\\'")}',${item.opening})" title="Opening balance set karo">✏️ Set</button>
+          </td>
           <td style="text-align:right;padding:10px 8px;font-weight:800;color:#3A071E;font-size:14px;">₹${item.earned.toLocaleString('en-IN')}</td>
           <td style="text-align:right;padding:10px 8px;color:#059669;font-weight:700;font-size:13px;">₹${item.paid.toLocaleString('en-IN')}</td>
-          <td style="text-align:right;padding:10px 8px;color:#B45309;font-weight:700;font-size:13px;">₹${item.advance.toLocaleString('en-IN')}</td>
+          <td style="text-align:right;padding:10px 8px;color:#B45309;font-weight:700;font-size:13px;">₹${(item.advanceGiven + item.advanceExtra).toLocaleString('en-IN')}</td>
+          <td style="text-align:right;padding:10px 8px;color:#DC2626;font-weight:800;font-size:13px;">₹${item.advance.toLocaleString('en-IN')}</td>
           <td style="text-align:right;padding:10px 8px;font-weight:800;color:${balColor};font-size:13px;">${balLabel}</td>
           <td style="text-align:center;padding:10px 8px;white-space:nowrap;">
             <button class="btn-sm" style="background:#0F172A;color:#fff;padding:4px 9px;font-size:11px;font-weight:700;border:none;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;"
@@ -4442,12 +4475,23 @@ async function renderEmployeePayReport() {
               <div style="font-size:14px;font-weight:900;color:#3A071E;margin-top:2px;">₹${item.earned.toLocaleString('en-IN')}</div>
             </div>
             <div>
+              <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Opening Balance</div>
+              <div style="font-size:13px;font-weight:800;color:#7C3AED;margin-top:2px;">₹${item.opening.toLocaleString('en-IN')}
+                <button type="button" style="background:#EDE9FE;color:#5B21B6;padding:2px 8px;font-size:10.5px;font-weight:800;border:1px solid #DDD6FE;border-radius:6px;cursor:pointer;margin-left:4px;"
+                  onclick="editOpeningBalance('${item.emp_id}','${escapeHtml(item.name).replace(/'/g,"\\'")}',${item.opening})">✏️ Set</button>
+              </div>
+            </div>
+            <div>
               <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Salary Paid</div>
               <div style="font-size:13px;font-weight:800;color:#059669;margin-top:2px;">₹${item.paid.toLocaleString('en-IN')}</div>
             </div>
             <div>
-              <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Advance Taken</div>
-              <div style="font-size:13px;font-weight:800;color:#B45309;margin-top:2px;">₹${item.advance.toLocaleString('en-IN')}</div>
+              <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Advance Diya</div>
+              <div style="font-size:13px;font-weight:800;color:#B45309;margin-top:2px;">₹${(item.advanceGiven + item.advanceExtra).toLocaleString('en-IN')}</div>
+            </div>
+            <div>
+              <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">Advance Outstanding</div>
+              <div style="font-size:13px;font-weight:800;color:#DC2626;margin-top:2px;">₹${item.advance.toLocaleString('en-IN')}</div>
             </div>
           </div>
 
@@ -4557,7 +4601,7 @@ async function renderEmployeePayReport() {
         </div>
         <div class="card" style="padding:10px;text-align:center;border-left:4px solid #B45309;">
           <div style="font-size:18px;font-weight:800;color:#B45309;">₹${grandAdv.toLocaleString('en-IN')}</div>
-          <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Advance Given</div>
+          <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Advance Outstanding</div>
         </div>
         <div class="card" style="padding:10px;text-align:center;border-left:4px solid ${grandBalColor};">
           <div style="font-size:18px;font-weight:800;color:${grandBalColor};">₹${Math.abs(grandBalance).toLocaleString('en-IN')}</div>
@@ -4573,30 +4617,34 @@ async function renderEmployeePayReport() {
       <!-- 📊 Desktop Table View -->
       <div class="epr-desktop-table card" style="padding:0;overflow:hidden;border-radius:14px;">
         <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
-          <table style="width:100%;border-collapse:collapse;min-width:680px;">
+          <table style="width:100%;border-collapse:collapse;min-width:980px;">
             <thead>
               <tr style="background:#F1F5F9;border-bottom:2px solid var(--border);">
                 <th style="padding:10px 8px;text-align:left;font-size:11.5px;color:var(--muted);">👤 Employee</th>
                 <th style="padding:10px 8px;text-align:center;font-size:11.5px;color:var(--muted);">🏠 Work / Flats</th>
                 <th style="padding:10px 8px;text-align:center;font-size:11.5px;color:var(--muted);">💰 Salary Rate</th>
-                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">📊 Total Earned</th>
+                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">📅 Opening Balance</th>
+                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">📊 Salary Earned</th>
                 <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">✅ Salary Paid</th>
-                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">🔸 Advance</th>
-                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">⚖️ Balance</th>
+                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">🔸 Advance Diya</th>
+                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">🎁 Advance Outstanding</th>
+                <th style="padding:10px 8px;text-align:right;font-size:11.5px;color:var(--muted);">⚖️ Net Payable</th>
                 <th style="padding:10px 8px;text-align:center;font-size:11.5px;color:var(--muted);">📲</th>
               </tr>
             </thead>
             <tbody>
-              ${rows || '<tr><td colspan="8" style="padding:28px;text-align:center;color:var(--muted);">No active staff found matching current filters.</td></tr>'}
+              ${rows || '<tr><td colspan="11" style="padding:28px;text-align:center;color:var(--muted);">No active staff found matching current filters.</td></tr>'}
             </tbody>
             <tfoot>
               <tr style="background:#F8FAFC;border-top:2px solid var(--border);font-weight:800;">
                 <td style="padding:10px 8px;font-size:13px;">📊 GRAND TOTAL (${countedEmployees} Staff)</td>
                 <td style="text-align:center;padding:10px 8px;color:#7E22CE;font-size:16px;">${grandFlats > 0 ? `${grandFlats} flats` : '-'}</td>
                 <td></td>
+                <td style="text-align:right;padding:10px 8px;color:#7C3AED;font-size:13px;">₹${grandOpening.toLocaleString('en-IN')}</td>
                 <td style="text-align:right;padding:10px 8px;color:#3A071E;font-size:14px;">₹${grandEarned.toLocaleString('en-IN')}</td>
                 <td style="text-align:right;padding:10px 8px;color:#059669;font-size:13px;">₹${grandPaid.toLocaleString('en-IN')}</td>
-                <td style="text-align:right;padding:10px 8px;color:#B45309;font-size:13px;">₹${grandAdv.toLocaleString('en-IN')}</td>
+                <td style="text-align:right;padding:10px 8px;color:#B45309;font-size:13px;">₹${grandAdvGiven.toLocaleString('en-IN')}</td>
+                <td style="text-align:right;padding:10px 8px;color:#DC2626;font-size:13px;">₹${grandAdv.toLocaleString('en-IN')}</td>
                 <td style="text-align:right;padding:10px 8px;color:${grandBalColor};font-size:14px;">
                   ${grandBalance > 0 ? `₹${grandBalance.toLocaleString('en-IN')} बाकी` : grandBalance < 0 ? `₹${Math.abs(grandBalance).toLocaleString('en-IN')} ज़्यादा` : '✅ Clear'}
                 </td>
@@ -4613,8 +4661,9 @@ async function renderEmployeePayReport() {
         <ul style="margin:4px 0 0 16px;padding:0;">
           <li><strong>🧹 Per-Flat Staff:</strong> Earned = Completed Flats × Rate per flat.</li>
           <li><strong>💼 Fixed Monthly Staff:</strong> Earned = Monthly salary (pro-rated if custom date range selected).</li>
-          <li><strong>✅ Paid:</strong> Total salary payments recorded in this period.</li>
-          <li><strong>🔸 Advance:</strong> Total advances given in this period.</li>
+          <li><strong>📅 Opening Balance:</strong> Owner ✏️ Set button se har employee ka opening balance set kar sakta hai (abhi sabka ₹0 hai).</li>
+          <li><strong>✅ Salary Paid:</strong> Jitni salary banti hai (Opening + Earned) utna mila hua paisa salary payment mana jayega.</li>
+          <li><strong>🔸 Advance:</strong> Salary se zyada mila to extra hissa advance mana jayega. Example: salary ₹12,000 banti hai, ₹14,000 mila to ₹12,000 salary + ₹2,000 advance. Advance outstanding aage ki salary se minus hoga.</li>
           <li><strong style="color:#B91C1C;">बाकी ⬆️:</strong> Amount payable to employee (Company due).</li>
           <li><strong style="color:#B45309;">ज़्यादा दिया ⬇️:</strong> Employee overpaid or advance balance recoverable.</li>
         </ul>
@@ -4632,6 +4681,46 @@ async function renderEmployeePayReport() {
 }
 window.renderEmployeePayReport = renderEmployeePayReport;
 window.renderCleanerPayReport = renderEmployeePayReport; // Backward compatibility alias
+
+// 📅 Opening balance set/edit (owner/admin/manager only)
+window.editOpeningBalance = function(empId, empName, current) {
+  const role = (typeof SESSION !== 'undefined' && SESSION.role) || '';
+  if (!['developer', 'owner', 'admin', 'manager'].includes(role)) { alert('❌ Sirf owner/admin opening balance set kar sakta hai'); return; }
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay';
+  modal.onclick = e => { if (e.target === modal) modal.remove(); };
+  modal.innerHTML = `
+    <div class="modal-box" style="max-width:440px;border-radius:14px;">
+      <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      <h2 style="margin:0 0 4px;font-size:19px;font-weight:800;">📅 Opening Balance — ${escapeHtml(empName)}</h2>
+      <div style="font-size:13px;color:#6B7280;margin-bottom:14px;">1 Jan 2027 se carry hone wala pending balance. Salary baki hai to positive, zyada diya hai to negative likho. Abhi sabka ₹0 hai.</div>
+      <div class="form-group">
+        <label style="font-weight:700;">Opening Balance ₹</label>
+        <input id="openingBalAmt" type="number" value="${Number(current) || 0}" style="width:100%;padding:10px;border:1.5px solid #D1D5DB;border-radius:8px;font-size:16px;font-weight:700;" />
+      </div>
+      <button onclick="window.saveOpeningBalance('${empId}')" style="width:100%;padding:12px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-weight:800;font-size:15px;cursor:pointer;margin-top:10px;">💾 Save Opening Balance</button>
+    </div>`;
+  document.body.appendChild(modal);
+  document.getElementById('openingBalAmt')?.focus();
+};
+
+window.saveOpeningBalance = async function(empId) {
+  const amt = parseFloat(document.getElementById('openingBalAmt').value);
+  if (isNaN(amt)) { alert('⚠️ Valid amount likho'); return; }
+  const note = 'Opening balance owner set 1 Jan 2027 se: ' + amt;
+  const { data: existing } = await sb.from('salary_tracker').select('id').eq('emp_id', empId).eq('is_opening_balance', true).limit(1);
+  let error;
+  if (existing && existing.length) {
+    ({ error } = await sb.from('salary_tracker').update({ salary_due: amt, salary_paid: 0, month: '2026-12', notes: note }).eq('id', existing[0].id));
+  } else {
+    ({ error } = await sb.from('salary_tracker').insert({ emp_id: empId, month: '2026-12', salary_due: amt, salary_paid: 0, payment_date: '2026-12-31', is_opening_balance: true, notes: note }));
+  }
+  if (error) { alert('❌ Error: ' + error.message); return; }
+  document.querySelector('.modal-overlay')?.remove();
+  if (window.fsn?.success) fsn.success('Opening Balance Saved', '✅ ₹' + amt.toLocaleString('en-IN') + ' set ho gaya');
+  if (typeof renderEmployeePayReport === 'function' && location.hash.includes('employee-pay-report')) renderEmployeePayReport();
+  else if (window.renderEmployeeLedger) renderEmployeeLedger();
+};
 
 // ============================================================
 // 📲 SHARE WHATSAPP PAY SLIP
@@ -4658,7 +4747,9 @@ window.shareEmployeePaySlip = function(empId) {
 
   msg += `📊 *Total Earned: ₹${item.earned.toLocaleString('en-IN')}*\n\n`;
   msg += `✅ Salary Paid: ₹${item.paid.toLocaleString('en-IN')}\n`;
-  msg += `🔸 Advance Given: ₹${item.advance.toLocaleString('en-IN')}\n`;
+  msg += `📅 Opening Balance: ₹${(item.opening||0).toLocaleString('en-IN')}\n`;
+  msg += `🔸 Advance Diya: ₹${((item.advanceGiven||0)+(item.advanceExtra||0)).toLocaleString('en-IN')}\n`;
+  msg += `🎁 Advance Outstanding: ₹${item.advance.toLocaleString('en-IN')}\n`;
   msg += `💵 Total Received: ₹${item.totalRcvd.toLocaleString('en-IN')}\n\n`;
 
   if (item.balance > 0) {
@@ -4691,7 +4782,7 @@ window.exportEmployeePayReportCSV = function() {
   }
 
   let csv = `Employee Pay Report (${data.dateFrom} to ${data.dateTo})\n`;
-  csv += `Employee,Role,Type,Status,Work Done,Rate Basis,Earned (Rs),Salary Paid (Rs),Advance Given (Rs),Net Balance (Rs),Balance Status\n`;
+  csv += `Employee,Role,Type,Status,Work Done,Rate Basis,Opening Balance (Rs),Earned (Rs),Salary Paid (Rs),Advance Diya (Rs),Advance Outstanding (Rs),Net Payable (Rs),Balance Status\n`;
 
   data.items.forEach(i => {
     const balStatus = i.balance > 0 ? 'Due to Staff (Baki)' : i.balance < 0 ? 'Overpaid / Advance' : 'Settled';
@@ -4702,8 +4793,10 @@ window.exportEmployeePayReportCSV = function() {
       i.isActive ? 'Active' : 'Disabled/Fired',
       `"${(i.isPerFlat ? `${i.doneFlats} flats` : i.workDetails).replace(/"/g, '""')}"`,
       `"${(i.rateDisplay || '').replace(/"/g, '""')}"`,
+      i.opening || 0,
       i.earned,
       i.paid,
+      (i.advanceGiven || 0) + (i.advanceExtra || 0),
       i.advance,
       i.balance,
       `"${balStatus}"`
@@ -4874,8 +4967,8 @@ window.printEmployeePaySlip = function(empId) {
               <td class="amt-col" style="color:#059669;">- ₹${item.paid.toLocaleString('en-IN')}</td>
             </tr>
             <tr>
-              <td>Salary Advance / Imprest Given</td>
-              <td class="amt-col" style="color:#B45309;">- ₹${item.advance.toLocaleString('en-IN')}</td>
+              <td>Advance Diya (salary se zyada mila to advance)</td>
+              <td class="amt-col" style="color:#B45309;">- ₹${((item.advanceGiven||0)+(item.advanceExtra||0)).toLocaleString('en-IN')}</td>
             </tr>
             <tr style="background:#F8FAFC;font-weight:800;">
               <td><strong>Total Disbursed to Staff</strong></td>
@@ -4957,7 +5050,7 @@ window.printEmployeePayReportConsolidated = function() {
     totalAdv += (i.advance || 0);
   });
 
-  const totalBal = totalEarned - totalPaid - totalAdv;
+  const totalBal = data.items.reduce((sum, i) => sum + (i.balance || 0), 0);
   const balColor = totalBal > 0 ? '#B91C1C' : totalBal < 0 ? '#B45309' : '#059669';
 
   const rowsHtml = data.items.map((i, idx) => {
@@ -5043,7 +5136,7 @@ window.printEmployeePayReportConsolidated = function() {
         <div class="kpi-box"><div class="kpi-lbl">Total Flats</div><div class="kpi-val" style="color:#7E22CE;">${totalFlats}</div></div>
         <div class="kpi-box"><div class="kpi-lbl">Gross Earned</div><div class="kpi-val" style="color:#3A071E;">₹${totalEarned.toLocaleString('en-IN')}</div></div>
         <div class="kpi-box"><div class="kpi-lbl">Salary Paid</div><div class="kpi-val" style="color:#059669;">₹${totalPaid.toLocaleString('en-IN')}</div></div>
-        <div class="kpi-box"><div class="kpi-lbl">Advance Given</div><div class="kpi-val" style="color:#B45309;">₹${totalAdv.toLocaleString('en-IN')}</div></div>
+        <div class="kpi-box"><div class="kpi-lbl">Advance Outstanding</div><div class="kpi-val" style="color:#B45309;">₹${totalAdv.toLocaleString('en-IN')}</div></div>
         <div class="kpi-box"><div class="kpi-lbl">Net Balance</div><div class="kpi-val" style="color:${balColor};">${totalBal > 0 ? `₹${totalBal.toLocaleString('en-IN')} बाकी` : totalBal < 0 ? `₹${Math.abs(totalBal).toLocaleString('en-IN')} ज़्यादा` : 'Clear'}</div></div>
       </div>
 

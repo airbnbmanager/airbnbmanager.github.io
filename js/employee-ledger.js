@@ -171,12 +171,12 @@ window.EMPLOYEE_LEDGER = {
 
     try {
       const { data } = await sb.from('salary_tracker')
-        .select('salary_paid')
+        .select('salary_paid, is_opening_balance')
         .eq('emp_id', empId)
         .gte('payment_date', monthStart)
         .lte('payment_date', monthEnd);
 
-      return (data || []).reduce((s, r) => s + Number(r.salary_paid || 0), 0);
+      return (data || []).filter(r => !r.is_opening_balance).reduce((s, r) => s + Number(r.salary_paid || 0), 0);
     } catch(e) {
       console.warn('Salary paid fetch error:', e);
       return 0;
@@ -205,7 +205,7 @@ window.EMPLOYEE_LEDGER = {
         .select('*')
         .eq('emp_id', empId)
         .lte('date_given', monthEnd)
-        .eq('is_deducted', false);
+        .or('is_deducted.eq.false,deducted_in_month.eq.' + monthStr);
 
       const advances = (data || [])
         .filter(a => !this.isNonDeductibleAdvance(a.reason))
@@ -235,8 +235,8 @@ window.EMPLOYEE_LEDGER = {
       const { data } = await sb.from('salary_tracker')
         .select('salary_due, salary_paid, month, is_opening_balance')
         .eq('emp_id', empId)
-        .lt('month', monthStr);
-      // Opening row (jaise Dec-2026 pending) Jan-2027 se carry forward hota hai.
+        .eq('is_opening_balance', true);
+      // Sirf owner-set opening balance (1 Jan 2027 se carry, abhi sabka 0).
       return (data || []).reduce((sum, r) => sum + Number(r.salary_due || 0) - Number(r.salary_paid || 0), 0);
     } catch(e) {
       return 0;
@@ -277,16 +277,30 @@ window.renderEmployeeLedger = async function() {
   const ledger = [];
   for (const emp of emps) {
     const earnedData = await EMPLOYEE_LEDGER.calculateSalaryEarned(emp, selectedMonth);
-    const paid = await EMPLOYEE_LEDGER.getSalaryPaid(emp.emp_id, selectedMonth);
-    const advances = await EMPLOYEE_LEDGER.getPendingAdvances(emp.emp_id, selectedMonth);
+    const salaryPayments = await EMPLOYEE_LEDGER.getSalaryPaid(emp.emp_id, selectedMonth);
+    const allAdvances = await EMPLOYEE_LEDGER.getPendingAdvances(emp.emp_id, selectedMonth);
     const opening = await EMPLOYEE_LEDGER.getOpeningBalance(emp.emp_id, selectedMonth);
-    const advanceTotal = advances.reduce((s, a) => s + a.pending_amount, 0);
-    const netPayable = opening + earnedData.earned - paid - advanceTotal;
+    const monthStart = selectedMonth + '-01';
+    const advanceGiven = allAdvances.filter(a => (a.date_given || '') >= monthStart).reduce((sum, a) => sum + a.pending_amount, 0);
+    const puranaAdvance = allAdvances.filter(a => (a.date_given || '') < monthStart).reduce((sum, a) => sum + a.pending_amount, 0);
+    const advances = allAdvances.filter(a => !a.is_deducted);
+    const due = opening + earnedData.earned;
+    const totalMila = salaryPayments + advanceGiven;
+    // Owner rule: due tak salary payment, due se zyada mila to advance
+    const paid = Math.min(totalMila, Math.max(due, 0));
+    const advanceExtra = Math.max(0, totalMila - Math.max(due, 0));
+    const advanceTotal = puranaAdvance + advanceExtra;
+    const netPayable = due - totalMila - puranaAdvance;
 
     ledger.push({
       ...emp,
       earnedData,
       paid,
+      salaryPayments,
+      advanceGiven,
+      advanceExtra,
+      puranaAdvance,
+      totalMila,
       advances,
       advanceTotal,
       hasAdvance: advanceTotal > 0,
@@ -611,33 +625,30 @@ window.renderEmployeeLedger = async function() {
 
         <!-- Breakdown Details -->
         <div style="margin-top:12px; padding:12px; background:#F9FAFB; border-radius:10px; border:1px solid #E5E7EB;">
-          ${emp.opening !== 0 ? `
-          <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed #E5E7EB;">
-            <span style="font-size:13px; color:#6B7280;">📅 Opening balance (previous months)</span>
-            <span style="font-size:13px; font-weight:700; color:${emp.opening > 0 ? '#059669' : '#DC2626'};">
-              ${emp.opening > 0 ? '+' : ''}₹${emp.opening.toLocaleString('en-IN')}
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px dashed #E5E7EB;">
+            <span style="font-size:13px; color:#6B7280;">📅 Opening balance
+              <button onclick="window.editOpeningBalance('${emp.emp_id}','${escapeHtml(emp.name).replace(/'/g,"\\'")}',${emp.opening})" style="background:#EDE9FE;color:#5B21B6;padding:2px 8px;font-size:10.5px;font-weight:800;border:1px solid #DDD6FE;border-radius:6px;cursor:pointer;margin-left:4px;">✏️ Set</button>
             </span>
+            <span style="font-size:13px; font-weight:700; color:#7C3AED;">₹${emp.opening.toLocaleString('en-IN')}</span>
           </div>
-          ` : ''}
 
           <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed #E5E7EB;">
             <span style="font-size:13px; color:#059669; font-weight:600;">💵 Salary earned (${emp.earnedData.breakdown})</span>
             <span style="font-size:14px; font-weight:800; color:#059669;">+₹${emp.earnedData.earned.toLocaleString('en-IN')}</span>
           </div>
 
-          ${emp.paid > 0 ? `
           <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed #E5E7EB;">
-            <span style="font-size:13px; color:#DC2626;">💸 Salary paid this month</span>
-            <span style="font-size:14px; font-weight:700; color:#DC2626;">-₹${emp.paid.toLocaleString('en-IN')}</span>
+            <span style="font-size:13px; color:#059669;">✅ Salary paid (salary banti hai utna)</span>
+            <span style="font-size:14px; font-weight:700; color:#059669;">₹${emp.paid.toLocaleString('en-IN')}</span>
           </div>
-          ` : ''}
-
-          ${emp.advanceTotal > 0 ? `
           <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed #E5E7EB;">
-            <span style="font-size:13px; color:#DC2626; font-weight:700;">🎁 Advance deducted (${emp.advances.length} entries)</span>
-            <span style="font-size:14px; font-weight:800; color:#DC2626;">-₹${emp.advanceTotal.toLocaleString('en-IN')}</span>
+            <span style="font-size:13px; color:#B45309;">🔸 Advance diya (salary se zyada mila to advance)</span>
+            <span style="font-size:14px; font-weight:700; color:#B45309;">₹${(emp.advanceGiven + emp.advanceExtra).toLocaleString('en-IN')}</span>
           </div>
-          ` : ''}
+          <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed #E5E7EB;">
+            <span style="font-size:13px; color:#DC2626; font-weight:700;">🎁 Advance outstanding (aage salary se minus hoga)</span>
+            <span style="font-size:14px; font-weight:800; color:#DC2626;">₹${emp.advanceTotal.toLocaleString('en-IN')}</span>
+          </div>
 
           <div style="display:flex; justify-content:space-between; padding:8px 0 4px; border-top:2px solid #E5E7EB; margin-top:6px;">
             <span style="font-size:14px; font-weight:800; color:#111827;">💰 Net Payable</span>
@@ -823,6 +834,7 @@ window.savePerFlatRate = async function(empId) {
 // Includes option to auto-settle pending advances
 // ═══════════════════════════════════════════════════════════
 window.paySalaryModal = function(empId, empName, suggestedAmount) {
+  window._paySalSuggested = Number(suggestedAmount) || 0;
   const modal = document.createElement('div');
   modal.className = 'modal-overlay';
   modal.onclick = e => { if (e.target === modal) modal.remove(); };
@@ -838,7 +850,8 @@ window.paySalaryModal = function(empId, empName, suggestedAmount) {
 
       <div class="form-group">
         <label style="font-weight:700;">Amount ₹ *</label>
-        <input id="paySalAmt" type="number" value="${suggestedAmount > 0 ? suggestedAmount : ''}" placeholder="Enter amount" />
+        <input id="paySalAmt" type="number" value="${suggestedAmount > 0 ? suggestedAmount : ''}" placeholder="Enter amount" oninput="window.updatePaySplitPreview()" />
+        <div id="paySplitPreview" style="font-size:12.5px;font-weight:700;color:#92400E;margin-top:6px;"></div>
       </div>
 
       <div class="form-group">
@@ -882,6 +895,19 @@ window.paySalaryModal = function(empId, empName, suggestedAmount) {
     </div>
   `;
   document.body.appendChild(modal);
+  window.updatePaySplitPreview();
+};
+
+// Payment split preview: salary banti hai utna salary, zyada mila to advance
+window.updatePaySplitPreview = function() {
+  const amt = parseFloat(document.getElementById('paySalAmt')?.value) || 0;
+  const due = Math.max(Number(window._paySalSuggested) || 0, 0);
+  const salaryPart = Math.min(amt, due);
+  const advancePart = Math.max(0, amt - due);
+  const el = document.getElementById('paySplitPreview');
+  if (el) el.textContent = amt > 0
+    ? 'Split: ₹' + salaryPart.toLocaleString('en-IN') + ' salary payment' + (advancePart > 0 ? ' + ₹' + advancePart.toLocaleString('en-IN') + ' advance (aage salary se minus hoga)' : '')
+    : '';
 };
 
 window.savePaySalary = async function(empId, empName) {
@@ -896,19 +922,25 @@ window.savePaySalary = async function(empId, empName) {
 
   const monthStr = date.slice(0, 7);
 
-  // 1. Save salary payment
-  const { error } = await sb.from('salary_tracker').insert({
-    emp_id: empId,
-    month: monthStr,
-    salary_due: 0,
-    salary_paid: amt,
-    payment_date: date,
-    payment_mode: mode,
-    paid_by: paidBy,
-    notes: notes || null
-  });
+  // Auto split: net payable tak salary, usse zyada advance
+  const dueNow = Math.max(Number(window._paySalSuggested) || 0, 0);
+  const salaryPart = Math.min(amt, dueNow);
+  const advancePart = Math.max(0, amt - dueNow);
 
-  if (error) { alert('❌ Error saving salary: ' + error.message); return; }
+  // 1. Save salary payment (sirf salary wala hissa)
+  if (salaryPart > 0) {
+    const { error } = await sb.from('salary_tracker').insert({
+      emp_id: empId,
+      month: monthStr,
+      salary_due: 0,
+      salary_paid: salaryPart,
+      payment_date: date,
+      payment_mode: mode,
+      paid_by: paidBy,
+      notes: notes || null
+    });
+    if (error) { alert('❌ Error saving salary: ' + error.message); return; }
+  }
 
   // 2. If settle advances checked, mark pending advances as deducted
   if (settleAdvances) {
@@ -923,7 +955,6 @@ window.savePaySalary = async function(empId, empName) {
           if (window.EMPLOYEE_LEDGER.isNonDeductibleAdvance(adv.reason)) continue;
           await sb.from('advance_tracker').update({
             is_deducted: true,
-            repaid_amount: adv.advance_amount,
             repaid_date: date,
             deducted_in_month: monthStr
           }).eq('id', adv.id);
@@ -934,8 +965,23 @@ window.savePaySalary = async function(empId, empName) {
     }
   }
 
+  // 3. Salary se zyada hissa advance entry me jayega (outstanding, aage minus hoga)
+  if (advancePart > 0) {
+    const { error: advErr } = await sb.from('advance_tracker').insert({
+      emp_id: empId,
+      date_given: date,
+      advance_amount: advancePart,
+      reason: '[AUTO-ADVANCE] Salary se zyada payment, extra advance me gaya',
+      payment_mode: mode,
+      paid_by: paidBy,
+      is_deducted: false,
+      notes: notes || null
+    });
+    if (advErr) { alert('⚠️ Salary save ho gaya, advance entry error: ' + advErr.message); }
+  }
+
   document.querySelector('.modal-overlay')?.remove();
-  if (window.fsn?.success) fsn.success('Payment Saved', '✅ ₹' + amt.toLocaleString('en-IN') + ' paid to ' + empName);
+  if (window.fsn?.success) fsn.success('Payment Saved', '✅ ₹' + salaryPart.toLocaleString('en-IN') + ' salary' + (advancePart > 0 ? ' + ₹' + advancePart.toLocaleString('en-IN') + ' advance' : '') + ' — ' + empName);
   renderEmployeeLedger();
 };
 
