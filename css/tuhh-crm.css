@@ -1231,6 +1231,62 @@ button.ac-quick-tile:hover,
   outline-offset: 2px;
 }
 
+/* Airbnb Block premium toggle — calendar corner + Settings, same design */
+.airbnb-block-toggle {
+  display: inline-flex; align-items: center; gap: 10px; cursor: pointer;
+  flex-shrink: 0; white-space: nowrap; user-select: none;
+  padding: 6px 8px 6px 14px; border-radius: 999px;
+  background: linear-gradient(180deg, #FFFFFF, #F3F4F6);
+  border: 1.5px solid #D1D5DB; color: #6B7280;
+  box-shadow: 0 1px 3px rgba(58,7,30,.08), inset 0 1px 0 #fff;
+  transition: all .22s ease;
+}
+.airbnb-block-toggle:hover { border-color: #B45309; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(58,7,30,.14); }
+.airbnb-block-toggle:active { transform: translateY(0) scale(.98); }
+.airbnb-block-toggle .abt-text { font-size: 12.5px; font-weight: 800; letter-spacing: .02em; line-height: 1; }
+.airbnb-block-toggle .abt-state {
+  font-size: 10px; font-weight: 900; letter-spacing: .08em; line-height: 1;
+  padding: 4px 7px; border-radius: 999px; background: #E5E7EB; color: #6B7280;
+}
+.airbnb-block-toggle input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; margin: 0; cursor: pointer;
+  width: 52px !important; height: 28px !important; min-width: 52px !important;
+  min-height: 28px !important; max-height: 28px !important; padding: 0 !important;
+  border-radius: 999px !important; border: 1.5px solid #CBD5E1 !important;
+  background: linear-gradient(180deg,#E5E7EB,#D1D5DB) !important; position: relative;
+  transition: all .22s ease; flex-shrink: 0;
+}
+.airbnb-block-toggle input[type="checkbox"]::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px;
+  border-radius: 50%; background: linear-gradient(180deg,#FFFFFF,#F3F4F6);
+  box-shadow: 0 2px 6px rgba(0,0,0,.28), inset 0 1px 0 #fff; transition: transform .32s cubic-bezier(.34,1.56,.64,1);
+}
+.airbnb-block-toggle input[type="checkbox"]:focus-visible { outline: 2px solid #B45309; outline-offset: 2px; }
+.airbnb-block-toggle.is-on {
+  background: linear-gradient(135deg, #16A34A, #15803D 60%, #14532D);
+  border-color: #22C55E; color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(22,163,74,.38), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.airbnb-block-toggle.is-on .abt-state { background: #FFFFFF; color: #15803D; }
+.airbnb-block-toggle.is-on input[type="checkbox"] {
+  background: linear-gradient(180deg,#22C55E,#16A34A) !important; border-color: #15803D !important;
+}
+.airbnb-block-toggle.is-on input[type="checkbox"]::after { transform: translateX(24px); background: linear-gradient(180deg,#FFFFFF,#DCFCE7); }
+.airbnb-block-toggle .abt-side { font-size: 10px; font-weight: 900; letter-spacing: .07em; opacity: .45; transition: all .25s ease; }
+.airbnb-block-toggle:not(.is-on) .abt-side-off { opacity: 1; color: #374151; }
+.airbnb-block-toggle.is-on .abt-side-on { opacity: 1; color: #FFFFFF; text-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.airbnb-block-toggle.abt-compact { padding: 4px 6px 4px 11px; gap: 8px; }
+.airbnb-block-toggle.abt-compact .abt-text { font-size: 11.5px; }
+.airbnb-block-toggle.abt-compact input[type="checkbox"] { width: 46px !important; height: 25px !important; min-width: 46px !important; min-height: 25px !important; max-height: 25px !important; }
+.airbnb-block-toggle.abt-compact input[type="checkbox"]::after { width: 19px; height: 19px; }
+.airbnb-block-toggle.abt-compact.is-on input[type="checkbox"]::after { transform: translateX(21px); }
+@media (max-width: 640px) {
+  .airbnb-block-toggle { padding: 5px 6px 5px 11px; gap: 7px; }
+  .airbnb-block-toggle .abt-text { font-size: 11.5px; }
+  .airbnb-block-toggle input[type="checkbox"] { width: 48px !important; min-width: 48px !important; }
+  .airbnb-block-toggle.is-on input[type="checkbox"]::after { transform: translateX(20px); }
+}
+
 /* ══════════════════════════════════════════════════════════════════════════
    7. MOBILE PWA BOTTOM NAV & SAFE AREA ERGONOMICS (Phase 5)
    ══════════════════════════════════════════════════════════════════════════ */

@@ -5296,8 +5296,9 @@ window.handleAirbnbBlockToggle = async function(scope, roomId, checked) {
   cfg.rooms = cfg.rooms || {};
   if (scope === 'global') cfg.global = !!checked; else cfg.rooms[roomId] = !!checked;
   window._airbnbBlockCfg = cfg;
-  document.querySelectorAll('[data-airbnb-block-room]').forEach(el => { el.checked = !!(cfg.global && cfg.rooms[el.getAttribute('data-airbnb-block-room')]); });
-  document.querySelectorAll('[data-airbnb-block-label]').forEach(el => { const on = !!(cfg.global && cfg.rooms[el.getAttribute('data-airbnb-block-label')]); el.textContent = on ? 'Airbnb Block ON' : 'Airbnb Block OFF'; });
+  document.querySelectorAll('[data-airbnb-block-wrap] input[data-airbnb-block-room]').forEach(el => { el.checked = !!(cfg.global && cfg.rooms[el.getAttribute('data-airbnb-block-room')]); });
+  document.querySelectorAll('[data-airbnb-block-wrap]').forEach(el => { el.classList.toggle('is-on', !!(cfg.global && cfg.rooms[el.getAttribute('data-airbnb-block-wrap')])); });
+  document.querySelectorAll('[data-airbnb-settings-wrap]').forEach(el => { const k = el.getAttribute('data-airbnb-settings-wrap'); el.classList.toggle('is-on', k === 'global' ? !!cfg.global : !!(cfg.global && cfg.rooms[k])); });
   const badge = document.getElementById('airbnbBlockSaveBadge');
   if (badge) badge.textContent = 'Saving...';
   try {
@@ -5750,7 +5751,7 @@ async function renderSettings() {
               <div class="tuhh-notif-row-title">Global Toggle (sab properties ke liye master switch)</div>
               <div class="tuhh-notif-row-desc">Ye OFF hai to kisi bhi property ki date Airbnb par block nahi hogi, chahe property toggle ON ho.</div>
             </div>
-            <input type="checkbox" class="tuhh-switch-input" ${airbnbBlockCfg.global ? 'checked' : ''} onchange="window.handleAirbnbBlockToggle('global', null, this.checked)" />
+            <label class="airbnb-block-toggle ${airbnbBlockCfg.global ? 'is-on' : ''}" data-airbnb-settings-wrap="global"><span class="abt-text">Airbnb Block</span><span class="abt-side abt-side-off">OFF</span><input type="checkbox" ${airbnbBlockCfg.global ? 'checked' : ''} onchange="window.handleAirbnbBlockToggle('global', null, this.checked)" /><span class="abt-side abt-side-on">ON</span></label>
           </div>
           ${airbnbBlockRooms.map(r => `
           <div class="tuhh-notif-row">
@@ -5758,7 +5759,7 @@ async function renderSettings() {
               <div class="tuhh-notif-row-title">${escapeHtml(r.nickname || r.property_name || r.unit_no || r.room_id)}</div>
               <div class="tuhh-notif-row-desc">${escapeHtml(r.unit_no || '')} ${airbnbBlockCfg.global && airbnbBlockCfg.rooms[r.room_id] ? '— date block ON' : '— date block OFF'}</div>
             </div>
-            <input type="checkbox" class="tuhh-switch-input" ${airbnbBlockCfg.rooms[r.room_id] ? 'checked' : ''} onchange="window.handleAirbnbBlockToggle('room', '${r.room_id}', this.checked)" />
+            <label class="airbnb-block-toggle ${airbnbBlockCfg.global && airbnbBlockCfg.rooms[r.room_id] ? 'is-on' : ''}" data-airbnb-settings-wrap="${r.room_id}"><span class="abt-text">Airbnb Block</span><span class="abt-side abt-side-off">OFF</span><input type="checkbox" data-airbnb-block-room="${r.room_id}" ${airbnbBlockCfg.rooms[r.room_id] ? 'checked' : ''} onchange="window.handleAirbnbBlockToggle('room', '${r.room_id}', this.checked)" /><span class="abt-side abt-side-on">ON</span></label>
           </div>`).join('')}
         </div>` : `<div style="font-size:13px;color:var(--muted);">Ye toggle sirf Owner/Admin badal sakta hai.</div>`}
       </div>
