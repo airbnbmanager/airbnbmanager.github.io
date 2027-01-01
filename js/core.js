@@ -2026,6 +2026,47 @@ async function loginWithEmail() {
 // ============ SHELL ============
 // ============ TABLER VECTOR ICONS HELPER ============
 function getTablerIcon(key) {
+
+  // Safe page runner: module missing/cached-old ho to lazy-load, error pe wahi page pe retry (return nahi)
+  const __PAGE_SCRIPTS = {
+    renderManageInvestors:'js/investors.js', renderExpenses:'js/expenses.js', renderClaims:'js/claims.js',
+    renderDashboard:'js/dashboard.js', renderFlatsStatus:'js/properties.js', renderEmployeeTasks:'js/employees.js',
+    renderDailyReport:'js/daily-report.js', renderReminders:'js/reminders.js', renderManageEmployees:'js/employees.js',
+    renderAttendance:'js/employees.js', renderAttendanceSummary:'js/employees.js', renderSalaryTracker:'js/employees.js',
+    renderAdvanceTracker:'js/employees.js', renderEmpExpenses:'js/expenses.js', renderMonthlyExpenses:'js/expenses.js',
+    renderStore:'js/store.js', renderCAAuditPack:'js/ca-audit-pack.js', renderPropertyReport:'js/properties.js',
+    renderPropertyShifts:'js/properties.js', renderFinancialSheet:'js/analytics.js', renderAirbnbSync:'js/airbnb-sync.js',
+    renderIcalSync:'js/ical-sync.js', renderLaundry:'js/laundry.js', renderPropertySetup:'js/property-setup.js',
+    renderShowcaseAdmin:'js/showcase-admin.js', renderCompanyAdvances:'js/company-advances.js', renderMyLedger:'js/my-ledger.js',
+    renderEmployeePayReport:'js/employees.js', renderWelcomeTVManager:'js/welcome-tv-admin.js', renderMaintenanceLog:'js/maintenance.js',
+    renderReviewFollowupHub:'js/review-followup.js', renderSOPPage:'js/sop.js', renderHelpAndGuide:'js/help-guide.js',
+    renderManageBookings:'js/bookings.js', renderAnalytics:'js/analytics.js'
+  };
+  const __runPage = (fnName, page, arg) => {
+    const call = () => {
+      const fn = window[fnName];
+      if (typeof fn !== 'function') throw new Error(fnName + ' load nahi hua');
+      const r = (arg === undefined) ? fn() : fn(arg);
+      if (r && typeof r.catch === 'function') r.catch(err => __pageError(page, err));
+      return r;
+    };
+    const __pageError = (pg, err) => {
+      console.error('Page error', pg, err);
+      try { renderShell('<div class="card" style="padding:28px;text-align:center"><h3>Page load nahi hua</h3><p style="color:#666">' + String(err && err.message || err) + '</p><button class="btn" onclick="navigate(\'' + pg + '\')">Dobara try karein</button></div>', pg); } catch(e) {}
+    };
+    if (typeof window[fnName] === 'function') {
+      try { return call(); } catch (err) { __pageError(page, err); return; }
+    }
+    try { renderShell('<div class="loading">Load ho raha hai…</div>', page); } catch(e) {}
+    const src = __PAGE_SCRIPTS[fnName];
+    if (!src) { __pageError(page, new Error(fnName + ' missing')); return; }
+    const sc = document.createElement('script');
+    sc.src = src + '?v=711&retry=' + Date.now();
+    sc.onload = () => { try { call(); } catch (err) { __pageError(page, err); } };
+    sc.onerror = () => __pageError(page, new Error('Network se module load nahi hua'));
+    document.body.appendChild(sc);
+  };
+
   const map = {
     dashboard: 'ti-calendar-event',
     bookings: 'ti-bed',
@@ -3515,9 +3556,9 @@ function navigate(page) {
   window._laundryProp = globalProp ? globalProp : 'All';
 
   const map = {
-    menu: () => (window.renderAppMenu || renderAppMenu)(),
-    investors: () => (window.renderManageInvestors || renderManageInvestors)(),
-    dashboard: () => (window.renderDashboard || renderDashboard)(),
+    menu: () => __runPage('renderAppMenu', 'menu'),
+    investors: () => __runPage('renderManageInvestors', 'investors'),
+    dashboard: () => __runPage('renderDashboard', 'dashboard'),
     reports: () => (window.renderReports || window.renderCalendar || (() => {}))(),
     calendar: () => (window.renderCalendar || window.renderReports || (() => {}))(),
     rooms: () => {
@@ -3535,18 +3576,18 @@ function navigate(page) {
       };
       document.head.appendChild(s);
     },
-    flats: () => (window.renderFlatsStatus || renderFlatsStatus)(),
-    properties: () => (window.renderFlatsStatus || renderFlatsStatus)(),
-    'task-and-housekeeping': () => (window.renderEmployeeTasks || renderEmployeeTasks)(),
-    'tasks-and-housekeeping': () => (window.renderEmployeeTasks || renderEmployeeTasks)(),
-    housekeeping: () => (window.renderEmployeeTasks || renderEmployeeTasks)(),
-    'daily-report': () => (window.renderDailyReport || renderDailyReport)(),
+    flats: () => __runPage('renderFlatsStatus', 'flats'),
+    properties: () => __runPage('renderFlatsStatus', 'properties'),
+    'task-and-housekeeping': () => __runPage('renderEmployeeTasks', 'task-and-housekeeping'),
+    'tasks-and-housekeeping': () => __runPage('renderEmployeeTasks', 'tasks-and-housekeeping'),
+    housekeeping: () => __runPage('renderEmployeeTasks', 'housekeeping'),
+    'daily-report': () => __runPage('renderDailyReport', 'daily-report'),
     'desk-sheet': () => typeof window.openCaretakerDeskSheetModal === 'function' ? window.openCaretakerDeskSheetModal() : (window.navigate('daily-report'), setTimeout(() => window.openCaretakerDeskSheetModal?.(), 500)),
     'caretaker-sheet': () => typeof window.openCaretakerDeskSheetModal === 'function' ? window.openCaretakerDeskSheetModal() : (window.navigate('daily-report'), setTimeout(() => window.openCaretakerDeskSheetModal?.(), 500)),
-    reminders: () => (window.renderReminders || renderReminders)(),
-    bookings: () => (window.renderSmartManageBookings || window.renderManageBookings || renderManageBookings)(),
+    reminders: () => __runPage('renderReminders', 'reminders'),
+    bookings: () => __runPage(window.renderSmartManageBookings ? 'renderSmartManageBookings' : 'renderManageBookings', 'bookings'),
     'guest-crm': () => navigate('bookings'),
-    employees: () => (window.renderManageEmployees || renderManageEmployees)(),
+    employees: () => __runPage('renderManageEmployees', 'employees'),
     'directory-manager': () => (window.renderDirectoryManager || (() => {}))(),
     'staff-directory': () => (window.renderDirectoryManager || (() => {}))('staff'),
     'vendor-directory': () => (window.renderDirectoryManager || (() => {}))('vendors'),
@@ -3555,38 +3596,38 @@ function navigate(page) {
       window._taskStaffFilter = 'ALL';
       window._taskPropFilter = 'ALL';
       window._taskViewMode = 'list';
-      return (window.renderEmployeeTasks || renderEmployeeTasks)('list');
+      return __runPage('renderEmployeeTasks', 'tasks', 'list');
     },
-    attendance: () => (window.renderAttendance || renderAttendance)(),
-    'att-summary': () => (window.renderAttendanceSummary || renderAttendanceSummary)(),
-    salary: () => (window.renderSalaryTracker || renderSalaryTracker)(),
-    advance: () => (window.renderAdvanceTracker || renderAdvanceTracker)(),
-    'emp-expenses': () => (window.renderEmpExpenses || renderEmpExpenses)(),
-    'monthly-expenses': () => (window.renderMonthlyExpenses || renderMonthlyExpenses)(),
-    store: () => (window.renderStore || renderStore)(),
-    expenses: () => (window.renderExpenses || renderExpenses)(),
-    'ca-audit': () => (window.renderCAAuditPack || renderCAAuditPack)(),
-    'property-report': () => (window.renderPropertyReport || renderPropertyReport)(),
-    shifts: () => (window.renderPropertyShifts || renderPropertyShifts)(),
+    attendance: () => __runPage('renderAttendance', 'attendance'),
+    'att-summary': () => __runPage('renderAttendanceSummary', 'att-summary'),
+    salary: () => __runPage('renderSalaryTracker', 'salary'),
+    advance: () => __runPage('renderAdvanceTracker', 'advance'),
+    'emp-expenses': () => __runPage('renderEmpExpenses', 'emp-expenses'),
+    'monthly-expenses': () => __runPage('renderMonthlyExpenses', 'monthly-expenses'),
+    store: () => __runPage('renderStore', 'store'),
+    expenses: () => __runPage('renderExpenses', 'expenses'),
+    'ca-audit': () => __runPage('renderCAAuditPack', 'ca-audit'),
+    'property-report': () => __runPage('renderPropertyReport', 'property-report'),
+    shifts: () => __runPage('renderPropertyShifts', 'shifts'),
     pendingApprovals: () => (window.renderPendingApprovals || window.renderApprovals || (() => {}))(),
     financial: () => (window.renderFYSummary ? window.renderFYSummary('Month') : (window.renderExpenses && window.renderExpenses())),
-    'financial-sheet': () => (window.renderFinancialSheet || renderFinancialSheet)(),
-    'airbnb-sync': () => (window.renderAirbnbSync || renderAirbnbSync)(),
-    'ical-sync': () => (window.renderIcalSync || renderIcalSync)(),
-    laundry: () => (window.renderLaundry || renderLaundry)(),
-    dailyReport: () => (window.renderDailyReport || renderDailyReport)(),
+    'financial-sheet': () => __runPage('renderFinancialSheet', 'financial-sheet'),
+    'airbnb-sync': () => __runPage('renderAirbnbSync', 'airbnb-sync'),
+    'ical-sync': () => __runPage('renderIcalSync', 'ical-sync'),
+    laundry: () => __runPage('renderLaundry', 'laundry'),
+    dailyReport: () => __runPage('renderDailyReport', 'dailyReport'),
     finances: () => navigate('analytics'),
-    claims: () => (window.renderClaims || renderClaims)(),
-    reimbursements: () => (window.renderClaims || renderClaims)(),
-    'property-setup': () => (window.renderPropertySetup || renderPropertySetup)(),
-    'showcase-admin': () => (window.renderShowcaseAdmin || renderShowcaseAdmin)(),
-    'company-advances': () => (window.renderCompanyAdvances || renderCompanyAdvances)(),
+    claims: () => __runPage('renderClaims', 'claims'),
+    reimbursements: () => __runPage('renderClaims', 'reimbursements'),
+    'property-setup': () => __runPage('renderPropertySetup', 'property-setup'),
+    'showcase-admin': () => __runPage('renderShowcaseAdmin', 'showcase-admin'),
+    'company-advances': () => __runPage('renderCompanyAdvances', 'company-advances'),
     cashbook: () => navigate('claims'),
-    'my-ledger': () => (window.renderMyLedger || renderMyLedger)(),
+    'my-ledger': () => __runPage('renderMyLedger', 'my-ledger'),
     'employee-ledger': () => navigate('advance'),
-    'employee-pay-report': () => (window.renderEmployeePayReport || renderEmployeePayReport)(),
-    'cleaner-report': () => (window.renderEmployeePayReport || renderEmployeePayReport)(),
-    analytics: () => (window.renderExecutiveDashboard || window.renderAnalytics || renderAnalytics)(),
+    'employee-pay-report': () => __runPage('renderEmployeePayReport', 'employee-pay-report'),
+    'cleaner-report': () => __runPage('renderEmployeePayReport', 'cleaner-report'),
+    analytics: () => __runPage(window.renderExecutiveDashboard ? 'renderExecutiveDashboard' : 'renderAnalytics', 'analytics'),
     'whatsapp-hub': () => {
       if (typeof window.renderWhatsAppHub === 'function') return window.renderWhatsAppHub();
       const el = document.getElementById('page-content') || document.querySelector('main');
@@ -3597,14 +3638,14 @@ function navigate(page) {
       sc.onerror = () => { if (el) el.innerHTML = '<div style="padding:24px;text-align:center">WhatsApp Hub load nahi hua. Page refresh karein.</div>'; };
       document.body.appendChild(sc);
     },
-    'welcome-tv': () => (window.renderWelcomeTVManager || renderWelcomeTVManager)(),
-    'tv-pair': () => (window.renderWelcomeTVManager || renderWelcomeTVManager)(),
-    settings: () => (window.renderSettings || renderSettings)(),
-    maintenance: () => (window.renderMaintenanceLog || renderMaintenanceLog)(),
-    'user-mgmt': () => (window.renderUserManagement || renderUserManagement)(),
-    'reviews-followup': () => (window.renderReviewFollowupHub || renderReviewFollowupHub)(),
-    sop: () => (window.renderSOPPage || renderSOPPage)(),
-    help: () => (window.renderHelpAndGuide || renderHelpAndGuide)(),
+    'welcome-tv': () => __runPage('renderWelcomeTVManager', 'welcome-tv'),
+    'tv-pair': () => __runPage('renderWelcomeTVManager', 'tv-pair'),
+    settings: () => __runPage('renderSettings', 'settings'),
+    maintenance: () => __runPage('renderMaintenanceLog', 'maintenance'),
+    'user-mgmt': () => __runPage('renderUserManagement', 'user-mgmt'),
+    'reviews-followup': () => __runPage('renderReviewFollowupHub', 'reviews-followup'),
+    sop: () => __runPage('renderSOPPage', 'sop'),
+    help: () => __runPage('renderHelpAndGuide', 'help'),
   };
 
   const runner = map[page] || map['bookings'] || map['dashboard'];
