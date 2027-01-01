@@ -1,4 +1,4 @@
-// Missing Data Bookings — aaj se future tak, all properties (v734)
+// Missing Data Bookings — aaj se future tak, all properties (v735)
 // Kaun si booking me kya missing hai: mobile, guest naam, guests, amount, ID.
 // Calendar blocks (Offline-Blocked) default me nahi dikhte — wo guest booking nahi hain.
 (function () {
@@ -14,7 +14,8 @@
   function missingOf(b) {
     var m = [];
     var digits = String(b.phone || '').replace(/\D/g, '');
-    if (!b.phone || String(b.phone).indexOf('*') >= 0 || digits.length < 10) m.push('mobile');
+    var intl = String(b.phone || '').trim().charAt(0) === '+' && digits.length >= 8 && digits.length <= 15;
+    if (!intl && (!b.phone || String(b.phone).indexOf('*') >= 0 || digits.length < 10)) m.push('mobile');
     var name = String(b.guest_name || '').trim();
     if (!name || /airbnb/i.test(name) || /^[A-Z0-9]{4,}$/.test(name) || name.length < 3) m.push('name');
     if (!b.guests) m.push('guests');
@@ -29,6 +30,7 @@
     var digits = raw.replace(/\D/g, '');
     if (!raw || !digits) return 'missing';
     if (raw.indexOf('*') >= 0) return 'wrong';
+    if (raw.charAt(0) === '+' && digits.length >= 8 && digits.length <= 15) return 'filled';
     if (digits.length === 10) return 'filled';
     if (digits.length === 12 && digits.indexOf('91') === 0) return 'filled';
     if (digits.length === 11 && digits.indexOf('0') === 0) return 'filled';
