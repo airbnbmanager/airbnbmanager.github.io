@@ -92,6 +92,7 @@
     send_housekeeping_checkout: false, // OFF
     send_investor_reports: false, // OFF
     investor_group_report_enabled: false, // OFF — admin approve kare tabhi investor group me report jayegi
+    investor_report_allowed_months: ['2026-11'], // Sirf ye month group me share allow; Dec expense proper ke baad admin add kare
     send_arrival: false, // OFF
     send_checkout: false, // OFF
 
@@ -2909,6 +2910,15 @@ _The Unique Haven Homes_`;
     }
   };
 
+  window.toggleInvestorReportMonth = async function(month, on) {
+    if (!ensureWhatsAppAdminAccess()) return;
+    HUB.config = HUB.config || {};
+    let a = Array.isArray(HUB.config.investor_report_allowed_months) && HUB.config.investor_report_allowed_months.length ? [...HUB.config.investor_report_allowed_months] : ['2026-11'];
+    a = on ? [...new Set([...a, month])] : a.filter(m => m !== month);
+    HUB.config.investor_report_allowed_months = a.sort();
+    await saveCloudAndLocalConfig(HUB.config);
+    if (window.fsn?.toast) fsn.toast('📅 Investor report allow months: ' + (a.join(', ') || 'koi nahi'));
+  };
   window.toggleHubSwitch = async function(id, event) {
     if (!ensureWhatsAppAdminAccess()) return;
     if (event && event.target && ['INPUT', 'SELECT', 'LABEL', 'OPTION'].includes(event.target.tagName)) return;
@@ -3237,7 +3247,8 @@ _The Unique Haven Homes_`;
             id: 'cfgInvestorGroupReport',
             checked: c.investor_group_report_enabled === true,
             title: '📊 Investor Group Report (Admin Approval)',
-            subtitle: 'OFF (default): investor group me report maangne par bhi report nahi jayegi. Admin ON kare tabhi group member ke report likhne par usi group me Nov 2026 se report jayegi.'
+            subtitle: 'OFF (default): report nahi jayegi. ON + neeche allow month tick karein — sirf tick month ki report group me jayegi (Dec expense proper hone par tick karein). Abhi test sirf Gomti Grand group me hai. Report ke saath PDF download link bhi jayega.',
+            footerHtml: (()=>{ const months=[]; const d=new Date(); for(let i=5;i>=-1;i--){ const x=new Date(d.getFullYear(),d.getMonth()-i,1); const k=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'); if(k>='2026-11') months.push(k);} const allowed=Array.isArray(c.investor_report_allowed_months)&&c.investor_report_allowed_months.length?c.investor_report_allowed_months:['2026-11']; return '<span style="'+tLblStyle+'">📅 Allow months:</span>'+months.map(k=>'<label style="'+tLblStyle+'"><input type="checkbox" '+(allowed.includes(k)?'checked':'')+' onchange="window.toggleInvestorReportMonth(\''+k+'\',this.checked)"> '+k+'</label>').join(''); })()
           })}
           ${renderSwitchCard({
             id: 'cfgInvestorReminder11Pm',

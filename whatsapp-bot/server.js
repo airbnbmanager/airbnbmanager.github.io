@@ -13012,6 +13012,34 @@ function buildStayGroupWelcomeText(item, participantsInfo) {
   );
 }
 
+
+// Investor report PDF download links (token, 7 din expiry)
+const _investorPdfStore = new Map();
+function makeSimplePdf(title, bodyLines) {
+  const esc = t => String(t).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)').replace(/[^\x20-\x7E]/g,'');
+  const lines=[title,'The Unique Haven Homes','',...bodyLines];
+  let content='BT /F1 16 Tf 50 800 Td ';
+  lines.forEach((l,i)=>{ content+=`${i===0?'':'0 -22 Td '}/F1 ${i===0?16:12} Tf (${esc(l)}) Tj `; });
+  content+='ET';
+  const objs=[`<< /Type /Catalog /Pages 2 0 R >>`,`<< /Type /Pages /Kids [3 0 R] /Count 1 >>`,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>`,`<< /Length ${content.length} >>\nstream\n${content}\nendstream`,`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>`];
+  let pdf='%PDF-1.4\n'; const offs=[];
+  objs.forEach((o,i)=>{offs.push(pdf.length); pdf+=`${i+1} 0 obj\n${o}\nendobj\n`;});
+  const xref=pdf.length;
+  pdf+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+offs.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer << /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(pdf,'latin1');
+}
+app.get('/api/public/investor-report/:token', (req,res)=>{
+  const rec=_investorPdfStore.get(String(req.params.token||'').replace(/\.pdf$/,''));
+  if(!rec || rec.exp < Date.now()) return res.status(404).send('Link expired. Group me dobara report maangein.');
+  res.setHeader('Content-Type','application/pdf');
+  res.setHeader('Content-Disposition',`attachment; filename="${rec.filename}"`);
+  res.send(rec.buf);
+});
+function investorAllowedMonths(cfg){
+  const a=cfg && cfg.investor_report_allowed_months;
+  return Array.isArray(a) && a.length ? a.map(String) : ['2026-11'];
+}
+
 // ─── Investor group report request: report sirf usi group me, Nov 2026 se hi ───
 const _investorReportCooldown = new Map();
 const INVESTOR_REPORT_MIN_MONTH = '2026-11';
@@ -13055,6 +13083,8 @@ async function handleInvestorGroupReportRequest(msg, groupJid) {
     const text = textFromInner(innerMsg) || '';
     if (!isInvestorReportRequest(text)) return true;
     if (cfg.investor_group_report_enabled !== true) return true; // Admin approval toggle OFF = report nahi jayegi
+    const allowedGroups = Array.isArray(cfg.investor_report_allowed_groups) && cfg.investor_report_allowed_groups.length ? cfg.investor_report_allowed_groups : ['120363412244446528@g.us'];
+    if (!allowedGroups.includes(groupJid)) return true; // Abhi sirf Gomti Grand group test
     if (cfg.auto_send_enabled === false || connectionStatus !== 'connected' || !sock) return true;
     const last = Number(_investorReportCooldown.get(groupJid) || 0);
     if (Date.now() - last < 60 * 1000) return true;
@@ -13071,6 +13101,10 @@ async function handleInvestorGroupReportRequest(msg, groupJid) {
     }
     if (selMonth > getISTParts().monthKey) {
       await sendGroup('Namaste ji 🙏 Ye month abhi aaya nahi hai. Pichhle month ki report ke liye *report* likh dein.');
+      return true;
+    }
+    if (!investorAllowedMonths(cfg).includes(selMonth)) {
+      await sendGroup(`Namaste ji 🙏 *${selMonth}* ki report abhi share ke liye allow nahi hai — expense proper dalne ke baad hi bheji jayegi. Abhi allow month: *${investorAllowedMonths(cfg).join(', ')}*. Us month ke liye jaise *Nov report* likhein.`);
       return true;
     }
     const [y, mo] = selMonth.split('-').map(Number);
@@ -13140,7 +13174,10 @@ async function handleInvestorGroupReportRequest(msg, groupJid) {
     const totProfit = totRev - totExp;
     const totPool = totProfit - Math.round(totProfit * 30 / 100);
     const report = `📊 *Investor Report — ${monthLabel}*\nThe Unique Haven Homes\n━━━━━━━━━━━━━━\n${lines.join('\n\n')}\n━━━━━━━━━━━━━━\n*Total:* ${totNights} nights · Revenue ₹${totRev.toLocaleString('en-IN')} · Expenses ₹${totExp.toLocaleString('en-IN')}\n*Profit:* ₹${totProfit.toLocaleString('en-IN')} · *Investor pool (70%):* ₹${totPool.toLocaleString('en-IN')}\n\nDetail PDF report CRM se milegi. Dhanyavaad 🙏`;
-    await sendGroup(report);
+    const token = require('crypto').randomBytes(16).toString('hex');
+    const plain = report.replace(/\*/g,'').split('\n').filter(l=>l && !l.includes('━'));
+    _investorPdfStore.set(token,{buf:makeSimplePdf(`Investor Report - ${monthLabel}`,plain.slice(2)),filename:`Investor-Report-${monthShort}.pdf`,exp:Date.now()+7*864e5});
+    await sendGroup(report.replace('Detail PDF report CRM se milegi.',`PDF download (7 din valid): https://tuhh-gw.103-169-176-42.sslip.io/api/public/investor-report/${token}.pdf`));
     return true;
   } catch (err) {
     console.warn('Investor group report warning:', err.message);
