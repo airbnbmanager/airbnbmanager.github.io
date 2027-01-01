@@ -2131,16 +2131,30 @@ window.downloadInvestorReport = async function(investorName, propertyName, month
   holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:880px;background:#fff;z-index:-1;';
   const clone = reportEl.cloneNode(true);
   clone.style.transform = ''; clone.style.margin = '0'; clone.style.width = '880px'; clone.style.maxWidth = '880px';
+  clone.style.padding = '20px 24px'; clone.style.boxShadow = 'none'; clone.style.border = 'none';
+  // PDF fit: screen-only form hatao, rows compact, # number wrap band
+  clone.querySelectorAll('.no-print').forEach(el => el.remove());
+  const fitStyle = document.createElement('style');
+  fitStyle.textContent = '.report-doc table{width:100%;border-collapse:collapse}.report-doc th,.report-doc td{padding:5px 8px !important;font-size:11px !important;line-height:1.35 !important}.report-doc td:first-child,.report-doc th:first-child{white-space:nowrap;min-width:34px;text-align:center}';
+  clone.appendChild(fitStyle);
   holder.appendChild(clone); document.body.appendChild(holder);
   try {
+    // Row boundaries (canvas scale 2) taaki page break row ke beech me na kate
+    const cloneTop = clone.getBoundingClientRect().top;
+    const rowBreaks = [...clone.querySelectorAll('tr')].map(tr => Math.round((tr.getBoundingClientRect().bottom - cloneTop) * 2)).sort((a, b) => a - b);
     const canvas = await html2canvas(clone, { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1200 });
-    const pageW = 595.28, pageH = 841.89, margin = 28;
+    const pageW = 595.28, pageH = 841.89, margin = 24;
     const imgW = pageW - margin * 2;
     const pxPerPt = canvas.width / imgW;
     const pagePx = Math.floor((pageH - margin * 2) * pxPerPt);
     const pages = [];
-    for (let y = 0; y < canvas.height; y += pagePx) {
-      const h = Math.min(pagePx, canvas.height - y);
+    for (let y = 0; y < canvas.height;) {
+      let end = Math.min(y + pagePx, canvas.height);
+      if (end < canvas.height) {
+        const candidates = rowBreaks.filter(b => b > y + pagePx * 0.55 && b <= end);
+        if (candidates.length) end = candidates[candidates.length - 1];
+      }
+      const h = end - y; y = end;
       const c = document.createElement('canvas'); c.width = canvas.width; c.height = h;
       c.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
       const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
