@@ -13120,12 +13120,12 @@ app.get('/api/public/investor-report/:token', (req,res)=>{
 });
 function investorAllowedMonths(cfg){
   const a=cfg && cfg.investor_report_allowed_months;
-  return Array.isArray(a) && a.length ? a.map(String) : ['2026-11'];
+  return Array.isArray(a) && a.length ? a.map(String) : ['2026-12'];
 }
 
-// ─── Investor group report request: report sirf usi group me, Nov 2026 se hi ───
+// ─── Investor group report request: report sirf usi group me, Dec 2026 se hi (Nov band, owner 2027-01-01) ───
 const _investorReportCooldown = new Map();
-const INVESTOR_REPORT_MIN_MONTH = '2026-11';
+const INVESTOR_REPORT_MIN_MONTH = '2026-12';
 function parseInvestorReportMonth(text) {
   const t = String(text || '').toLowerCase();
   const ist = getISTParts();
@@ -13179,7 +13179,7 @@ async function handleInvestorGroupReportRequest(msg, groupJid) {
     };
     const selMonth = parseInvestorReportMonth(text);
     if (selMonth < INVESTOR_REPORT_MIN_MONTH) {
-      await sendGroup('Namaste ji 🙏 November 2026 se pehle ki report ke liye kripya Manager / Developer se sampark karein. November 2026 se aage ki report aap yahin group me maang sakte hain, jaise: *Nov report*');
+      await sendGroup('Namaste ji 🙏 December 2026 se pehle ki report ke liye kripya Manager / Developer se sampark karein. December 2026 se aage ki report aap yahin group me maang sakte hain, jaise: *Dec report*');
       return true;
     }
     if (selMonth > getISTParts().monthKey) {
@@ -13187,7 +13187,7 @@ async function handleInvestorGroupReportRequest(msg, groupJid) {
       return true;
     }
     if (!investorAllowedMonths(cfg).includes(selMonth)) {
-      await sendGroup(`Namaste ji 🙏 *${selMonth}* ki report abhi share ke liye allow nahi hai — expense proper dalne ke baad hi bheji jayegi. Abhi allow month: *${investorAllowedMonths(cfg).join(', ')}*. Us month ke liye jaise *Nov report* likhein.`);
+      await sendGroup(`Namaste ji 🙏 *${selMonth}* ki report abhi share ke liye allow nahi hai — expense proper dalne ke baad hi bheji jayegi. Abhi allow month: *${investorAllowedMonths(cfg).join(', ')}*. Us month ke liye jaise *Dec report* likhein.`);
       return true;
     }
     const [y, mo] = selMonth.split('-').map(Number);
