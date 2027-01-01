@@ -2133,7 +2133,7 @@ window.downloadInvestorReport = async function(investorName, propertyName, month
   clone.style.transform = ''; clone.style.margin = '0'; clone.style.width = '880px'; clone.style.maxWidth = '880px';
   clone.style.padding = '20px 24px'; clone.style.boxShadow = 'none'; clone.style.border = 'none';
   // PDF fit: screen-only form hatao, rows compact, # number wrap band
-  clone.querySelectorAll('.no-print').forEach(el => el.remove());
+  clone.querySelectorAll('.no-print').forEach(el => { if (!el.querySelector('table')) el.remove(); });
   const fitStyle = document.createElement('style');
   fitStyle.textContent = '.report-doc table{width:100%;border-collapse:collapse}.report-doc th,.report-doc td{padding:5px 8px !important;font-size:11px !important;line-height:1.35 !important}.report-doc td:first-child,.report-doc th:first-child{white-space:nowrap;min-width:34px;text-align:center}';
   clone.appendChild(fitStyle);
@@ -2154,9 +2154,9 @@ window.downloadInvestorReport = async function(investorName, propertyName, month
         const candidates = rowBreaks.filter(b => b > y + pagePx * 0.55 && b <= end);
         if (candidates.length) end = candidates[candidates.length - 1];
       }
-      const h = end - y; y = end;
+      const h = end - y; const startY = y; y = end;
       const c = document.createElement('canvas'); c.width = canvas.width; c.height = h;
-      c.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+      c.getContext('2d').drawImage(canvas, 0, startY, canvas.width, h, 0, 0, canvas.width, h);
       const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
       pages.push({ bytes: new Uint8Array(await blob.arrayBuffer()), w: c.width, h, drawH: h / pxPerPt });
     }

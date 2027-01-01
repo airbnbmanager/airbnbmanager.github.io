@@ -3822,6 +3822,32 @@ async function generateTuhhConciergeDecision(userText, chatHistory = [], crmCtx 
   const lowerTrim = String(userText || '').toLowerCase().trim();
   const booking = crmCtx?.primaryBooking || null;
 
+  // LATE_CHECKOUT_RULE + EXTENSION_RULE (owner 2027-01-01): deterministic, Gemini bypass
+  const isLateCheckoutAsk = /(late\s*check\s*-?\s*out|check\s*-?\s*out.*(late|der|extend|badh)|der se (check|nikal|khali)|11:30 ke baad|12 baje tak ruk|1 baje tak ruk|2 baje tak ruk)/i.test(lowerTrim);
+  const isExtendAsk = /(extend|extension|ek din aur|1 din aur|aur rukna|stay badh|booking badh|checkout badh)/i.test(lowerTrim) && !isLateCheckoutAsk;
+  if (isLateCheckoutAsk) {
+    return { reply: `Ji, late check-out allow nahi hai. Check-out 11:00 AM hai, zyada se zyada 11:30 AM tak hi ruk sakte hain.\n\nUsse late rukne ke liye please pehle inse baat kar lein, late check-out ka charge wahi batayenge:\nMr. Firoz: +91 82996 00709\nMr. Shahanshah: +91 94500 55554`,
+      action:'none', roomId: booking?.room_id || chat?.lastPropertyId || null, engine:'late_checkout_rule' };
+  }
+  if (isExtendAsk) {
+    const pool = crmCtx?.allRooms || [];
+    const curRoomId = booking?.room_id || chat?.lastPropertyId || null;
+    const fromDate = booking?.checkout || crmCtx?.todayStr;
+    const toDate = fromDate ? addDaysIsoSafe(fromDate, 1) : null;
+    let curAvail = null;
+    if (curRoomId && fromDate && crmCtx?.hasLiveCalendarData) {
+      curAvail = getRoomAvailabilityForRange(curRoomId, fromDate, toDate, crmCtx).available;
+    }
+    if (curAvail === false) {
+      const khali = pool.filter(r => r.roomId !== curRoomId && getRoomAvailabilityForRange(r.roomId, fromDate, toDate, crmCtx).available === true).slice(0,5);
+      const lines = khali.map((r,i)=>`${i+1}. ${r.name} (${r.bedrooms||3}BHK, ${r.area||'Lucknow'}) - ₹${r.rent}/night`);
+      return { reply: `Ji, aapki property us din already booked hai, isliye wahi extend nahi ho payegi.\n\n${lines.length ? 'Us din ye properties khali hain:\n'+lines.join('\n')+'\n\n' : ''}Booking ke liye please Mr. Firoz se sampark karein: +91 82996 00709`,
+        action:'none', roomId: curRoomId, engine:'extension_rule' };
+    }
+    return { reply: `Ji, extension ke liye please Mr. Firoz se sampark karein: +91 82996 00709\nWahi availability aur charge confirm karke booking extend kar denge.`,
+      action:'none', roomId: curRoomId, engine:'extension_rule' };
+  }
+
   // Fast deterministic PDF/location: no Gemini wait
   if (isPropertyPdfOrMapRequest(userText, chat)) {
     const pool = crmCtx?.allRooms || STATIC_PROPERTIES;
