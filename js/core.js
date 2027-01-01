@@ -2157,11 +2157,12 @@ function renderShell(content, activePage = 'dashboard') {
       id: 'bookings',
       label: '📅 Bookings / Calendar',
       page: 'bookings',
-      pages: ['bookings', 'calendar', 'reports', 'pendingApprovals', 'shifts', 'guest-crm'],
+      pages: ['bookings', 'calendar', 'reports', 'pendingApprovals', 'shifts', 'guest-crm', 'missing-data'],
       tabs: [
         { id: 'bookings', label: '📅 Today' },
         { id: 'calendar', label: '🗓️ Calendar' },
-        { id: 'pendingApprovals', label: '🟡 Approvals' }
+        { id: 'pendingApprovals', label: '🟡 Approvals' },
+        { id: 'missing-data', label: 'Missing Data' }
       ]
     },
     {
@@ -2256,6 +2257,7 @@ function renderShell(content, activePage = 'dashboard') {
     pendingApprovals: 'bookings',
     shifts: 'bookings',
     'guest-crm': 'bookings',
+    'missing-data': 'bookings',
 
     rooms: 'rooms',
     flats: 'rooms',
@@ -2455,6 +2457,7 @@ function renderShell(content, activePage = 'dashboard') {
     reports: { title: 'Reservations Calendar', sub: 'Room availability & bookings calendar', icon: '📅' },
     calendar: { title: 'Reservations Calendar', sub: 'Room availability & bookings calendar', icon: '📅' },
     bookings: { title: 'Bookings Management', sub: 'Guest check-ins, check-outs & payments', icon: '🛎' },
+    'missing-data': { title: 'Missing Data Bookings', sub: 'Aaj se future tak — mobile, naam, guests, amount, ID kya missing hai', icon: '⚠️' },
     'guest-crm': { title: 'Guest CRM & Client Profiles', sub: 'Lifetime stays, VIP loyalty tiers, spend analytics & guest khata', icon: '👤' },
     flats: { title: 'Flats & Housekeeping', sub: 'Room readiness, cleaning & maintenance', icon: '🛏️' },
     shifts: { title: 'Property Shifts', sub: 'Extended stays & room changeovers', icon: '🔄' },
@@ -3585,6 +3588,7 @@ function navigate(page) {
     'caretaker-sheet': () => typeof window.openCaretakerDeskSheetModal === 'function' ? window.openCaretakerDeskSheetModal() : (window.navigate('daily-report'), setTimeout(() => window.openCaretakerDeskSheetModal?.(), 500)),
     reminders: () => __runPage('renderReminders', 'reminders'),
     bookings: () => __runPage(window.renderSmartManageBookings ? 'renderSmartManageBookings' : 'renderManageBookings', 'bookings'),
+    'missing-data': () => __runPage('renderMissingDataBookings', 'missing-data'),
     'guest-crm': () => navigate('bookings'),
     employees: () => __runPage('renderManageEmployees', 'employees'),
     'directory-manager': () => (window.renderDirectoryManager || (() => {}))(),
@@ -8510,7 +8514,16 @@ function renderAppMenu() {
         <div class="tuhh-menu-section">
           <div class="tuhh-section-header">Assigned Property Scope</div>
           <div class="tuhh-menu-group">
-            <div class="tuhh-menu-row" onclick="navigate('calendar')">
+            <div class="tuhh-menu-row" onclick="navigate('missing-data')">
+            <div class="tuhh-row-icon"><i class="ti ti-alert-triangle"></i></div>
+            <div class="tuhh-row-content">
+              <div class="tuhh-row-title">Missing Data Bookings</div>
+              <div class="tuhh-row-sub">Mobile, naam, guests, amount, ID — kya missing hai</div>
+            </div>
+            <i class="ti ti-chevron-right tuhh-chevron"></i>
+          </div>
+
+          <div class="tuhh-menu-row" onclick="navigate('calendar')">
               <div class="tuhh-row-icon"><i class="ti ti-building-estate"></i></div>
               <div class="tuhh-row-content">
                 <div class="tuhh-row-title">${escapeHtml(locStr)}</div>
