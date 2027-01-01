@@ -6343,7 +6343,25 @@ function formatWebPushError(err) {
   return [status, code, msg, subErrs, body].filter(Boolean).join(' | ') || String(err);
 }
 
+// Owner push master toggle (CRM Settings > Notifications). Default ON.
+// OFF hai to kisi staff ko push nahi jayegi. 15s cache, error par fail-open (ON).
+let _pushMasterCache = { on: true, at: 0 };
+async function isPushMasterOn() {
+  if (Date.now() - _pushMasterCache.at < 15000) return _pushMasterCache.on;
+  try {
+    const rows = await fetchSupabaseJson('app_settings?select=value&key=eq.push_master_toggle&limit=1');
+    let on = true;
+    if (rows && rows[0] && rows[0].value) {
+      const v = typeof rows[0].value === 'string' ? JSON.parse(rows[0].value) : rows[0].value;
+      if (v && v.enabled === false) on = false;
+    }
+    _pushMasterCache = { on, at: Date.now() };
+    return on;
+  } catch (e) { return true; }
+}
+
 async function sendBackgroundWebPush(payload = {}) {
+  if (!(await isPushMasterOn())) return { sent: 0, skipped: 0, total: 0, reason: 'push_master_off' };
   const keys = ensureVapidKeys();
   if (!webpush || !keys) return { sent: 0, skipped: 0, total: 0, reason: 'webpush_unavailable' };
   const subs = loadPushSubscriptions();

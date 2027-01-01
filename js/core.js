@@ -5316,6 +5316,34 @@ window.handleAirbnbBlockToggle = async function(scope, roomId, checked) {
   }
 };
 
+// Push notification master toggle: owner/admin only. Default ON.
+// OFF karne par kisi staff ko push notification nahi jayegi (server check karta hai).
+window._pushMasterOn = true;
+window.handlePushMasterToggle = async function(checked) {
+  const role = (window.SESSION && SESSION.role) || '';
+  if (!['owner','admin','developer'].includes(role)) {
+    if (window.fsn) fsn.error('Sirf Owner/Admin', 'Ye toggle sirf owner/admin badal sakta hai.');
+    renderSettings(); return;
+  }
+  window._pushMasterOn = !!checked;
+  document.querySelectorAll('[data-push-master-wrap]').forEach(el => el.classList.toggle('is-on', !!checked));
+  const badge = document.getElementById('pushMasterSaveBadge');
+  if (badge) badge.textContent = 'Saving...';
+  try {
+    const { error } = await sb.from('app_settings').upsert({
+      key: 'push_master_toggle',
+      value: JSON.stringify({ enabled: !!checked }),
+      description: 'Push notification master toggle (sab staff). Default ON. OFF par kisi ko push nahi jayegi.'
+    }, { onConflict: 'key' });
+    if (error) throw error;
+    if (badge) badge.textContent = '✓ Saved';
+    if (window.fsn) fsn.success('Notification Toggle', checked ? 'ON ho gaya — sab staff ko notification jayegi.' : 'OFF ho gaya — ab kisi staff ko notification nahi jayegi.');
+  } catch (e) {
+    if (badge) badge.textContent = 'Error saving';
+    if (window.fsn) fsn.error('Save nahi hua', String(e.message || e));
+  }
+};
+
 async function renderSettings() {
   renderShell(`<div class="loading">Loading settings...</div>`, 'settings');
 
@@ -5344,6 +5372,13 @@ async function renderSettings() {
     airbnbBlockRooms = rr?.data || [];
   } catch (e) { airbnbBlockRooms = window._allRoomsCache || []; }
   const canAirbnbToggle = ['owner','admin','developer'].includes((window.SESSION && SESSION.role) || '');
+  // Push master toggle state (default ON)
+  let pushMasterOn = true;
+  try {
+    const prow = (rawSettings || []).find(x => x.key === 'push_master_toggle');
+    if (prow && prow.value) { const pp = typeof prow.value === 'string' ? JSON.parse(prow.value) : prow.value; if (pp && pp.enabled === false) pushMasterOn = false; }
+  } catch (e) {}
+  window._pushMasterOn = pushMasterOn;
 
 
   // Non-destructive normalization (no auto-writes during read)
@@ -5601,6 +5636,18 @@ async function renderSettings() {
             <span id="notifSaveSyncBadge" class="tuhh-status-pill tuhh-status-pill--ok">✓ Cloud Sync Ready</span>
           </div>
         </div>
+
+        ${canAirbnbToggle ? `
+        <!-- Owner Push Master Toggle (sab staff) -->
+        <div class="tuhh-notif-panel-card" style="margin-bottom:14px;">
+          <div class="tuhh-notif-row">
+            <div>
+              <div class="tuhh-notif-row-title">🔔 Notification ON/OFF — Sab Staff Ke Liye (Sirf Owner/Admin)</div>
+              <div class="tuhh-notif-row-desc">OFF karne par kisi staff ko push notification nahi jayegi. Kaam ho jaye to wapas ON kar dena, phir proper sab notification jayegi. <span id="pushMasterSaveBadge" style="font-weight:700;"></span></div>
+            </div>
+            <label class="airbnb-block-toggle ${pushMasterOn ? 'is-on' : ''}" data-push-master-wrap="1"><span class="abt-text">Notification</span><span class="abt-side abt-side-off">OFF</span><input type="checkbox" ${pushMasterOn ? 'checked' : ''} onchange="window.handlePushMasterToggle(this.checked)" /><span class="abt-side abt-side-on">ON</span></label>
+          </div>
+        </div>` : ''}
 
         <!-- Master Toggle & Permission Bar -->
         <div class="tuhh-notif-panel-card" style="background:var(--tuhh-surface-subtle);margin-bottom:14px;">
