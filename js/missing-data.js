@@ -1,4 +1,4 @@
-// Missing Data Bookings — aaj se future tak, all properties (v735)
+// Missing Data Bookings — aaj se future tak, all properties (v736)
 // Kaun si booking me kya missing hai: mobile, guest naam, guests, amount, ID.
 // Calendar blocks (Offline-Blocked) default me nahi dikhte — wo guest booking nahi hain.
 (function () {
@@ -11,15 +11,41 @@
   }
   function esc(s) { return (typeof escapeHtml === 'function') ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s); }
 
-  function missingOf(b) {
+  // Group / multi-property booking: guest naam aur combined amount group se aata hai.
+  // Ek property row me naam code jaisa dikhe ya amount ₹0 ho, lekin group me
+  // guest naam maujood hai aur group total sahi hai, to wo missing nahi hai.
+  function groupMap() {
+    var g = {};
+    state.rows.forEach(function (b) {
+      var key = String(b.stay_group_id || '');
+      if (!key) return;
+      if (!g[key]) g[key] = { rows: 0, total: 0, guests: 0, nameOk: false };
+      g[key].rows++;
+      g[key].total += Number(b.total_amount) || 0;
+      g[key].guests += Number(b.guests) || 0;
+      if (nameLooksValid(b.guest_name)) g[key].nameOk = true;
+    });
+    return g;
+  }
+  function nameLooksValid(raw) {
+    var name = String(raw || '').trim();
+    if (!name || name.length < 3 || /airbnb/i.test(name)) return false;
+    // Sirf bade aksharon wala ek shabd naam hai, code nahi.
+    // Code jaisa tab hai jab akshar+ank mile hon ya sirf ank hon.
+    if (/^[A-Za-z][A-Za-z .'-]*$/.test(name)) return true;
+    if (/^[A-Z0-9]{4,}$/.test(name)) return false;
+    return true;
+  }
+  function missingOf(b, groups) {
     var m = [];
     var digits = String(b.phone || '').replace(/\D/g, '');
     var intl = String(b.phone || '').trim().charAt(0) === '+' && digits.length >= 8 && digits.length <= 15;
     if (!intl && (!b.phone || String(b.phone).indexOf('*') >= 0 || digits.length < 10)) m.push('mobile');
-    var name = String(b.guest_name || '').trim();
-    if (!name || /airbnb/i.test(name) || /^[A-Z0-9]{4,}$/.test(name) || name.length < 3) m.push('name');
-    if (!b.guests) m.push('guests');
-    if (!Number(b.total_amount)) m.push('amount');
+    var grp = groups && b.stay_group_id ? groups[String(b.stay_group_id)] : null;
+    var isGroup = !!(grp && grp.rows > 1);
+    if (!nameLooksValid(b.guest_name) && !(isGroup && grp.nameOk)) m.push('name');
+    if (!b.guests && !(isGroup && grp.guests > 0)) m.push('guests');
+    if (!Number(b.total_amount) && !(isGroup && grp.total > 0)) m.push('amount');
     if (!b.id_proof_photo_path && !b.id_proof_photo_paths && !b.id_proof_front_paths) m.push('id');
     return m;
   }
@@ -58,7 +84,7 @@
     state.loading = true; paint();
     try {
       var q = window.sb.from('guest_register')
-        .select('booking_id,guest_name,phone,room_id,check_in,check_out,guests,total_amount,booking_mode,booked_by,id_proof_photo_path,id_proof_photo_paths,id_proof_front_paths,is_cancelled')
+        .select('booking_id,guest_name,phone,room_id,check_in,check_out,guests,total_amount,booking_mode,booked_by,stay_group_id,id_proof_photo_path,id_proof_photo_paths,id_proof_front_paths,is_cancelled')
         .gte('check_out', state.from)
         .order('check_in', { ascending: true })
         .limit(1000);
@@ -78,7 +104,8 @@
   }
 
   function visible() {
-    return state.rows.map(function (b) { return { b: b, m: missingOf(b), ms: mobileStatus(b) }; })
+    var groups = groupMap();
+    return state.rows.map(function (b) { return { b: b, m: missingOf(b, groups), ms: mobileStatus(b) }; })
       .filter(function (x) {
         if (!state.showBlocks && /blocked/i.test(String(x.b.booking_mode || ''))) return false;
         if (state.filter === 'all') return true;
@@ -87,11 +114,12 @@
   }
   function counts() {
     var c = { total: 0, core: 0, all: 0, mobile: 0, name: 0, guests: 0, amount: 0, id: 0, filled: 0, missing: 0, wrong: 0 };
+    var groups = groupMap();
     state.rows.forEach(function (b) {
       if (/blocked/i.test(String(b.booking_mode || ''))) return;
       c.total++;
       c[mobileStatus(b)]++;
-      var m = missingOf(b);
+      var m = missingOf(b, groups);
       if (m.some(function (k) { return k !== 'id'; })) c.core++;
       if (m.length) c.all++;
       m.forEach(function (k) { c[k]++; });
