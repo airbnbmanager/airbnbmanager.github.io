@@ -556,7 +556,7 @@ const campaignQueue = new CampaignQueue({
 const CAMPAIGN_POSTER = path.join(__dirname, 'assets', 'new-year-poster.jpg');
 function campaignCaption(name) {
   const first = String(name || 'Guest').trim().split(/\s+/)[0] || 'Guest';
-  return `Namaste ${first} ji 🙏 Happy New Year 2027! ✨\nThe Unique Haven Homes me rukne ke liye dil se dhanyavaad. Naya saal, nayi yaadein! Lucknow aayein to direct booking pe special discount milega ❤️\n📸 Instagram follow + like karein: https://www.instagram.com/theuniquehavenhomes/\n⭐ Google pe review dein, bahut support milega: https://maps.app.goo.gl/4cwJy5yz4EtEa1e97\n📞 Shahanshah: 94500 55554 • Firoz: 82996 00709\n🌐 uniquehavenhomesstay.com\n(Messages band karne ke liye STOP likhein)`;
+  return `Namaste ${first} ji 🙏 Happy New Year 2027! ✨\nThe Unique Haven Homes me rukne ke liye dil se dhanyavaad. Naya saal, nayi yaadein! Lucknow aayein to direct booking pe special discount milega ❤️\n📸 Instagram follow + like karein: https://www.instagram.com/theuniquehavenhomes/\nAgar aapko hamari service pasand aayi, toh bas 30 seconds nikal kar apna 5-star review zaroor share karein — isse hamari local team ko bahut support milta hai: https://maps.app.goo.gl/4cwJy5yz4EtEa1e97\n📞 Shahanshah: 94500 55554 • Firoz: 82996 00709\n🌐 uniquehavenhomesstay.com\n(Messages band karne ke liye STOP likhein)`;
 }
 async function campaignSendOne(item) {
   const jid = formatJid(item.phone10);
