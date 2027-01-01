@@ -6240,6 +6240,8 @@ function normalizeAssignedRoomsList(rooms) {
 function isSubscriberEligibleForPush(subRecord, payload = {}, cat = 'booking') {
   if (!subRecord || !subRecord.subscription || !subRecord.subscription.endpoint) return false;
   const prefs = subRecord.preferences && typeof subRecord.preferences === 'object' ? subRecord.preferences : {};
+  // 🧺 Laundry payment: sirf Owner role, prefs/master toggle se upar (owner ko hamesha mile)
+  if (payload.laundryPayment === true) return String(subRecord.role || '').toLowerCase().trim() === 'owner';
   if (prefs.master === false || prefs.push === false) return false;
   if (prefs[cat] === false) return false;
 
@@ -6361,10 +6363,12 @@ async function isPushMasterOn() {
 }
 
 async function sendBackgroundWebPush(payload = {}) {
-  // 🔒 Laundry + owner private task push PERMANENT OFF (master toggle ON ho tab bhi nahi)
-  if (payload.private === true || payload.ownerPrivate === true) return { sent: 0, skipped: 0, total: 0, reason: 'private_no_push' };
-  if (String(payload.page||'').toLowerCase() === 'laundry' || String(payload.category||payload.type||payload.entityType||'').toLowerCase() === 'laundry') return { sent: 0, skipped: 0, total: 0, reason: 'laundry_no_push' };
-  if (!(await isPushMasterOn())) return { sent: 0, skipped: 0, total: 0, reason: 'push_master_off' };
+  // 🔒 Laundry entry/add + owner private task push PERMANENT OFF.
+  // 🧺 Sirf laundry PAYMENT par owner ko push jayegi (master toggle OFF ho tab bhi), staff ko kabhi nahi.
+  const isLaundryPayment = payload.laundryPayment === true;
+  if (!isLaundryPayment && (payload.private === true || payload.ownerPrivate === true)) return { sent: 0, skipped: 0, total: 0, reason: 'private_no_push' };
+  if (!isLaundryPayment && (String(payload.page||'').toLowerCase() === 'laundry' || String(payload.category||payload.type||payload.entityType||'').toLowerCase() === 'laundry')) return { sent: 0, skipped: 0, total: 0, reason: 'laundry_no_push' };
+  if (!isLaundryPayment && !(await isPushMasterOn())) return { sent: 0, skipped: 0, total: 0, reason: 'push_master_off' };
   const keys = ensureVapidKeys();
   if (!webpush || !keys) return { sent: 0, skipped: 0, total: 0, reason: 'webpush_unavailable' };
   const subs = loadPushSubscriptions();
@@ -6526,6 +6530,7 @@ app.post('/api/push/event', async (req, res) => {
       category: b.category || resolvePushCategory(b),
       roomId: b.roomId || b.room_id || null,
       ownerOnly: Boolean(b.ownerOnly),
+      laundryPayment: Boolean(b.laundryPayment),
       targetRoles: Array.isArray(b.targetRoles) ? b.targetRoles : undefined,
       targetUserIds: Array.isArray(b.targetUserIds) ? b.targetUserIds : undefined,
       targetEmpIds: Array.isArray(b.targetEmpIds) ? b.targetEmpIds : undefined,

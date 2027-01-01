@@ -1399,6 +1399,12 @@ window.saveLaundryPayment = async function(recordId) {
 
   document.querySelector('.modal-overlay')?.remove();
   window._laundryPayBlob = null;
+  // 🧺 Laundry payment push sirf Owner ko (staff ko kabhi nahi, master toggle OFF ho tab bhi owner ko mile)
+  window.notifications?.sendEventPush?.({
+    title: '🧺 Laundry Payment', body: `Laundry payment ₹${Number(amount).toLocaleString('en-IN')} (${mode}) record ho gaya.`,
+    category: 'payment', page: 'laundry', laundryPayment: true, ownerOnly: true, strictTargetOnly: true,
+    entityId: recordId, entityType: 'laundry_payment', tag: `laundry-pay-${recordId}-${Date.now()}`
+  });
   fsn.success('Success', '✅ Payment added!');
   if (window.notifyDataChanged) window.notifyDataChanged();
   renderLaundry();

@@ -106,7 +106,9 @@
   }
 
   function isRoleNotificationAllowed(cat, cfg) {
-    // 🔒 Laundry + owner private task notification PERMANENT OFF (toggle ON ho tab bhi nahi)
+    // 🧺 Laundry payment: sirf Owner ko notification, staff ko kabhi nahi
+    if (cfg?.laundryPayment === true) return String(window.SESSION?.role || '').toLowerCase().trim() === 'owner';
+    // 🔒 Laundry entry + owner private task notification PERMANENT OFF
     if (cfg?.private === true || cfg?.ownerPrivate === true) return false;
     if (String(cfg?.page||'').toLowerCase() === 'laundry' || String(cfg?.category||cfg?.type||cfg?.entityType||'').toLowerCase() === 'laundry') return false;
     const pLow = String(cfg?.page || '').toLowerCase();
@@ -120,7 +122,7 @@
     if (role === 'owner') {
       if (['task', 'hr', 'whatsapp'].includes(cat)) return false;
       const p = String(cfg?.page || '').toLowerCase();
-      if (['tasks', 'whatsapp-hub', 'whatsapp', 'employees', 'laundry', 'user-mgmt'].includes(p)) return false;
+      if (['tasks', 'whatsapp-hub', 'whatsapp', 'employees', 'user-mgmt'].includes(p)) return false;
     }
     if (role === 'caretaker') {
       if (cat === 'pending_approval' || cat === 'payment' || cat === 'hr' || cat === 'whatsapp') return false;

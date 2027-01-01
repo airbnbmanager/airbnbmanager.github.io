@@ -1137,6 +1137,11 @@ window.saveLaundryQuick = async function(e) {
     if (error) throw error;
 
     document.getElementById('laundryQuickModal')?.remove();
+    window.notifications?.sendEventPush?.({
+      title: '🧺 Laundry Payment', body: `Laundry payment ₹${Number(amount).toLocaleString('en-IN')} (${mode}) record ho gaya.`,
+      category: 'payment', page: 'laundry', laundryPayment: true, ownerOnly: true, strictTargetOnly: true,
+      entityType: 'laundry_payment', tag: `laundry-pay-quick-${Date.now()}`
+    });
     if (window.fsn?.success) fsn.success('Laundry Saved', `✅ ₹${amount.toLocaleString('en-IN')} laundry bill logged.`);
     renderExpenses();
   } catch (err) {
