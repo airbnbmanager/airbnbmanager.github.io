@@ -169,6 +169,19 @@ async function renderReports(forceRefresh = false) {
   const allBks = bookings.data || [];
 
   window._allRoomsCache = allRooms;
+  // Airbnb Block toggle state (default OFF), shared with Settings
+  try {
+    const cfgRes = await sb.from('app_settings').select('value').eq('key','airbnb_date_block_toggle').limit(1);
+    const row = cfgRes?.data?.[0];
+    const parsed = row ? (typeof row.value === 'string' ? JSON.parse(row.value) : row.value) : null;
+    window._airbnbBlockCfg = { global: parsed?.global === true, rooms: parsed?.rooms || {} };
+  } catch(e) { window._airbnbBlockCfg = window._airbnbBlockCfg || { global:false, rooms:{} }; }
+  const airbnbBlockToggleHtml = (r, compact) => {
+    if (!['owner','admin','developer'].includes(window.SESSION?.role || '')) return '';
+    const cfg = window._airbnbBlockCfg || {global:false,rooms:{}};
+    const on = !!(cfg.global && cfg.rooms[r.room_id]);
+    return `<label title="ON karne par hi is property ki date Airbnb par Maintenance block hogi" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;flex-shrink:0;background:${on?'#3A071E':'#F1F5F9'};color:${on?'#FDE68A':'#64748B'};border:1px solid ${on?'#3A071E':'#CBD5E1'};border-radius:999px;padding:${compact?'2px 7px':'4px 9px'};font-size:${compact?'9px':'10.5px'};font-weight:800;white-space:nowrap;" onclick="event.stopPropagation()"><span data-airbnb-block-label="${r.room_id}">Airbnb Block ${on?'ON':'OFF'}</span><input type="checkbox" data-airbnb-block-room="${r.room_id}" ${on?'checked':''} style="width:13px;height:13px;accent-color:#3A071E;cursor:pointer;margin:0;" onchange="window.handleAirbnbBlockCalendarToggle && window.handleAirbnbBlockCalendarToggle(,'${r.room_id}', this.checked)" /></label>`;
+  };
 
   const yr = window._calY ?? new Date().getFullYear();
   const mo = window._calM ?? new Date().getMonth();
@@ -691,6 +704,7 @@ async function renderReports(forceRefresh = false) {
                             <span class="hh-prop-rate-tag">₹${(rent/1000).toFixed(1)}k/n</span>
                           </div>
                         </div>
+                        ${airbnbBlockToggleHtml(r, true)}
                       </div>
                     </td>
 
@@ -1130,6 +1144,7 @@ async function renderReports(forceRefresh = false) {
               <span style="color:var(--muted);font-size:11.5px;word-break:break-word;margin-top:2px;display:inline-block;">${r.unit_no}${r.rent_per_night ? ' · <span style="color:#059669;font-weight:700;">₹' + r.rent_per_night.toLocaleString('en-IN') + '/night</span>' : ''}</span>
             </div>
           </div>
+          ${airbnbBlockToggleHtml(r, false)}
         </div>
         <div class="cal-grid">${cellsHtml}</div>
       </div>`;

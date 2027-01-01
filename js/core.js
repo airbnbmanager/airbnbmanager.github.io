@@ -5280,6 +5280,12 @@ window.saveAllSettingsNotifsNow = async function() {
 // Airbnb date-block toggle: owner/admin only. Default OFF.
 // Dates go to Airbnb only when global AND that property toggle are ON.
 window._airbnbBlockCfg = { global: false, rooms: {} };
+window.handleAirbnbBlockCalendarToggle = async function(roomId, checked) {
+  const cfg = window._airbnbBlockCfg || { global:false, rooms:{} };
+  cfg.rooms = cfg.rooms || {};
+  if (checked) { cfg.global = true; cfg.rooms[roomId] = true; window._airbnbBlockCfg = cfg; }
+  return window.handleAirbnbBlockToggle('room', roomId, checked);
+};
 window.handleAirbnbBlockToggle = async function(scope, roomId, checked) {
   const role = (window.SESSION && SESSION.role) || '';
   if (!['owner','admin','developer'].includes(role)) {
@@ -5290,6 +5296,8 @@ window.handleAirbnbBlockToggle = async function(scope, roomId, checked) {
   cfg.rooms = cfg.rooms || {};
   if (scope === 'global') cfg.global = !!checked; else cfg.rooms[roomId] = !!checked;
   window._airbnbBlockCfg = cfg;
+  document.querySelectorAll('[data-airbnb-block-room]').forEach(el => { el.checked = !!(cfg.global && cfg.rooms[el.getAttribute('data-airbnb-block-room')]); });
+  document.querySelectorAll('[data-airbnb-block-label]').forEach(el => { const on = !!(cfg.global && cfg.rooms[el.getAttribute('data-airbnb-block-label')]); el.textContent = on ? 'Airbnb Block ON' : 'Airbnb Block OFF'; });
   const badge = document.getElementById('airbnbBlockSaveBadge');
   if (badge) badge.textContent = 'Saving...';
   try {

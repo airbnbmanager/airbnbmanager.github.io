@@ -12,10 +12,10 @@ function emptyCalendar(roomId: string) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//The Unique Haven Homes//TUHH Calendar Feed//EN',
+    'PRODID:-//Calendar//Maintenance//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:TUHH ${roomId}`,
+    'X-WR-CALNAME:Maintenance',
     'END:VCALENDAR',
   ];
   return new Response(lines.join('\r\n') + '\r\n', {
@@ -72,10 +72,10 @@ Deno.serve(async (req) => {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//The Unique Haven Homes//TUHH Calendar Feed//EN',
+    'PRODID:-//Calendar//Maintenance//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:TUHH ${roomId}`,
+    'X-WR-CALNAME:Maintenance',
   ];
   for (const b of rows) {
     if (!b.check_in || !b.check_out) continue;
@@ -84,11 +84,11 @@ Deno.serve(async (req) => {
     if (vs === 'rejected' || vs === 'pending' || vs === 'phone_verified') continue;
     lines.push(
       'BEGIN:VEVENT',
-      `UID:tuhh-${b.booking_id}@uniquehavenhomesstay.com`,
+      `UID:maintenance-${roomId}-${b.check_in}-${b.check_out}@calendar`,
       `DTSTAMP:${now}`,
       `DTSTART;VALUE=DATE:${b.check_in.replace(/-/g, '')}`,
       `DTEND;VALUE=DATE:${b.check_out.replace(/-/g, '')}`,
-      'SUMMARY:Not available',
+      'SUMMARY:Maintenance',
       'STATUS:CONFIRMED',
       'END:VEVENT',
     );
