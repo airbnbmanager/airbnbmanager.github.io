@@ -27,7 +27,7 @@ async function laundryCompressImage(file, maxWidth = 800, quality = 0.7) {
 // ═══════════════════════════════════════════════════════════
 
 window.renderLaundry = async function() {
-  if (!['owner', 'admin', 'moderator', 'developer', 'manager'].includes(SESSION.role)) {
+  if (!['owner', 'admin', 'developer'].includes(SESSION.role)) { // 🔒 Laundry sirf Owner/Admin — staff ko page/data nahi, notification permanent OFF
     renderShell('<div class="card"><div class="error">❌ Access denied</div></div>', 'laundry');
     return;
   }

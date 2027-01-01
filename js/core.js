@@ -3462,6 +3462,13 @@ function navigate(page) {
     }
   }
 
+  // 🔒 LAUNDRY PRIVACY — sirf Owner/Admin/Developer, staff ko laundry page hi nahi dikhega
+  if (page === 'laundry' && !['owner','admin','developer'].includes(SESSION.role)) {
+    if (window.fsn) fsn.error('Access Restricted', 'Laundry sirf Owner/Admin ke liye hai.');
+    else alert('Access Restricted: Laundry sirf Owner/Admin ke liye hai.');
+    return;
+  }
+
   // 🔒 OWNER ROLE PAGE GUARD — block restricted pages for 'owner' role
   if (SESSION.role === 'owner') {
     const OWNER_BLOCKED = ['user-mgmt', 'employees', 'attendance', 'att-summary', 'tasks', 'employee-ledger', 'advance', 'sop', 'whatsapp-hub', 'whatsapp', 'help', 'laundry'];

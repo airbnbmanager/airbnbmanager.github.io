@@ -662,7 +662,7 @@ async function loadClaimsData() {
     });
 
     // C. Laundry
-    (lData || []).forEach(lp => {
+    (['owner','admin','developer'].includes(window.SESSION?.role) ? (lData || []) : []).forEach(lp => { // 🔒 laundry sirf Owner/Admin
       const rec = lp.laundry_records || {};
       const vName = rec.vendor_name || 'Laundry Vendor';
       let billDateTag = '';

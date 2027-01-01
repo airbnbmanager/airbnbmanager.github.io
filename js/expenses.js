@@ -111,7 +111,7 @@ async function renderExpenses() {
     const rooms = roomsRes?.data || [];
     const reimbs = reimbsRes?.data || [];
     const maint = maintRes?.data || [];
-    const laundryPays = laundryPaysRes?.data || [];
+    const laundryPays = ['owner','admin','developer'].includes(window.SESSION?.role) ? (laundryPaysRes?.data || []) : []; // 🔒 laundry sirf Owner/Admin
     const advs = advsRes?.data || [];
     const emps = empsRes?.data || [];
 

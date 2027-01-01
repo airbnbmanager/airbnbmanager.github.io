@@ -522,7 +522,8 @@ async function renderDashboard() {
     const bookingIdsForProp = new Set(allBookings.map(b => b.booking_id));
     const propPayments = globalProp ? allPayments.filter(p => bookingIdsForProp.has(p.booking_id)) : allPayments;
 
-    const filteredTasks = globalProp ? (tasks || []).filter(t => matchesRoom(t, globalProp)) : (tasks || []);
+    const _visibleTasks = (tasks || []).filter(t => !(String(t.notes||'').startsWith('[OWNER_PRIVATE]') && String(t.created_by||'') !== String(window.SESSION?.userId||'')));
+    const filteredTasks = globalProp ? _visibleTasks.filter(t => matchesRoom(t, globalProp)) : _visibleTasks;
     const filteredMaint = globalProp ? (maint || []).filter(m => matchesRoom(m, globalProp)) : (maint || []);
 
     // Today's check-ins/outs (strictly exclude blocked dates, cancelled, rejected & pending website approvals)
@@ -3677,6 +3678,7 @@ async function showActiveUsersModal() {
 // Runs after main dashboard render, injects into Attention card
 // ═══════════════════════════════════════════════════════════
 async function loadLaundryReminders() {
+  if (!['owner','admin','developer'].includes(window.SESSION?.role)) return; // 🔒 laundry staff ko nahi
   try {
     const { data: payments } = await sb.from('laundry_payments')
       .select('id, amount, payment_date, claim_date, claim_status, record_id');

@@ -1536,7 +1536,7 @@ async function renderEmployeeTasks(viewMode) {
       console.error('Error fetching employee_tasks:', tasksErr);
     }
 
-    const allTasks = tasks || [];
+    const allTasks = (tasks || []).filter(t => !(String(t.notes||'').startsWith('[OWNER_PRIVATE]') && String(t.created_by||'') !== String(window.SESSION?.userId||''))); // 🔒 owner private task sirf creator ko
     const activeStaffEmps = (emps || []).filter(isEmployeeActive);
     const empMap = {};
     const empPhoneMap = {};
@@ -2309,6 +2309,7 @@ window.shareTaskWhatsApp = function(taskId) {
   const tasks = window._allStaffTasks || [];
   const t = tasks.find(x => x.id === taskId);
   if (!t) { alert('Task not found'); return; }
+  if (String(t.notes||'').startsWith('[OWNER_PRIVATE]')) { alert('🔒 Private task share nahi hoga'); return; }
 
   const emps = window._staffEmps || [];
   const rooms = window._staffRooms || [];
@@ -2403,6 +2404,7 @@ async function renderAddTask() {
           <select id="tSt"><option>Pending</option><option>In Progress</option><option>Completed</option></select>
         </div>
       </div>
+      <label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-weight:700;"><input type="checkbox" id="tPrivate" ${['owner','admin','developer'].includes(SESSION.role) ? 'checked' : ''} /> 🔒 Private — sirf mujhe dikhe, staff ko notification/list me nahi (share karna ho to uncheck karo)</label>
       <button onclick="saveTask()" style="width:100%;">💾 Save Task</button>
       <div id="tErr"></div>
     </div>
@@ -2417,7 +2419,10 @@ async function saveTask() {
   if (!eid || !desc) { document.getElementById('tErr').innerHTML = '<div class="error">Employee & task required</div>'; return; }
   const taskRoom = document.getElementById('tRoom').value || null;
   const taskType = document.getElementById('tType').value;
+  const isPrivateTask = !!document.getElementById('tPrivate')?.checked;
   await sb.from('employee_tasks').insert({
+    notes: isPrivateTask ? '[OWNER_PRIVATE]' : null,
+    created_by: window.SESSION?.userId || null,
     emp_id: eid,
     room_id: taskRoom,
     task_type: taskType,
@@ -2426,7 +2431,7 @@ async function saveTask() {
     status: document.getElementById('tSt').value,
     priority: document.getElementById('tPriority')?.value || 'Normal',
   });
-  try {
+  if (!isPrivateTask) try { // 🔒 private task ka notification kabhi nahi
     window.notifications?.sendEventPush?.({
       title: `🧰 New Task Assigned${taskRoom ? ': ' + taskRoom : ''}`,
       body: `${taskType ? taskType + ' • ' : ''}${desc}`,

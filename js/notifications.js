@@ -106,6 +106,9 @@
   }
 
   function isRoleNotificationAllowed(cat, cfg) {
+    // 🔒 Laundry + owner private task notification PERMANENT OFF (toggle ON ho tab bhi nahi)
+    if (cfg?.private === true || cfg?.ownerPrivate === true) return false;
+    if (String(cfg?.page||'').toLowerCase() === 'laundry' || String(cfg?.category||cfg?.type||cfg?.entityType||'').toLowerCase() === 'laundry') return false;
     const pLow = String(cfg?.page || '').toLowerCase();
     if (cat === 'whatsapp' || ['whatsapp-hub', 'whatsapp', 'reviews-followup'].includes(pLow)) {
       if (typeof window.canAccessWhatsAppAutomation === 'function' && !window.canAccessWhatsAppAutomation()) {
@@ -1193,6 +1196,7 @@
         (payload) => {
           console.log('🔔 New task event:', payload.new);
           const t = payload.new;
+          if (String(t.notes||'').startsWith('[OWNER_PRIVATE]') && String(t.created_by||'') !== String(window.SESSION?.userId||'')) return; // 🔒 owner private task staff ko nahi
           notify({
             type: 'task', icon: '🧰',
             title: 'New Task Assigned',

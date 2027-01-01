@@ -6361,6 +6361,9 @@ async function isPushMasterOn() {
 }
 
 async function sendBackgroundWebPush(payload = {}) {
+  // 🔒 Laundry + owner private task push PERMANENT OFF (master toggle ON ho tab bhi nahi)
+  if (payload.private === true || payload.ownerPrivate === true) return { sent: 0, skipped: 0, total: 0, reason: 'private_no_push' };
+  if (String(payload.page||'').toLowerCase() === 'laundry' || String(payload.category||payload.type||payload.entityType||'').toLowerCase() === 'laundry') return { sent: 0, skipped: 0, total: 0, reason: 'laundry_no_push' };
   if (!(await isPushMasterOn())) return { sent: 0, skipped: 0, total: 0, reason: 'push_master_off' };
   const keys = ensureVapidKeys();
   if (!webpush || !keys) return { sent: 0, skipped: 0, total: 0, reason: 'webpush_unavailable' };
