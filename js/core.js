@@ -2792,8 +2792,8 @@ function renderShell(content, activePage = 'dashboard') {
                 </button>
               ` : ''}
 
-              ${(window.isPraveenUser && window.isPraveenUser()) ? `
-                <!-- Live Team Map (Praveen Only) -->
+              ${(window.canViewTeamLocations && window.canViewTeamLocations()) ? `
+                <!-- Live Team Map (Admin/Owner Only) -->
                 <button type="button" class="topbar-icon-btn" id="topbarLiveMapBtn" onclick="if(window.openLiveLocationsMapModal) openLiveLocationsMapModal();" title="Live Team & App Map" aria-label="Live Location Map">
                   <i class="ti ti-map-pin" style="font-size:1.1rem;color:#E11D48;"></i>
                 </button>

@@ -2568,6 +2568,19 @@ async function renderAttendance(selectedDate) {
     </div>
 
     <div class="card" style="padding:14px;border-radius:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div style="flex:1;min-width:220px;">
+          <div style="font-weight:800;font-size:14px;color:#0F172A;">📍 Meri Check-In Location</div>
+          <div style="font-size:12px;color:#64748B;line-height:1.5;">Attendance ke saath apni location share karo — Admin/Owner ko map par dikhegi. App band hone par background tracking nahi hoti.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-sm" onclick="if(window.shareMyCurrentLocation) shareMyCurrentLocation({silent:false, label:'Attendance Check-In'}).then(r=>{if(r && window.showToast) showToast('📍 Check-in location Admin ko bhej di','success');});" style="background:#4A1228;color:#fff;border:none;border-radius:9px;padding:9px 14px;font-weight:800;cursor:pointer;">📍 Allow Location</button>
+          ${(window.canViewTeamLocations && window.canViewTeamLocations()) ? `<button class="btn-sm" onclick="if(window.openLiveLocationsMapModal) openLiveLocationsMapModal();" style="background:#FFFBEB;color:#4A1228;border:1px solid #FDE68A;border-radius:9px;padding:9px 14px;font-weight:800;cursor:pointer;">🗺️ Team Location Dekho</button>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:14px;border-radius:12px;">
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${(emps || []).map(e => {
           const st = am[e.emp_id] || 'Not Marked';

@@ -1,5 +1,7 @@
 // ═══════════════════════════════════════════════════════════
-// 📍 LIVE USER / CARETAKER LOCATION & ALERT CONTROL v606
+// 📍 LIVE USER / CARETAKER LOCATION & ALERT CONTROL v727
+// Consent-based: employee ko clearly dikhta hai location share ho rahi hai.
+// PWA background tracking nahi hoti — sirf app khula ho tab live update.
 // Tracks authenticated CRM users (GPS), WhatsApp Location Pins,
 // and lets Admin view everyone live on Map + trigger Caretaker Alerts.
 // ═══════════════════════════════════════════════════════════
@@ -17,6 +19,25 @@
   ];
 
   let _lastSyncTs = 0;
+  let _watchId = null;
+  const CONSENT_KEY = 'tuhh_location_consent_v1';
+  const RETENTION_DAYS = 7;
+
+  function getConsent() {
+    try { return JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function setConsent(granted) {
+    try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ granted: !!granted, at: new Date().toISOString() })); } catch (e) {}
+    renderConsentChip();
+  }
+  // Sirf owner/admin/developer (aur Praveen) team location dekh sakte hain.
+  function canViewTeamLocations() {
+    const sess = (typeof SESSION !== 'undefined' && SESSION) ? SESSION : {};
+    const role = String(sess.role || '').toLowerCase();
+    if (['owner', 'admin', 'developer'].includes(role)) return true;
+    return typeof window.isPraveenUser === 'function' && window.isPraveenUser();
+  }
+  window.canViewTeamLocations = canViewTeamLocations;
 
   function getGatewayBase() {
     try {
@@ -75,7 +96,9 @@
       if (!Array.isArray(arr)) arr = [];
       const map = new Map(arr.filter(x => x && x.id).map(x => [x.id, x]));
       map.set(record.id, record);
+      const cutoff = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
       const merged = Array.from(map.values())
+        .filter(x => new Date(x.updatedAt || 0).getTime() >= cutoff)
         .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0))
         .slice(0, 60);
       await sb.from('app_settings').upsert({ key: SUPABASE_LOC_KEY, value: JSON.stringify(merged) }, { onConflict: 'key' });
@@ -93,7 +116,9 @@
       id: `staff:${uid}`,
       kind: String(sess.role || '').toLowerCase().includes('care') ? 'caretaker' : 'staff',
       userId: sess.userId || uid,
-      name: sess.name || sess.email || 'CRM User',
+      name: sess.displayName || sess.name || sess.email || 'CRM User',
+      empId: sess.empId || null,
+      consent: true,
       role: sess.role || 'staff',
       email: sess.email || '',
       phone: sess.phone || '',
@@ -149,6 +174,7 @@
   }
 
   async function tryPassiveGpsSync() {
+    if (!getConsent()?.granted) return;
     if (!navigator.geolocation || !navigator.permissions) return;
     if (Date.now() - _lastSyncTs < 2 * 60 * 1000) return;
     try {
@@ -157,6 +183,91 @@
         await shareMyCurrentLocation({ silent: true });
       }
     } catch (e) {}
+  }
+
+  // App khula ho tab live update (watchPosition), save max har 60 sec.
+  function startLiveWatch() {
+    if (_watchId !== null || !navigator.geolocation || !getConsent()?.granted) return;
+    _watchId = navigator.geolocation.watchPosition(
+      async (pos) => {
+        if (document.visibilityState !== 'visible') return;
+        if (Date.now() - _lastSyncTs < 60 * 1000) return;
+        await postLocationRecord(pos.coords, { label: 'Live (app open)' });
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 }
+    );
+  }
+  function stopLiveWatch() {
+    if (_watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(_watchId);
+    _watchId = null;
+  }
+
+  function renderConsentChip() {
+    let chip = document.getElementById('tuhhLocConsentChip');
+    const sess = (typeof SESSION !== 'undefined' && SESSION) ? SESSION : {};
+    if (!document.body) return;
+    if (!sess.userId && !sess.email) { if (chip) chip.remove(); return; }
+    if (!chip) {
+      chip = document.createElement('button');
+      chip.id = 'tuhhLocConsentChip';
+      chip.type = 'button';
+      chip.style.cssText = 'position:fixed;left:12px;bottom:86px;z-index:10040;border-radius:999px;padding:7px 12px;font-size:11.5px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18);';
+      document.body.appendChild(chip);
+    }
+    const granted = !!getConsent()?.granted;
+    chip.textContent = granted ? '📍 Location ON — Admin ko dikh rahi hai' : '📍 Allow Location';
+    chip.style.background = granted ? '#DCFCE7' : '#FFFBEB';
+    chip.style.color = granted ? '#15803D' : '#92400E';
+    chip.style.border = granted ? '1px solid #86EFAC' : '1px solid #FDE68A';
+    chip.onclick = () => { granted ? showConsentNotice(true) : showConsentNotice(false); };
+  }
+
+  function showConsentNotice(isOn) {
+    document.getElementById('tuhhLocConsentBox')?.remove();
+    const box = document.createElement('div');
+    box.id = 'tuhhLocConsentBox';
+    box.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    box.innerHTML = `
+      <div style="width:min(430px,94vw);background:#fff;border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.3);">
+        <h3 style="margin:0 0 8px;font-size:16px;color:#0F172A;">📍 Location Share ${isOn ? 'ON hai' : ''}</h3>
+        <p style="margin:0 0 10px;font-size:13px;line-height:1.55;color:#334155;">
+          Duty ke time <strong>Admin/Owner</strong> aapki last location map par dekh sakte hain,
+          jab app khula ho tab live update hogi. App band hone par background tracking
+          <strong>nahi</strong> hoti. Location sirf Admin/Owner ko dikhti hai, dusre staff ko nahi.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${isOn
+            ? '<button id="locOffBtn" style="flex:1;background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;">Location OFF Karo</button>'
+            : '<button id="locOnBtn" style="flex:1;background:#4A1228;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;">Allow Location</button>'}
+          <button id="locLaterBtn" style="flex:1;background:#F1F5F9;color:#0F172A;border:1px solid #CBD5E1;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;">${isOn ? 'Band Karo' : 'Abhi Nahi'}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(box);
+    box.onclick = (e) => { if (e.target === box) box.remove(); };
+    box.querySelector('#locLaterBtn').onclick = () => {
+      if (!isOn) setConsent(false);
+      box.remove();
+    };
+    const onBtn = box.querySelector('#locOnBtn');
+    if (onBtn) onBtn.onclick = async () => {
+      setConsent(true);
+      box.remove();
+      const rec = await shareMyCurrentLocation({ silent: false, label: 'Consent ON — first share' });
+      if (rec) { startLiveWatch(); if (window.showToast) showToast('📍 Location share ON ho gayi', 'success'); }
+      else setConsent(false);
+    };
+    const offBtn = box.querySelector('#locOffBtn');
+    if (offBtn) offBtn.onclick = () => { setConsent(false); stopLiveWatch(); box.remove(); };
+  }
+
+  // Login ke baad ek baar consent notice (agar pehle decide nahi kiya).
+  function maybeShowConsentNotice() {
+    const sess = (typeof SESSION !== 'undefined' && SESSION) ? SESSION : {};
+    if (!sess.userId && !sess.email) return;
+    renderConsentChip();
+    if (!getConsent()) showConsentNotice(false);
+    else if (getConsent().granted) startLiveWatch();
   }
 
   async function fetchMergedLocations() {
@@ -190,11 +301,19 @@
       }
     } catch (e) {}
 
+    let employees = [];
+    try {
+      if (typeof sb !== 'undefined' && sb && canViewTeamLocations()) {
+        const { data } = await sb.from('employees').select('emp_id,name,role').eq('status', 'Active').order('name');
+        employees = data || [];
+      }
+    } catch (e) {}
+
     const list = Array.from(byId.values())
       .filter(x => Number.isFinite(Number(x.lat)) && Number.isFinite(Number(x.lng)))
       .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
 
-    return { list, botVersion };
+    return { list, botVersion, employees };
   }
 
   async function triggerCaretakerAlertNow(slot, btnEl) {
@@ -305,6 +424,18 @@
           <iframe title="Live Location Map" src="${osmEmbedUrl(Number(active.lat), Number(active.lng))}" style="width:100%;height:330px;border:1px solid #CBD5E1;border-radius:12px;background:#E2E8F0;" loading="lazy"></iframe>
         </div>
       </div>
+
+      ${(data.employees && data.employees.length) ? `
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid #E2E8F0;">
+        <div style="font-size:12px;font-weight:900;color:#0F172A;margin-bottom:6px;">📍 Location Allow Status (kisne Allow Location kiya)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${data.employees.map(emp => {
+            const rec = list.find(x => String(x.empId || '') === String(emp.emp_id) || String(x.name || '').toLowerCase() === String(emp.name || '').toLowerCase());
+            const allowed = !!rec;
+            return `<span style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;border:1px solid ${allowed ? '#86EFAC' : '#FECACA'};background:${allowed ? '#DCFCE7' : '#FEF2F2'};color:${allowed ? '#15803D' : '#B91C1C'};">${allowed ? '✅' : '❌'} ${esc(emp.name)}${allowed ? ' · ' + esc(formatTimeAgo(rec.updatedAt)) : ' · Allow nahi kiya'}</span>`;
+          }).join('')}
+        </div>
+      </div>` : ''}
 
       <div style="margin-top:12px;padding-top:10px;border-top:1px solid #E2E8F0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
         <span style="font-size:11px;font-weight:800;color:#475569;">Property Hubs:</span>
@@ -423,8 +554,8 @@
   }
 
   async function openLiveLocationsMapModal() {
-    if (typeof window.isPraveenUser === 'function' && !window.isPraveenUser()) {
-      alert('🔒 Restricted Access: Live User & Mobile App Locations sirf Praveen ji dekh sakte hain.');
+    if (!canViewTeamLocations()) {
+      alert('🔒 Restricted Access: Team location sirf Admin/Owner dekh sakte hain.');
       return;
     }
     let overlay = document.getElementById('tuhhLiveMapOverlay');
@@ -459,8 +590,11 @@
   window.shareMyCurrentLocation = shareMyCurrentLocation;
   window.triggerCaretakerAlertNow = triggerCaretakerAlertNow;
 
-  // Passive sync if geolocation is already granted (runs on boot, resume & every 2 mins)
-  setTimeout(tryPassiveGpsSync, 3500);
+  // Consent-based sync: pehle notice, phir app khula ho tab live watch + 2-min passive sync.
+  setTimeout(maybeShowConsentNotice, 3500);
+  setTimeout(tryPassiveGpsSync, 4000);
   setInterval(tryPassiveGpsSync, 2 * 60 * 1000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tryPassiveGpsSync(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { renderConsentChip(); tryPassiveGpsSync(); }
+  });
 })();
