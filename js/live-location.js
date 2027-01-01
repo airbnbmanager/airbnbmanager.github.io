@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════
-// 📍 LIVE USER / CARETAKER LOCATION & ALERT CONTROL v727
+// 📍 LIVE USER / CARETAKER LOCATION & ALERT CONTROL v729
 // Consent-based: employee ko clearly dikhta hai location share ho rahi hai.
 // PWA background tracking nahi hoti — sirf app khula ho tab live update.
 // Tracks authenticated CRM users (GPS), WhatsApp Location Pins,
@@ -216,7 +216,7 @@
       document.body.appendChild(chip);
     }
     const granted = !!getConsent()?.granted;
-    chip.textContent = granted ? '📍 Location ON — Admin ko dikh rahi hai' : '📍 Allow Location';
+    chip.textContent = granted ? '📍 Location ON' : '📍 Allow Location';
     chip.style.background = granted ? '#DCFCE7' : '#FFFBEB';
     chip.style.color = granted ? '#15803D' : '#92400E';
     chip.style.border = granted ? '1px solid #86EFAC' : '1px solid #FDE68A';
@@ -229,18 +229,16 @@
     box.id = 'tuhhLocConsentBox';
     box.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
     box.innerHTML = `
-      <div style="width:min(430px,94vw);background:#fff;border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.3);">
-        <h3 style="margin:0 0 8px;font-size:16px;color:#0F172A;">📍 Location Share ${isOn ? 'ON hai' : ''}</h3>
-        <p style="margin:0 0 10px;font-size:13px;line-height:1.55;color:#334155;">
-          Duty ke time <strong>Admin/Owner</strong> aapki last location map par dekh sakte hain,
-          jab app khula ho tab live update hogi. App band hone par background tracking
-          <strong>nahi</strong> hoti. Location sirf Admin/Owner ko dikhti hai, dusre staff ko nahi.
+      <div style="width:min(340px,92vw);background:#fff;border-radius:14px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.3);">
+        <h3 style="margin:0 0 6px;font-size:15px;color:#0F172A;">📍 Location Share${isOn ? ' is ON' : ''}</h3>
+        <p style="margin:0 0 12px;font-size:12.5px;line-height:1.5;color:#334155;">
+          Admin/Owner can see your last location on the map during duty, live while the app is open. No background tracking. Only Admin/Owner can see it.
         </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;">
           ${isOn
-            ? '<button id="locOffBtn" style="flex:1;background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;">Location OFF Karo</button>'
-            : '<button id="locOnBtn" style="flex:1;background:#4A1228;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;">Allow Location</button>'}
-          <button id="locLaterBtn" style="flex:1;background:#F1F5F9;color:#0F172A;border:1px solid #CBD5E1;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;">${isOn ? 'Band Karo' : 'Abhi Nahi'}</button>
+            ? '<button id="locOffBtn" style="flex:1;background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;border-radius:9px;padding:9px;font-weight:800;cursor:pointer;">Turn OFF</button>'
+            : '<button id="locOnBtn" style="flex:1;background:#4A1228;color:#fff;border:none;border-radius:9px;padding:9px;font-weight:800;cursor:pointer;">Allow Location</button>'}
+          <button id="locLaterBtn" style="flex:1;background:#F1F5F9;color:#0F172A;border:1px solid #CBD5E1;border-radius:9px;padding:9px;font-weight:700;cursor:pointer;">${isOn ? 'Close' : 'Not Now'}</button>
         </div>
       </div>`;
     document.body.appendChild(box);
@@ -254,7 +252,7 @@
       setConsent(true);
       box.remove();
       const rec = await shareMyCurrentLocation({ silent: false, label: 'Consent ON — first share' });
-      if (rec) { startLiveWatch(); if (window.showToast) showToast('📍 Location share ON ho gayi', 'success'); }
+      if (rec) { startLiveWatch(); if (window.showToast) showToast('📍 Location sharing is ON', 'success'); }
       else setConsent(false);
     };
     const offBtn = box.querySelector('#locOffBtn');
