@@ -5276,6 +5276,37 @@ window.saveAllSettingsNotifsNow = async function() {
   if (window.fsn) fsn.success('Preferences Synced', 'Notification preferences saved across your account.');
 };
 
+
+// Airbnb date-block toggle: owner/admin only. Default OFF.
+// Dates go to Airbnb only when global AND that property toggle are ON.
+window._airbnbBlockCfg = { global: false, rooms: {} };
+window.handleAirbnbBlockToggle = async function(scope, roomId, checked) {
+  const role = (window.SESSION && SESSION.role) || '';
+  if (!['owner','admin','developer'].includes(role)) {
+    if (window.fsn) fsn.error('Sirf Owner/Admin', 'Ye toggle sirf owner/admin badal sakta hai.');
+    renderSettings(); return;
+  }
+  const cfg = window._airbnbBlockCfg || { global:false, rooms:{} };
+  cfg.rooms = cfg.rooms || {};
+  if (scope === 'global') cfg.global = !!checked; else cfg.rooms[roomId] = !!checked;
+  window._airbnbBlockCfg = cfg;
+  const badge = document.getElementById('airbnbBlockSaveBadge');
+  if (badge) badge.textContent = 'Saving...';
+  try {
+    const { error } = await sb.from('app_settings').upsert({
+      key: 'airbnb_date_block_toggle',
+      value: JSON.stringify(cfg),
+      description: 'Airbnb date block toggle (global + per property). Default OFF.'
+    }, { onConflict: 'key' });
+    if (error) throw error;
+    if (badge) badge.textContent = '✓ Saved';
+    if (window.fsn) fsn.success('Airbnb Date Block', checked ? 'ON ho gaya — Airbnb sync ke baad date block hogi.' : 'OFF ho gaya — Airbnb sync ke baad block dates hat jayengi.');
+  } catch (e) {
+    if (badge) badge.textContent = 'Error saving';
+    if (window.fsn) fsn.error('Save nahi hua', String(e.message || e));
+  }
+};
+
 async function renderSettings() {
   renderShell(`<div class="loading">Loading settings...</div>`, 'settings');
 
@@ -5291,6 +5322,20 @@ async function renderSettings() {
   } catch (e) { rawSettings = []; }
   const settings = rawSettings;
   const setMap = {};
+  // Airbnb date-block toggle state + rooms (default OFF)
+  let airbnbBlockCfg = { global: false, rooms: {} };
+  try {
+    const row = (rawSettings || []).find(x => x.key === 'airbnb_date_block_toggle');
+    if (row && row.value) { const parsed = typeof row.value === 'string' ? JSON.parse(row.value) : row.value; if (parsed) airbnbBlockCfg = { global: parsed.global === true, rooms: parsed.rooms || {} }; }
+  } catch (e) {}
+  window._airbnbBlockCfg = airbnbBlockCfg;
+  let airbnbBlockRooms = [];
+  try {
+    const rr = await sb.from('rooms').select('room_id, unit_no, nickname, property_name').order('unit_no');
+    airbnbBlockRooms = rr?.data || [];
+  } catch (e) { airbnbBlockRooms = window._allRoomsCache || []; }
+  const canAirbnbToggle = ['owner','admin','developer'].includes((window.SESSION && SESSION.role) || '');
+
 
   // Non-destructive normalization (no auto-writes during read)
   settings.forEach(s => {
@@ -5389,6 +5434,9 @@ async function renderSettings() {
         </button>
         <button type="button" class="settings-tab-btn ${activeTab === 'all' ? 'active' : ''}" data-tab="all" onclick="window.setSettingsTab('all')">
           🔧 System Keys (${(settings||[]).filter(x => !String(x.key).startsWith('notif_prefs_')).length})
+        </button>
+        <button type="button" class="settings-tab-btn ${activeTab === 'airbnb-block' ? 'active' : ''}" data-tab="airbnb-block" onclick="window.setSettingsTab('airbnb-block')">
+          📅 Airbnb Date Block
         </button>
         <button type="button" class="settings-tab-btn ${activeTab === 'cache' ? 'active' : ''}" data-tab="cache" onclick="window.setSettingsTab('cache')">
           💾 System &amp; Cache
@@ -5674,6 +5722,37 @@ async function renderSettings() {
         <div class="form-group"><label>Description</label><input id="newSetDesc" placeholder="Optional brief description" /></div>
         <button onclick="addSetting()" style="width:100%;margin-top:10px;padding:12px;font-weight:700;">💾 Add Setting</button>
         <div id="settingErr"></div>
+      </div>
+    </div>
+
+    <!-- TAB: AIRBNB DATE BLOCK TOGGLE -->
+    <div class="settings-tab-content" data-tab="airbnb-block" style="display:${activeTab === 'airbnb-block' ? 'block' : 'none'};">
+      <div class="card">
+        <div class="section-title">📅 Airbnb Date Block Toggle</div>
+        <div style="font-size:13px;color:var(--muted);margin:6px 0 14px;line-height:1.6;">
+          Toggle <strong>ON</strong> karne par hi CRM booking ki date Airbnb par block hogi. Default <strong>OFF</strong> hai — OFF par koi date block nahi hogi.
+          Sirf date jati hai, guest ka naam/number/amount Airbnb ke saath share nahi hota.
+          Toggle OFF karne par pehle se block dates Airbnb ke agle sync (lagbhag 3 ghante) ke baad hat jayengi.
+          <span id="airbnbBlockSaveBadge" style="font-weight:700;"></span>
+        </div>
+        ${canAirbnbToggle ? `
+        <div class="tuhh-notif-panel-card">
+          <div class="tuhh-notif-row">
+            <div>
+              <div class="tuhh-notif-row-title">Global Toggle (sab properties ke liye master switch)</div>
+              <div class="tuhh-notif-row-desc">Ye OFF hai to kisi bhi property ki date Airbnb par block nahi hogi, chahe property toggle ON ho.</div>
+            </div>
+            <input type="checkbox" class="tuhh-switch-input" ${airbnbBlockCfg.global ? 'checked' : ''} onchange="window.handleAirbnbBlockToggle('global', null, this.checked)" />
+          </div>
+          ${airbnbBlockRooms.map(r => `
+          <div class="tuhh-notif-row">
+            <div>
+              <div class="tuhh-notif-row-title">${escapeHtml(r.nickname || r.property_name || r.unit_no || r.room_id)}</div>
+              <div class="tuhh-notif-row-desc">${escapeHtml(r.unit_no || '')} ${airbnbBlockCfg.global && airbnbBlockCfg.rooms[r.room_id] ? '— date block ON' : '— date block OFF'}</div>
+            </div>
+            <input type="checkbox" class="tuhh-switch-input" ${airbnbBlockCfg.rooms[r.room_id] ? 'checked' : ''} onchange="window.handleAirbnbBlockToggle('room', '${r.room_id}', this.checked)" />
+          </div>`).join('')}
+        </div>` : `<div style="font-size:13px;color:var(--muted);">Ye toggle sirf Owner/Admin badal sakta hai.</div>`}
       </div>
     </div>
 
