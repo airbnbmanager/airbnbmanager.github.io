@@ -4194,8 +4194,13 @@ async function renderEmployeePayReport() {
   const typeKey = 'tuhh_epr_type';
   const inactKey = 'tuhh_epr_show_inact';
 
+  // Owner note (1 Jan 2027): sab calculation 1 Jan 2027 se start.
+  // Usse pehle ka data touch nahi hoga aur calculation me count bhi nahi hoga.
+  const CALC_START = '2027-01-01';
   let dateFrom  = sessionStorage.getItem(fromKey) || firstOfMonth;
   let dateTo    = sessionStorage.getItem(toKey)   || today;
+  if (dateFrom < CALC_START) dateFrom = CALC_START;
+  if (dateTo < CALC_START) dateTo = today;
   let typeFilter = sessionStorage.getItem(typeKey) || 'ALL';
   let showInactive = sessionStorage.getItem(inactKey) === 'true';
 
@@ -4265,7 +4270,7 @@ async function renderEmployeePayReport() {
       const aDate = (a.date_given || '').slice(0, 10);
       const r = String(a.reason || '').toUpperCase();
       const nonDeduct = r.includes('[PETROL]') || r.includes('[RAPIDO]') || r.includes('[ITEMS]') || r.includes('NON-DEDUCTIBLE') || r.includes('SALARY') || r.includes('FINAL PAYMENT');
-      if (!aDate || aDate > dateTo || nonDeduct) return;
+      if (!aDate || aDate < CALC_START || aDate > dateTo || nonDeduct) return; // 1 Jan 2027 se pehle ka advance count nahi
       const pending = Math.max(0, Number(a.advance_amount || 0) - Number(a.repaid_amount || 0));
       if (aDate >= dateFrom) {
         // Is period me diya advance total mila me count hoga (settle ho gaya ho tab bhi)
@@ -4547,11 +4552,11 @@ async function renderEmployeePayReport() {
           <!-- Date Range Controls -->
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;">
             <span style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;">📅 Dates:</span>
-            <input type="date" id="eprFrom" value="${dateFrom}" max="${today}"
+            <input type="date" id="eprFrom" value="${dateFrom}" min="2027-01-01" max="${today}"
               style="padding:6px 9px;border-radius:7px;border:1px solid var(--border);font-size:12.5px;font-weight:600;"
               onchange="sessionStorage.setItem('tuhh_epr_from',this.value);renderEmployeePayReport();" />
             <span style="color:var(--muted);font-weight:700;font-size:12px;">to</span>
-            <input type="date" id="eprTo" value="${dateTo}" max="${today}"
+            <input type="date" id="eprTo" value="${dateTo}" min="2027-01-01" max="${today}"
               style="padding:6px 9px;border-radius:7px;border:1px solid var(--border);font-size:12.5px;font-weight:600;"
               onchange="sessionStorage.setItem('tuhh_epr_to',this.value);renderEmployeePayReport();" />
 

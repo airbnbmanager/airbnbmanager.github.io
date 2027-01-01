@@ -81,6 +81,12 @@ window.EMPLOYEE_LEDGER = {
   // Calculate salary earned for given month
   async calculateSalaryEarned(emp, monthStr) {
     const { daysInMonth, daysElapsed } = this.getMonthInfo(monthStr);
+    if (monthStr < '2027-01') {
+      // Owner note: sab 1 Jan 2027 se start, purana data touch/count nahi.
+      return { earned: 0, present: 0, half: 0, absent: 0, workedDays: 0, hasAttendance: false,
+        breakdown: '1 Jan 2027 se pehle ka data count nahi hota', daysInMonth, daysElapsed,
+        calculationType: 'fixed_monthly', flatConfig: { isCleaner: this.isPerFlatStaff(emp), flatsCleaned: 0, ratePerFlat: Number(emp.per_flat_rate) > 0 ? Number(emp.per_flat_rate) : 133, flatsCount: 0, flatMonthlyRate: 0, dailyPerFlat: 0, assignedRooms: [] } };
+    }
     const monthStart = monthStr + '-01';
     const monthEnd = monthStr + '-' + String(daysInMonth).padStart(2, '0');
 
@@ -164,6 +170,7 @@ window.EMPLOYEE_LEDGER = {
 
   // Get salary paid in month
   async getSalaryPaid(empId, monthStr) {
+    if (monthStr < '2027-01') return 0; // 1 Jan 2027 se pehle ka data count nahi
     const monthStart = monthStr + '-01';
     const [y, m] = monthStr.split('-').map(Number);
     const lastDay = new Date(y, m, 0).getDate();
@@ -204,6 +211,7 @@ window.EMPLOYEE_LEDGER = {
       const { data } = await sb.from('advance_tracker')
         .select('*')
         .eq('emp_id', empId)
+        .gte('date_given', '2027-01-01')
         .lte('date_given', monthEnd)
         .or('is_deducted.eq.false,deducted_in_month.eq.' + monthStr);
 
@@ -256,7 +264,8 @@ window.renderEmployeeLedger = async function() {
   // Selected month (default: current)
   const now = new Date();
   const currentMonth = now.toISOString().slice(0, 7); // YYYY-MM
-  const selectedMonth = window._empLedgerMonth || currentMonth;
+  let selectedMonth = window._empLedgerMonth || currentMonth;
+  if (selectedMonth < '2027-01') selectedMonth = '2027-01'; // calculation 1 Jan 2027 se start
   // Filter toggle: 'all' or 'advance_only'
   const filterMode = window._empLedgerFilter || 'all';
 
@@ -325,6 +334,7 @@ window.renderEmployeeLedger = async function() {
   const monthOptions = [];
   for (let i = -6; i <= 0; i++) {
     const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    if (d < new Date(2027, 0, 1)) continue; // 1 Jan 2027 se pehle ke month nahi
     const val = d.toISOString().slice(0, 7);
     const label = d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
     monthOptions.push({ val, label });
