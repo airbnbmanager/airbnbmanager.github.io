@@ -139,18 +139,13 @@ window.EMPLOYEE_LEDGER = {
       const monthlySalary = Number(emp.monthly_salary || 0);
       const dailyRate = monthlySalary / 30;
 
-      if (hasAttendance && (absent > 0 || half > 0)) {
-        // Deduct strictly for absent or half days from fixed monthly salary
-        const deduction = Math.round((absent * dailyRate) + (half * 0.5 * dailyRate));
-        earned = Math.max(0, monthlySalary - deduction);
-        breakdown = `Fixed ₹${monthlySalary.toLocaleString('en-IN')}/mo · ${absent} absent (-₹${deduction.toLocaleString('en-IN')})`;
-      } else if (hasAttendance) {
-        earned = monthlySalary;
-        breakdown = `Fixed ₹${monthlySalary.toLocaleString('en-IN')}/mo (Full Month — 0 leaves)`;
-      } else {
-        earned = monthlySalary;
-        breakdown = `Fixed ₹${monthlySalary.toLocaleString('en-IN')}/mo (Full Month)`;
-      }
+      // Owner rule (1 Jan 2027): earned sirf attendance ke hisab se.
+      // 1 din present = 1 din ki salary (monthly ÷ 30), half day = aadha.
+      // Attendance mark nahi hai to earned 0 — full month assume nahi hoga.
+      earned = Math.min(monthlySalary, Math.round(workedDays * dailyRate));
+      breakdown = hasAttendance
+        ? `Fixed ₹${monthlySalary.toLocaleString('en-IN')}/mo ÷ 30 = ₹${Math.round(dailyRate).toLocaleString('en-IN')}/din × ${workedDays} din present${absent ? ' · ' + absent + ' absent' : ''} = ₹${earned.toLocaleString('en-IN')}`
+        : `Fixed ₹${monthlySalary.toLocaleString('en-IN')}/mo ÷ 30 = ₹${Math.round(dailyRate).toLocaleString('en-IN')}/din · attendance mark nahi, earned ₹0`;
     }
 
     return {

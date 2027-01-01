@@ -2654,7 +2654,7 @@ async function renderAttendanceSummary() {
     const totalMarked = pr + ab + hd;
     const effectiveDays = pr + (hd * 0.5);
     const pct = totalMarked > 0 ? ((effectiveDays / totalMarked) * 100).toFixed(1) : '0.0';
-    const perDay = e.monthly_salary > 0 ? Math.round(e.monthly_salary / daysInMonth) : 0;
+    const perDay = e.monthly_salary > 0 ? Math.round(e.monthly_salary / 30) : 0; // divisor 30, pay report jaisa hi
     const earnedSalary = Math.round(effectiveDays * perDay);
     const deduction = (e.monthly_salary || 0) - earnedSalary;
     return { ...e, pr, ab, hd, totalMarked, effectiveDays, pct, perDay, earnedSalary, deduction };
@@ -4325,18 +4325,18 @@ async function renderEmployeePayReport() {
         const mSal = Number(e.monthly_salary) || 0;
         rateDisplay = `₹${mSal.toLocaleString('en-IN')}/mo`;
         const att = attByEmp[e.emp_id] || [];
+        const present = att.filter(a => a.status === 'Present').length;
         const absent = att.filter(a => a.status === 'Absent').length;
         const half = att.filter(a => a.status === 'Half Day').length;
-        const isMonthStartRange = dateFrom.slice(8,10) === '01' && dateFrom.slice(0,7) === dateTo.slice(0,7);
-        if (isMonthStartRange || (diffDays >= 27 && diffDays <= 31)) {
-          // Month ki salary poori banti hai (attendance deduction ke saath), din ke hisab se pro-rata nahi.
-          const deduction = Math.round((absent + half * 0.5) * (mSal / 30));
-          earned = Math.max(0, mSal - deduction);
-          workDetails = absent || half ? `1 Month · ${absent} absent${half ? ' · ' + half + ' half' : ''} (-₹${deduction.toLocaleString('en-IN')})` : '1 Full Month (100% attendance)';
-        } else {
-          earned = Math.round((mSal / 30) * diffDays);
-          workDetails = `${diffDays} Days (@ ₹${Math.round(mSal / 30)}/day)`;
-        }
+        // Owner rule (1 Jan 2027): earned sirf attendance ke hisab se.
+        // 1 din kaam = 1 din ki salary. Attendance mark nahi = earned 0, full month assume nahi.
+        // Divisor 30 (purana consistent rule): per day = monthly salary / 30.
+        const perDay = mSal / 30;
+        const workedDays = present + half * 0.5;
+        earned = Math.min(mSal, Math.round(perDay * workedDays));
+        workDetails = att.length
+          ? `${workedDays} din present${half ? ' (' + half + ' half)' : ''}${absent ? ' · ' + absent + ' absent' : ''} @ ₹${Math.round(perDay).toLocaleString('en-IN')}/din (salary ÷ 30)`
+          : `Attendance mark nahi · earned ₹0 (@ ₹${Math.round(perDay).toLocaleString('en-IN')}/din, salary ÷ 30)`;
       }
 
       const salaryPayments = salByEmp[e.emp_id] || 0;
