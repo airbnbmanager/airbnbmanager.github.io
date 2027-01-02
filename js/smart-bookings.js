@@ -1730,34 +1730,34 @@ window.openBookingDrawer = async function(bookingId) {
     <div class="sbk-drawer-overlay" onclick="if(event.target===this) window.closeBookingDrawer()">
       <div class="sbk-drawer">
         <div class="sbk-drawer-handle" style="display:none;width:38px;height:4.5px;background:#CBD5E1;border-radius:3px;margin:8px auto 2px auto;"></div>
-        <div class="sbk-clean-topbar">
-          <button type="button" class="sbk-clean-back" onclick="window.closeBookingDrawer()" aria-label="Back">←</button>
-          <div class="sbk-clean-status">${escapeHtml(_status)}</div>
-          <button type="button" class="sbk-clean-back" onclick="window.closeBookingDrawer()" aria-label="Close">✕</button>
+        <div class="sbk-clean-topbar" style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px 4px;background:#fff;">
+          <button type="button" class="sbk-clean-back" style="width:38px;height:38px;flex:0 0 38px;border:none;background:transparent;box-shadow:none;font-size:20px;color:#1C1116;cursor:pointer;border-radius:50%;display:flex;align-items:center;justify-content:center;" onclick="window.closeBookingDrawer()" aria-label="Back">←</button>
+          <div class="sbk-clean-status" style="flex:1;text-align:center;font-size:16px;font-weight:800;color:#1C1116;">${escapeHtml(_status)}</div>
+          <button type="button" class="sbk-clean-back" style="width:38px;height:38px;flex:0 0 38px;border:none;background:transparent;box-shadow:none;font-size:18px;color:#1C1116;cursor:pointer;border-radius:50%;display:flex;align-items:center;justify-content:center;" onclick="window.closeBookingDrawer()" aria-label="Close">✕</button>
         </div>
 
         <div class="sbk-drawer-body">
 
           <!-- v766 clean hero: guest bada, property, check-in/out card -->
-          <section class="sbk-clean-hero">
-            <div class="sbk-clean-avatars" aria-hidden="true">
-              <div class="sbk-clean-avatar">${escapeHtml(_first.charAt(0).toUpperCase())}</div>
-              ${_guests > 1 ? `<div class="sbk-clean-avatar-more">+${_guests - 1}</div>` : ''}
+          <section class="sbk-clean-hero" style="text-align:center;padding:14px 2px 20px;width:100%;box-sizing:border-box;">
+            <div class="sbk-clean-avatars" aria-hidden="true" style="position:relative;width:118px;height:104px;margin:0 auto 10px;">
+              <div class="sbk-clean-avatar" style="width:96px;height:96px;border-radius:50%;background:linear-gradient(145deg,#5A1732,#4A1228);color:#F3DFA8;font-size:42px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px -10px rgba(74,18,40,.45);">${escapeHtml(_first.charAt(0).toUpperCase())}</div>
+              ${_guests > 1 ? `<div class="sbk-clean-avatar-more" style="position:absolute;top:0;right:0;width:54px;height:54px;border-radius:50%;background:#F1E9DC;color:#4A1228;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-sizing:border-box;">+${_guests - 1}</div>` : ''}
             </div>
-            <h2 class="sbk-clean-name">${escapeHtml(_first)}${_guests > 1 ? `\u2019s group of ${_guests}` : ''}</h2>
-            <div class="sbk-clean-dates">${escapeHtml(formatDate(b.check_in))} – ${escapeHtml(formatDate(b.check_out))} · ${_nights} night${_nights > 1 ? 's' : ''}</div>
-            <div class="sbk-clean-prop">${escapeHtml(_prop)}</div>
-            <div class="sbk-clean-staycard">
-              <div class="sbk-clean-staycol">
-                <div class="sbk-clean-staylabel">Check-in</div>
-                <div class="sbk-clean-staydate">${escapeHtml(_fmtDay(b.check_in))}</div>
-                <div class="sbk-clean-staytime">2:00 pm</div>
+            <h2 class="sbk-clean-name" style="margin:0;font-size:clamp(26px,6vw,34px)!important;line-height:1.15;font-weight:900;letter-spacing:-.02em;color:#1C1116;text-align:center;">${escapeHtml(_first)}${_guests > 1 ? `\u2019s group of ${_guests}` : ''}</h2>
+            <div class="sbk-clean-dates" style="margin-top:10px;font-size:15px;font-weight:600;color:#6B6272;text-align:center;">${escapeHtml(formatDate(b.check_in))} – ${escapeHtml(formatDate(b.check_out))} · ${_nights} night${_nights > 1 ? 's' : ''}</div>
+            <div class="sbk-clean-prop" style="margin-top:4px;font-size:15px;color:#6B6272;text-align:center;">${escapeHtml(_prop)}</div>
+            <div class="sbk-clean-staycard" style="margin:22px auto 0;max-width:520px;background:#fff;border:1px solid rgba(24,18,15,.10);border-radius:20px;box-shadow:0 12px 32px -18px rgba(74,18,40,.25);padding:20px 22px;display:flex;gap:18px;text-align:left;box-sizing:border-box;">
+              <div class="sbk-clean-staycol" style="flex:1;min-width:0;">
+                <div class="sbk-clean-staylabel" style="font-size:17px;font-weight:800;color:#1C1116;">Check-in</div>
+                <div class="sbk-clean-staydate" style="margin-top:6px;font-size:14px;color:#6B6272;">${escapeHtml(_fmtDay(b.check_in))}</div>
+                <div class="sbk-clean-staytime" style="margin-top:3px;font-size:14px;color:#6B6272;">2:00 pm</div>
               </div>
-              <div class="sbk-clean-staydiv"></div>
-              <div class="sbk-clean-staycol sbk-clean-staycol-r">
-                <div class="sbk-clean-staylabel">Checkout</div>
-                <div class="sbk-clean-staydate">${escapeHtml(_fmtDay(b.check_out))}</div>
-                <div class="sbk-clean-staytime">11:00 am</div>
+              <div class="sbk-clean-staydiv" style="width:1px;background:rgba(24,18,15,.10);"></div>
+              <div class="sbk-clean-staycol sbk-clean-staycol-r" style="flex:1;min-width:0;text-align:right;">
+                <div class="sbk-clean-staylabel" style="font-size:17px;font-weight:800;color:#1C1116;">Checkout</div>
+                <div class="sbk-clean-staydate" style="margin-top:6px;font-size:14px;color:#6B6272;">${escapeHtml(_fmtDay(b.check_out))}</div>
+                <div class="sbk-clean-staytime" style="margin-top:3px;font-size:14px;color:#6B6272;">11:00 am</div>
               </div>
             </div>
           </section>
