@@ -1573,6 +1573,7 @@ function renderLogin() {
     installBar.style.setProperty('display', 'none', 'important');
   }
 
+  const _lastLogin = (()=>{try{return localStorage.getItem('uh_last_login_method')||''}catch(e){return ''}})();
   appEl.innerHTML = `
     <style>
       .uhh-login-wrap {
@@ -1582,7 +1583,7 @@ function renderLogin() {
         justify-content: center;
         padding: 24px 16px;
         position: relative;
-        background: #FAF5EF;
+        background: linear-gradient(rgba(42,5,22,.72),rgba(42,5,22,.82)), url('assets/og-tuhh-preview.jpg') center/cover no-repeat #2A0516;
         font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       }
 
@@ -1590,8 +1591,7 @@ function renderLogin() {
       .uhh-grid {
         position: absolute;
         inset: 0;
-        background-image:
-          radial-gradient(#D9CCBD 1px, transparent 1px);
+        background-image:none;
         background-size: 24px 24px;
         opacity: 0.55;
         pointer-events: none;
@@ -1681,9 +1681,7 @@ function renderLogin() {
       .uhh-google-btn {
         width: 100%;
         padding: 12px 18px;
-        background: #FFFFFF;
-        color: #1E293B;
-        border: 1.5px solid #E2E8F0;
+        background:#3A071E;color:#fff;border:1.5px solid #B5892D;position:relative;
         font-size: 13.5px;
         font-weight: 700;
         border-radius: 12px;
@@ -1816,29 +1814,23 @@ function renderLogin() {
 
           <!-- Brand -->
           <div class="uhh-brand-name">The Unique Haven Homes</div>
-          <div class="uhh-brand-sub">Hospitality Management &amp; Booking CRM</div>
-
-          <!-- Status badge -->
-          <div style="margin-bottom:20px;">
-            <span class="uhh-badge-divider">
-              <span style="width:6px;height:6px;background:#16A34A;border-radius:50%;display:inline-block;box-shadow:0 0 6px rgba(22,163,74,0.4);"></span>
-              SECURE STAFF PORTAL
-            </span>
-          </div>
+          <div class="uhh-brand-sub">Staff CRM</div>
 
           <!-- Google Button (Primary Login) -->
-          <button class="uhh-google-btn" onclick="loginWithGoogle()">
+          <button class="uhh-google-btn" onclick="try{localStorage.setItem('uh_last_login_method','google')}catch(e){};loginWithGoogle()">
             <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" style="width:18px;height:18px;" />
-            Continue with Google
+            Continue with Google ${_lastLogin==='google'?'<span style="position:absolute;right:10px;top:-9px;background:#B5892D;color:#2A0516;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;">Last used</span>':''}
           </button>
 
           <!-- Separator -->
           <div class="uhh-sep">
             <div class="uhh-sep-line"></div>
-            <span class="uhh-sep-text">or sign in with email</span>
+            <span class="uhh-sep-text">or</span>
             <div class="uhh-sep-line"></div>
           </div>
 
+          <button class="uhh-google-btn" style="background:#fff;color:#3A071E;border-color:#E8DFD3;" onclick="document.getElementById('uhh-email-form').style.display='block';this.style.display='none';document.getElementById('email').focus();">Continue with email ${_lastLogin==='email'?'<span style="position:absolute;right:10px;top:-9px;background:#B5892D;color:#2A0516;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;">Last used</span>':''}</button>
+          <div id="uhh-email-form" style="display:${_lastLogin==='email'?'block':'none'};margin-top:14px;">
           <!-- Email -->
           <div class="uhh-field">
             <label class="uhh-label">Email Address</label>
@@ -1853,16 +1845,17 @@ function renderLogin() {
           </div>
 
           <!-- Sign In Button -->
-          <button id="loginBtn" class="uhh-signin-btn" onclick="loginWithEmail()">
+          <button id="loginBtn" class="uhh-signin-btn" onclick="try{localStorage.setItem('uh_last_login_method','email')}catch(e){};loginWithEmail()">
             ✦ &nbsp;Sign In to CRM
           </button>
 
+          </div>
           <div id="loginErr" style="margin-top:10px;font-size:13px;color:#EF4444;font-weight:600;"></div>
 
           <!-- Footer -->
           <div class="uhh-footer">
             <strong style="color:#0F172A;font-size:10px;">THE UNIQUE HAVEN HOMES PRIVATE LIMITED</strong><br>
-            <span style="color:#64748B;font-size:9.5px;">CIN: U55101UP2026PTC244637</span>
+            <a href="privacy.html" style="color:#64748B;">Privacy Policy</a> · <a href="privacy.html" style="color:#64748B;">Terms</a>
           </div>
 
         </div>
