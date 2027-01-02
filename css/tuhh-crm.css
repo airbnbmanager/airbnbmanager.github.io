@@ -2573,3 +2573,38 @@ body { background: #f7f5f3 !important; }
 }
 .emp-roster-card, .emp-roster-card .table-wrap { max-width: 100% !important; box-sizing: border-box !important; }
 @media (max-width: 767px) { .emp-roster-card tbody td { max-width: calc(100vw - 56px) !important; } }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v756 — TEXT SIZE + UI CLEAN (CA page + poora CRM, palette maroon/gold)
+   Owner: text size and UI sahi karo, rainbow button saaf, clutter hatao.
+   Reference jaisa: chhota proper text, safed card, ek primary rang.
+   ══════════════════════════════════════════════════════════════════════════ */
+/* Text scale: bada chillata text nahi, saaf hierarchy har screen par */
+.main-content { font-size: 13px !important; line-height: 1.45 !important; }
+.main-content h1, .main-content .page-title { font-size: clamp(16px, 1.6vw, 19px) !important; font-weight: 750 !important; }
+.main-content h2 { font-size: clamp(14px, 1.3vw, 16px) !important; font-weight: 700 !important; }
+.main-content h3 { font-size: 13.5px !important; font-weight: 700 !important; }
+.main-content .stat-value, .main-content .kpi-value, .main-content .metric-value {
+  font-size: clamp(16px, 1.8vw, 20px) !important; font-weight: 800 !important; color: #2b211d !important;
+}
+.main-content table { font-size: 12.5px !important; }
+.main-content .btn, .main-content button { font-size: 12.5px !important; font-weight: 650 !important; border-radius: 9px !important; }
+/* Rainbow filled button (inline style) -> maroon primary, shadow nahi */
+.main-content button[style*="#FF385C"], .main-content button[style*="#ff385c"],
+.main-content button[style*="#10B981"], .main-content button[style*="#10b981"],
+.main-content button[style*="#25D366"], .main-content button[style*="#25d366"],
+.main-content button[style*="#3B82F6"], .main-content button[style*="#3b82f6"],
+.main-content button[style*="#8B5CF6"], .main-content button[style*="#8b5cf6"],
+.main-content button[style*="#06B6D4"], .main-content button[style*="#06b6d4"],
+.main-content a[style*="#FF385C"], .main-content a[style*="#10B981"],
+.main-content a[style*="#25D366"], .main-content a[style*="#3B82F6"],
+.main-content label[style*="#FF385C"], .main-content label[style*="#10B981"] {
+  background: #4a0e2e !important; color: #fff !important;
+  border: 1px solid #4a0e2e !important; box-shadow: none !important;
+}
+/* Card padding tight, khali jagah kam */
+.main-content .card, .main-content .stat-card, .main-content .kpi-tile { padding: 14px 16px !important; border-radius: 12px !important; }
+@media (max-width: 767px) {
+  .main-content h1, .main-content .page-title { font-size: 16px !important; }
+  .main-content .card, .main-content .stat-card { padding: 12px !important; }
+}

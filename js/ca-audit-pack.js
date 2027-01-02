@@ -1,7 +1,7 @@
 /**
  * =====================================================================
  * THE UNIQUE HAVEN HOMES PRIVATE LIMITED (UHHS)
- * 💼 AIRBNB PAYOUTS, SECTION 194-O TDS & CA TAX AUDIT SUITE
+ * AIRBNB PAYOUTS, SECTION 194-O TDS & CA TAX AUDIT SUITE
  * =====================================================================
  * In-built Enterprise Tax & Payout reconciliation system for:
  * 1. 1-Click Import CSV (Drag & Drop airbnb_.csv with instant client-side parser)
@@ -279,15 +279,15 @@ window.CA_AUDIT_PACK = (function() {
     msg += `━━━━━━━━━━━━━━━━━━━━\n`;
     msg += `🏢 *Company:* ${CO.name}\n`;
     msg += `🪪 *PAN:* ${CO.pan} | *GSTIN:* ${CO.gstin}\n`;
-    msg += `🏦 *Payout A/c:* ${CO.bank}\n`;
+    msg += `*Payout A/c:* ${CO.bank}\n`;
     msg += `⚖️ *TDS Section:* 194-O @ Flat 5.000%\n\n`;
-    msg += `📊 *FINANCIAL SUMMARY (AUDITED)*\n`;
+    msg += `*FINANCIAL SUMMARY (AUDITED)*\n`;
     msg += `• Gross Outward Revenue: ₹${s.totalGross.toLocaleString('en-IN', {maximumFractionDigits:2})}\n`;
     msg += `• TDS Deducted u/s 194-O: ₹${s.totalTds.toLocaleString('en-IN', {maximumFractionDigits:2})}\n`;
     msg += `• Airbnb Platform Commission: ₹${s.totalServiceFee.toLocaleString('en-IN', {maximumFractionDigits:2})}\n`;
     msg += `• Net Bank Transfers (A/c 0550): ₹${s.totalBankPayouts.toLocaleString('en-IN', {maximumFractionDigits:2})}\n`;
     msg += `• Total Confirmed Bookings: ${s.totalBookings} (${s.totalNights} nights)\n\n`;
-    msg += `📅 *RECENT MONTHLY SUMMARY (For Advance Tax / GST)*\n`;
+    msg += `*RECENT MONTHLY SUMMARY (For Advance Tax / GST)*\n`;
     monthly.forEach(m => {
       msg += `▪ *${m.month}:* Gross ₹${Math.round(m.gross).toLocaleString('en-IN')} | TDS ₹${Math.round(m.tds).toLocaleString('en-IN')} | Bank ₹${Math.round(m.payout).toLocaleString('en-IN')}\n`;
     });
@@ -325,7 +325,7 @@ window.CA_AUDIT_PACK = (function() {
     const html = `
       <div id="${modalId}" class="modal-overlay" style="display:flex;align-items:center;justify-content:center;position:fixed;inset:0;background:rgba(15,23,42,0.7);z-index:99999;backdrop-filter:blur(4px);padding:16px;">
         <div style="background:#ffffff;border-radius:18px;max-width:680px;width:100%;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);overflow:hidden;border:1px solid #E2E8F0;animation:popIn 0.2s ease;">
-          <div style="background:linear-gradient(135deg, #FF385C, #E11D48);color:#fff;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;">
+          <div style="background:linear-gradient(135deg, #FF385C, #E11D48);color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;">
             <div style="display:flex;align-items:center;gap:12px;">
               <span style="font-size:28px;">⚡</span>
               <div>
@@ -338,7 +338,7 @@ window.CA_AUDIT_PACK = (function() {
 
           <div style="padding:24px;color:#1E293B;font-size:13.5px;line-height:1.6;">
             <div style="background:#FFF1F2;border:1px solid #FECDD3;border-radius:12px;padding:14px 16px;margin-bottom:20px;">
-              <div style="font-weight:800;color:#9F1239;margin-bottom:4px;">🔗 Direct Airbnb Earnings Portal</div>
+              <div style="font-weight:800;color:#7a6f6a;margin-bottom:4px;">🔗 Direct Airbnb Earnings Portal</div>
               <div style="color:#4C0519;font-size:13px;">Your official Airbnb Paid Earnings link:</div>
               <a href="https://www.airbnb.co.in/earnings/1727406670404659212/paid" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:#E11D48;color:#fff;padding:7px 14px;border-radius:8px;font-weight:700;text-decoration:none;font-size:12.5px;">
                 Open Airbnb Earnings Portal ↗
@@ -426,12 +426,7 @@ window.CA_AUDIT_PACK = (function() {
           <!-- Mac Titlebar -->
           <div class="hh-mac-titlebar" style="background:#F8FAFC;border-bottom:1px solid #E2E8F0;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;">
             <div style="display:flex;align-items:center;gap:12px;">
-              <div class="hh-mac-dots" style="display:flex;gap:6px;">
-                <span style="width:11px;height:11px;border-radius:50%;background:#EF4444;display:inline-block;"></span>
-                <span style="width:11px;height:11px;border-radius:50%;background:#F59E0B;display:inline-block;"></span>
-                <span style="width:11px;height:11px;border-radius:50%;background:#10B981;display:inline-block;"></span>
-              </div>
-              <div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;color:#0F172A;">
+              <div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;color:#2b211d;">
                 <img src="assets/logo-emblem.png?v=626" alt="TUHH" style="width:18px;height:18px;border-radius:4px;object-fit:cover;" onerror="this.outerHTML='🏠'" />
                 <span>${CO.name} · CA Tax &amp; Airbnb Payout Suite</span>
               </div>
@@ -452,13 +447,13 @@ window.CA_AUDIT_PACK = (function() {
           </div>
 
           <!-- Window Body -->
-          <div style="padding:20px 24px;">
+          <div style="padding:16px 18px;">
 
             <!-- TOP ACTION BAR -->
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:22px;">
               <div>
-                <h1 style="margin:0 0 4px 0;font-size:22px;font-weight:900;color:#0F172A;letter-spacing:-0.4px;">
-                  💼 Airbnb Payouts, Section 194-O TDS &amp; CA Tax Audit
+                <h1 style="margin:0 0 4px 0;font-size:17px;font-weight:800;color:#0F172A;letter-spacing:-0.4px;">
+                  Airbnb Payouts, Section 194-O TDS &amp; CA Tax Audit
                 </h1>
                 <div style="font-size:12.5px;color:#64748B;">
                   PAN: <strong style="color:#0F172A;">${CO.pan}</strong> &bull; GSTIN: <strong style="color:#0F172A;">${CO.gstin}</strong> &bull; Bank: <strong style="color:#0F172A;">${CO.bank}</strong> &bull; TDS: <strong style="color:#3A071E;">Section 194-O @ 5.0%</strong>
@@ -471,26 +466,26 @@ window.CA_AUDIT_PACK = (function() {
                 <!-- 1-Click Import CSV -->
                 <label style="margin:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px;background:#3A071E;color:#FDE68A;padding:8px 16px;border-radius:10px;font-size:12.5px;font-weight:800;box-shadow:0 2px 4px rgba(58,7,30,0.25);transition:all 0.15s ease;">
                   <i class="ti ti-upload"></i>
-                  <span>📁 Import CSV</span>
+                  <span>Import CSV</span>
                   <input type="file" accept=".csv" onchange="window.CA_AUDIT_PACK.uploadCSV(this.files[0])" style="display:none;" />
                 </label>
 
                 <!-- Airbnb Live Connector -->
-                <button type="button" onclick="window.CA_AUDIT_PACK.openConnector()" style="display:inline-flex;align-items:center;gap:6px;background:#FF385C;color:#ffffff;padding:8px 16px;border-radius:10px;font-size:12.5px;font-weight:800;border:none;cursor:pointer;box-shadow:0 2px 4px rgba(255,56,92,0.25);">
+                <button type="button" onclick="window.CA_AUDIT_PACK.openConnector()" style="display:inline-flex;align-items:center;gap:6px;background:#ffffff;color:#4a0e2e;border:1px solid #d8c7bd;padding:8px 16px;border-radius:10px;font-size:12.5px;font-weight:800;border:none;cursor:pointer;">
                   <i class="ti ti-plug"></i>
-                  <span>⚡ Airbnb Live Connector</span>
+                  <span>Airbnb Live Connector</span>
                 </button>
 
                 <!-- Download Excel Workbook -->
-                <button type="button" onclick="window.CA_AUDIT_PACK.downloadExcel()" style="display:inline-flex;align-items:center;gap:6px;background:#10B981;color:#ffffff;padding:8px 16px;border-radius:10px;font-size:12.5px;font-weight:800;border:none;cursor:pointer;box-shadow:0 2px 4px rgba(16,185,129,0.25);">
+                <button type="button" onclick="window.CA_AUDIT_PACK.downloadExcel()" style="display:inline-flex;align-items:center;gap:6px;background:#4a0e2e;color:#ffffff;padding:8px 16px;border-radius:10px;font-size:12.5px;font-weight:800;border:none;cursor:pointer;">
                   <i class="ti ti-file-spreadsheet"></i>
-                  <span>📥 Download Excel (CA Format)</span>
+                  <span>Download Excel (CA Format)</span>
                 </button>
 
                 <!-- WhatsApp Summary -->
-                <button type="button" onclick="window.CA_AUDIT_PACK.copyWhatsApp()" style="display:inline-flex;align-items:center;gap:6px;background:#25D366;color:#ffffff;padding:8px 16px;border-radius:10px;font-size:12.5px;font-weight:800;border:none;cursor:pointer;box-shadow:0 2px 4px rgba(37,211,102,0.25);">
+                <button type="button" onclick="window.CA_AUDIT_PACK.copyWhatsApp()" style="display:inline-flex;align-items:center;gap:6px;background:#ffffff;color:#4a0e2e;border:1px solid #d8c7bd;padding:8px 16px;border-radius:10px;font-size:12.5px;font-weight:800;border:none;cursor:pointer;">
                   <i class="ti ti-brand-whatsapp"></i>
-                  <span>📱 Send to CA</span>
+                  <span>Send to CA</span>
                 </button>
               </div>
             </div>
@@ -499,37 +494,37 @@ window.CA_AUDIT_PACK = (function() {
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:14px;margin-bottom:24px;">
               
               <!-- KPI 1: Gross Outward Revenue -->
-              <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:16px 18px;position:relative;">
+              <div style="background:#ffffff;border:1px solid #ece5e0;border-radius:12px;padding:13px 15px;position:relative;">
                 <div style="font-size:11.5px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Gross Airbnb Turnover</div>
-                <div style="font-size:22px;font-weight:900;color:#0F172A;line-height:1.2;">₹${s.totalGross.toLocaleString('en-IN', {maximumFractionDigits:2})}</div>
-                <div style="font-size:11px;color:#10B981;font-weight:700;margin-top:4px;">GSTR-1 Outward Supply Base</div>
+                <div style="font-size:17px;font-weight:800;color:#0F172A;line-height:1.2;">₹${s.totalGross.toLocaleString('en-IN', {maximumFractionDigits:2})}</div>
+                <div style="font-size:11px;color:#7a6f6a;font-weight:700;margin-top:4px;">GSTR-1 Outward Supply Base</div>
               </div>
 
               <!-- KPI 2: Section 194-O TDS -->
-              <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:14px;padding:16px 18px;position:relative;">
-                <div style="font-size:11.5px;font-weight:700;color:#8C6218;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">5% TDS u/s 194-O (Income Tax)</div>
-                <div style="font-size:22px;font-weight:900;color:#3A071E;line-height:1.2;">₹${s.totalTds.toLocaleString('en-IN', {maximumFractionDigits:2})}</div>
-                <div style="font-size:11px;color:#8C6218;font-weight:700;margin-top:4px;">In Form 26AS / AIS Tax Credit</div>
+              <div style="background:#ffffff;border:1px solid #ece5e0;border-radius:12px;padding:13px 15px;position:relative;">
+                <div style="font-size:11.5px;font-weight:700;color:#7a6f6a;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">5% TDS u/s 194-O (Income Tax)</div>
+                <div style="font-size:17px;font-weight:800;color:#3A071E;line-height:1.2;">₹${s.totalTds.toLocaleString('en-IN', {maximumFractionDigits:2})}</div>
+                <div style="font-size:11px;color:#7a6f6a;font-weight:700;margin-top:4px;">In Form 26AS / AIS Tax Credit</div>
               </div>
 
               <!-- KPI 3: Airbnb Service Fee -->
-              <div style="background:#FFF1F2;border:1px solid #FECDD3;border-radius:14px;padding:16px 18px;position:relative;">
-                <div style="font-size:11.5px;font-weight:700;color:#9F1239;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Airbnb Platform Commission</div>
-                <div style="font-size:22px;font-weight:900;color:#E11D48;line-height:1.2;">₹${s.totalServiceFee.toLocaleString('en-IN', {maximumFractionDigits:2})}</div>
-                <div style="font-size:11px;color:#BE123C;font-weight:700;margin-top:4px;">Sec 37 P&amp;L Deductible Expense</div>
+              <div style="background:#ffffff;border:1px solid #ece5e0;border-radius:12px;padding:13px 15px;position:relative;">
+                <div style="font-size:11.5px;font-weight:700;color:#7a6f6a;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Airbnb Platform Commission</div>
+                <div style="font-size:17px;font-weight:800;color:#4a0e2e;line-height:1.2;">₹${s.totalServiceFee.toLocaleString('en-IN', {maximumFractionDigits:2})}</div>
+                <div style="font-size:11px;color:#7a6f6a;font-weight:700;margin-top:4px;">Sec 37 P&amp;L Deductible Expense</div>
               </div>
 
               <!-- KPI 4: Net Bank Payouts Transferred -->
-              <div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:14px;padding:16px 18px;position:relative;">
-                <div style="font-size:11.5px;font-weight:700;color:#065F46;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Net Transferred to A/c 0550</div>
-                <div style="font-size:22px;font-weight:900;color:#047857;line-height:1.2;">₹${s.totalBankPayouts.toLocaleString('en-IN', {maximumFractionDigits:2})}</div>
-                <div style="font-size:11px;color:#059669;font-weight:700;margin-top:4px;">${s.totalPayoutRows} Bank Transfers Credited</div>
+              <div style="background:#ffffff;border:1px solid #ece5e0;border-radius:12px;padding:13px 15px;position:relative;">
+                <div style="font-size:11.5px;font-weight:700;color:#7a6f6a;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Net Transferred to A/c 0550</div>
+                <div style="font-size:17px;font-weight:800;color:#4a0e2e;line-height:1.2;">₹${s.totalBankPayouts.toLocaleString('en-IN', {maximumFractionDigits:2})}</div>
+                <div style="font-size:11px;color:#7a6f6a;font-weight:700;margin-top:4px;">${s.totalPayoutRows} Bank Transfers Credited</div>
               </div>
 
               <!-- KPI 5: Volume Stats -->
-              <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:16px 18px;position:relative;">
+              <div style="background:#ffffff;border:1px solid #ece5e0;border-radius:12px;padding:13px 15px;position:relative;">
                 <div style="font-size:11.5px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Bookings &amp; Nights</div>
-                <div style="font-size:22px;font-weight:900;color:#0F172A;line-height:1.2;">${s.totalBookings} <span style="font-size:14px;font-weight:700;color:#64748B;">/ ${s.totalNights} nts</span></div>
+                <div style="font-size:17px;font-weight:800;color:#0F172A;line-height:1.2;">${s.totalBookings} <span style="font-size:14px;font-weight:700;color:#64748B;">/ ${s.totalNights} nts</span></div>
                 <div style="font-size:11px;color:#64748B;font-weight:700;margin-top:4px;">ADR: ₹${s.totalNights > 0 ? Math.round(s.totalGross / s.totalNights).toLocaleString('en-IN') : 0} / night</div>
               </div>
             </div>
@@ -537,16 +532,16 @@ window.CA_AUDIT_PACK = (function() {
             <!-- SUB-TABS NAVIGATION -->
             <div style="display:flex;border-bottom:2px solid #E2E8F0;margin-bottom:22px;gap:6px;overflow-x:auto;">
               <button type="button" onclick="window.CA_AUDIT_PACK.switchTab('summary')" style="background:none;border:none;padding:10px 18px;font-size:13.5px;font-weight:800;color:${activeTab === 'summary' ? '#3A071E' : '#64748B'};border-bottom:3px solid ${activeTab === 'summary' ? '#3A071E' : 'transparent'};cursor:pointer;white-space:nowrap;margin-bottom:-2px;">
-                📊 CA Tax Summary &amp; Monthly Trajectory
+                CA Tax Summary &amp; Monthly Trajectory
               </button>
               <button type="button" onclick="window.CA_AUDIT_PACK.switchTab('properties')" style="background:none;border:none;padding:10px 18px;font-size:13.5px;font-weight:800;color:${activeTab === 'properties' ? '#3A071E' : '#64748B'};border-bottom:3px solid ${activeTab === 'properties' ? '#3A071E' : 'transparent'};cursor:pointer;white-space:nowrap;margin-bottom:-2px;">
-                🏡 Property &amp; Listing Breakdown (${properties.length})
+                Property &amp; Listing Breakdown (${properties.length})
               </button>
               <button type="button" onclick="window.CA_AUDIT_PACK.switchTab('reservations')" style="background:none;border:none;padding:10px 18px;font-size:13.5px;font-weight:800;color:${activeTab === 'reservations' ? '#3A071E' : '#64748B'};border-bottom:3px solid ${activeTab === 'reservations' ? '#3A071E' : 'transparent'};cursor:pointer;white-space:nowrap;margin-bottom:-2px;">
-                📋 Detailed Reservations Register (${reservations.length})
+                Detailed Reservations Register (${reservations.length})
               </button>
               <button type="button" onclick="window.CA_AUDIT_PACK.switchTab('payouts')" style="background:none;border:none;padding:10px 18px;font-size:13.5px;font-weight:800;color:${activeTab === 'payouts' ? '#3A071E' : '#64748B'};border-bottom:3px solid ${activeTab === 'payouts' ? '#3A071E' : 'transparent'};cursor:pointer;white-space:nowrap;margin-bottom:-2px;">
-                🏦 Bank Transfers Register (${payouts.length})
+                Bank Transfers Register (${payouts.length})
               </button>
             </div>
 
@@ -567,7 +562,7 @@ window.CA_AUDIT_PACK = (function() {
                 <!-- Monthly Trajectory Table -->
                 <div style="background:#ffffff;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
                   <div style="padding:14px 20px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-                    <h3 style="margin:0;font-size:14.5px;font-weight:800;color:#0F172A;">📅 Month-by-Month Tax &amp; Payout Audit Register (2026)</h3>
+                    <h3 style="margin:0;font-size:14.5px;font-weight:800;color:#0F172A;">Month-by-Month Tax &amp; Payout Audit Register (2026)</h3>
                     <span style="font-size:12px;color:#64748B;font-weight:600;">Reconciled across Reservations, 5% TDS &amp; Bank Credits</span>
                   </div>
 
@@ -598,7 +593,7 @@ window.CA_AUDIT_PACK = (function() {
                             <td style="padding:11px 16px;text-align:right;font-weight:800;color:#3A071E;">
                               ₹${m.tds.toLocaleString('en-IN', {maximumFractionDigits:2})}
                             </td>
-                            <td style="padding:11px 16px;text-align:right;color:#E11D48;font-weight:700;">
+                            <td style="padding:11px 16px;text-align:right;color:#4a0e2e;font-weight:700;">
                               ₹${m.fee.toLocaleString('en-IN', {maximumFractionDigits:2})}
                             </td>
                             <td style="padding:11px 16px;text-align:right;color:#64748B;">
@@ -607,7 +602,7 @@ window.CA_AUDIT_PACK = (function() {
                             <td style="padding:11px 16px;text-align:right;color:#64748B;">
                               ₹${m.host_tax.toLocaleString('en-IN', {maximumFractionDigits:2})}
                             </td>
-                            <td style="padding:11px 16px;text-align:right;font-weight:900;color:#047857;">
+                            <td style="padding:11px 16px;text-align:right;font-weight:900;color:#4a0e2e;">
                               ₹${m.payout.toLocaleString('en-IN', {maximumFractionDigits:2})}
                             </td>
                             <td style="padding:11px 16px;text-align:center;font-weight:700;color:#0F172A;">
@@ -624,10 +619,10 @@ window.CA_AUDIT_PACK = (function() {
                           <td style="padding:12px 16px;">TOTAL</td>
                           <td style="padding:12px 16px;text-align:right;">₹${s.totalGross.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
                           <td style="padding:12px 16px;text-align:right;color:#3A071E;">₹${s.totalTds.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
-                          <td style="padding:12px 16px;text-align:right;color:#E11D48;">₹${s.totalServiceFee.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
+                          <td style="padding:12px 16px;text-align:right;color:#4a0e2e;">₹${s.totalServiceFee.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
                           <td style="padding:12px 16px;text-align:right;">₹${s.totalCleaningFee.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
                           <td style="padding:12px 16px;text-align:right;">₹${s.totalHostTax.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
-                          <td style="padding:12px 16px;text-align:right;color:#047857;">₹${s.totalBankPayouts.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
+                          <td style="padding:12px 16px;text-align:right;color:#4a0e2e;">₹${s.totalBankPayouts.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
                           <td style="padding:12px 16px;text-align:center;">${s.totalBookings}</td>
                           <td style="padding:12px 16px;text-align:center;">${s.totalNights}</td>
                         </tr>
@@ -642,7 +637,7 @@ window.CA_AUDIT_PACK = (function() {
             ${activeTab === 'properties' ? `
               <div style="background:#ffffff;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
                 <div style="padding:14px 20px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-                  <h3 style="margin:0;font-size:14.5px;font-weight:800;color:#0F172A;">🏡 Property Performance &amp; Revenue Share (Ranked by Gross)</h3>
+                  <h3 style="margin:0;font-size:14.5px;font-weight:800;color:#0F172A;">Property Performance &amp; Revenue Share (Ranked by Gross)</h3>
                   <span style="font-size:12px;color:#64748B;font-weight:600;">19 Units · Click a property to filter reservation details</span>
                 </div>
 
@@ -675,7 +670,7 @@ window.CA_AUDIT_PACK = (function() {
                             <td style="padding:11px 16px;text-align:right;font-weight:800;color:#3A071E;">
                               ₹${p.tds.toLocaleString('en-IN', {maximumFractionDigits:2})}
                             </td>
-                            <td style="padding:11px 16px;text-align:right;color:#E11D48;font-weight:700;">
+                            <td style="padding:11px 16px;text-align:right;color:#4a0e2e;font-weight:700;">
                               ₹${p.fee.toLocaleString('en-IN', {maximumFractionDigits:2})}
                             </td>
                             <td style="padding:11px 16px;text-align:center;font-weight:700;color:#0F172A;">
@@ -687,7 +682,7 @@ window.CA_AUDIT_PACK = (function() {
                             <td style="padding:11px 16px;text-align:right;font-weight:700;color:#3A071E;">
                               ₹${adr.toLocaleString('en-IN')}
                             </td>
-                            <td style="padding:11px 16px;text-align:right;font-weight:900;color:#047857;">
+                            <td style="padding:11px 16px;text-align:right;font-weight:900;color:#4a0e2e;">
                               ₹${p.net.toLocaleString('en-IN', {maximumFractionDigits:2})}
                             </td>
                             <td style="padding:11px 16px;text-align:center;">
@@ -768,8 +763,8 @@ window.CA_AUDIT_PACK = (function() {
                             <td style="padding:10px 14px;text-align:center;font-weight:700;">${r.nights}</td>
                             <td style="padding:10px 14px;text-align:right;font-weight:800;color:#0F172A;">₹${r.gross.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
                             <td style="padding:10px 14px;text-align:right;font-weight:800;color:#3A071E;">₹${r.tds.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
-                            <td style="padding:10px 14px;text-align:right;color:#E11D48;">₹${r.fee.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
-                            <td style="padding:10px 14px;text-align:right;font-weight:900;color:#047857;">₹${r.net.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
+                            <td style="padding:10px 14px;text-align:right;color:#4a0e2e;">₹${r.fee.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
+                            <td style="padding:10px 14px;text-align:right;font-weight:900;color:#4a0e2e;">₹${r.net.toLocaleString('en-IN', {maximumFractionDigits:2})}</td>
                           </tr>
                         `).join('')}
                       </tbody>
@@ -794,8 +789,8 @@ window.CA_AUDIT_PACK = (function() {
             ${activeTab === 'payouts' ? `
               <div style="background:#ffffff;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
                 <div style="padding:14px 20px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-                  <h3 style="margin:0;font-size:14.5px;font-weight:800;color:#0F172A;">🏦 Bank Transfers to Beneficiary: ${CO.bank}</h3>
-                  <span style="font-size:12px;color:#047857;font-weight:800;">Total Credited: ₹${s.totalBankPayouts.toLocaleString('en-IN', {maximumFractionDigits:2})}</span>
+                  <h3 style="margin:0;font-size:14.5px;font-weight:800;color:#0F172A;">Bank Transfers to Beneficiary: ${CO.bank}</h3>
+                  <span style="font-size:12px;color:#4a0e2e;font-weight:800;">Total Credited: ₹${s.totalBankPayouts.toLocaleString('en-IN', {maximumFractionDigits:2})}</span>
                 </div>
 
                 <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
@@ -816,7 +811,7 @@ window.CA_AUDIT_PACK = (function() {
                           <td style="padding:11px 16px;color:#64748B;">${p.arriving_date || '-'}</td>
                           <td style="padding:11px 16px;font-family:monospace;color:#3A071E;font-weight:700;">${p.ref_code || '-'}</td>
                           <td style="padding:11px 16px;color:#334155;">${p.details || 'Transfer to Current 0550 (INR)'}</td>
-                          <td style="padding:11px 16px;text-align:right;font-weight:900;color:#047857;font-size:13.5px;">
+                          <td style="padding:11px 16px;text-align:right;font-weight:900;color:#4a0e2e;font-size:13.5px;">
                             ₹${p.amount.toLocaleString('en-IN', {maximumFractionDigits:2})}
                           </td>
                         </tr>
