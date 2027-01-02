@@ -123,7 +123,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v676';
+const BOT_VERSION = 'v677';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -10491,9 +10491,19 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
       await new Promise(r => setTimeout(r, 800));
       const welcomeText = sanitizeGuestReplyText(buildVpsGuestConfirmationText(fresh, room, cfg));
       const logoFile = resolveBrandLogoFile();
-      const sentGuest = logoFile
-        ? await sock.sendMessage(formatJid(guestPhone), { image: fs.readFileSync(logoFile), caption: welcomeText })
-        : await sock.sendMessage(formatJid(guestPhone), { text: welcomeText });
+      // Verified CRM booking confirmation pass: same narrow safety
+      // exception as the stay-group invite (one transactional message
+      // to a booked guest; daily new-chat cap + pacing still apply).
+      // Without this, reply-only mode blocked every new guest pass.
+      const guestJid = formatJid(guestPhone);
+      const sentGuest = await waSafety.enqueueSend(guestJid, async () => {
+        global._waInviteSendInFlight = true;
+        try {
+          return logoFile
+            ? await sock.sendMessage(guestJid, { image: fs.readFileSync(logoFile), caption: welcomeText })
+            : await sock.sendMessage(guestJid, { text: welcomeText });
+        } finally { global._waInviteSendInFlight = false; }
+      }, { guestInvite: true, bookingVerified: true });
       rememberSentMessage(sentGuest);
       markBookingEventDispatched(bid, 'welcomeSent');
       evRec.welcomeSent = true;
@@ -10682,6 +10692,7 @@ async function runNewBookingWatcherTick() {
 
     let storeDirty = false;
     const now = Date.now();
+    let retryDispatchedThisTick = false;
 
     for (const [bid, b] of byId.entries()) {
       const vst = String(b.verification_status || '').trim().toLowerCase();
@@ -10738,6 +10749,25 @@ async function runNewBookingWatcherTick() {
             if (cfg.send_welcome !== false && !isBookingEventAlreadyDispatched(bid, 'welcomeSent')) {
               await dispatchNewBookingAutoMessages(b, cfg);
             }
+          }
+        }
+        // Aage se auto: nayi booking (v677 ke baad bani) ka dispatch fail
+        // ho jaye (bot band/blocked) to retry hoga. Purani booking kabhi
+        // retry nahi hogi — owner: purane message mat bhejo.
+        // Ek tick me ek hi retry, pacing queue slow bhejti hai.
+        if (!retryDispatchedThisTick && cfg.auto_send_enabled !== false) {
+          const epochMs = /^B(\d{13})$/.test(bid) ? Number(bid.slice(1)) : 0;
+          const coRetry = String(b.check_out || '').slice(0, 10);
+          const groupMissing = cfg.send_booking_group !== false
+            && isWithinPreCheckinWindow(b, Number(cfg.pre_checkin_hours_before) || 5)
+            && !isBookingEventAlreadyDispatched(bid, 'groupSent');
+          const welcomeMissing = cfg.send_welcome !== false && !!phoneDigits
+            && !isBookingEventAlreadyDispatched(bid, 'welcomeSent');
+          if (epochMs > 1798884979694 && now - epochMs < 24 * 3600 * 1000
+              && coRetry > hotelToday && (groupMissing || welcomeMissing)) {
+            retryDispatchedThisTick = true;
+            console.log(`[Booking Watcher] Retrying failed dispatch for ${bid}`);
+            await dispatchNewBookingAutoMessages(b, cfg);
           }
         }
         continue;
@@ -14032,6 +14062,11 @@ async function repairIncompleteStaySupportGroups(cfg = {}, { stayKeys = null, li
 }
 
 async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {}) {
+  // Auto group creation band (2027-01-02 restriction): sirf owner ke
+  // manual force par bane, scheduler/watcher se kabhi nahi.
+  if (!opts.force && cfg.allow_stay_group_creation !== true) {
+    return { ok: false, skipped: 'group_creation_disabled_guard' };
+  }
   if (_stayGroupCreationMutex) return { ok: false, reason: 'mutex_busy' };
   if (connectionStatus !== 'connected' || !sock || !sock.user?.id) return { ok: false, reason: 'whatsapp_disconnected' };
 
@@ -14233,6 +14268,9 @@ async function runStaySupportGroupsTick(cfg = {}, { force = false, triggerSource
   if (connectionStatus !== 'connected' || !sock) return { ok: false, reason: 'whatsapp_disconnected' };
   if (!force && (cfg.auto_send_enabled === false || cfg.send_stay_support_groups === false)) {
     return { ok: true, skipped: true, reason: 'stay_support_groups_disabled' };
+  }
+  if (!force && cfg.allow_stay_group_creation !== true) {
+    return { ok: true, skipped: true, reason: 'group_creation_disabled_guard' };
   }
 
   const ist = getISTParts();
