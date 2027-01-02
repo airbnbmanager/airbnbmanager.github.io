@@ -2698,3 +2698,149 @@ html, body { overflow-y: auto !important; }
   .hh-prop-header-title { font-size: 10.5px !important; }
   .hh-prop-header-title span:last-child { display: none !important; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v758 — PAGE SCROLL HAMESHA + TOPBAR HEADING POORA + WHITE BG TEXT SAAF
+   Root cause scroll: purana modal scroll-lock rule
+   html:has(.modal-overlay){overflow:hidden} — DOM me chhupa/bacha hua
+   koi bhi modal-overlay reh jaye to poora page scroll band ho jata tha.
+   Upar se html overflow-x:clip + body overflow-x:hidden + overflow-y:auto
+   ka mix scroll container tod raha tha. Ab ek hi scroll owner hai:
+   viewport. Modal khula ho tab bhi modal apne andar scroll karega,
+   page kabhi band nahi hoga (owner rule).
+   Heading: v751b ne <=1439px par .topbar-page-context max-width:150px
+   kar diya tha, isliye "Reservations Cal…" kata dikhta tha. Ab heading
+   poora dikhega, search box pehle shrink hoga.
+   ══════════════════════════════════════════════════════════════════════════ */
+/* Ek hi scroll owner: viewport */
+html {
+  overflow-x: clip !important;
+  overflow-y: auto !important;
+  height: auto !important;
+  max-width: none !important;
+}
+body {
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+  height: auto !important;
+  min-height: 100dvh !important;
+  max-width: none !important;
+  position: static !important;
+}
+/* Modal-lock override: chhupa modal page scroll band nahi karega */
+html:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal),
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal),
+html.tuhh-modal-open,
+body.tuhh-modal-open {
+  overflow-x: clip !important;
+  overflow-y: auto !important;
+  overscroll-behavior: auto !important;
+}
+body.tuhh-modal-open #app,
+body.tuhh-modal-open .app-shell,
+body.tuhh-modal-open .main-content,
+body.tuhh-modal-open #mainContent,
+body.tuhh-modal-open .content,
+body.tuhh-modal-open .dashboard-container,
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) #app,
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) .app-shell,
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) .main-content,
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) #mainContent,
+body:has(.modal-overlay, #waControlPanelModal, #propAutoSyncModalOverlay, #pdfCreatorModalOverlay, #caretakerDeskSheetModalOverlay, #invPreviewModal) .content {
+  overflow: visible !important;
+  overscroll-behavior: auto !important;
+}
+/* Layout wrapper kabhi scroll band na kare, height content jitni */
+.app-container, .app-main-wrapper, .main-content, #app, #mainContent {
+  height: auto !important;
+  max-height: none !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+}
+.app-container, .app-main-wrapper { min-height: 100dvh !important; }
+/* Modal apne andar scroll kare, page ko na roke */
+.modal-overlay, [data-tuhh-modal-overlay="1"] {
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+/* Topbar heading poora dikhe — search pehle shrink hoga, heading nahi katega */
+.app-topbar { gap: clamp(8px, 1vw, 14px) !important; }
+.topbar-left { flex: 0 0 auto !important; min-width: 0 !important; }
+.topbar-page-context {
+  max-width: min(360px, 34vw) !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+}
+.topbar-context-title, .topbar-page-title {
+  font-size: clamp(13px, 0.55vw + 9px, 15px) !important;
+  font-weight: 800 !important;
+  color: #241016 !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  line-height: 1.25 !important;
+}
+.topbar-right { flex: 1 1 auto !important; min-width: 0 !important; justify-content: flex-end !important; }
+.topbar-search-menu-btn {
+  flex: 1 1 170px !important;
+  min-width: 118px !important;
+  max-width: 340px !important;
+}
+.topbar-search-menu-btn .search-btn-text {
+  overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;
+}
+.topbar-property-selector { flex: 0 1 auto !important; min-width: 0 !important; }
+.topbar-property-selector select { max-width: 190px !important; }
+@media (max-width: 1439px) {
+  .topbar-page-context { max-width: min(340px, 32vw) !important; }
+  .topbar-search-menu-btn .search-btn-kbd { display: none !important; }
+}
+@media (max-width: 1279px) {
+  .topbar-property-selector select { max-width: 140px !important; }
+  .topbar-avatar-pill .user-name-mini, .topbar-avatar-pill .user-role-mini { display: none !important; }
+}
+@media (max-width: 1199px) {
+  /* Drawer mode me bhi heading dikhe, kata nahi */
+  .topbar-page-context { display: flex !important; max-width: min(300px, 38vw) !important; }
+  .topbar-brand-group { display: none !important; }
+}
+@media (max-width: 767px) {
+  .topbar-page-context { max-width: 46vw !important; }
+  .topbar-context-badge { display: none !important; }
+  .topbar-context-title { font-size: 13px !important; }
+  .topbar-search-menu-btn { flex: 0 1 120px !important; min-width: 84px !important; }
+  .topbar-new-booking-btn .topbar-new-booking-text { display: none !important; }
+}
+
+/* White background par text saaf proper contrast — halka dhundla text nahi */
+.main-content { color: #23202a !important; }
+.main-content h1, .main-content h2, .main-content h3, .main-content h4,
+.main-content .page-title, .main-content .section-title, .main-content .card-title {
+  color: #1c1116 !important;
+}
+.main-content p, .main-content li, .main-content td, .main-content label,
+.main-content .card, .main-content .stat-card, .main-content .kpi-tile {
+  color: #2b2733 !important;
+}
+.main-content th { color: #4a1228 !important; }
+.main-content small, .main-content .muted, .main-content .text-muted,
+.main-content .sub-text, .main-content .stat-label, .main-content .kpi-label {
+  color: #5a5266 !important;
+}
+.main-content input, .main-content select, .main-content textarea {
+  color: #1c1116 !important;
+  background: #ffffff !important;
+}
+.main-content input::placeholder, .main-content textarea::placeholder { color: #7a7288 !important; opacity: 1 !important; }
+.sidebar { color: #2b2733 !important; }
+.sidebar-nav a { color: #3a3444 !important; }
+.sidebar-nav a.active { color: #ffffff !important; }
+.nav-section-heading { color: #6b6178 !important; }
+/* v758b: title par purani max-width:185px bhi hati — lambe heading poore */
+.topbar-context-title, .topbar-page-title {
+  max-width: none !important;
+  width: auto !important;
+  flex: 0 0 auto !important;
+}
