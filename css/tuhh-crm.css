@@ -2467,3 +2467,41 @@ body { font-size: var(--fl-fs) !important; line-height: 1.45 !important; }
   #sbkHeroHeading { font-size: 15px !important; }
   .sbk-live-search-pill { max-width: none !important; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v754 — REFERENCE-STYLE CLEAN EVERY PAGE (palette SAME maroon/gold)
+   Owner reference: saaf sidebar, chhota proper text, saaf card,
+   clutter nahi, khali jagah zyada nahi. Color palette bilkul nahi badla.
+   ══════════════════════════════════════════════════════════════════════════ */
+body { background: #f7f5f3 !important; }
+/* Card: safed, halki border, halki shadow — rainbow/heavy nahi */
+.card, .stat-card, .metrics-card, .dash-panel-card, .dash-attention-card,
+.hh-kpi-card-v2, .kpi-tile, .ac-quick-tile, .airbnb-res-card {
+  background: #fff !important;
+  border: 1px solid #ece5e0 !important;
+  box-shadow: 0 1px 3px rgba(60,30,20,.05) !important;
+}
+/* Sidebar saaf: chhota text, halka hover, maroon active */
+.sidebar .nav-item, .sidebar a { font-size: 13px !important; font-weight: 550 !important; border-radius: 9px !important; }
+.sidebar .nav-section-label, .sidebar .nav-heading { font-size: 10px !important; letter-spacing: .08em !important; opacity: .55 !important; }
+/* Heading hierarchy saaf */
+.main-content h1, .page-title { font-weight: 750 !important; color: #2b211d !important; }
+.main-content h2 { font-weight: 700 !important; color: #2b211d !important; }
+.main-content p, .main-content .sub, .main-content small { color: #7a6f6a !important; }
+/* Chip/badge: muted, chillate rang nahi */
+.main-content .chip, .main-content .badge, .main-content .pill {
+  font-size: 11px !important; font-weight: 650 !important;
+  padding: 3px 9px !important; border-radius: 999px !important;
+  box-shadow: none !important;
+}
+/* Button saaf */
+.main-content .btn, .main-content button { box-shadow: none !important; }
+.main-content input, .main-content select, .main-content textarea {
+  border: 1px solid #e3d9d3 !important; border-radius: 9px !important;
+  background: #fff !important; box-shadow: none !important;
+}
+/* Table saaf lines */
+.table-wrap table th { background: #faf7f5 !important; color: #7a6f6a !important; text-transform: uppercase; letter-spacing: .05em; }
+.table-wrap table td { border-bottom: 1px solid #f0e9e5 !important; }
+/* Section gap tight, khali jagah zyada nahi */
+.main-content section, .main-content .panel { margin-bottom: var(--fl-gap) !important; }
