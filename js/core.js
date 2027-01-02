@@ -7581,11 +7581,12 @@ window.openPdfInApp = function(blobOrUrl, fileName = 'Document.pdf') {
   const overlay = document.createElement('div');
   overlay.id = 'uhhPdfOverlay';
   overlay.className = 'no-print';
+  overlay.setAttribute('data-uhh-doc-viewer', '1');
   overlay.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;background:#F4F1EC;z-index:99999999;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,system-ui,sans-serif;';
   const esc = t => String(t).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   overlay.innerHTML = `
     <div style="display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top,10px)) 16px 10px;background:#FFFFFF;color:#2B2118;border-bottom:1px solid #E9E1D3;">
-      <button type="button" id="uhhPdfBack" style="background:#FFFFFF;color:#4A0E2E;border:1px solid #E2D8C8;padding:7px 14px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;">← Back</button>
+      <button type="button" id="uhhPdfBack" aria-label="Back" style="background:#FFFFFF;color:#4A0E2E;border:1px solid #E2D8C8;padding:7px 14px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;">← Back</button>
       <div style="flex:1;min-width:0;font-weight:600;font-size:13.5px;color:#2B2118;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(safeName)}</div>
       <button type="button" id="uhhPdfShare" style="background:#FFFFFF;color:#8A6A1F;border:1px solid #D9C48A;padding:7px 14px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;">Share</button>
       <button type="button" id="uhhPdfDownload" style="background:#4A0E2E;color:#FFFFFF;border:1px solid #4A0E2E;padding:7px 16px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;">Download</button>
@@ -7760,6 +7761,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     const overlay = document.createElement('div');
     overlay.id = 'uhhPrintOverlay';
     overlay.className = 'uhh-print-overlay';
+    overlay.setAttribute('data-uhh-doc-viewer', '1');
     overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;width:100vw;height:100dvh;background:#F4F1EC;z-index:9999999;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;font-family:Inter,system-ui,sans-serif;';
 
     overlay.innerHTML = `
@@ -8402,7 +8404,9 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
       return;
     }
     if (!detectFullScreenFixedOverlay(modalNode)) return;
-    if (modalNode.id === 'uhhPrintOverlay' || modalNode.id === 'uhhCmdPaletteOverlay' || modalNode.id === 'authOverlay' || modalNode.id === 'lockModal') return;
+    // v763: document viewer (PDF/report/receipt) ke paas apna ek hi Back hai,
+    // inpar auto modal bar mat ghusao warna do Back overlap hote hain.
+    if (modalNode.id === 'uhhPrintOverlay' || modalNode.id === 'uhhPdfOverlay' || modalNode.hasAttribute('data-uhh-doc-viewer') || modalNode.id === 'uhhCmdPaletteOverlay' || modalNode.id === 'authOverlay' || modalNode.id === 'lockModal') return;
 
     modalNode.setAttribute('data-tuhh-modal-overlay', '1');
 
@@ -8461,7 +8465,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
       Array.from(box.querySelectorAll('button')).find(b => {
         const txt = (b.textContent || '').trim();
         const oc = (b.getAttribute('onclick') || '');
-        return txt === '✕' || txt === '×' || txt === 'X' || /^close$/i.test(txt) || oc.includes('.remove()') || oc.includes("innerHTML=''") || oc.includes('_closeWaControlPanel');
+        return txt === '✕' || txt === '×' || txt === 'X' || /^close$/i.test(txt) || /^(←|<|‹)?\s*back\b/i.test(txt) || oc.includes('.remove()') || oc.includes("innerHTML=''") || oc.includes('_closeWaControlPanel');
       });
 
     if (!existingClose && !box.querySelector('.tuhh-auto-modal-bar')) {
