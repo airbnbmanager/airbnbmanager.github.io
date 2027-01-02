@@ -178,7 +178,18 @@ window.EMPLOYEE_LEDGER = {
         .gte('payment_date', monthStart)
         .lte('payment_date', monthEnd);
 
-      return (data || []).filter(r => !r.is_opening_balance).reduce((s, r) => s + Number(r.salary_paid || 0), 0);
+      let total = (data || []).filter(r => !r.is_opening_balance).reduce((s, r) => s + Number(r.salary_paid || 0), 0);
+      // Payment jahan se bhi ho link rahe: advance entry me 'Salary Paid'/'Final Payment'
+      // likha hai to wo salary payment hai (pay report/slip me bhi yahi rule hai).
+      const { data: advSal } = await sb.from('advance_tracker')
+        .select('advance_amount, repaid_amount, reason')
+        .eq('emp_id', empId)
+        .gte('date_given', monthStart)
+        .lte('date_given', monthEnd);
+      total += (advSal || [])
+        .filter(a => { const r = String(a.reason || '').toUpperCase(); return r.includes('SALARY') || r.includes('FINAL PAYMENT'); })
+        .reduce((sum, a) => sum + Math.max(0, Number(a.advance_amount || 0) - Number(a.repaid_amount || 0)), 0);
+      return total;
     } catch(e) {
       console.warn('Salary paid fetch error:', e);
       return 0;
@@ -643,12 +654,12 @@ window.renderEmployeeLedger = async function() {
           </div>
 
           <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed #E5E7EB;">
-            <span style="font-size:13px; color:#059669;">✅ Salary paid (salary banti hai utna)</span>
-            <span style="font-size:14px; font-weight:700; color:#059669;">₹${emp.paid.toLocaleString('en-IN')}</span>
+            <span style="font-size:13px; color:#059669;">✅ Salary paid</span>
+            <span style="font-size:14px; font-weight:700; color:#059669;">₹${emp.salaryPayments.toLocaleString('en-IN')}</span>
           </div>
           <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed #E5E7EB;">
-            <span style="font-size:13px; color:#B45309;">🔸 Advance diya (salary se zyada mila to advance)</span>
-            <span style="font-size:14px; font-weight:700; color:#B45309;">₹${(emp.advanceGiven + emp.advanceExtra).toLocaleString('en-IN')}</span>
+            <span style="font-size:13px; color:#B45309;">🔸 Advance diya</span>
+            <span style="font-size:14px; font-weight:700; color:#B45309;">₹${emp.advanceGiven.toLocaleString('en-IN')}</span>
           </div>
           <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed #E5E7EB;">
             <span style="font-size:13px; color:#DC2626; font-weight:700;">🎁 Advance outstanding (aage salary se minus hoga)</span>
