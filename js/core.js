@@ -7581,21 +7581,21 @@ window.openPdfInApp = function(blobOrUrl, fileName = 'Document.pdf') {
   const overlay = document.createElement('div');
   overlay.id = 'uhhPdfOverlay';
   overlay.className = 'no-print';
-  overlay.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;background:#3A071E;z-index:99999999;display:flex;flex-direction:column;box-sizing:border-box;';
+  overlay.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;background:#F4F1EC;z-index:99999999;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,system-ui,sans-serif;';
   const esc = t => String(t).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   overlay.innerHTML = `
-    <div style="display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top,8px)) 10px 8px;background:#3A071E;color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.3);">
-      <button type="button" id="uhhPdfBack" style="background:#fff;color:#3A071E;border:none;padding:8px 14px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;">← Back</button>
-      <div style="flex:1;min-width:0;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(safeName)}</div>
-      <button type="button" id="uhhPdfShare" style="background:#B5892D;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;">Share</button>
-      <button type="button" id="uhhPdfDownload" style="background:#fff;color:#3A071E;border:none;padding:8px 14px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;">⬇ Download</button>
+    <div style="display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top,10px)) 16px 10px;background:#FFFFFF;color:#2B2118;border-bottom:1px solid #E9E1D3;">
+      <button type="button" id="uhhPdfBack" style="background:#FFFFFF;color:#4A0E2E;border:1px solid #E2D8C8;padding:7px 14px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;">← Back</button>
+      <div style="flex:1;min-width:0;font-weight:600;font-size:13.5px;color:#2B2118;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(safeName)}</div>
+      <button type="button" id="uhhPdfShare" style="background:#FFFFFF;color:#8A6A1F;border:1px solid #D9C48A;padding:7px 14px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;">Share</button>
+      <button type="button" id="uhhPdfDownload" style="background:#4A0E2E;color:#FFFFFF;border:1px solid #4A0E2E;padding:7px 16px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;">Download</button>
     </div>
-    <object title="${esc(safeName)}" data="${url}" type="application/pdf" style="flex:1;width:100%;border:none;background:#fff;">
+    <div style="flex:1;min-height:0;padding:18px;display:flex;justify-content:center;box-sizing:border-box;"><object title="${esc(safeName)}" data="${url}" type="application/pdf" style="flex:1;width:100%;max-width:920px;border:1px solid #E9E1D3;border-radius:14px;background:#fff;box-shadow:0 8px 28px rgba(58,7,30,.06);">
       <div style="padding:28px;text-align:center;color:#3A071E;font-family:sans-serif;">
         <p style="font-weight:800;">PDF yaha preview nahi ho raha is device par.</p>
         <p>Upar <b>Download</b> ya <b>Share</b> dabao — file wahi se milegi, app band nahi hoga.</p>
       </div>
-    </object>`;
+    </object></div>`;
   document.body.appendChild(overlay);
   const close = () => { overlay.remove(); if (isBlob) setTimeout(() => URL.revokeObjectURL(url), 500); window.removeEventListener('keydown', onEsc); };
   const onEsc = e => { if (e.key === 'Escape') close(); };
@@ -7760,7 +7760,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     const overlay = document.createElement('div');
     overlay.id = 'uhhPrintOverlay';
     overlay.className = 'uhh-print-overlay';
-    overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;width:100vw;height:100vh;background:rgba(15,23,42,0.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:9999999;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;';
+    overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;width:100vw;height:100dvh;background:#F4F1EC;z-index:9999999;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;font-family:Inter,system-ui,sans-serif;';
 
     overlay.innerHTML = `
       <style>
@@ -7768,17 +7768,22 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
         .uhh-print-topbar {
           position: sticky;
           top: 0;
-          background: #0F172A;
-          color: #FFFFFF;
-          padding: 10px 16px;
+          background: #FFFFFF;
+          color: #2B2118;
+          padding: 10px 18px;
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 12px;
           z-index: 999999;
-          box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+          border-bottom: 1px solid #E9E1D3;
           box-sizing: border-box;
         }
+        .uhh-btn { padding:7px 16px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;line-height:1.2; }
+        .uhh-btn-back { background:#FFFFFF;color:#4A0E2E;border:1px solid #E2D8C8; }
+        .uhh-btn-download { background:#4A0E2E;color:#FFFFFF;border:1px solid #4A0E2E; }
+        .uhh-btn-share { background:#FFFFFF;color:#8A6A1F;border:1px solid #D9C48A; }
+        .uhh-lbl-short { display:none; }
         .uhh-desktop-actions {
           display: flex;
           align-items: center;
@@ -7792,20 +7797,21 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
           display: none;
         }
         .uhh-print-body {
-          padding: 16px 14px calc(30px + env(safe-area-inset-bottom, 16px));
-          background: #F1F5F9;
+          padding: 26px 18px calc(34px + env(safe-area-inset-bottom, 16px));
+          background: #F4F1EC;
           flex: 1;
           overflow-y: auto;
           overflow-x: auto;
           -webkit-overflow-scrolling: touch;
         }
         #uhhPrintCardInner {
-          max-width: 960px;
+          max-width: 900px;
           margin: 0 auto;
           background: #FFFFFF;
-          border-radius: 12px;
-          padding: 24px;
-          box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+          border: 1px solid #EDE6DA;
+          border-radius: 16px;
+          padding: 30px 32px;
+          box-shadow: 0 8px 28px rgba(58,7,30,.06);
           box-sizing: border-box;
           overflow-x: auto;
           -webkit-overflow-scrolling: touch;
@@ -7822,31 +7828,31 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
             justify-content: space-between !important;
             gap: 8px !important;
             min-height: 52px !important;
-            background: rgba(15, 23, 42, 0.98) !important;
-            backdrop-filter: blur(12px) !important;
-            -webkit-backdrop-filter: blur(12px) !important;
+            background: #FFFFFF !important;
           }
           .uhh-desktop-actions {
             display: none !important;
           }
+          .uhh-lbl-full { display:none !important; }
+          .uhh-lbl-short { display:inline !important; }
+          .uhh-btn { padding:7px 12px !important; }
           .uhh-mobile-title {
             display: block !important;
             font-size: 13.5px !important;
             font-weight: 700 !important;
-            color: #F8FAFC !important;
+            color: #2B2118 !important;
             white-space: nowrap !important;
             overflow: hidden !important;
             text-overflow: ellipsis !important;
-            max-width: 170px !important;
-            text-align: center !important;
+            text-align: left !important;
             flex: 1 !important;
           }
           .uhh-print-body {
-            padding: 12px 10px calc(86px + env(safe-area-inset-bottom, 16px)) 10px !important;
+            padding: 16px 12px calc(28px + env(safe-area-inset-bottom, 16px)) 12px !important;
           }
           #uhhPrintCardInner {
-            padding: 16px 12px !important;
-            border-radius: 12px !important;
+            padding: 20px 16px !important;
+            border-radius: 14px !important;
             max-width: 100% !important;
             width: 100% !important;
           }
@@ -7896,7 +7902,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
 
           /* Native Mobile Floating Action Bar */
           .uhh-mobile-bottom-bar {
-            display: flex !important;
+            display: none !important;
             position: fixed !important;
             bottom: 0 !important;
             left: 0 !important;
@@ -7965,18 +7971,16 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
       <!-- Top Action Bar -->
       <div class="uhh-print-topbar no-print">
         <!-- Close Button (Left) -->
-        <button type="button" class="uhh-print-close-btn" onclick="document.getElementById('uhhPrintOverlay')?.remove()" style="background:#EF4444;color:#fff;border:none;padding:7px 16px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;">
-          ← Back
-        </button>
+        <button type="button" class="uhh-print-close-btn uhh-btn uhh-btn-back" onclick="document.getElementById('uhhPrintOverlay')?.remove()">←<span class="uhh-lbl-full"> Back</span></button>
 
-        <div class="uhh-mobile-title" style="display:block;font-weight:700;font-size:12.5px;color:#F8FAFC;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;">${escapeHtml(docTitle)}</div>
+        <div class="uhh-mobile-title" style="display:block;font-weight:600;font-size:13.5px;color:#2B2118;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;">${escapeHtml(docTitle)}</div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;">
           ${isPngDoc ? `
-            <button type="button" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}', 500, true)" style="background:#3A071E;color:#FDE68A;border:1px solid #B5892D;padding:8px 14px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;">⬇ Download PNG</button>
-            <button type="button" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}')" style="background:#25D366;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;">Share</button>
+            <button type="button" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}', 500, true)" class="uhh-btn uhh-btn-download"><span class="uhh-lbl-full">Download PNG</span><span class="uhh-lbl-short">PNG ↓</span></button>
+            <button type="button" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}')" class="uhh-btn uhh-btn-share">Share</button>
           ` : `
-            <button type="button" onclick="document.title='${escapeHtml(docTitle).replace(/'/g, "\\'")}';window.print();" style="background:#3A071E;color:#FDE68A;border:1px solid #B5892D;padding:8px 14px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;">⬇ Download PDF</button>
-            <button type="button" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';if(navigator.share){navigator.share({title:'${escapeHtml(docTitle).replace(/'/g, "\\'")}',text:t.slice(0,3000)}).catch(()=>{});}else{navigator.clipboard.writeText(t);if(window.fsn?.success)fsn.success('Copied','Share ke liye text copy ho gaya');}" style="background:#B5892D;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;">Share</button>
+            <button type="button" onclick="document.title='${escapeHtml(docTitle).replace(/'/g, "\\'")}';window.print();" class="uhh-btn uhh-btn-download"><span class="uhh-lbl-full">Download PDF</span><span class="uhh-lbl-short">PDF ↓</span></button>
+            <button type="button" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';if(navigator.share){navigator.share({title:'${escapeHtml(docTitle).replace(/'/g, "\\'")}',text:t.slice(0,3000)}).catch(()=>{});}else{navigator.clipboard.writeText(t);if(window.fsn?.success)fsn.success('Copied','Share ke liye text copy ho gaya');}" class="uhh-btn uhh-btn-share">Share</button>
           `}
         </div>
       </div>
