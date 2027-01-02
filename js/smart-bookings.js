@@ -1979,6 +1979,13 @@ window.openBookingDrawer = async function(bookingId) {
               `;
             })()}
 
+            <!-- v767: WhatsApp Dispatcher cheezein Details ke andar (Message = direct chat) -->
+            <div style="background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+              <div style="font-size:12.5px;font-weight:800;color:var(--dark);">💬 WhatsApp Messages</div>
+              <div style="font-size:11.5px;color:var(--muted);">Receipt, check-in pass, checkout reminder, review request aur group alerts yahan se bhejein.</div>
+              <button type="button" onclick="if(typeof showWATemplatesMenu==='function') showWATemplatesMenu('${b.booking_id}', this)" style="height:38px;padding:0 14px;border-radius:9px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#3A071E;color:#fff;border:none;cursor:pointer;font-weight:800;">💬 WhatsApp Dispatcher Kholein</button>
+            </div>
+
             <!-- Prominent Security Deposit Notification (Hidden for Caretaker) -->
             ${(() => {
               if (isCaretakerRO) return '';
@@ -2560,15 +2567,11 @@ window.drawerDeleteBooking = async function() {
   }
 };
 
+// v767: Message = sirf direct WhatsApp chat guest ke saath.
+// Dispatcher (receipt/pass/reminder/review/alert) Details tab ke andar hai.
 window.drawerOpenWhatsApp = async function(bookingId, phone, guestName, btn) {
   if (phone && phone.trim()) {
-    if (typeof showWATemplatesMenu === 'function') {
-      showWATemplatesMenu(bookingId, btn);
-    } else if (typeof shareBookingWhatsApp === 'function') {
-      shareBookingWhatsApp(bookingId);
-    } else {
-      window.sendWhatsAppToGuest(phone, guestName, bookingId);
-    }
+    window.sendWhatsAppToGuest(phone, guestName, bookingId);
     return;
   }
   // Phone is missing
@@ -2599,11 +2602,7 @@ window.drawerOpenWhatsApp = async function(bookingId, phone, guestName, btn) {
   } catch (e) {
     console.warn('Could not update phone in db:', e);
   }
-  if (typeof showWATemplatesMenu === 'function') {
-    showWATemplatesMenu(bookingId, btn);
-  } else {
-    window.sendWhatsAppToGuest(clean, guestName, bookingId);
-  }
+  window.sendWhatsAppToGuest(clean, guestName, bookingId);
 };
 
 window.closeBookingDrawer = function() {
