@@ -2045,3 +2045,168 @@ button.ac-quick-tile:hover,
 }
 .notif-master-title { font-size: 13.5px; font-weight: 800; color: #1F2937; }
 .notif-master-sub { font-size: 11px; color: #9CA3AF; margin-top: 1px; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v750 — LEFT SIDEBAR AUTO-FIT (har device height/width)
+   Sidebar width screen ke hisaab se clamp hoti hai, height 100dvh,
+   nav beech me scroll, brand/user/footer hamesha dikhte hain.
+   Chhoti height par spacing khud compact ho jati hai, khali jagah nahi.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --tuhh-sidebar-w: clamp(232px, 16vw, 272px);
+}
+.sidebar {
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+.sidebar-top, .sidebar-user-card, .sidebar-footer { flex-shrink: 0 !important; }
+.sidebar-nav {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(74,18,40,.35) transparent;
+}
+.sidebar-nav::-webkit-scrollbar { width: 4px; }
+.sidebar-nav::-webkit-scrollbar-thumb { background: rgba(74,18,40,.35); border-radius: 4px; }
+
+/* Saare element har device par dikhne chahiye — purana hide rule override */
+.sidebar .sidebar-user-card { display: flex !important; }
+.sidebar-brand { min-width: 0 !important; }
+.sidebar-brand .brand-logo-wrap {
+  width: clamp(36px, 4.5vh, 44px) !important;
+  height: clamp(36px, 4.5vh, 44px) !important;
+  flex-shrink: 0 !important;
+  background: #4A1228 !important;
+  border: 1.5px solid rgba(212,175,55,.65) !important;
+}
+.sidebar-brand .brand-logo { width: 100% !important; height: 100% !important; object-fit: contain !important; display: block !important; }
+.sidebar-brand .brand-text { min-width: 0 !important; }
+.sidebar-brand .brand-name { white-space: normal !important; line-height: 1.2 !important; }
+.sidebar-brand .brand-sub { width: fit-content !important; white-space: nowrap !important; }
+.sidebar-user-card .user-avatar { flex-shrink: 0 !important; }
+.sidebar-user-card .user-info { min-width: 0 !important; }
+.sidebar-user-card .user-role-badge {
+  align-self: flex-start !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  padding: 1px 7px !important;
+  border-radius: 999px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.sidebar-user-card .user-notif-btn {
+  position: relative !important;
+  flex-shrink: 0 !important;
+  width: 34px !important; height: 34px !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  background: #fff !important;
+  border: 1px solid var(--tuhh-border) !important;
+  border-radius: 9px !important;
+  color: #4A1228 !important;
+  font-size: 17px !important;
+  cursor: pointer !important;
+}
+.sidebar-user-card .user-notif-btn i { color: #4A1228 !important; line-height: 1 !important; }
+.sidebar-user-card .notif-bell-badge {
+  position: absolute !important; top: -5px !important; right: -5px !important;
+  min-width: 16px !important; height: 16px !important; padding: 0 4px !important;
+  border-radius: 999px !important; background: #DC2626 !important; color: #fff !important;
+  font-size: 10px !important; font-weight: 800 !important;
+  display: flex; align-items: center; justify-content: center;
+}
+.sidebar-nav a .nav-icon { flex-shrink: 0 !important; width: 20px !important; text-align: center !important; }
+.sidebar-nav a .nav-label { min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+.sidebar-footer { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important; }
+
+/* Desktop: width auto-fit, main content utna hi shift */
+@media (min-width: 1200px) {
+  .sidebar {
+    width: var(--tuhh-sidebar-w) !important;
+    min-width: var(--tuhh-sidebar-w) !important;
+    max-width: var(--tuhh-sidebar-w) !important;
+    display: flex !important;
+  }
+  .app-main-wrapper {
+    margin-left: var(--tuhh-sidebar-w) !important;
+    width: calc(100% - var(--tuhh-sidebar-w)) !important;
+  }
+  .sidebar-close-btn { display: none !important; }
+}
+/* Tablet / chhota laptop: drawer width screen ke hisaab se */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .sidebar { width: min(320px, 44vw) !important; min-width: 0 !important; max-width: 44vw !important; }
+}
+/* Mobile: drawer screen ka 86%, zyada se zyada 320px */
+@media (max-width: 767px) {
+  .sidebar {
+    width: min(320px, 86vw) !important;
+    min-width: 0 !important;
+    max-width: 86vw !important;
+  }
+  .sidebar.mobile-drawer-open {
+    right: auto !important;
+    bottom: 0 !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    padding: 0 !important;
+  }
+}
+/* Drawer close button sirf drawer mode me, sahi rang ke saath dikhe */
+@media (max-width: 1199px) {
+  .sidebar-close-btn {
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    flex-shrink: 0 !important;
+    width: 30px !important; height: 30px !important;
+    background: #FAF2F5 !important; color: #4A1228 !important;
+    border: 1px solid rgba(74,18,40,.18) !important; border-radius: 8px !important;
+    font-size: 16px !important; cursor: pointer !important;
+  }
+}
+/* Chhoti height (chhota laptop / zoom): spacing compact, sab fit */
+@media (max-height: 820px) {
+  .sidebar-top { padding: 10px 14px 8px !important; }
+  .sidebar-user-card { margin: 8px 12px 4px !important; padding: 8px 10px !important; }
+  .nav-section-heading { padding: 7px 10px 3px !important; }
+  .sidebar-nav { padding: 4px 10px 10px !important; gap: 1px !important; }
+  .sidebar-nav a { min-height: 34px !important; padding: 5px 11px !important; font-size: 12.5px !important; }
+  .sidebar-footer { padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) !important; gap: 6px !important; }
+  .sidebar-footer .pref-btn { min-height: 36px !important; }
+  .sidebar-footer .logout-btn { min-height: 34px !important; }
+}
+@media (max-height: 640px) {
+  .sidebar-top { padding: 8px 12px 6px !important; }
+  .sidebar-brand .brand-name { font-size: 11.5px !important; }
+  .sidebar-user-card { margin: 6px 10px 2px !important; padding: 6px 9px !important; }
+  .sidebar-user-card .user-avatar { width: 28px !important; height: 28px !important; }
+  .nav-section-heading { padding: 5px 10px 2px !important; font-size: 9.5px !important; }
+  .sidebar-nav a { min-height: 31px !important; padding: 4px 10px !important; font-size: 12px !important; }
+  .sidebar-footer .pref-btn { min-height: 33px !important; font-size: 12px !important; }
+  .sidebar-footer .logout-btn { min-height: 31px !important; font-size: 12px !important; }
+}
+/* Badi height: halki saans, par khali gap nahi */
+@media (min-height: 1000px) {
+  .sidebar-nav a { min-height: 40px !important; }
+  .nav-section-heading { padding: 12px 10px 5px !important; }
+}
+/* v750b — khali box fix: close/bell icon safed the, sidebar-top column ho raha tha */
+.sidebar-top {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+#notifBellBtn, #notifBellBtn i { color: #4A1228 !important; }
+.sidebar-close-btn i { color: #4A1228 !important; line-height: 1 !important; }
+.sidebar-nav a .nav-icon { color: #6B7280 !important; }
+.sidebar-nav a.active .nav-icon { color: #FDE68A !important; }
+.sidebar-footer .pref-btn i { color: #4A1228 !important; }
+.sidebar-footer .logout-btn i { color: #B91C1C !important; }
