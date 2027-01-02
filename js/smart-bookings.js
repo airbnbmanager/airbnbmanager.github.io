@@ -1703,6 +1703,20 @@ window.openBookingDrawer = async function(bookingId) {
   const canM = !isCaretakerRO && ['owner','admin','manager','moderator','developer'].includes(SESSION.role);
   const canD = !isCaretakerRO && ['developer','owner','admin'].includes(SESSION.role);
 
+  // v766: Airbnb jaisa clean booking hero (palette maroon/gold, function same)
+  const _gName = String(b.guest_name || 'Guest').trim() || 'Guest';
+  const _first = _gName.split(/\s+/)[0];
+  const _guests = Math.max(parseInt(b.guests || b.adults || 1, 10) || 1, 1);
+  const _nights = (b.check_in && b.check_out) ? Math.max((typeof calcNights === 'function' ? calcNights(b.check_in, b.check_out) : Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000)), 1) : 1;
+  const _today = window.getHotelToday ? window.getHotelToday() : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const _status = isBlocked ? 'Blocked date'
+    : (b.check_in === _today ? 'Arrives today'
+    : (b.check_out === _today ? 'Checks out today'
+    : (b.check_in < _today && b.check_out > _today ? 'In-house'
+    : (b.check_out <= _today ? 'Stay completed' : 'Upcoming stay'))));
+  const _fmtDay = (d) => { try { return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); } catch(e) { return formatDate(d); } };
+  const _prop = (typeof propLabel === 'function' ? propLabel(b.rooms) : '') || b.room_id || '';
+
   let container = document.getElementById('sbkDrawerContainer');
   if (!container) {
     container = document.createElement('div');
@@ -1716,34 +1730,37 @@ window.openBookingDrawer = async function(bookingId) {
     <div class="sbk-drawer-overlay" onclick="if(event.target===this) window.closeBookingDrawer()">
       <div class="sbk-drawer">
         <div class="sbk-drawer-handle" style="display:none;width:38px;height:4.5px;background:#CBD5E1;border-radius:3px;margin:8px auto 2px auto;"></div>
-        <div class="sbk-drawer-header">
-          <div style="min-width:0;flex:1;">
-            <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-              Booking: ${escapeHtml(b.booking_id)}
-            </div>
-            <div style="font-size:17.5px;font-weight:900;color:var(--dark);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-              ${escapeHtml(b.guest_name || 'Guest')}
-            </div>
-            ${b.phone ? `
-              <div style="font-size:12.5px;font-weight:700;color:#3A071E;margin-top:2px;display:flex;align-items:center;gap:4px;font-family:ui-monospace,SFMono-Regular,monospace;letter-spacing:0.2px;">
-                <a href="tel:${escapeHtml(b.phone)}" style="color:#3A071E;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Call ${escapeHtml(b.guest_name || 'Guest')}">
-                  <span>📞</span> <span>${escapeHtml(b.phone)}</span>
-                </a>
-              </div>
-            ` : ''}
-          </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-            ${b.phone ? `
-              <button class="sbk-action-btn wa" onclick="window.drawerOpenWhatsApp('${b.booking_id}', '${escapeHtml(b.phone || '')}', '${escapeHtml(b.guest_name || '')}', this)" style="height:32px;padding:0 10px;border-radius:8px;font-size:11.5px;display:inline-flex;align-items:center;gap:4px;background:#25D366;color:#fff;border:none;cursor:pointer;font-weight:800;" title="WhatsApp Guest">
-                💬 WA
-              </button>
-              <a href="tel:${b.phone}" class="sbk-action-btn call" style="width:32px;height:32px;border-radius:8px;font-size:14px;display:inline-flex;align-items:center;justify-content:center;background:#E2E8F0;text-decoration:none;" title="Call Guest">📞</a>
-            ` : ''}
-            <button onclick="window.closeBookingDrawer()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--muted);padding:4px 8px;line-height:1;">✕</button>
-          </div>
+        <div class="sbk-clean-topbar">
+          <button type="button" class="sbk-clean-back" onclick="window.closeBookingDrawer()" aria-label="Back">←</button>
+          <div class="sbk-clean-status">${escapeHtml(_status)}</div>
+          <button type="button" class="sbk-clean-back" onclick="window.closeBookingDrawer()" aria-label="Close">✕</button>
         </div>
 
         <div class="sbk-drawer-body">
+
+          <!-- v766 clean hero: guest bada, property, check-in/out card -->
+          <section class="sbk-clean-hero">
+            <div class="sbk-clean-avatars" aria-hidden="true">
+              <div class="sbk-clean-avatar">${escapeHtml(_first.charAt(0).toUpperCase())}</div>
+              ${_guests > 1 ? `<div class="sbk-clean-avatar-more">+${_guests - 1}</div>` : ''}
+            </div>
+            <h2 class="sbk-clean-name">${escapeHtml(_first)}${_guests > 1 ? `\u2019s group of ${_guests}` : ''}</h2>
+            <div class="sbk-clean-dates">${escapeHtml(formatDate(b.check_in))} – ${escapeHtml(formatDate(b.check_out))} · ${_nights} night${_nights > 1 ? 's' : ''}</div>
+            <div class="sbk-clean-prop">${escapeHtml(_prop)}</div>
+            <div class="sbk-clean-staycard">
+              <div class="sbk-clean-staycol">
+                <div class="sbk-clean-staylabel">Check-in</div>
+                <div class="sbk-clean-staydate">${escapeHtml(_fmtDay(b.check_in))}</div>
+                <div class="sbk-clean-staytime">2:00 pm</div>
+              </div>
+              <div class="sbk-clean-staydiv"></div>
+              <div class="sbk-clean-staycol sbk-clean-staycol-r">
+                <div class="sbk-clean-staylabel">Checkout</div>
+                <div class="sbk-clean-staydate">${escapeHtml(_fmtDay(b.check_out))}</div>
+                <div class="sbk-clean-staytime">11:00 am</div>
+              </div>
+            </div>
+          </section>
 
           <!-- 2-Tab Segmented Switcher (Mobile 1-Page Optimized) -->
           <div class="sbk-drawer-tabs" style="display:flex;gap:6px;background:#F1F5F9;padding:4px;border-radius:10px;">
@@ -2136,6 +2153,11 @@ window.openBookingDrawer = async function(bookingId) {
           </div>
 
         </div>
+        ${b.phone ? `
+        <div class="sbk-clean-actions">
+          <button type="button" class="sbk-clean-msg" onclick="window.drawerOpenWhatsApp('${b.booking_id}', '${escapeHtml(b.phone || '')}', '${escapeHtml(b.guest_name || '')}', this)">Message</button>
+          <a class="sbk-clean-call" href="tel:${escapeHtml(b.phone)}">Call</a>
+        </div>` : ''}
       </div>
     </div>
   `;
