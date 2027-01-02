@@ -1,0 +1,47 @@
+/* TUHH Design System v765 — video wala tareeka: ek design system, standard
+   component, flair sirf 1-2 jagah. Palette same maroon/gold, badla nahi.
+   Ye file sabse last load hoti hai, purana function band nahi karti. */
+:root{
+  --ds-maroon:#4A1228; --ds-maroon-dark:#340A1A; --ds-gold:#B58832;
+  --ds-gold-soft:#FAF2DF; --ds-ink:#1C1116; --ds-muted:#5A5266;
+  --ds-bg:#FBF8F3; --ds-surface:#FFFFFF; --ds-border:rgba(24,18,15,.10);
+  --ds-r-sm:10px; --ds-r-md:14px; --ds-r-lg:18px; --ds-r-pill:999px;
+  --ds-shadow:0 6px 20px -6px rgba(74,18,40,.14);
+  --ds-font:'Plus Jakarta Sans',-apple-system,'Segoe UI',sans-serif;
+  --ds-ease:cubic-bezier(.23,1,.32,1);
+}
+/* ---------- WEBSITE: hero halka effect (sirf homepage) ---------- */
+.pub-hero-fan img{transition:transform .6s var(--ds-ease),box-shadow .6s var(--ds-ease)}
+.pub-hero-fan img:hover{transform:translateY(-4px) scale(1.015);box-shadow:var(--ds-shadow)}
+.pub-hero-h1 em{color:var(--ds-maroon)}
+@media (prefers-reduced-motion:reduce){.pub-hero-fan img{transition:none}.pub-hero-fan img:hover{transform:none}}
+/* Contact prominent: WhatsApp float saaf, call chip standard */
+.pub-wa-float{box-shadow:0 10px 28px -8px rgba(21,128,61,.45)!important;border:2px solid #fff!important}
+.pub-chip-tel,.pub-btn-outline{border-radius:var(--ds-r-pill)!important;font-family:var(--ds-font)}
+/* Standard card/button poori website par ek jaise */
+.pub-card,[class*="property-card"],[class*="stay-card"]{border-radius:var(--ds-r-lg);border:1px solid var(--ds-border)}
+.pub-btn,.pub-btn-primary{background:var(--ds-maroon)!important;border-radius:var(--ds-r-pill)!important}
+.pub-btn:hover,.pub-btn-primary:hover{background:var(--ds-maroon-dark)!important}
+/* ---------- CRM: standard component, flair nahi ---------- */
+.sidebar-nav a{border-radius:var(--ds-r-sm)!important;transition:background .18s var(--ds-ease)}
+.sidebar-nav a.active{background:var(--ds-maroon)!important;color:#fff!important}
+.main-content table{border-collapse:separate;border-spacing:0}
+.main-content th{background:var(--ds-gold-soft)!important;color:var(--ds-maroon)!important;
+  font-size:11px!important;letter-spacing:.04em;text-transform:uppercase}
+.main-content td{border-bottom:1px solid var(--ds-border)}
+.main-content input,.main-content select,.main-content textarea{
+  border-radius:var(--ds-r-sm)!important;border:1px solid var(--ds-border)!important}
+.main-content input:focus,.main-content select:focus,.main-content textarea:focus{
+  outline:2px solid rgba(181,136,50,.45)!important;outline-offset:1px;border-color:var(--ds-gold)!important}
+.btn-primary,.topbar-new-booking-btn{background:var(--ds-maroon)!important;border-radius:var(--ds-r-pill)!important}
+.modal,.modal-content,[class*="modal-card"]{border-radius:var(--ds-r-lg)!important;box-shadow:var(--ds-shadow)}
+/* Toggle standard: ON green, OFF grey (function same) */
+input[type="checkbox"][role="switch"]{accent-color:#16794C}
+/* Notification saaf stack (Sonner jaisa halka) */
+.toast,[class*="toast"],.notification-item{border-radius:var(--ds-r-md)!important;
+  box-shadow:var(--ds-shadow)!important;border:1px solid var(--ds-border)!important}
+/* Search fast feel: focus par gold ring, panel saaf */
+[class*="command-palette"],[class*="search-panel"],[class*="search-modal"]{
+  border-radius:var(--ds-r-lg)!important;box-shadow:var(--ds-shadow)!important}
+.topbar-search-menu-btn{border-radius:var(--ds-r-pill)!important}
+.topbar-search-menu-btn:focus-visible{outline:2px solid rgba(181,136,50,.5);outline-offset:2px}
