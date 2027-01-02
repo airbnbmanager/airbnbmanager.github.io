@@ -8,18 +8,7 @@
 
 window._sbkState = {
   activeTab: 'today',        // 'today', 'upcoming', 'inhouse', 'all', 'arrivals', 'departures', 'due', 'pending', 'airbnb', 'direct'
-  viewMode: (function() {
-    try {
-      const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-      const saved = localStorage.getItem('sbk_view_mode');
-      if (saved && ['airbnb', 'cards', 'table'].includes(saved)) {
-        if (isMobile && saved === 'table') return 'airbnb';
-        return saved;
-      }
-      return isMobile ? 'airbnb' : 'airbnb';
-    } catch(e) {}
-    return 'airbnb';
-  })(),
+  viewMode: 'airbnb', // v753: sirf ek kaam ka view, Cards/Table/Compact switcher hata diya
   searchQuery: '',
   propertyFilter: '',
   channelFilter: '',         // '', 'airbnb', 'direct'
@@ -558,7 +547,7 @@ async function renderSmartManageBookings(forceRefresh = false) {
       <!-- Executive Reservations Header: Title Left, Unified Search & Actions Toolbar Right -->
       <div class="sbk-streamlined-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 16px;margin:8px 0 12px 0;padding-bottom:12px;border-bottom:1px solid #E2E8F0;">
         <div class="sbk-hero-title-block" style="flex:1 1 220px;min-width:0;">
-          <h2 style="font-size:18.5px;font-weight:800;color:#0F172A;margin:0;letter-spacing:-0.2px;line-height:1.25;overflow-wrap:break-word;" id="sbkHeroHeading">
+          <h2 style="font-size:16px;font-weight:750;color:#0F172A;margin:0;letter-spacing:-0.2px;line-height:1.25;overflow-wrap:break-word;" id="sbkHeroHeading">
             ${heroTitle}
           </h2>
           <div id="sbkHeroSubheading" style="font-size:12.5px;color:#64748B;margin-top:3px;font-weight:500;line-height:1.35;overflow-wrap:break-word;">
@@ -602,21 +591,6 @@ async function renderSmartManageBookings(forceRefresh = false) {
             <span class="airbnb-filter-text">Refresh</span>
           </button>
 
-          <!-- View Mode Switcher -->
-          <div class="airbnb-view-switch" role="group" aria-label="View Mode">
-            <button type="button" class="airbnb-view-btn ${window._sbkState.viewMode === 'airbnb' ? 'active' : ''}" onclick="window.toggleViewMode('airbnb')" title="Airbnb Style View">
-              <span>🏠</span> <span>Airbnb</span>
-            </button>
-            <button type="button" class="airbnb-view-btn ${window._sbkState.viewMode === 'cards' ? 'active' : ''}" onclick="window.toggleViewMode('cards')" title="Grid Cards View">
-              <span>🗂️</span> <span>Cards</span>
-            </button>
-            <button type="button" class="airbnb-view-btn ${window._sbkState.viewMode === 'table' ? 'active' : ''}" onclick="window.toggleViewMode('table')" title="Table View">
-              <span>📑</span> <span>Table</span>
-            </button>
-            <button type="button" class="airbnb-view-btn ${window.isCompactListMode && window.isCompactListMode() ? 'active' : ''}" onclick="window.toggleCompactListMode && window.toggleCompactListMode(); this.classList.toggle('active', window.isCompactListMode());" title="Toggle Compact Row Density">
-              <span>↕️</span> <span>Compact</span>
-            </button>
-          </div>
         </div>
       </div>
 
@@ -704,7 +678,7 @@ async function renderSmartManageBookings(forceRefresh = false) {
               </button>
             </div>
           </div>
-        ` : window._sbkState.viewMode === 'table' ? renderBookingTableHtml(filtered, paidMap, canM, today) : window._sbkState.viewMode === 'cards' ? renderBookingCardsHtml(filtered, paidMap, canM, today) : renderAirbnbReservationsHtml(filtered, paidMap, canM, today)}
+        ` : renderAirbnbReservationsHtml(filtered, paidMap, canM, today)}
       </div>
     </div>
   `;
@@ -2810,10 +2784,8 @@ window.handlePaymentFilter = function(val) {
   window.renderSmartBookingsResultsOnly();
 };
 
-window.toggleViewMode = function(mode) {
-  window._sbkState.viewMode = mode;
-  try { localStorage.setItem('sbk_view_mode', mode); } catch (e) {}
-  window.renderSmartBookingsResultsOnly();
+window.toggleViewMode = function() {
+  window._sbkState.viewMode = 'airbnb';
 };
 
 window.resetBookingFilters = function() {

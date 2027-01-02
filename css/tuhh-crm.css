@@ -2435,3 +2435,35 @@ body { font-size: var(--fl-fs) !important; line-height: 1.45 !important; }
 @media (min-width: 1800px) {
   .main-content { max-width: 1560px !important; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v753 — CLEAN PROFESSIONAL TYPE + BOOKINGS CLUTTER REMOVED
+   Owner: text bahut big, proper clean lage, unwanted remove.
+   Cards/Table/Compact switcher JS se hata diya; yahan type scale chhota,
+   consistent, chip/button density saaf — poore CRM me ek hi scale.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --fl-fs: clamp(12px, 11px + 0.16vw, 13.5px);
+  --fl-fs-sm: clamp(11px, 10.5px + 0.12vw, 12px);
+  --fl-h1: clamp(16px, 13px + 0.55vw, 21px);
+  --fl-h2: clamp(14px, 12px + 0.35vw, 17px);
+  --fl-hero: clamp(16px, 13px + 0.7vw, 21px);
+  --fl-kpi: clamp(17px, 14px + 0.6vw, 23px);
+  --fl-btn-h: clamp(32px, 4.6vh, 37px);
+}
+.airbnb-view-switch { display: none !important; }
+.main-content h1, .page-title, .section-title { letter-spacing: -0.01em !important; }
+.main-content h2 { letter-spacing: -0.01em !important; }
+/* Bookings toolbar: search/filter/audit/refresh ek saaf line, chhote chip */
+.sbk-actions-toolbar { gap: 6px !important; }
+.sbk-live-search-pill { padding: 4px 12px !important; max-width: 280px !important; }
+.sbk-live-search-pill input { font-size: 12.5px !important; min-height: 28px !important; }
+.airbnb-filter-trigger { padding: 5px 10px !important; font-size: 12px !important; font-weight: 650 !important; }
+#sbkHeroHeading { font-size: 16px !important; font-weight: 750 !important; }
+#sbkHeroSubheading { font-size: 12px !important; }
+/* Reservation card text: guest naam bada nahi, saaf hierarchy */
+.main-content .airbnb-res-card h3, .main-content .sbk-res-title { font-size: 14.5px !important; }
+@media (max-width: 767px) {
+  #sbkHeroHeading { font-size: 15px !important; }
+  .sbk-live-search-pill { max-width: none !important; }
+}
