@@ -3460,19 +3460,7 @@ window.printAdvancesReport = async function(targetEmpId = null) {
 
   const cleanTitle = `Staff_Advance_${String(empName).replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().slice(0, 10)}`;
 
-  if (typeof window.printDocumentHTML === 'function') {
-    window.printDocumentHTML(html, cleanTitle);
-  } else {
-    const printWin = window.open('', '_blank');
-    if (printWin) {
-      printWin.document.write(`<html><head><title>${cleanTitle}</title><style>@page{size:auto;margin:0 !important;}body{margin:0 !important;padding:10mm 14mm !important;font-family:sans-serif;}@media print{@page{margin:0 !important;}body{padding:10mm 14mm !important;}}</style></head><body>${html}</body></html>`);
-      printWin.document.close();
-      printWin.focus();
-      setTimeout(() => { printWin.print(); }, 500);
-    } else {
-      alert('Popup blocked. Please allow popups to print.');
-    }
-  }
+  window.printDocumentHTML(html, cleanTitle);
 };
 
 async function renderAddAdv() {
@@ -5051,16 +5039,7 @@ window.printEmployeePaySlip = function(empId) {
     </html>
   `;
 
-  if (typeof window.printDocumentHTML === 'function') {
-    window.printDocumentHTML(html, pdfTitle);
-  } else {
-    const w = window.open('', '_blank');
-    if (w) {
-      w.document.write(html);
-      w.document.close();
-      setTimeout(() => { w.print(); }, 400);
-    }
-  }
+  window.printDocumentHTML(html, pdfTitle);
 };
 
 // ============================================================
@@ -5378,16 +5357,7 @@ window.printEmployeePayReportConsolidated = function() {
     </html>
   `;
 
-  if (typeof window.printDocumentHTML === 'function') {
-    window.printDocumentHTML(html, pdfTitle);
-  } else {
-    const w = window.open('', '_blank');
-    if (w) {
-      w.document.write(html);
-      w.document.close();
-      setTimeout(() => { w.print(); }, 400);
-    }
-  }
+  window.printDocumentHTML(html, pdfTitle);
 };
 
 

@@ -971,14 +971,11 @@ function roomFormFields(r = {}, emps = []) {
     ${r.room_id ? `
     <div class="form-group" style="background:#F0FDF4;padding:14px;border-radius:12px;border:1.5px solid #BBF7D0;margin-bottom:14px;">
       <label style="font-weight:800;color:#166534;font-size:13px;display:flex;align-items:center;gap:6px;">
-        <span>🟢</span> TUHH 2-Way Master Calendar Export Feed (Copy &amp; Paste to OTAs)
+        <span>🟢</span> Maintenance Calendar Feed (Secure)
       </label>
-      <div style="display:flex;gap:8px;margin-top:6px;">
-        <input readonly value="https://airbnbmanager.github.io/calendar.html?export_ical=${r.room_id}" style="background:#fff;font-size:12px;font-family:monospace;flex:1;font-weight:700;color:#166534;" />
-        <button type="button" onclick="navigator.clipboard.writeText('https://airbnbmanager.github.io/calendar.html?export_ical=${r.room_id}');if(window.fsn)fsn.success('Copied','Master export feed copied!');else alert('Link copied!');" style="padding:8px 16px;background:#166534;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap;box-shadow:0 2px 6px rgba(22,101,52,0.25);">📋 Copy Master Feed</button>
-      </div>
+      <div style="color:#166534;font-size:12px;margin-top:6px;font-weight:700;">🔒 Secure secret link hai, yahan nahi dikhta. Airbnb me Maintenance naam se set hota hai, sirf date block jati hai.</div>
       <div style="color:#166534;font-size:11.5px;margin-top:6px;line-height:1.4;">
-        💡 <strong>Zero Double-Booking Guarantee:</strong> Copy this Master link and paste it into Airbnb, Booking.com, Agoda, and MakeMyTrip &quot;Import Calendar&quot; settings. Kisi bhi channel par booking aane se baki sabhi OTAs par dates automatically instant block ho jayengi!
+        Toggle ON karne par hi Airbnb par Maintenance date block hogi. Guest naam/number/amount kabhi share nahi hota.
       </div>
     </div>
     ` : ''}
@@ -3423,8 +3420,9 @@ window._pdfCreatorGeneratePdf = async function(directDownload = true) {
       }
 
       const safeFile = `${title.replace(/[^A-Za-z0-9 _-]+/g, '').trim() || 'Property'} - Signature Brochure.pdf`;
-      doc.save(safeFile);
-      if (window.fsn) fsn.success('PDF Downloaded!', `Saved "${safeFile}" (${validPhotos.length + 1} pages).`);
+      // v760: PDF app ke andar khulega, Download/Share andar hi
+      if (window.openPdfInApp) window.openPdfInApp(doc.output('blob'), safeFile);
+      else doc.save(safeFile);
       return;
     } catch (err) {
       console.warn('Direct PDF canvas fallback to Print View:', err);
@@ -3497,13 +3495,7 @@ window._pdfCreatorGeneratePdf = async function(directDownload = true) {
     ` : ''}
   `;
 
-  if (typeof window.printDocumentHTML === 'function') {
-    window.printDocumentHTML(html, `${title} - Brochure`, { orientation: 'portrait', compactPage: false });
-  } else {
-    const w = window.open('', '_blank');
-    w.document.write(`<!DOCTYPE html><html><head><title>${esc(title)}</title></head><body>${html}<script>window.print();<\/script></body></html>`);
-    w.document.close();
-  }
+  window.printDocumentHTML(html, `${title} - Brochure`, { orientation: 'portrait', compactPage: false });
 };
 
 // ═══════════════════════════════════════════════════════════

@@ -7509,16 +7509,7 @@ async function exportBookingsPDF() {
 </body>
 </html>`;
 
-  if (typeof window.printDocumentHTML === 'function') {
-    window.printDocumentHTML(html, pdfDocTitle);
-  } else {
-    const win = window.open('', '_blank');
-    if (win) {
-      win.document.title = pdfDocTitle;
-      win.document.write(html);
-      win.document.close();
-    }
-  }
+  window.printDocumentHTML(html, pdfDocTitle);
 }
 
 // ============ EXPORT FILTERED BOOKINGS TO CSV / EXCEL ============

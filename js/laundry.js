@@ -2152,19 +2152,7 @@ window.printVendorLaundryReport = async function(vendorName, monthYear) {
 </body>
 </html>`;
 
-  if (typeof window.printDocumentHTML === 'function') {
-    window.printDocumentHTML(printHtml, pdfTitle);
-  } else {
-    const printWindow = window.open('', '_blank');
-    if (printWindow) {
-      printWindow.document.open();
-      printWindow.document.write(printHtml);
-      printWindow.document.close();
-      printWindow.document.title = pdfTitle;
-    } else {
-      alert('Please allow popups in your browser to print the PDF statement.');
-    }
-  }
+  window.printDocumentHTML(printHtml, pdfTitle);
 };
 
 

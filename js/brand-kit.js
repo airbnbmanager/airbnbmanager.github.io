@@ -115,26 +115,8 @@
   }
 
   function printBrandDocument(innerHtml, title, pageCss) {
-    const win = window.open('', '_blank', 'width=900,height=780');
-    if (!win) {
-      if (window.fsn) window.fsn.warning('Popup Blocked', 'Allow popups to open the print preview sheet.');
-      return;
-    }
-    win.document.write(`<!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8" />
-        <title>${title}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-        <style>
-          * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          body { margin: 0; padding: 16px; background: #fff; font-family: 'Plus Jakarta Sans', sans-serif; }
-          ${pageCss || '@page { size: A4; margin: 10mm; }'}
-        </style>
-      </head>
-      <body>${innerHtml}<script>setTimeout(() => { window.print(); }, 450);</script></body>
-      </html>`);
-    win.document.close();
+    // v760: app ke andar hi khulega, bahar browser me nahi
+    window.printDocumentHTML(`<style>${pageCss || ''}</style>` + innerHtml, title);
   }
 
   window.openTUHHBrandKitModal = function openTUHHBrandKitModal(initialTab) {

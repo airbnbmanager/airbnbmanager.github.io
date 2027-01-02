@@ -4031,8 +4031,7 @@ function showPhotoViewer(url, path) {
     <img src="${url}" alt="Photo" onerror="this.style.display='none';" />
     <div class="photo-viewer-info">📄 ${fileName}</div>
     <div class="photo-viewer-nav">
-      <button onclick="const a=document.createElement('a');a.href='${url}';a.download='${fileName}';a.target='_blank';document.body.appendChild(a);a.click();a.remove();">📥 Download</button>
-      <button onclick="window.open('${url}','_blank')">🔗 New Tab</button>
+      <button onclick="const a=document.createElement('a');a.href='${url}';a.download='${fileName}';document.body.appendChild(a);a.click();a.remove();">📥 Download</button>
       <button onclick="this.closest('.photo-viewer-overlay').remove()">✕ Close</button>
     </div>`;
   document.body.appendChild(overlay);
@@ -7570,7 +7569,59 @@ window.renderCalendar = function() {
 /**
  * Universal File Download & Share for all devices (iPad, iPhone, Android, Desktop)
  */
-window.downloadExportFile = async function(content, fileName, mimeType = 'text/csv;charset=utf-8') {
+
+// ============ IN-APP PDF VIEWER (v760) ============
+// PDF/report/slip app ke andar hi khulta hai, bahar browser me nahi jata.
+window.openPdfInApp = function(blobOrUrl, fileName = 'Document.pdf') {
+  const isBlob = (typeof Blob !== 'undefined' && blobOrUrl instanceof Blob);
+  const url = isBlob ? URL.createObjectURL(blobOrUrl) : String(blobOrUrl || '');
+  if (!url) return false;
+  document.getElementById('uhhPdfOverlay')?.remove();
+  const safeName = String(fileName || 'Document.pdf').replace(/[\\/:*?"<>|]/g, '_');
+  const overlay = document.createElement('div');
+  overlay.id = 'uhhPdfOverlay';
+  overlay.className = 'no-print';
+  overlay.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;background:#3A071E;z-index:99999999;display:flex;flex-direction:column;box-sizing:border-box;';
+  const esc = t => String(t).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  overlay.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top,8px)) 10px 8px;background:#3A071E;color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.3);">
+      <button type="button" id="uhhPdfBack" style="background:#fff;color:#3A071E;border:none;padding:8px 14px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;">← Back</button>
+      <div style="flex:1;min-width:0;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(safeName)}</div>
+      <button type="button" id="uhhPdfShare" style="background:#B5892D;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;">Share</button>
+      <button type="button" id="uhhPdfDownload" style="background:#fff;color:#3A071E;border:none;padding:8px 14px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;">⬇ Download</button>
+    </div>
+    <object title="${esc(safeName)}" data="${url}" type="application/pdf" style="flex:1;width:100%;border:none;background:#fff;">
+      <div style="padding:28px;text-align:center;color:#3A071E;font-family:sans-serif;">
+        <p style="font-weight:800;">PDF yaha preview nahi ho raha is device par.</p>
+        <p>Upar <b>Download</b> ya <b>Share</b> dabao — file wahi se milegi, app band nahi hoga.</p>
+      </div>
+    </object>`;
+  document.body.appendChild(overlay);
+  const close = () => { overlay.remove(); if (isBlob) setTimeout(() => URL.revokeObjectURL(url), 500); window.removeEventListener('keydown', onEsc); };
+  const onEsc = e => { if (e.key === 'Escape') close(); };
+  window.addEventListener('keydown', onEsc);
+  overlay.querySelector('#uhhPdfBack').onclick = close;
+  overlay.querySelector('#uhhPdfDownload').onclick = () => {
+    const a = document.createElement('a');
+    a.href = url; a.download = safeName;
+    document.body.appendChild(a); a.click(); a.remove();
+    if (window.fsn) fsn.success('Downloaded', safeName);
+  };
+  overlay.querySelector('#uhhPdfShare').onclick = async () => {
+    try {
+      const blob = isBlob ? blobOrUrl : await (await fetch(url)).blob();
+      const file = new File([blob], safeName, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: safeName });
+        return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    if (window.fsn) fsn.info('Share', 'Download karke share kar lo, is device par direct share nahi hai.');
+  };
+  return true;
+};
+
+window.downloadExportFile = async function(content, fileName, mimeType = 'text/csv;charset=utf-8', opts = {}) {
   if (!content) {
     if (window.fsn) fsn.error('Export Error', 'No data to export.');
     return false;
@@ -7583,6 +7634,11 @@ window.downloadExportFile = async function(content, fileName, mimeType = 'text/c
   }
 
   const blob = (blobData instanceof Blob) ? blobData : new Blob([blobData], { type: mimeType });
+
+  // v760: PDF bahar browser me nahi, app ke andar viewer me khulega (Download/Share andar hi)
+  if (!opts.direct && (String(mimeType).includes('pdf') || /\.pdf$/i.test(String(fileName || '')))) {
+    return window.openPdfInApp(blob, fileName);
+  }
   const isAppleTouch = /iPad|iPhone|iPod/i.test(navigator.userAgent) || 
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -7611,7 +7667,6 @@ window.downloadExportFile = async function(content, fileName, mimeType = 'text/c
     const a = document.createElement('a');
     a.href = objectUrl;
     a.download = fileName;
-    a.target = '_blank';
     a.rel = 'noopener';
     a.style.display = 'none';
     document.body.appendChild(a);
@@ -7826,9 +7881,11 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
 
           /* Table horizontal scroll & sticky employee */
           table {
-            min-width: 620px !important;
+            min-width: min(620px, 100%) !important;
+            width: 100% !important;
             font-size: 11px !important;
           }
+          th, td { word-break: break-word; }
           th, td {
             padding: 8px 6px !important;
           }
@@ -7905,7 +7962,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
       <div class="uhh-print-topbar no-print">
         <!-- Close Button (Left) -->
         <button type="button" class="uhh-print-close-btn" onclick="document.getElementById('uhhPrintOverlay')?.remove()" style="background:#EF4444;color:#fff;border:none;padding:7px 16px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;">
-          ✕ Close
+          ← Back
         </button>
 
         ${isInvDoc ? `
@@ -7940,6 +7997,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
             <button type="button" class="uhh-print-btn" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';window.open('https://wa.me/?text=' + encodeURIComponent('*' + '${escapeHtml(docTitle)}' + '*\\n\\n' + t.slice(0, 1500)), '_blank')" style="background:#25D366;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" title="Share summary on WhatsApp">
               💬 WhatsApp
             </button>
+            <button type="button" class="uhh-print-btn" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';if(navigator.share){navigator.share({title:'${escapeHtml(docTitle).replace(/'/g, "\\'")}',text:t.slice(0,3000)}).catch(()=>{});}else{navigator.clipboard.writeText(t);if(window.fsn?.success)fsn.success('Copied','Share ke liye text copy ho gaya');}" style="background:#B5892D;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">Share</button>
             <button type="button" class="uhh-print-btn" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';navigator.clipboard.writeText(t);if(window.fsn?.success) fsn.success('Copied','Report text copied!'); else alert('Report text copied!');" style="background:#475569;color:#fff;border:none;padding:7px 10px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Copy report text to clipboard">
               📋 Copy
             </button>
@@ -7968,6 +8026,9 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
       ${!isInvDoc ? `
         <!-- 📱 Native Mobile Floating Bottom Sheet Toolbar -->
         <div class="uhh-mobile-bottom-bar no-print">
+          <button type="button" onclick="document.title='${escapeHtml(docTitle).replace(/'/g, "\\'")}';window.print()" style="background:#3A071E;">
+            ⬇ PDF
+          </button>
           <button type="button" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';window.open('https://wa.me/?text=' + encodeURIComponent('*' + '${escapeHtml(docTitle)}' + '*\\n\\n' + t.slice(0, 1500)), '_blank')" style="background:#25D366;">
             💬 WhatsApp
           </button>
@@ -7992,7 +8053,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     window.addEventListener('keydown', onEsc);
 
     // Auto-trigger print dialog after short render delay on desktop or when requested
-    if (!isMobile && options.autoPrint !== false) {
+    if (options.autoPrint === true) {
       setTimeout(() => {
         try { window.print(); } catch(e) { console.warn('Auto print failed:', e); }
       }, 450);
@@ -8097,105 +8158,9 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     showInAppPrintModal(h, t);
   };
 
-  // On Mobile / Touch devices: in-app modal is 100% reliable with system AirPrint & Android print
-  if (isMobile || options.forceModal) {
-    showInAppPrintModal(cleanHtml, cleanTitle);
-    return;
-  }
-
-  // On desktop: attempt window.open
-  let win = null;
-  try {
-    win = window.open('', '_blank');
-  } catch(e) {
-    win = null;
-  }
-
-  if (!win) {
-    // If popup blocked on desktop, fallback seamlessly to in-app print overlay
-    showInAppPrintModal(cleanHtml, cleanTitle);
-    return;
-  }
-
-  try {
-    win.document.title = cleanTitle;
-    win.document.open();
-    win.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${escapeHtml(cleanTitle)}</title>
-        <style>
-          @page {
-            size: ${pageSizeRule};
-            margin: 0 !important; /* Zero margin suppresses about:blank URL footer in Chrome/Edge/Safari */
-          }
-          * {
-            box-sizing: border-box;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          html, body {
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #ffffff !important;
-            color: #0F172A !important;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-            width: 100% !important;
-          }
-          body {
-            padding: ${bodyPrintPadding} !important; /* Safe printable padding inside page */
-          }
-          @media print {
-            @page {
-              size: ${pageSizeRule};
-              margin: 0 !important;
-            }
-            html, body {
-              margin: 0 !important;
-              padding: ${bodyPrintPadding} !important;
-            }
-            .no-print {
-              display: none !important;
-            }
-          }
-          table { width: 100%; border-collapse: collapse; }
-        </style>
-        ${extractedStyles}
-      </head>
-      <body>
-        <div class="no-print" style="position:sticky;top:0;z-index:999999;padding:12px 18px;background:#0F172A;color:#FFFFFF;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;box-shadow:0 4px 14px rgba(0,0,0,0.25);border-radius:0 0 10px 10px;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <button onclick="window.print()" style="padding:9px 20px;background:#10B981;color:#fff;border:none;border-radius:7px;font-weight:800;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">🖨️ Print / Save as PDF</button>
-            <button onclick="window.close()" style="padding:9px 18px;background:#EF4444;color:#fff;border:none;border-radius:7px;font-weight:800;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">✕ Close Window</button>
-          </div>
-          <span style="font-size:12.5px;color:#94A3B8;font-weight:700;">THE UNIQUE HAVEN HOMES PVT. LTD.</span>
-        </div>
-        ${cleanHtml}
-        <!-- Floating Close Button at bottom right for long scrolled pages -->
-        <button type="button" class="no-print" onclick="window.close()"
-          style="position:fixed;bottom:24px;right:24px;z-index:9999999;background:#EF4444;color:#fff;border:2px solid #DC2626;padding:12px 22px;border-radius:50px;font-weight:800;font-size:13.5px;cursor:pointer;box-shadow:0 6px 24px rgba(239,68,68,0.55);display:flex;align-items:center;gap:8px;">
-          ✕ Close Window
-        </button>
-        <script>
-          window.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape' || e.key === 'Esc') window.close();
-          });
-          window.onload = function() {
-            setTimeout(function() { window.print(); }, 400);
-          };
-        <\/script>
-      </body>
-      </html>
-    `);
-    win.document.close();
-    win.focus();
-  } catch(err) {
-    console.warn('Window write failed, falling back to in-app print overlay:', err);
-    showInAppPrintModal(cleanHtml, cleanTitle);
-  }
+  // v760: Har device par app ke andar hi khulega — bill/receipt/invoice/report/slip
+  // bahar new browser/tab me nahi jayega. Back/Download/Share andar hi hai.
+  showInAppPrintModal(cleanHtml, cleanTitle);
 };
 
 // ═══════════════════════════════════════════════════════════

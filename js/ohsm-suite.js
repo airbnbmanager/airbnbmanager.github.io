@@ -348,9 +348,7 @@
     };
     window._qtPrintPDF = () => {
       const q = computeQuote();
-      const w = window.open('', '_blank', 'width=860,height=920');
-      if (!w) return alert('Popup blocked — please allow popups to print quotation PDF.');
-      w.document.write(`
+      const _qtHtml = `
         <!doctype html><html><head><title>Quotation - ${esc(q.roomName)}</title>
         <style>
           body{font-family:Inter,Arial,sans-serif;padding:28px;color:#0F172A;max-width:760px;margin:0 auto;}
@@ -385,8 +383,8 @@
         </div>
         <div class="box" style="font-size:12px;color:#475569;"><strong>House Rules &amp; Notes:</strong><br/>${esc(state.notes)}</div>
         </body></html>
-      `);
-      w.document.close();
+      `;
+      window.printDocumentHTML(_qtHtml, 'Quotation - ' + q.roomName);
     };
     window._qtConvertToBooking = () => {
       const q = computeQuote();
