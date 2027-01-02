@@ -441,7 +441,7 @@ window.renderEmployeeLedger = async function() {
               📥 Export CSV
             </button>
             <button type="button" onclick="window.printAdvancesReport ? window.printAdvancesReport() : null" style="padding:6px 12px;background:#0F172A;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
-              📄 Print / PDF
+              ⬇ Download PDF
             </button>
             <div style="font-size:16px; font-weight:900; color:#DC2626; background:#fff; padding:6px 14px; border-radius:8px; border:1px solid #FECACA;">
               Total Due: ₹${totalAdvanceOut.toLocaleString('en-IN')}

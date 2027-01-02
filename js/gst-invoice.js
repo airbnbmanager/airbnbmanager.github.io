@@ -785,7 +785,7 @@ window.GST_ENGINE = (function() {
                     <td style="padding:9px 12px;text-align:right;font-weight:800;color:var(--dark);">₹${Number(i.total_amount || 0).toLocaleString('en-IN')}</td>
                     <td style="padding:9px 12px;text-align:center;">
                       <div style="display:flex;gap:4px;justify-content:center;align-items:center;">
-                        <button class="btn-sm outline" style="padding:4px 8px;font-size:11px;" onclick="window.GST_ENGINE.printStoredInvoice('${i.booking_id}')">🖨️ PDF</button>
+                        <button class="btn-sm outline" style="padding:4px 8px;font-size:11px;" onclick="window.GST_ENGINE.printStoredInvoice('${i.booking_id}')">⬇ PDF</button>
                         <button class="btn-sm outline" style="padding:4px 8px;font-size:11px;color:#DC2626;border-color:#FCA5A5;" onclick="window.GST_ENGINE.deleteInvoice('${i.booking_id}', '${escapeHtml(i.invoice_no)}')">🗑️ Delete</button>
                       </div>
                     </td>
@@ -1282,10 +1282,7 @@ Generated automatically via TUHH Management Portal.`;
           <!-- Bottom Action Buttons -->
           <div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--border);padding-top:14px;margin-top:12px;flex-wrap:wrap;">
             <button class="btn-sm" style="background:${state.is_gst_invoice ? '#8C6218' : '#3A071E'};color:#FDE68A;padding:10px 18px;font-weight:800;display:inline-flex;align-items:center;gap:6px;" onclick="window._gstSaveAndPrint()">
-              🖨️ Print / Save PDF (${state.is_gst_invoice ? 'With GST' : 'Without GST'})
-            </button>
-            <button type="button" class="btn-sm" style="background:#0F766E;color:#fff;padding:10px 16px;font-weight:800;display:inline-flex;align-items:center;gap:6px;" onclick="window._gstDownloadImage()">
-              📸 Save Bill Image (PNG)
+              ⬇ Download PDF (${state.is_gst_invoice ? 'With GST' : 'Without GST'})
             </button>
             <button class="btn-sm" style="background:#059669;color:#fff;padding:10px 18px;font-weight:800;display:inline-flex;align-items:center;gap:6px;" onclick="window._gstSaveOnly()">
               💾 Save ${state.is_gst_invoice ? 'GST Invoice' : 'Without GST Bill'}

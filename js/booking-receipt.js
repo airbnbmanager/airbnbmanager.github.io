@@ -2922,9 +2922,6 @@ ${propertiesList}
 
           <!-- Quick Action Buttons -->
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <button type="button" class="btn-sm" style="background:#B45309;color:#fff;font-weight:700;border:none;padding:7px 14px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" onclick="window.printBookingReceipt('multiReceiptPrintArea', '${escapeHtml(docTitle).replace(/'/g, "\\'")}')">
-              🖨️ Print / Save PDF
-            </button>
             <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;font-weight:800;border:none;padding:7px 15px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(58,7,30,0.3);" onclick="window.downloadReceiptPNG('multiReceiptPrintArea', '${escapeHtml(getMultiReceiptFilename(data))}', window._activeMultiReceiptData)" title="Download high-resolution receipt PNG (500 DPI Ultra HD Quality)">
               📥 Download PNG
             </button>
@@ -3757,18 +3754,10 @@ ${propertiesList}
 
           <!-- Quick Action Buttons -->
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <button type="button" class="btn-sm" style="background:#B45309;color:#fff;font-weight:700;border:none;padding:7px 14px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" onclick="window.printBookingReceipt('receiptPrintArea', '${escapeHtml(docTitle).replace(/'/g, "\\'")}')">
-              🖨️ Print / Save PDF
-            </button>
             <button type="button" class="btn-sm" style="background:#3A071E;color:#FDE68A;font-weight:800;border:none;padding:7px 14px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(58,7,30,0.28);" onclick="window.downloadReceiptPNG('receiptPrintArea', '${escapeHtml(getReceiptFilename(data))}', window._activeSingleReceiptData)" title="Download high-resolution receipt PNG (500 DPI Ultra HD Quality)">
               📥 Download PNG
             </button>
-            <button type="button" class="btn-sm" style="background:#5E1438;color:#fff;font-weight:700;border:none;padding:7px 12px;border-radius:6px;cursor:pointer;" onclick="this.closest('.modal-overlay').remove();window.openMultiPropertyReceiptModal('${data.booking.stay_group_id || data.booking.phone || data.booking.booking_id}')" title="View Combined Multi-Property Receipt for this guest / group">
-              🏢 Combined Group Receipt
-            </button>
-            <button type="button" class="btn-sm outline" style="background:transparent;color:#FDE68A;border:1px solid #B5892D;padding:7px 10px;font-size:11.5px;font-weight:700;" onclick="const m=this.closest('.modal-overlay').remove();if(window.openWithoutGSTInvoiceModal){window.openWithoutGSTInvoiceModal('${data.booking.booking_id}');}">
-              📄 Without GST Invoice
-            </button>
+            <button type="button" class="btn-sm" style="background:#25D366;color:#fff;font-weight:800;border:none;padding:7px 14px;border-radius:6px;cursor:pointer;" onclick="window.shareSlipAsImage('receiptPrintArea', '${escapeHtml(getReceiptFilename(data))}', window._activeSingleReceiptData, 'mobile')">Share</button>
             <button type="button" class="btn-sm outline" style="background:transparent;color:#FDE047;border:1px solid #B45309;padding:7px 10px;font-size:11.5px;font-weight:700;" onclick="const m=this.closest('.modal-overlay').remove();if(window.openGSTInvoiceModal){window.openGSTInvoiceModal('${data.booking.booking_id}');}">
               🧾 GST Tax Invoice
             </button>

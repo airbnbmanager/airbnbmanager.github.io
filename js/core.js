@@ -7752,6 +7752,10 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
       .replace(/<button[^>]*onclick=["'][^"']*(?:window\.print|window\.close|triggerPrint)[^"']*["'][^>]*>[\s\S]*?<\/button>/gi, '');
 
     const isInvDoc = options.isInvestorReport || /investor/i.test(docTitle);
+    // v761 STANDARD: receipt/slip/desk-sheet/advance = PNG (WhatsApp image),
+    // report/invoice/statement/quotation/brochure = PDF. Ek hi download format.
+    const docFormat = options.format || ((/receipt|slip|desk|advance|voucher/i.test(docTitle) || /^\d+ Bookings -/i.test(docTitle)) ? 'png' : 'pdf');
+    const isPngDoc = docFormat === 'png';
 
     const overlay = document.createElement('div');
     overlay.id = 'uhhPrintOverlay';
@@ -7965,52 +7969,16 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
           ← Back
         </button>
 
-        ${isInvDoc ? `
-          <!-- Investor Document Header: Title in Center, 2 Action Buttons on Right -->
-          <div style="font-weight:700;font-size:12.5px;color:#F8FAFC;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-            📄 ${escapeHtml(docTitle)}
-          </div>
-
-          <div style="display:flex;align-items:center;gap:8px;">
-            <button type="button" class="uhh-print-btn" onclick="document.title='${escapeHtml(docTitle).replace(/'/g, "\\'")}';window.print();" style="background:#3A071E;color:#FDE68A;border:none;padding:7px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 1px 3px rgba(58,7,30,0.28);">
-              <span>📥</span> Download PDF
-            </button>
-            <button type="button" class="uhh-print-btn primary" onclick="document.title='${escapeHtml(docTitle).replace(/'/g, "\\'")}';window.print();" style="background:#0F172A;color:#fff;border:1px solid #334155;padding:7px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-              <span>🖨️</span> Print Report
-            </button>
-          </div>
-        ` : `
-          <!-- Mobile Center Title -->
-          <div class="uhh-mobile-title">${escapeHtml(docTitle)}</div>
-
-          <!-- Desktop Action Buttons -->
-          <div class="uhh-desktop-actions">
-            <button type="button" class="uhh-print-btn primary" onclick="window.print()" style="background:#10B981;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-              🖨️ Print / AirPrint
-            </button>
-            <button type="button" class="uhh-print-btn" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}')" style="background:#3A071E;color:#FDE68A;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-              📸 Save Image (PNG)
-            </button>
-            <button type="button" class="uhh-print-btn secondary" onclick="window.downloadExportFile(document.getElementById('uhhPrintCardInner').innerHTML, '${escapeHtml(docTitle).replace(/'/g, "\\'")}.html', 'text/html;charset=utf-8')" style="background:#5E1438;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-              📥 Save HTML
-            </button>
-            <button type="button" class="uhh-print-btn" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';window.open('https://wa.me/?text=' + encodeURIComponent('*' + '${escapeHtml(docTitle)}' + '*\\n\\n' + t.slice(0, 1500)), '_blank')" style="background:#25D366;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" title="Share summary on WhatsApp">
-              💬 WhatsApp
-            </button>
-            <button type="button" class="uhh-print-btn" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';if(navigator.share){navigator.share({title:'${escapeHtml(docTitle).replace(/'/g, "\\'")}',text:t.slice(0,3000)}).catch(()=>{});}else{navigator.clipboard.writeText(t);if(window.fsn?.success)fsn.success('Copied','Share ke liye text copy ho gaya');}" style="background:#B5892D;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">Share</button>
-            <button type="button" class="uhh-print-btn" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';navigator.clipboard.writeText(t);if(window.fsn?.success) fsn.success('Copied','Report text copied!'); else alert('Report text copied!');" style="background:#475569;color:#fff;border:none;padding:7px 10px;border-radius:6px;font-weight:700;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Copy report text to clipboard">
-              📋 Copy
-            </button>
-            <span style="font-weight:700;font-size:12px;color:#94A3B8;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:6px;">
-              ${escapeHtml(docTitle)}
-            </span>
-          </div>
-
-          <!-- Mobile Print/PDF Button (Right) -->
-          <button type="button" class="uhh-print-btn primary" onclick="window.print()" style="background:#10B981;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
-            🖨️ PDF / Print
-          </button>
-        `}
+        <div class="uhh-mobile-title" style="display:block;font-weight:700;font-size:12.5px;color:#F8FAFC;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;">${escapeHtml(docTitle)}</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;">
+          ${isPngDoc ? `
+            <button type="button" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}', 500, true)" style="background:#3A071E;color:#FDE68A;border:1px solid #B5892D;padding:8px 14px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;">⬇ Download PNG</button>
+            <button type="button" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}')" style="background:#25D366;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;">Share</button>
+          ` : `
+            <button type="button" onclick="document.title='${escapeHtml(docTitle).replace(/'/g, "\\'")}';window.print();" style="background:#3A071E;color:#FDE68A;border:1px solid #B5892D;padding:8px 14px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;">⬇ Download PDF</button>
+            <button type="button" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';if(navigator.share){navigator.share({title:'${escapeHtml(docTitle).replace(/'/g, "\\'")}',text:t.slice(0,3000)}).catch(()=>{});}else{navigator.clipboard.writeText(t);if(window.fsn?.success)fsn.success('Copied','Share ke liye text copy ho gaya');}" style="background:#B5892D;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;">Share</button>
+          `}
+        </div>
       </div>
 
       <!-- Document Content Canvas (with Subtle TUHH Crest Watermark) -->
@@ -8023,23 +7991,15 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
         </div>
       </div>
 
-      ${!isInvDoc ? `
-        <!-- 📱 Native Mobile Floating Bottom Sheet Toolbar -->
-        <div class="uhh-mobile-bottom-bar no-print">
-          <button type="button" onclick="document.title='${escapeHtml(docTitle).replace(/'/g, "\\'")}';window.print()" style="background:#3A071E;">
-            ⬇ PDF
-          </button>
-          <button type="button" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';window.open('https://wa.me/?text=' + encodeURIComponent('*' + '${escapeHtml(docTitle)}' + '*\\n\\n' + t.slice(0, 1500)), '_blank')" style="background:#25D366;">
-            💬 WhatsApp
-          </button>
-          <button type="button" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}')" style="background:#3A071E;color:#FDE68A;">
-            📸 Save PNG
-          </button>
-          <button type="button" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';navigator.clipboard.writeText(t);if(window.fsn?.success) fsn.success('Copied','Report text copied!'); else alert('Report text copied!');" style="background:#334155;">
-            📋 Copy
-          </button>
-        </div>
-      ` : ''}
+      <div class="uhh-mobile-bottom-bar no-print">
+        ${isPngDoc ? `
+          <button type="button" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}', 500, true)" style="background:#3A071E;color:#FDE68A;">⬇ Download PNG</button>
+          <button type="button" onclick="window.downloadPrintDocAsImage('${escapeHtml(docTitle).replace(/'/g, "\\'")}')" style="background:#25D366;">Share</button>
+        ` : `
+          <button type="button" onclick="document.title='${escapeHtml(docTitle).replace(/'/g, "\\'")}';window.print()" style="background:#3A071E;color:#FDE68A;">⬇ Download PDF</button>
+          <button type="button" onclick="const t=document.getElementById('uhhPrintCardInner')?.innerText||'';if(navigator.share){navigator.share({title:'${escapeHtml(docTitle).replace(/'/g, "\\'")}',text:t.slice(0,3000)}).catch(()=>{});}else{navigator.clipboard.writeText(t);if(window.fsn?.success)fsn.success('Copied','Share ke liye text copy ho gaya');}" style="background:#B5892D;">Share</button>
+        `}
+      </div>
     `;
 
     document.body.appendChild(overlay);
@@ -8097,7 +8057,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
     }
   };
 
-  window.downloadPrintDocAsImage = async function(title, targetDpi = 500) {
+  window.downloadPrintDocAsImage = async function(title, targetDpi = 500, forceDownload = false) {
     const el = document.getElementById('uhhPrintCardInner');
     if (!el) return;
     if (typeof html2canvas === 'undefined') {
@@ -8130,7 +8090,7 @@ window.printDocumentHTML = function(htmlContent, title = 'Document', options = {
         const hdBlob = await window.injectPngDpiMetadata(blob, usedDpi);
         const filename = `${String(title || 'TUHH_Document').replace(/[\s\/:*?"<>|]/g, '_')}_${usedDpi}DPI.png`;
         const file = new File([hdBlob], filename, { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        if (!forceDownload && navigator.canShare && navigator.canShare({ files: [file] })) {
           navigator.share({
             files: [file],
             title: title || 'TUHH Document'

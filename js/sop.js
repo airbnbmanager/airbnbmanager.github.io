@@ -356,7 +356,7 @@ function renderSOPPage() {
       <div style="font-size:14px;font-weight:600;margin-bottom:6px;">🎯 Need Help?</div>
       <div style="font-size:12px;opacity:0.9;">Contact Admin or check Notifications 🔔 for updates</div>
       <div style="margin-top:10px;">
-        <button onclick="window.printSOP()" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.4);padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px;">🖨️ Print / Save SOP as PDF</button>
+        <button onclick="window.printSOP()" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.4);padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px;">⬇ Download PDF</button>
       </div>
     </div>
     ${typeof window.getOfficialReportFooterHTML === 'function' ? window.getOfficialReportFooterHTML() : ''}

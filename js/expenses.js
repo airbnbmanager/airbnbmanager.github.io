@@ -739,7 +739,7 @@ function applyExpenseFilters() {
             📥 Export CSV
           </button>
           <button type="button" class="btn-sm" onclick="window.printExpensesReport()" style="background:#4F46E5;color:#fff;font-weight:700;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;">
-            🖨️ Print / PDF
+            ⬇ Download PDF
           </button>
           <button type="button" class="btn-sm" onclick="window.shareExpensesWhatsApp()" style="background:#16A34A;color:#fff;font-weight:700;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;" title="Share on WhatsApp">
             💬 WhatsApp

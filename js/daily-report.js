@@ -114,7 +114,7 @@ async function renderDailyReport(selectedDate) {
             </select>
           </div>
           <button onclick="printDailyReportWindow()" class="btn-sm" style="background:#0F172A;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;height:38px;box-shadow:0 1px 3px rgba(15,23,42,0.15);">
-            🖨️ Print / PDF
+            ⬇ Download PDF
           </button>
           <button onclick="exportDailyReportCSV('${repDate}')" class="btn-sm" style="background:#3A071E;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;height:38px;box-shadow:0 1px 3px rgba(58,7,30,0.2);">
             📥 Export CSV
@@ -1546,10 +1546,6 @@ function renderCaretakerDeskModalUI(repDate) {
               📸 Khali (${vacantCount})
             </button>
           </div>
-
-          <button onclick="printCaretakerDeskSheet('portrait')" class="btn-sm" style="background:#1E293B;color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" title="Print or Save Vertical A4 Portrait Multi-Page PDF">
-            🖨️ Print / PDF
-          </button>
           
           <button onclick="copyCaretakerDeskWhatsApp('${repDate}')" id="caretakerWaCopyBtn" class="btn-sm" style="background:#25D366;color:#FFF;border:none;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" title="Copy summary for WhatsApp Caretakers group">
             📋 Copy WA

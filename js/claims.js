@@ -1836,7 +1836,7 @@ window.exportUhhsLedgerPDF = function (fDate, tDate, totalInflow, totalOutflow, 
       <div class="toolbar no-print">
         <span style="font-weight:700;">📄 ${title}</span>
         <div style="display:flex;gap:8px;">
-          <button onclick="window.print()">🖨️ Print / Save as PDF</button>
+          <button onclick="window.print()">⬇ Download PDF</button>
           <button onclick="window.close()" style="background:#EF4444;">✕ Close</button>
         </div>
       </div>
@@ -1975,7 +1975,7 @@ window.generateClaimReport = function () {
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <button onclick="window.printClaimReportStatement()" style="padding:6px 12px;background:#0F172A;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;">🖨️ Print / PDF</button>
+          <button onclick="window.printClaimReportStatement()" style="padding:6px 12px;background:#0F172A;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;">⬇ Download PDF</button>
           <button onclick="window.copyClaimWhatsAppText()" style="padding:6px 12px;background:#25D366;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;">📱 Copy WhatsApp</button>
           <button onclick="document.getElementById('claimReportModalOverlay')?.remove()" style="background:#EF4444;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-weight:800;font-size:12.5px;cursor:pointer;">✕ Close</button>
         </div>
@@ -2351,7 +2351,7 @@ window.exportCompanyLedgerPDF = async function (fDate, tDate) {
     '@media print{body{padding:0!important}.toolbar{display:none!important}table{min-width:100%!important}}' +
     '</style></head><body>' +
     '<div class="toolbar"><span style="font-weight:700;">🏢 ' + title + '</span>' +
-    '<div style="display:flex;gap:8px;"><button onclick="window.print()">🖨️ Print / Save as PDF</button>' +
+    '<div style="display:flex;gap:8px;"><button onclick="window.print()">⬇ Download PDF</button>' +
     '<button class="tbtn-close" onclick="window.close()">✕ Close</button></div></div>' +
     '<div class="header"><h1>🏢 Company Payments Ledger</h1>' +
     '<div class="sub">Period: <strong>' + fromD + '</strong> → <strong>' + toD + '</strong> · ' + (fromD >= '2026-12-01' ? 'Cycle 2 (01-Dec-2026 onwards)' : 'Post-Checkpoint (17-Sep-2026 onwards)') + ' · Paid via: COMPANY Funds · Generated: ' + new Date().toLocaleString('en-IN') + '</div></div>' +

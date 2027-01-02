@@ -2935,7 +2935,7 @@ async function renderAdvanceTracker() {
             📥 Export CSV / Excel
           </button>
           <button type="button" onclick="window.printAdvancesReport()" style="background:#0F172A;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px;border:none;padding:8px 14px;border-radius:7px;cursor:pointer;box-shadow:0 1px 3px rgba(15,23,42,0.25);" title="Print or Save PDF Advance Statement / Slip">
-            📄 Print / PDF Report
+            ⬇ Download PDF
           </button>
           <button type="button" onclick="window.shareAdvancesWhatsApp()" style="background:#16A34A;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px;border:none;padding:8px 14px;border-radius:7px;cursor:pointer;box-shadow:0 1px 3px rgba(22,163,74,0.25);" title="Share mobile advance statement on WhatsApp">
             💬 WhatsApp Slip
@@ -4118,7 +4118,7 @@ async function showEmpDetailModal(empId) {
         ${(advs || []).length > 0 ? `
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn-sm" onclick="window.exportAdvancesCSV('${emp.emp_id}')" style="background:#059669;color:#fff;font-weight:700;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">📥 Export CSV</button>
-            <button type="button" class="btn-sm" onclick="window.printAdvancesReport('${emp.emp_id}')" style="background:#0F172A;color:#fff;font-weight:700;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">📄 Print Slip</button>
+            <button type="button" class="btn-sm" onclick="window.printAdvancesReport('${emp.emp_id}')" style="background:#0F172A;color:#fff;font-weight:700;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">⬇ Slip PNG</button>
             <button type="button" class="btn-sm" onclick="window.shareAdvancesWhatsApp('${emp.emp_id}')" style="background:#16A34A;color:#fff;font-weight:700;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">💬 WhatsApp</button>
           </div>
         ` : ''}

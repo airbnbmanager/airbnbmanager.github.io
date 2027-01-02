@@ -1063,9 +1063,6 @@ async function renderInvestorReport(investorId, roomId, month) {
           <button type="button" class="btn-sm" style="background:#3A071E;color:#fff;font-weight:700;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;box-shadow:0 1px 3px rgba(58,7,30,0.3);" onclick="downloadInvestorReport('${safeInvName}','${safeRoomName}','${monthYear}')">
             <span>📥</span> Download PDF
           </button>
-          <button type="button" class="btn-sm" style="background:#0F172A;color:#fff;font-weight:700;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;box-shadow:0 1px 3px rgba(15,23,42,0.2);" onclick="printInvestorReport('${safeInvName}','${safeRoomName}','${monthYear}')">
-            <span>🖨️</span> Print Report
-          </button>
           <button type="button" class="btn-sm" style="background:#EF4444;color:#fff;font-weight:700;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;" onclick="renderManageInvestors()">
             <span>✕</span> Close
           </button>
@@ -2346,8 +2343,7 @@ async function renderFriendsReport(investorId, roomId, month) {
           </select>
         </div>
         <div class="form-group" style="justify-content:flex-end;gap:8px;flex-wrap:wrap;">
-          <button class="btn-sm" onclick="printInvestorReport('${inv?.name || 'Investor'}','${room?.nickname || roomId}_Friends','${monthYear}')">🖨️ Print / Save PDF</button>
-          <button class="btn-sm outline" onclick="downloadInvestorReport('${inv?.name || 'Investor'}','${room?.nickname || roomId}_Friends','${monthYear}')">📥 Download Report</button>
+          <button class="btn-sm outline" onclick="downloadInvestorReport('${inv?.name || 'Investor'}','${room?.nickname || roomId}_Friends','${monthYear}')">⬇ Download PDF</button>
         </div>
       </div>
     </div>

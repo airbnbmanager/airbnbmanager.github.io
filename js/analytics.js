@@ -450,7 +450,7 @@
         '<h1 style="margin:0;font-size:24px;color:var(--text);">📊 Analytics Dashboard</h1>' +
         '<div style="display:flex;gap:6px;">' +
           '<button class="btn-sm outline" onclick="renderAnalytics()">🔄 Refresh</button>' +
-          '<button class="btn-sm" onclick="printAnalytics()">🖨️ Print</button>' +
+          '<button class="btn-sm" onclick="printAnalytics()">⬇ Download PDF</button>' +
         '</div>' +
       '</div>' +
       '<div style="margin-top:16px;padding:14px;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:8px;">' +

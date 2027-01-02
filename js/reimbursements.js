@@ -837,7 +837,7 @@ window.showReimbReport = async function() {
       </div>
 
       <div style="display:flex;gap:10px;" class="no-print">
-        <button onclick="window.printReimbursementReport('${currentMonth}')" style="flex:1;background:#B5892D;color:#fff;padding:10px;border:none;border-radius:6px;cursor:pointer;">🖨️ Print / Save as PDF</button>
+        <button onclick="window.printReimbursementReport('${currentMonth}')" style="flex:1;background:#B5892D;color:#fff;padding:10px;border:none;border-radius:6px;cursor:pointer;">⬇ Download PDF</button>
         <button onclick="this.closest('[style*=fixed]').remove()" style="flex:1;background:#64748B;color:#fff;padding:10px;border:none;border-radius:6px;cursor:pointer;">Close</button>
       </div>
     </div>

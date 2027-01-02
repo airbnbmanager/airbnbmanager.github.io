@@ -1988,7 +1988,7 @@ window.printVendorLaundryReport = async function(vendorName, monthYear) {
       📄 ${vendorTitle} — ${monthName} Statement
     </div>
     <div style="display:flex;gap:8px;">
-      <button class="btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+      <button class="btn" onclick="window.print()">⬇ Download PDF</button>
       <a class="btn green" href="https://api.whatsapp.com/send?text=${waText}" target="_blank" style="text-decoration:none;">📱 WhatsApp</a>
       <button class="btn gray" onclick="window.close()">✕ Close</button>
     </div>

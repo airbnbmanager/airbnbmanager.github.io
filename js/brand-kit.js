@@ -253,7 +253,6 @@
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="bk-dl-btn" data-url="assets/TUHH-Blank-Letterhead-A4-Print.pdf?v=626" data-name="TUHH-Blank-Letterhead-A4-Print.pdf" style="min-height:42px;padding:8px 16px;border:none;border-radius:10px;background:#140B04;color:#FDE68A;border:1px solid #B5892D;font-weight:700;font-size:12.5px;cursor:pointer;">Download Press PDF</button>
-                <button type="button" id="bkPrintLetterheadBtn" style="min-height:42px;padding:8px 16px;border:none;border-radius:10px;background:#3A071E;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">Print / Save A4 PDF</button>
                 <button type="button" id="bkPngLetterheadBtn" style="min-height:42px;padding:8px 16px;border:1px solid #D9CCBD;border-radius:10px;background:#fff;color:#140B04;font-weight:700;font-size:12.5px;cursor:pointer;">Download PNG</button>
               </div>
             </div>
@@ -536,7 +535,6 @@
                     </div>
                     <div style="display:flex;gap:6px;">
                       <button type="button" id="bkDlDoorPngBtn" style="padding:6px 10px;border-radius:8px;border:1px solid #D9CCBD;background:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">⬇️ PNG</button>
-                      <button type="button" id="bkPrintDoorBtn" style="padding:6px 12px;border-radius:8px;border:none;background:#3A071E;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">🖨️ Print A4</button>
                     </div>
                   </div>
                   <div id="bkGmbDoorBoard" style="background:linear-gradient(155deg,#140B04 0%,#2D160B 55%,#3A071E 100%);color:#FFF8F2;border-radius:14px;padding:24px 20px;text-align:center;border:3px solid #D4AF37;position:relative;">
@@ -564,7 +562,6 @@
                     </div>
                     <div style="display:flex;gap:6px;">
                       <button type="button" id="bkDlStandeePngBtn" style="padding:6px 10px;border-radius:8px;border:1px solid #D9CCBD;background:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">⬇️ PNG</button>
-                      <button type="button" id="bkPrintStandeeBtn" style="padding:6px 12px;border-radius:8px;border:none;background:#E05A34;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">🖨️ Print A4</button>
                     </div>
                   </div>
                   <div id="bkReviewStandee" style="background:#FFF8F2;color:#140B04;border-radius:14px;padding:20px 18px;text-align:center;border:3px solid #3A071E;position:relative;">

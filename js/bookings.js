@@ -1307,7 +1307,7 @@ async function showGuestLedger(guestName, bookingId, phone, airbnbCode, initialF
     if (actionEl) {
       actionEl.innerHTML = `
         <button type="button" onclick="window._glPrintStatement()" style="background:#00A699;color:#fff;font-weight:700;padding:8px 16px;border:none;border-radius:8px;cursor:pointer;">
-          🖨️ Print / PDF Statement (${activeBookings.length})
+          ⬇ Download PDF Statement (${activeBookings.length})
         </button>
         <button type="button" onclick="window._glExportCSV()" style="background:#059669;color:#fff;font-weight:700;padding:8px 16px;border:none;border-radius:8px;cursor:pointer;">
           📥 Export CSV (${activeBookings.length})
@@ -1912,7 +1912,7 @@ async function printGuestLedger(guestName, phone, passedBookings, passedPayments
       <!-- Screen-only Print Trigger Button -->
       <div class="no-print" style="text-align:center;margin:24px 0 16px;">
         <button onclick="window.print()" style="padding:12px 36px;background:#0F172A;color:#FFFFFF;border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:14px;box-shadow:0 4px 12px rgba(15,23,42,0.25);">
-          🖨️ Print / Save as PDF
+          ⬇ Download PDF
         </button>
       </div>
 
@@ -7500,7 +7500,7 @@ async function exportBookingsPDF() {
   `}
 
   <div class="no-print" style="text-align:center;margin-top:20px;">
-    <button onclick="window.print()" style="padding:12px 32px;background:#FF385C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:15px;">🖨️ Print / Save as PDF</button>
+    <button onclick="window.print()" style="padding:12px 32px;background:#FF385C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:15px;">⬇ Download PDF</button>
   </div>
 
   <script>

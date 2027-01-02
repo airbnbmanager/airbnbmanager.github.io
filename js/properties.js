@@ -3165,11 +3165,8 @@ window.openPropertyPdfCreatorModal = function(prefillRoomId = null) {
 
       <div style="padding:12px 20px;background:#fff;border-top:1px solid #E2E8F0;display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
         <button type="button" onclick="document.getElementById('pdfCreatorModalOverlay')?.remove()" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;border-radius:9px;padding:9px 14px;font-size:12.5px;font-weight:700;cursor:pointer;">Cancel</button>
-        <button type="button" onclick="window._pdfCreatorGeneratePdf(false)" style="background:#F8FAFC;color:#0F172A;border:1.5px solid #0F172A;border-radius:9px;padding:9px 16px;font-size:12.5px;font-weight:800;cursor:pointer;">
-          🖨️ Print / Save PDF
-        </button>
         <button type="button" id="btnDownloadDirectPdf" onclick="window._pdfCreatorGeneratePdf(true)" style="background:#0F172A;color:#D4AF37;border:1.5px solid #D4AF37;border-radius:9px;padding:9px 20px;font-size:13px;font-weight:900;cursor:pointer;">
-          ⬇️ Download Direct .PDF
+          ⬇ Download PDF
         </button>
       </div>
     </div>
@@ -3428,7 +3425,7 @@ window._pdfCreatorGeneratePdf = async function(directDownload = true) {
       console.warn('Direct PDF canvas fallback to Print View:', err);
       if (window.fsn) fsn.info('Opening Print View', 'Browser blocked direct image export — use Save as PDF in Print window.');
     } finally {
-      if (btn) { btn.disabled = false; btn.innerHTML = origText || '⬇️ Download Direct .PDF'; }
+      if (btn) { btn.disabled = false; btn.innerHTML = origText || '⬇ Download PDF'; }
     }
   }
 

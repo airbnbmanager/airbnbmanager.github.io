@@ -359,7 +359,7 @@
           .tot{font-size:18px;font-weight:900;color:#16A34A;}
           @media print{.no-print{display:none;}}
         </style></head><body>
-        <div class="no-print" style="text-align:right;margin-bottom:10px;"><button onclick="window.print()" style="background:#5E1138;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:700;cursor:pointer;">🖨️ Save PDF / Print</button></div>
+        <div class="no-print" style="text-align:right;margin-bottom:10px;"><button onclick="window.print()" style="background:#5E1138;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:700;cursor:pointer;">⬇ Download PDF</button></div>
         <div class="hdr">
           <div><div style="font-size:11px;letter-spacing:1.4px;opacity:0.8;">OFFICIAL STAY QUOTATION</div><h1 style="margin:4px 0 0;font-size:20px;">THE UNIQUE HAVEN HOMES PVT. LTD.</h1><div style="font-size:12px;opacity:0.85;">CIN: U55101UP2026PTC244637 &bull; GSTIN: 09AAMCT8448C1ZX</div></div>
           <div style="text-align:right;font-size:12px;"><div>Quote Date: ${fmtDateShort(todayStr())}</div><div>+91 94500 55554</div></div>
