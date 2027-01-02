@@ -2608,3 +2608,93 @@ body { background: #f7f5f3 !important; }
   .main-content h1, .main-content .page-title { font-size: 16px !important; }
   .main-content .card, .main-content .stat-card { padding: 12px !important; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v757 — CALENDAR: Airbnb Block overlap + scroll fix
+   Wajah: 240px property column me photo+naam+poora toggle ek line me tha,
+   toggle date column par overlap karta tha. Aur .main-content table
+   max-width:100% timeline table ko squeeze karke horizontal scroll
+   khatm kar raha tha, overscroll contain page scroll rok raha tha.
+   Ab: toggle property naam ke neeche apni line me, row height usi hisaab
+   se, timeline table apni poori width lega aur dono scroll chalenge.
+   Toggle default OFF hi rahega, function same.
+   ══════════════════════════════════════════════════════════════════════════ */
+/* Timeline table squeeze band — horizontal scroll wapas */
+.main-content table.hh-timeline-table { max-width: none !important; width: max-content !important; }
+/* Calendar viewport: dono scroll, wheel page tak chain ho */
+.hh-timeline-viewport {
+  overflow-x: auto !important; overflow-y: auto !important;
+  height: clamp(300px, calc(100dvh - 290px), 760px) !important;
+  min-height: 300px !important;
+  max-height: clamp(300px, calc(100dvh - 290px), 760px) !important;
+  overscroll-behavior: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  scrollbar-width: thin;
+}
+.hh-timeline-viewport::-webkit-scrollbar { width: 10px; height: 10px; }
+.hh-timeline-viewport::-webkit-scrollbar-thumb { background: rgba(74,18,40,.35); border-radius: 6px; }
+.hh-timeline-viewport::-webkit-scrollbar-track { background: #f3ecef; }
+/* Page scroll kabhi band na ho */
+html, body { overflow-y: auto !important; }
+
+/* Property card: pehli line photo+naam, dusri line Airbnb Block toggle */
+.hh-prop-card {
+  flex-wrap: wrap !important;
+  align-content: center !important;
+  row-gap: 5px !important; column-gap: 9px !important;
+  height: 86px !important;
+  padding: 6px 10px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+.hh-prop-card .hh-prop-info { flex: 1 1 0 !important; min-width: 0 !important; }
+.hh-prop-card .airbnb-block-toggle {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  justify-content: space-between !important;
+  padding: 3px 7px 3px 11px !important;
+}
+.hh-prop-card .airbnb-block-toggle .abt-text { margin-right: auto !important; }
+/* Row/track height toggle wali line ke hisaab se, bar beech me */
+.hh-timeline-row, .hh-timeline-track { height: 86px !important; }
+.hh-gantt-bar { top: 23px !important; }
+
+/* Month Grid header: toggle naam ke neeche ya saath, overlap nahi */
+.cal-room-header .airbnb-block-toggle { flex-shrink: 0 !important; max-width: 100% !important; box-sizing: border-box !important; }
+
+@media (max-width: 1024px) {
+  .hh-prop-cell, .hh-prop-header-cell { width: 210px !important; min-width: 210px !important; max-width: 210px !important; }
+}
+@media (max-width: 768px) {
+  .hh-timeline-viewport {
+    height: clamp(300px, calc(100dvh - 270px), 640px) !important;
+    min-height: 300px !important;
+    max-height: clamp(300px, calc(100dvh - 270px), 640px) !important;
+  }
+  /* Mobile property column toggle ke hisaab se chauda, naam saaf */
+  .hh-prop-cell, .hh-prop-header-cell { width: 156px !important; min-width: 156px !important; max-width: 156px !important; padding: 0 !important; }
+  .hh-prop-card { height: 86px !important; padding: 5px 8px !important; column-gap: 7px !important; }
+  .hh-prop-thumb { width: 28px !important; height: 28px !important; }
+  .hh-prop-name { font-size: 11px !important; }
+  .hh-prop-sub { font-size: 9.5px !important; }
+  /* Mobile par label chhota "Airbnb", OFF|switch|ON poora dikhe */
+  .hh-prop-card .airbnb-block-toggle { gap: 4px !important; padding: 3px 5px 3px 8px !important; }
+  .hh-prop-card .airbnb-block-toggle .abt-text { display: none !important; }
+  .hh-prop-card .airbnb-block-toggle::before {
+    content: 'Airbnb'; font-size: 10.5px; font-weight: 800; letter-spacing: .02em;
+    line-height: 1; margin-right: auto;
+  }
+  .hh-prop-card .airbnb-block-toggle .abt-side { font-size: 8.5px !important; }
+  .hh-prop-card .airbnb-block-toggle input[type="checkbox"] { width: 40px !important; min-width: 40px !important; height: 22px !important; min-height: 22px !important; max-height: 22px !important; }
+  .hh-prop-card .airbnb-block-toggle input[type="checkbox"]::after { width: 16px !important; height: 16px !important; }
+  .hh-prop-card .airbnb-block-toggle.is-on input[type="checkbox"]::after { transform: translateX(18px) !important; }
+  .cal-room-header .airbnb-block-toggle { flex: 1 1 100% !important; width: 100% !important; justify-content: space-between !important; }
+  .cal-room-header .airbnb-block-toggle .abt-text { margin-right: auto !important; }
+}
+/* v757b header saaf: ek line desktop, mobile par sirf Properties */
+.hh-prop-header-title { white-space: nowrap !important; font-size: 11.5px !important; gap: 8px !important; }
+@media (max-width: 768px) {
+  .hh-prop-header-title { font-size: 10.5px !important; }
+  .hh-prop-header-title span:last-child { display: none !important; }
+}

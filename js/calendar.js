@@ -458,11 +458,11 @@ async function renderReports(forceRefresh = false) {
            ════════════════════════════════════════════════════════════ */
         .hh-timeline-viewport {
           overflow: auto !important;
-          height: min(760px, calc(100dvh - 330px)) !important;
-          min-height: 380px !important;
-          max-height: min(760px, calc(100dvh - 330px)) !important;
+          height: clamp(300px, calc(100dvh - 290px), 760px) !important;
+          min-height: 300px !important;
+          max-height: clamp(300px, calc(100dvh - 290px), 760px) !important;
           position: relative !important;
-          overscroll-behavior: contain !important;
+          overscroll-behavior: auto !important;
           -webkit-overflow-scrolling: touch !important;
           background: #FFFFFF !important;
         }
@@ -546,9 +546,9 @@ async function renderReports(forceRefresh = false) {
         }
         @media (max-width: 768px) {
           .hh-timeline-viewport {
-            height: calc(100dvh - 300px) !important;
-            min-height: 340px !important;
-            max-height: calc(100dvh - 300px) !important;
+            height: clamp(300px, calc(100dvh - 270px), 640px) !important;
+            min-height: 300px !important;
+            max-height: clamp(300px, calc(100dvh - 270px), 640px) !important;
           }
         }
       </style>
