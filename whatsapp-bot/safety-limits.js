@@ -8,8 +8,12 @@
  * Direct-adding guests to stay groups is a suspected trigger.
  *
  * This module is the single choke point for:
- *  1. QR / reconnect loop cap — max 5 attempts, then a 30 min pause;
- *     exponential backoff starting at 5 min (5 → 10 → 20 → 30 min).
+ *  1. QR only when the owner arms it from CRM (force-QR / Reset
+ *     Session): one 10-min window, max 10 QR rotations inside it,
+ *     then HALT. No QR is ever generated on its own (2027-01-02:
+ *     the old 30-min cooldown still produced QR batches all night).
+ *     Reconnect: exponential backoff from 5 min, max 5 attempts,
+ *     then HALT — no automatic retry loop. Owner action required.
  *  2. Send pacing — one serial queue, random 45–90 s gap between sends,
  *     max 20 NEW chats/day (IST), queue cap 10 pending.
  *  3. Direct guest add to groups — REMOVED. No toggle can re-enable
@@ -18,10 +22,12 @@
  *     chats). Sole exception: one invite-link message to a verified
  *     CRM booking guest, via guest-invite-queue.js (11:00+ IST,
  *     3–5 min gap, daily cap) — see enqueueSend opts.guestInvite.
- *  5. Restriction / logout detection — auto-stop reconnecting, never
- *     clear auth keys or loop QR codes on its own. Owner must recover
- *     manually (force-QR endpoint / process restart after checking the
- *     number in the WhatsApp app).
+ *  5. Restriction / logout / send-failure circuit breaker — a
+ *     restriction-style send error trips it immediately, 3 consecutive
+ *     send failures trip it too. Tripped = automation halted, queues
+ *     paused via onHalt, sends refused, no reconnect, no QR, auth keys
+ *     never cleared. Owner recovers manually from CRM after checking
+ *     the number in the WhatsApp app.
  *
  * Owner toggle (config.json, read live on every send — no restart):
  *   allow_new_chat_initiation: true   (default: absent/false = OFF)
@@ -73,6 +79,7 @@ class SafetyLimits {
     this.getConfig = opts.getConfig || (() => ({}));
     this.isExistingChat = opts.isExistingChat || (() => false);
     this.isInternalPhone = opts.isInternalPhone || (() => false);
+    this.onHalt = opts.onHalt || null;
     this.stateFile = opts.stateFile || null;
     this.setTimeoutFn = opts.setTimeoutFn || setTimeout;
     this.clearTimeoutFn = opts.clearTimeoutFn || clearTimeout;
@@ -80,7 +87,9 @@ class SafetyLimits {
     const e = this.env;
     this.enabled = e.WA_SAFETY_ENABLED !== '0';
     this.maxReconnectAttempts = numEnv(e, 'WA_SAFETY_MAX_RECONNECT_ATTEMPTS', 5, 1, 10);
-    this.maxQrPerSession = numEnv(e, 'WA_SAFETY_MAX_QR', 5, 1, 20);
+    this.maxQrPerSession = numEnv(e, 'WA_SAFETY_MAX_QR', 10, 1, 20);
+    this.qrWindowMs = numEnv(e, 'WA_SAFETY_QR_WINDOW_MS', 10 * 60 * 1000, 60 * 1000, 60 * 60 * 1000);
+    this.maxConsecutiveSendFailures = numEnv(e, 'WA_SAFETY_MAX_SEND_FAILURES', 3, 1, 10);
     this.backoffBaseMs = numEnv(e, 'WA_SAFETY_BACKOFF_BASE_MS', 5 * 60 * 1000, 1000, 60 * 60 * 1000);
     this.cooldownMs = numEnv(e, 'WA_SAFETY_COOLDOWN_MS', 30 * 60 * 1000, 1000, 24 * 3600 * 1000);
     this.minGapMs = numEnv(e, 'WA_SAFETY_MIN_GAP_MS', 45 * 1000, 0, 3600 * 1000);
@@ -91,7 +100,9 @@ class SafetyLimits {
     this.attempts = 0;          // consecutive failed reconnect attempts
     this.qrCount = 0;           // QR codes emitted since last open
     this.halted = null;         // { reason, statusCode, at } — owner action required
-    this.cooldownUntil = 0;     // epoch ms; no reconnect before this
+    this.cooldownUntil = 0;     // legacy field, kept for snapshot compat; halts replace cooldowns
+    this.qrArmedUntil = 0;      // epoch ms; QR allowed only inside owner-armed window
+    this.consecutiveSendFailures = 0;
     this.lastSendAt = 0;
     this.queue = [];            // pending { jid, fn, priority, resolve, reject }
     this.sending = false;
@@ -144,25 +155,73 @@ class SafetyLimits {
   /** Call before every startWhatsApp(). */
   canConnect() {
     if (!this.enabled) return { ok: true };
-    if (this.halted) return { ok: false, halted: true, reason: this.halted.reason, retryAfterMs: null };
+    if (this.halted && !this.halted.soft) return { ok: false, halted: true, reason: this.halted.reason, retryAfterMs: null };
     const wait = this.cooldownUntil - this.now();
     if (wait > 0) return { ok: false, halted: false, reason: 'cooldown', retryAfterMs: wait };
     return { ok: true };
   }
 
-  /** Returns { ok } or { ok:false, pauseMs } when the QR cap is hit. */
+  qrArmed() {
+    return this.qrArmedUntil > this.now();
+  }
+
+  /**
+   * QR gate. A QR may exist ONLY inside the owner-armed window
+   * (CRM Reset Session / force-QR). Outside it, or past the rotation
+   * cap, the breaker halts: socket must close, no timer, no retry.
+   * Returns { ok } or { ok:false, halt:true, reason }.
+   */
   onQr() {
     if (!this.enabled) return { ok: true, qrCount: 0 };
+    if (!this.qrArmed()) {
+      this.stats.qrStops += 1;
+      this._halt('qr_waiting_owner', null,
+        'QR requested without owner arming — refusing. No QR loop; owner must press Reset Session / Show QR in CRM when ready to scan.');
+      return { ok: false, halt: true, pauseMs: null, reason: 'qr_waiting_owner' };
+    }
     this.qrCount += 1;
     if (this.qrCount > this.maxQrPerSession) {
       this.stats.qrStops += 1;
-      this.cooldownUntil = this.now() + this.cooldownMs;
-      this.qrCount = 0;
-      this.attempts = 0;
-      this.logger.warn(`[WA-SAFETY] QR cap hit (${this.maxQrPerSession}) without a successful link — pausing ${Math.round(this.cooldownMs / 60000)} min instead of looping QR codes.`);
-      return { ok: false, pauseMs: this.cooldownMs, reason: 'qr_cap' };
+      this.qrArmedUntil = 0;
+      this._halt('qr_cap_waiting_owner', null,
+        `QR cap hit (${this.maxQrPerSession}) inside owner window without a link — halting. Owner: press Reset Session / Show QR in CRM again when ready to scan.`);
+      return { ok: false, halt: true, pauseMs: null, reason: 'qr_cap_waiting_owner' };
     }
     return { ok: true, qrCount: this.qrCount };
+  }
+
+  _halt(reason, statusCode, message, opts = {}) {
+    const already = !!this.halted;
+    // Soft halt (2027-01-02): group-create rate-overlimit pauses risky
+    // automation (group create / guest invite / campaign / new chats)
+    // but must NOT block investor group sends or replies in existing
+    // chats — owner priority. Hard halts (401/403/restriction send)
+    // still stop everything.
+    this.halted = { reason, statusCode: statusCode == null ? null : Number(statusCode), at: new Date(this.now()).toISOString(), soft: opts.soft === true };
+    if (!already) this.stats.halts += 1;
+    this.qrArmedUntil = 0;
+    this.logger.error(`[WA-SAFETY] STOP (${reason}): ${message || 'automation halted, owner action required.'}`);
+    if (!already && this.onHalt) {
+      try { this.onHalt(this.halted); } catch (e) { /* queue pause is best-effort */ }
+    }
+    return this.halted;
+  }
+
+  /**
+   * Trip the breaker from outside the send path (e.g. groupCreate
+   * returned account_reachout_restricted / rate-overlimit).
+   */
+  tripCircuitBreaker(reason, err) {
+    if (!this.enabled) return null;
+    const msg = String((err && err.message) || err || '');
+    return this._halt(reason || 'restriction_error', null,
+      `restriction signal${msg ? ` (${msg})` : ''} — automation halted, no retry. Owner: check the number in the WhatsApp app, then recover from CRM.`,
+      { soft: reason === 'group_create_restriction' });
+  }
+
+  static isRestrictionError(err) {
+    const text = `${(err && err.code) || ''} ${(err && err.message) || err || ''}`.toLowerCase();
+    return /account_reachout_restricted|rate-overlimit|rate_overlimit|forbidden|not.?authori[sz]ed|logged.?out|restriction|banned|401|403|405/.test(text);
   }
 
   /**
@@ -179,20 +238,18 @@ class SafetyLimits {
     }
 
     if (HALT_CODES.has(code)) {
-      this.halted = { reason: code === 403 || code === 405 ? 'restricted_or_forbidden' : 'logged_out_or_bad_session', statusCode: code, at: new Date(this.now()).toISOString() };
-      this.stats.halts += 1;
-      this.logger.error(`[WA-SAFETY] STOP: disconnect ${code} (${this.halted.reason}). NOT clearing auth, NOT reconnecting, NOT generating QR. Owner: check the number in the WhatsApp app (restriction?), then recover manually via force-QR / restart.`);
-      return { action: 'halt', delayMs: null, attempt: this.attempts, reason: this.halted.reason };
+      const reason = code === 403 || code === 405 ? 'restricted_or_forbidden' : 'logged_out_or_bad_session';
+      this._halt(reason, code,
+        `disconnect ${code}. NOT clearing auth, NOT reconnecting, NOT generating QR. Owner: check the number in the WhatsApp app (restriction?), then recover manually from CRM (Reset Session / Show QR).`);
+      return { action: 'halt', delayMs: null, attempt: this.attempts, reason };
     }
 
     this.attempts += 1;
     if (this.attempts >= this.maxReconnectAttempts) {
-      this.cooldownUntil = this.now() + this.cooldownMs;
       const attempt = this.attempts;
-      this.attempts = 0;
-      this.qrCount = 0;
-      this.logger.warn(`[WA-SAFETY] Reconnect cap hit (${attempt} attempts) — pausing ${Math.round(this.cooldownMs / 60000)} min before trying again.`);
-      return { action: 'cooldown', delayMs: this.cooldownMs, attempt, reason: 'reconnect_cap' };
+      this._halt('reconnect_cap', code || null,
+        `reconnect cap hit (${attempt} attempts) — halting instead of retrying forever. Owner action required from CRM.`);
+      return { action: 'halt', delayMs: null, attempt, reason: 'reconnect_cap' };
     }
     const delayMs = Math.min(this.cooldownMs, this.backoffBaseMs * Math.pow(2, this.attempts - 1))
       + Math.floor(this.random() * 30000);
@@ -203,15 +260,36 @@ class SafetyLimits {
     this.attempts = 0;
     this.qrCount = 0;
     this.cooldownUntil = 0;
+    this.qrArmedUntil = 0;
+    this.consecutiveSendFailures = 0;
+    if (this.halted) {
+      // Connected again after owner recovery: clear the halt so the
+      // fast lane (investor/AI replies) works. Campaign stays on its
+      // own owner hold regardless.
+      this.logger.warn(`[WA-SAFETY] Connected — clearing halt (${this.halted.reason}).`);
+      this.halted = null;
+    }
   }
 
-  /** Owner-initiated recovery (force-QR endpoint). Never called automatically. */
+  /**
+   * Owner-initiated QR recovery (CRM Reset Session / force-QR).
+   * Arms ONE QR window; never called automatically.
+   */
   resetByOwner(source) {
     this.halted = null;
     this.attempts = 0;
     this.qrCount = 0;
     this.cooldownUntil = 0;
-    this.logger.warn(`[WA-SAFETY] Owner reset (${source || 'manual'}) — halt/cooldown cleared.`);
+    this.consecutiveSendFailures = 0;
+    this.qrArmedUntil = this.now() + this.qrWindowMs;
+    this.logger.warn(`[WA-SAFETY] Owner reset (${source || 'manual'}) — halt cleared, QR armed for ${Math.round(this.qrWindowMs / 60000)} min only.`);
+  }
+
+  /** Owner resumes automation after a send-failure halt, no QR/logout. */
+  resumeByOwner(source) {
+    this.halted = null;
+    this.consecutiveSendFailures = 0;
+    this.logger.warn(`[WA-SAFETY] Owner resumed automation (${source || 'manual'}) — halt cleared, QR NOT armed.`);
   }
 
   // ── send pacing / new-chat gate ──────────────────────────────────────
@@ -282,6 +360,16 @@ class SafetyLimits {
    */
   enqueueSend(jid, fn, opts = {}) {
     if (!this.enabled) return Promise.resolve().then(fn);
+    if (this.halted) {
+      const kind0 = this.classify(jid);
+      const softFast = this.halted.soft && ['group', 'existing', 'internal', 'lid'].includes(kind0);
+      if (!softFast) {
+        const err = new Error(`WhatsApp automation halted (${this.halted.reason}). Owner action required.`);
+        err.code = 'WA_SAFETY_HALTED';
+        return Promise.reject(err);
+      }
+      // soft halt: investor group / existing-chat reply goes through pacing below
+    }
     const gate = this._gate(jid, opts);
     if (!gate.ok) {
       const err = new Error(gate.message);
@@ -341,8 +429,29 @@ class SafetyLimits {
       Promise.resolve().then(item.fn),
       new Promise((_, rej) => setTimeout(() => { const e = new Error('wa_send_timeout_60s'); e.code = 'WA_SEND_TIMEOUT'; rej(e); }, 60000))
     ])
-      .then(res => { this.stats.sent += 1; item.resolve(res); })
-      .catch(err => item.reject(err))
+      .then(res => { this.stats.sent += 1; this.consecutiveSendFailures = 0; item.resolve(res); })
+      .catch(err => {
+        this.consecutiveSendFailures += 1;
+        if (SafetyLimits.isRestrictionError(err)) {
+          this._halt('send_restriction_error', null,
+            `send failed with restriction signal (${String(err && err.message || err)}) — automation halted, no retry.`);
+        } else if (this.consecutiveSendFailures >= this.maxConsecutiveSendFailures) {
+          this._halt('send_failure_circuit_breaker', null,
+            `${this.consecutiveSendFailures} consecutive send failures — automation halted, no retry. Owner action required.`);
+        }
+        if (this.halted && this.queue.length) {
+          const keep = [];
+          for (const q of this.queue.splice(0, this.queue.length)) {
+            const softFast = this.halted.soft && ['group', 'existing', 'internal', 'lid'].includes(q.kind);
+            if (softFast) { keep.push(q); continue; }
+            const e = new Error(`WhatsApp automation halted (${this.halted.reason}). Owner action required.`);
+            e.code = 'WA_SAFETY_HALTED';
+            q.reject(e);
+          }
+          this.queue.push(...keep);
+        }
+        item.reject(err);
+      })
       .finally(() => {
         this.lastSendAt = this.now();
         this.sending = false;
@@ -358,6 +467,9 @@ class SafetyLimits {
       cooldownUntil: this.cooldownUntil > this.now() ? new Date(this.cooldownUntil).toISOString() : null,
       reconnectAttempts: this.attempts,
       qrCount: this.qrCount,
+      qrArmed: this.qrArmed(),
+      qrArmedUntil: this.qrArmed() ? new Date(this.qrArmedUntil).toISOString() : null,
+      consecutiveSendFailures: this.consecutiveSendFailures,
       queuePending: this.queue.length,
       queueCap: this.queueCap,
       gapSec: [Math.round(this.minGapMs / 1000), Math.round(this.maxGapMs / 1000)],

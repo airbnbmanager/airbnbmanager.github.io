@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tuhh-live-v746';
+const CACHE_NAME = 'tuhh-live-v747';
 const RUNTIME_CACHE = 'tuhh-runtime-v711';
 const SW_PREFS_CACHE = 'tuhh-prefs-v1';
 
@@ -355,7 +355,7 @@ self.addEventListener('notificationclick', event => {
   if (d.entityType) qp.set('notifType', String(d.entityType));
   if (d.room_id) qp.set('notifRoom', String(d.room_id));
   if (d.title) qp.set('notifTitle', String(d.title).slice(0, 120));
-  if (d.sub) qp.set('notifSub', String(d.sub).slice(0, 200));
+  if (typeof d.sub === 'string' && d.sub) qp.set('notifSub', d.sub.slice(0, 200));
   const qs = qp.toString();
   const targetUrl = '/admin.html' + (qs ? '?' + qs : '') + '#' + targetPage;
 

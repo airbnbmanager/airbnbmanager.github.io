@@ -266,7 +266,7 @@
         message: n.message || '',
         page: n.page || null,
         data: {
-          sub: n.sub || null,
+          sub: (typeof n.sub === 'string' && n.sub) ? n.sub : null,
           entityId: n.entityId || null,
           entityType: n.entityType || null,
           room_id: n.room_id || null
@@ -321,7 +321,7 @@
           title: d.title,
           message: d.message,
           page: d.page,
-          sub: d.data?.sub,
+          sub: (typeof d.data?.sub === 'string' && d.data.sub) ? d.data.sub : undefined,
           entityId: d.data?.entityId || null,
           entityType: d.data?.entityType || null,
           room_id: dbRoomId,
@@ -470,7 +470,7 @@
       <div class="notif-body">
         <div class="notif-title">${n.title || 'Notification'}</div>
         <div class="notif-msg">${n.message || ''}</div>
-        ${n.sub ? `<div class="notif-sub">${n.sub}</div>` : ''}
+        ${typeof n.sub === 'string' && n.sub ? `<div class="notif-sub">${n.sub}</div>` : ''}
         ${actionsHtml ? `<div class="notif-actions-row">${actionsHtml}</div>` : ''}
       </div>
       <button class="notif-close" title="Dismiss">✕</button>
@@ -515,7 +515,7 @@
     const cat = resolveNotifCategory(cfg);
     const prefs = (window.notifSettings && window.notifSettings.get) ? window.notifSettings.get() : { vibrate: true };
     const title = cfg.title || 'The Unique Haven Homes';
-    const body = (cfg.message || '') + (cfg.sub ? ` • ${cfg.sub}` : '');
+    const body = (typeof cfg.message === 'string' ? cfg.message : '') + (typeof cfg.sub === 'string' && cfg.sub ? ` • ${cfg.sub}` : '');
     const tag = cfg.tag || ('uhhs-' + cat + '-' + (cfg.entityId || 'gen'));
 
     const options = {
@@ -774,7 +774,17 @@
     }
   }
 
+  // Notification text guard (2027-01-02): title/message/sub sirf
+  // string ho tabhi use ho. Function/object kabhi text ban ke screen
+  // par nahi aana chahiye ("function sub() { [native code] }" bug).
+  function notifText(v) { return (typeof v === 'string') ? v : (typeof v === 'number' ? String(v) : ''); }
+  function sanitizeNotifCfg(cfg) {
+    if (!cfg || typeof cfg !== 'object') return cfg;
+    return { ...cfg, title: notifText(cfg.title), message: notifText(cfg.message), sub: notifText(cfg.sub) || undefined, icon: notifText(cfg.icon) || undefined };
+  }
+
   function notify(cfg) {
+    cfg = sanitizeNotifCfg(cfg);
     if (!cfg || isStoreNotification(cfg)) return;
     const cat = resolveNotifCategory(cfg);
     if (!cfg._forceTest && !isRoleNotificationAllowed(cat, cfg)) return;
@@ -965,8 +975,8 @@
               <div class="notif-item ${n.read?'':'unread'}" data-id="${n.id}" data-page="${n.page||''}" data-entity-id="${n.entityId||''}" data-entity-type="${n.entityType||''}">
                 <div class="notif-icon">${n.icon}</div>
                 <div class="notif-body">
-                  <div class="notif-title">${n.title}</div>
-                  <div class="notif-msg">${n.message}</div>
+                  <div class="notif-title">${typeof n.title === 'string' ? n.title : 'Notification'}</div>
+                  <div class="notif-msg">${typeof n.message === 'string' ? n.message : ''}</div>
                   <div class="notif-time">${timeAgo(n.time)}</div>
                 </div>
               </div>`).join('');
@@ -1950,7 +1960,7 @@ window.openNotificationTarget = function(n) {
     const eidStr = String(entityId);
     if (eidStr.startsWith('del_')) {
       if (window.fsn?.info) {
-        window.fsn.info(n.title || 'Deleted Booking', (n.message || '') + (n.sub ? ' · ' + n.sub : ''));
+        window.fsn.info(n.title || 'Deleted Booking', (typeof n.message === 'string' ? n.message : '') + (typeof n.sub === 'string' && n.sub ? ' · ' + n.sub : ''));
       }
       return;
     }
@@ -1996,11 +2006,11 @@ window.openNotificationTarget = function(n) {
       setTimeout(openTaskDetails, 450);
     } else if (entityType === 'maintenance') {
       if (window.fsn?.info && (n.title || n.message)) {
-        window.fsn.info(n.title || 'Maintenance Ticket', n.message + (n.sub ? ' · ' + n.sub : ''));
+        window.fsn.info(n.title || 'Maintenance Ticket', (typeof n.message === 'string' ? n.message : '') + (typeof n.sub === 'string' && n.sub ? ' · ' + n.sub : ''));
       }
     }
   } else if (n.title || n.message) {
-    window.fsn?.info?.(n.title || 'Notification', n.message + (n.sub ? ' · ' + n.sub : ''));
+    window.fsn?.info?.(n.title || 'Notification', (typeof n.message === 'string' ? n.message : '') + (typeof n.sub === 'string' && n.sub ? ' · ' + n.sub : ''));
   }
 };
 

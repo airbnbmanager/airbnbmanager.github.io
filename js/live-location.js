@@ -208,6 +208,10 @@
     const sess = (typeof SESSION !== 'undefined' && SESSION) ? SESSION : {};
     if (!document.body) return;
     if (!sess.userId && !sess.email) { if (chip) chip.remove(); return; }
+    // Owner 2027-01-02: Location ON chip screen par nahi dikhna chahiye.
+    // ON hai to chip hide, background watch chalta rahega. Chip sirf
+    // consent baki ho tab Allow Location ke liye dikhega.
+    if (getConsent()?.granted) { if (chip) chip.remove(); return; }
     if (!chip) {
       chip = document.createElement('button');
       chip.id = 'tuhhLocConsentChip';

@@ -123,7 +123,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v674';
+const BOT_VERSION = 'v675';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -488,7 +488,13 @@ const waSafety = new SafetyLimits({
   stateFile: path.join(AUTH_FOLDER, 'safety_state.json'),
   getConfig: () => loadPersistentConfig() || {},
   isExistingChat: (phone10) => Boolean(findChatEntryByPhone(phone10)),
-  isInternalPhone: (phone10) => getInternalPhoneExclusionSet().has(phone10)
+  isInternalPhone: (phone10) => getInternalPhoneExclusionSet().has(phone10),
+  // Circuit breaker: any halt pauses guest invites + campaign at once.
+  // (Queues are defined below; this only runs after startup.)
+  onHalt: (halted) => {
+    try { guestInviteQueue.pause(`safety_halt_${halted.reason}`); } catch (e) {}
+    try { campaignQueue.pause(`safety_halt_${halted.reason}`); } catch (e) {}
+  }
 });
 
 // 👥 Guest stay-group invite queue (owner flow 2026-12-31): group is
@@ -546,9 +552,10 @@ function startGuestInviteQueue() {
   );
 }
 
-// 🎉 New Year poster campaign (owner approved 2027-01-01): all past guests
-// recent-first deduped, day1 cap 10 then 20/day, 3-5min gap, STOP,
-// strict circuit breaker. See campaign-queue.js.
+// 🎉 New Year poster campaign — CANCELLED PERMANENTLY by owner
+// 2027-01-02 ("o sab hata do new year wala"). Queue cleared, seed /
+// start / resume / test all refuse. Kabhi resume nahi hoga.
+const CAMPAIGN_CANCELLED = true;
 const campaignQueue = new CampaignQueue({
   stateFile: path.join(AUTH_FOLDER, 'campaign_newyear_queue.json'),
   onStatus: (item, status) => console.log(`[CAMPAIGN] ${status} countToday=${campaignQueue.snapshot().sentToday} queued=${campaignQueue.snapshot().queued}`)
@@ -575,8 +582,12 @@ async function campaignSendOne(item) {
   return sent;
 }
 function startCampaignQueue() {
+  if (CAMPAIGN_CANCELLED) { console.log('🛑 [CAMPAIGN] New Year campaign owner-cancelled permanent — queue empty, kabhi resume nahi.'); return; }
   campaignQueue.start(campaignSendOne, () => {
     const cfg = loadPersistentConfig() || {};
+    // Owner hold (2027-01-02 safe start): poster campaign queue stays
+    // held until owner explicitly resumes it. Never auto-resume.
+    if (cfg.campaign_hold === true) return { ok: false, reason: 'campaign_owner_hold' };
     if (cfg.auto_send_enabled === false) return { ok: false, reason: 'automation_paused' };
     const snap = waSafety.snapshot();
     if (snap.halted) return { ok: false, halt: true, reason: snap.halted.reason };
@@ -585,6 +596,7 @@ function startCampaignQueue() {
   });
 }
 async function seedCampaignFromCrm() {
+  if (CAMPAIGN_CANCELLED) return 0;
   let rows = [];
   for (let off = 0; off < 3000; off += 1000) {
     const page = await fetchSupabaseJson(`guest_register?select=guest_name,phone,check_out,is_cancelled&order=check_out.desc&limit=1000&offset=${off}`);
@@ -1324,13 +1336,12 @@ async function startWhatsApp() {
   }
   const safetyGate = waSafety.canConnect();
   if (!safetyGate.ok) {
-    if (safetyGate.halted) {
-      console.error(`🛑 [WA-SAFETY] Reconnect halted (${safetyGate.reason}). Owner action required — check the number in the WhatsApp app, then force-QR/restart manually.`);
-    } else {
-      console.warn(`⏸️ [WA-SAFETY] Reconnect cooldown (${safetyGate.reason}) — retrying in ${Math.ceil(safetyGate.retryAfterMs / 60000)} min.`);
-      if (global._waReconnectTimer) clearTimeout(global._waReconnectTimer);
-      global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, safetyGate.retryAfterMs);
-    }
+    // Halted = no timer, no retry, no QR. Owner recovers from CRM
+    // (Reset Session / Show QR) when ready to scan.
+    if (global._waReconnectTimer) { clearTimeout(global._waReconnectTimer); global._waReconnectTimer = null; }
+    console.error(`🛑 [WA-SAFETY] Connect halted (${safetyGate.reason}). No auto-retry. Owner action required — check the number in the WhatsApp app, then Reset Session / Show QR in CRM.`);
+    connectionStatus = 'disconnected';
+    lastQr = null;
     return;
   }
   isStarting = true;
@@ -1416,11 +1427,13 @@ async function startWhatsApp() {
       if (qr) {
         const qrGate = waSafety.onQr();
         if (!qrGate.ok) {
+          // QR not owner-armed (or cap hit): close socket, NO timer,
+          // NO new QR. Owner presses Reset Session / Show QR in CRM
+          // when ready to scan — only then one QR window opens.
           lastQr = null;
           connectionStatus = 'disconnected';
-          console.warn(`⏸️ [WA-SAFETY] QR cap reached — closing socket, pausing ${Math.round(qrGate.pauseMs / 60000)} min (no QR loop).`);
-          if (global._waReconnectTimer) clearTimeout(global._waReconnectTimer);
-          global._waReconnectTimer = setTimeout(() => { global._waReconnectTimer = null; startWhatsApp(); }, qrGate.pauseMs);
+          console.warn(`🛑 [WA-SAFETY] QR refused (${qrGate.reason}) — closing socket. QR sirf owner ke CRM Reset dabane par banega.`);
+          if (global._waReconnectTimer) { clearTimeout(global._waReconnectTimer); global._waReconnectTimer = null; }
           cleanupSocket().catch(() => {});
           return;
         }
@@ -1449,6 +1462,14 @@ async function startWhatsApp() {
         // is what generated 1851 QRs on 2026-12-31). Other drops get
         // exponential backoff from 5 min, max 5 attempts, then 30 min
         // cooldown. Owner recovers a halt via force-QR / restart.
+        // Already halted (e.g. QR refused): stay down, no reconnect timer.
+        const _haltSnap = waSafety.snapshot().halted;
+        if (_haltSnap && !_haltSnap.soft) {
+          console.error('🛑 [WA-SAFETY] Already halted — staying disconnected. Owner: CRM se Reset Session / Show QR dabao jab scan karna ho.');
+          return;
+        }
+        // soft halt (group-create) par reconnect decision neeche hoga;
+        // 401/403 aaya to onClose hard halt kar dega.
         const decision = waSafety.onClose(statusCode);
         consecutiveCloseCount = decision.attempt;
         if (decision.action === 'halt') {
@@ -1469,16 +1490,29 @@ async function startWhatsApp() {
         // 🛡️ CRITICAL: Set boot timestamp right at connection so NO historical backlog messages get replied to!
         botBootTimestamp = Math.floor(Date.now() / 1000);
         console.log('✅ WHATSAPP CONNECTED SUCCESSFULLY!');
+        global._waConnectedAt = Date.now();
+        // Investor queue pehle flush (fast lane), baaki automation quiet period ke baad
+        setTimeout(() => { flushInvestorSendQueue().catch(e => console.warn('Investor queue flush notice:', e.message)); }, 4000);
         startGuestInviteQueue();
-        startCampaignQueue();
+        // Owner QR scan = owner decision to restart: guest invites
+        // resume under pacing (11AM+, 3-5min gap, cap 20). Poster
+        // campaign does NOT resume — it stays on owner hold.
+        try {
+          if (guestInviteQueue.snapshot().paused) guestInviteQueue.resumeByOwner('connected_after_owner_qr');
+        } catch (e) {}
+        // New Year campaign owner-cancelled permanent (2027-01-02) — start hi nahi hoga
+        console.log('🛑 [CAMPAIGN] New Year campaign cancelled permanent, queued=0.');
         console.log('👤 Connected as:', sock.user?.id || sock.user?.name);
+        // Quiet period (2027-01-02): connect ke turant baad watcher/
+        // scheduler burst ne group-create rate-overlimit + 401 logout
+        // karwaya tha. Investor flush upar 4s par hai; baaki 3-5 min baad.
         setTimeout(() => {
           runDailySchedulerTick().catch(e => console.warn('Scheduler tick notice:', e.message));
-        }, 12000);
+        }, 5 * 60 * 1000);
         setTimeout(() => {
           seedKnownBookingsOnBoot().then(() => runNewBookingWatcherTick()).catch(e => console.warn('Booking watcher boot notice:', e.message));
           runCrmEventsPushWatcherTick().catch(e => console.warn('CRM push watcher boot notice:', e.message));
-        }, 6000);
+        }, 3 * 60 * 1000);
       }
     });
 
@@ -6623,6 +6657,21 @@ let _autoUpdateInProgress = false;
 
 async function checkAndApplyBotSelfUpdate({ force = false, restartOnUpdate = true } = {}) {
   if (_autoUpdateInProgress || process.env.SKIP_WA_CONNECT === '1' || process.env.AUTO_UPDATE_BOT === '0') return { ok: false, skipped: true };
+  // Batch deploy guard (2027-01-02): auto-update must never restart
+  // the bot while WhatsApp is halted/disconnected/QR-armed, and at
+  // most one auto-restart per 6 hours. Deploys go in one batch.
+  if (!force) {
+    try {
+      const snap = waSafety.snapshot();
+      if (snap.halted || snap.qrArmed || connectionStatus !== 'connected') {
+        return { ok: false, skipped: 'wa_not_stable_connected' };
+      }
+      const shaStat = fs.statSync(BOT_COMMIT_SHA_FILE);
+      if (Date.now() - shaStat.mtimeMs < 6 * 3600 * 1000) {
+        return { ok: false, skipped: 'auto_update_batch_window_6h' };
+      }
+    } catch (e) { /* first run: no sha file yet */ }
+  }
   // Only auto-apply in Linux Cloud VPS / Pi production or when explicitly enabled
   const autoAllowed = process.platform === 'linux' || process.env.AUTO_UPDATE_BOT === '1' || force;
   if (!autoAllowed) return { ok: false, skipped: 'dev_environment' };
@@ -8800,6 +8849,72 @@ app.post('/api/airbnb-gmail-sync', async (req, res) => {
 });
 
 // 10. Send Group Message
+
+// ─── Investor/group send persistent queue (2027-01-02) ───
+// Disconnected/halted par investor message 503 se lost nahi hoga:
+// queue me hold, connect hote hi fast lane flush, dedup key se
+// duplicate kabhi nahi. Sent keys persist rehte hain.
+const INVESTOR_QUEUE_FILE = path.join(AUTH_FOLDER, 'investor_send_queue.json');
+let _investorQueueFlushing = false;
+function loadInvestorQueue() {
+  try {
+    const d = JSON.parse(fs.readFileSync(INVESTOR_QUEUE_FILE, 'utf8'));
+    return { queue: Array.isArray(d.queue) ? d.queue : [], sentKeys: Array.isArray(d.sentKeys) ? d.sentKeys : [] };
+  } catch (e) { return { queue: [], sentKeys: [] }; }
+}
+function saveInvestorQueue(st) {
+  try {
+    fs.mkdirSync(path.dirname(INVESTOR_QUEUE_FILE), { recursive: true });
+    const tmp = INVESTOR_QUEUE_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({ queue: st.queue, sentKeys: st.sentKeys.slice(-1000) }));
+    fs.renameSync(tmp, INVESTOR_QUEUE_FILE);
+  } catch (e) { console.warn('[INVESTOR-QUEUE] save failed:', e.message); }
+}
+function investorQueueKey(to, message, bookingId) {
+  return crypto.createHash('sha256').update(String(to) + '|' + String(bookingId || '') + '|' + String(message)).digest('hex');
+}
+function enqueueInvestorGroupSend(item) {
+  const st = loadInvestorQueue();
+  const key = investorQueueKey(item.to, item.message, item.bookingId);
+  if (st.sentKeys.includes(key) || st.queue.some(q => q.key === key)) return { deduplicated: true, queued: st.queue.length };
+  st.queue.push({ key, to: item.to, message: item.message, type: item.type || 'group_alert', bookingId: item.bookingId || '', groupName: item.groupName || 'Staff Group', queuedAt: new Date().toISOString(), attempts: 0 });
+  saveInvestorQueue(st);
+  console.log(`📥 [INVESTOR-QUEUE] Hold kiya (queued=${st.queue.length}) — connect hote hi jayega.`);
+  return { deduplicated: false, queued: st.queue.length };
+}
+async function flushInvestorSendQueue() {
+  if (_investorQueueFlushing) return;
+  if (connectionStatus !== 'connected' || !sock) return;
+  _investorQueueFlushing = true;
+  try {
+    for (;;) {
+      const st = loadInvestorQueue();
+      const item = st.queue[0];
+      if (!item) break;
+      if (st.sentKeys.includes(item.key)) { st.queue.shift(); saveInvestorQueue(st); continue; }
+      try {
+        const result = await sock.sendMessage(item.to, { text: item.message });
+        const slot = getBookingDispatchSlot(item.type, true, item.to);
+        if (item.bookingId && slot) markBookingEventDispatched(item.bookingId, slot);
+        recordAuditLog({ id: result?.key?.id, to: item.to, isGroup: true, text: item.message, type: item.type, bookingId: item.bookingId, guestName: item.groupName, status: 'sent', gateway: getHostLabel() + ' (investor queue flush)' });
+        const st2 = loadInvestorQueue();
+        st2.queue = st2.queue.filter(q => q.key !== item.key);
+        if (!st2.sentKeys.includes(item.key)) st2.sentKeys.push(item.key);
+        saveInvestorQueue(st2);
+        console.log(`📤 [INVESTOR-QUEUE] Bhej diya, baaki queued=${st2.queue.length}`);
+      } catch (err) {
+        const st2 = loadInvestorQueue();
+        const q = st2.queue.find(x => x.key === item.key);
+        if (q) { q.attempts = (q.attempts || 0) + 1; q.lastError = String(err && err.message || err).slice(0, 160); }
+        saveInvestorQueue(st2);
+        console.warn(`⚠️ [INVESTOR-QUEUE] Flush ruk gaya (${err && err.message}) — baaki hold rahenge, duplicate nahi jayega.`);
+        break;
+      }
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  } finally { _investorQueueFlushing = false; }
+}
+
 app.post('/send-group', async (req, res) => {
   const { groupId, message } = req.body;
   if (!groupId || !message) {
@@ -8843,7 +8958,8 @@ app.post('/send-group', async (req, res) => {
   }
 
   if (connectionStatus !== 'connected' || !sock) {
-    return res.status(503).json({ ok: false, error: 'WhatsApp is not connected.' });
+    const q = enqueueInvestorGroupSend({ to, message, type: req.body.type || 'group_alert', bookingId: req.body.bookingId || '', groupName: req.body.groupName || 'Staff Group' });
+    return res.status(202).json({ ok: true, queued: true, deduplicated: q.deduplicated, recipient: to, message: 'WhatsApp abhi disconnected hai — message queue me hold hai, connect hote hi fast lane se jayega. Dobara bhejne ki zaroorat nahi.' });
   }
   try {
     const result = await sock.sendMessage(to, { text: message });
@@ -10404,6 +10520,7 @@ async function dispatchNewBookingAutoMessages(b, cfg) {
 async function runNewBookingWatcherTick() {
   if (_isRunningBookingWatcher) return;
   if (connectionStatus !== 'connected' || !sock) return;
+  if (global._waConnectedAt && Date.now() - global._waConnectedAt < 3 * 60 * 1000) return; // quiet period after connect
   _isRunningBookingWatcher = true;
   try {
     if (!_bookingWatcherState.seeded) {
@@ -13968,6 +14085,10 @@ async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {})
     return await completeStaySupportGroupSetup(record, item, participantsInfo, { ...opts, isNewCreation: true });
   } catch (err) {
     console.warn(`⚠️ [Stay Group] Create failed for ${item.stayKey}:`, err.message);
+    if (SafetyLimits.isRestrictionError(err)) {
+      // Restriction signal: trip breaker, pause automation, no retry.
+      waSafety.tripCircuitBreaker('group_create_restriction', err);
+    }
     const freshStore = loadStaySupportGroupsStore();
     freshStore.attempted[item.stayKey] = {
       lastAttemptAt: Date.now(),
@@ -13984,6 +14105,10 @@ async function createStaySupportGroupForItem(item, roomMap, cfg = {}, opts = {})
 async function checkStaySupportGroupForBooking(b, cfg = {}, opts = {}) {
   if (!b || !isValidDispatchBooking(b)) return { ok: false, skipped: 'invalid_booking' };
   if (cfg.auto_send_enabled === false || cfg.send_stay_support_groups === false) return { ok: false, skipped: 'disabled' };
+  // 2027-01-02: group-create par rate-overlimit + session logout hua.
+  // Auto group creation band hai jab tak owner khud allow na kare.
+  // Investor/AI/existing-group send isse affect nahi hota.
+  if (cfg.allow_stay_group_creation !== true) return { ok: false, skipped: 'group_creation_disabled_guard' };
   if (connectionStatus !== 'connected' || !sock) return { ok: false, skipped: 'whatsapp_disconnected' };
 
   const ist = getISTParts();
@@ -14217,6 +14342,7 @@ let _isRunningDailySchedulerTick = false;
 async function runDailySchedulerTick() {
   if (_isRunningDailySchedulerTick) return;
   if (connectionStatus !== 'connected' || !sock) return;
+  if (global._waConnectedAt && Date.now() - global._waConnectedAt < 5 * 60 * 1000) return; // quiet period after connect
   const cfg = loadPersistentConfig() || {};
   if (cfg.auto_send_enabled === false) return;
 
@@ -15033,6 +15159,7 @@ const campaignLocalOnly = (req, res, next) => {
 };
 app.get('/api/campaign/newyear/status', campaignLocalOnly, (req, res) => res.json({ ok: true, connected: connectionStatus === 'connected', campaign: campaignQueue.snapshot() }));
 app.post('/api/campaign/newyear/start', campaignLocalOnly, async (req, res) => {
+  if (CAMPAIGN_CANCELLED) return res.status(410).json({ ok: false, cancelled: true, error: 'New Year campaign owner-cancelled permanent. Kabhi resume nahi hoga.', campaign: campaignQueue.snapshot() });
   try {
     if (connectionStatus !== 'connected' || !sock) return res.status(503).json({ ok: false, error: 'whatsapp_disconnected' });
     const seeded = await seedCampaignFromCrm();
@@ -15048,13 +15175,19 @@ app.post('/api/campaign/newyear/start', campaignLocalOnly, async (req, res) => {
   } catch (e) { campaignQueue.pause('start_failed_' + e.message); res.status(500).json({ ok: false, error: e.message, campaign: campaignQueue.snapshot() }); }
 });
 app.post('/api/campaign/newyear/test-firoz', campaignLocalOnly, async (req,res)=>{
+  if (CAMPAIGN_CANCELLED) return res.status(410).json({ ok: false, cancelled: true, error: 'New Year campaign owner-cancelled permanent.', campaign: campaignQueue.snapshot() });
   try{ startCampaignQueue(); const sent=await campaignSendOne({phone10:'8299600709',name:'Firoz'});
     campaignQueue.lastSentAt=Date.now(); campaignQueue._save();
     res.json({ok:true,messageId:sent?.key?.id||null,campaign:campaignQueue.snapshot()});
   }catch(e){res.status(500).json({ok:false,error:e.message,campaign:campaignQueue.snapshot()});}
 });
 app.post('/api/campaign/newyear/pause', campaignLocalOnly, (req, res) => { campaignQueue.pause('owner_manual_pause'); res.json({ ok: true, campaign: campaignQueue.snapshot() }); });
-app.post('/api/campaign/newyear/resume', campaignLocalOnly, (req, res) => { startCampaignQueue(); campaignQueue.resumeByOwner(); res.json({ ok: true, campaign: campaignQueue.snapshot() }); });
+app.post('/api/campaign/newyear/resume', campaignLocalOnly, (req, res) => {
+  if (CAMPAIGN_CANCELLED) return res.status(410).json({ ok: false, cancelled: true, error: 'New Year campaign owner-cancelled permanent. Kabhi resume nahi hoga.', campaign: campaignQueue.snapshot() });
+  // Explicit owner resume only: clear the safe-start hold, then resume.
+  try { const cfg = loadPersistentConfig() || {}; cfg.campaign_hold = false; savePersistentConfig(cfg); } catch (e) {}
+  startCampaignQueue(); campaignQueue.resumeByOwner(); res.json({ ok: true, campaign: campaignQueue.snapshot() });
+});
 
 app.get('/api/automation-health', (req, res) => {
   const cfg = loadPersistentConfig() || {};
