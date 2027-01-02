@@ -203,28 +203,13 @@
     _watchId = null;
   }
 
+  // Owner 2027-01-02: "Allow Location" / "Location ON" chip screen par
+  // permanent bilkul nahi dikhna chahiye. Permission sirf ek baar
+  // popup ki tarah aayegi (WhatsApp/other apps jaisi); allow ya deny,
+  // dono ke baad dobara nahi aayegi. Ye function sirf purana chip saaf
+  // karta hai, naya chip kabhi nahi banata.
   function renderConsentChip() {
-    let chip = document.getElementById('tuhhLocConsentChip');
-    const sess = (typeof SESSION !== 'undefined' && SESSION) ? SESSION : {};
-    if (!document.body) return;
-    if (!sess.userId && !sess.email) { if (chip) chip.remove(); return; }
-    // Owner 2027-01-02: Location ON chip screen par nahi dikhna chahiye.
-    // ON hai to chip hide, background watch chalta rahega. Chip sirf
-    // consent baki ho tab Allow Location ke liye dikhega.
-    if (getConsent()?.granted) { if (chip) chip.remove(); return; }
-    if (!chip) {
-      chip = document.createElement('button');
-      chip.id = 'tuhhLocConsentChip';
-      chip.type = 'button';
-      chip.style.cssText = 'position:fixed;left:12px;bottom:86px;z-index:10040;border-radius:999px;padding:7px 12px;font-size:11.5px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18);';
-      document.body.appendChild(chip);
-    }
-    const granted = !!getConsent()?.granted;
-    chip.textContent = granted ? 'Location ON' : 'Allow Location';
-    chip.style.background = granted ? '#4A1228' : '#FBF6EC';
-    chip.style.color = granted ? '#E3B45A' : '#4A1228';
-    chip.style.border = '1px solid #E3B45A';
-    chip.onclick = () => { granted ? showConsentNotice(true) : showConsentNotice(false); };
+    document.getElementById('tuhhLocConsentChip')?.remove();
   }
 
   function showConsentNotice(isOn) {
@@ -246,7 +231,8 @@
         </div>
       </div>`;
     document.body.appendChild(box);
-    box.onclick = (e) => { if (e.target === box) box.remove(); };
+    // Bahar click = decide kar liya, popup dobara nahi aayega.
+    box.onclick = (e) => { if (e.target === box) { if (!isOn) setConsent(false); box.remove(); } };
     box.querySelector('#locLaterBtn').onclick = () => {
       if (!isOn) setConsent(false);
       box.remove();
@@ -255,7 +241,9 @@
     if (onBtn) onBtn.onclick = async () => {
       setConsent(true);
       box.remove();
-      const rec = await shareMyCurrentLocation({ silent: false, label: 'Consent ON — first share' });
+      // Browser ka apna permission popup aayega (WhatsApp jaisa).
+      // Deny ho jaye to bhi dobara popup/chip nahi aayega.
+      const rec = await shareMyCurrentLocation({ silent: true, label: 'Consent ON — first share' });
       if (rec) { startLiveWatch(); if (window.showToast) showToast('📍 Location sharing is ON', 'success'); }
       else setConsent(false);
     };

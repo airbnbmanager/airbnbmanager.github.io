@@ -123,7 +123,7 @@ if (fs.existsSync(BOT_ASSETS_DIR)) {
 }
 
 const PORT = process.env.PORT || 3000;
-const BOT_VERSION = 'v675';
+const BOT_VERSION = 'v676';
 const DEFAULT_LEADS_GROUP_ID = '120363431219140163@g.us'; // 🎯 TUHH — Follow-up Leads (Praveen, Firoz & Shahanshah)
 const LIVE_LOCATIONS_FILE = path.join(__dirname, 'auth_session', 'live_locations.json');
 const GATEWAY_BASE_LABEL =
@@ -6312,7 +6312,13 @@ function isSubscriberEligibleForPush(subRecord, payload = {}, cat = 'booking') {
     if (['task', 'hr', 'whatsapp'].includes(cat)) return false;
   } else if (role === 'caretaker') {
     if (!['booking', 'checkin', 'checkout', 'task', 'maintenance', 'system'].includes(cat)) return false;
-    if (payloadRoom && assignedRooms.length > 0 && !assignedRooms.includes(payloadRoom)) return false;
+    // Owner 2027-01-02: jis property ki booking, sirf usi property ke
+    // caretaker ko notification jaye. Assigned rooms khali hon to sab
+    // properties ka push bilkul nahi jayega (rooms server par employees/
+    // profiles se bhar liye jate hain — enrichCaretakerAssignedRooms).
+    if (payloadRoom && ['booking', 'checkin', 'checkout'].includes(cat)) {
+      if (!assignedRooms.includes(payloadRoom)) return false;
+    } else if (payloadRoom && assignedRooms.length > 0 && !assignedRooms.includes(payloadRoom)) return false;
   } else if (role === 'employee' || role === 'staff') {
     if (!['task', 'hr', 'maintenance', 'system'].includes(cat)) return false;
   }
@@ -6396,6 +6402,45 @@ async function isPushMasterOn() {
   } catch (e) { return true; }
 }
 
+// Caretaker subscription me assignedRooms khali reh sakte hain (purani
+// subscription / rooms baad me assign hue). Booking push se pehle
+// employees.assigned_rooms aur profiles role (caretaker:rooms=...) se
+// bhar lo, taaki sahi property ke caretaker ko hi notification jaye.
+let _caretakerRoomsCache = { at: 0, byEmp: new Map(), byUser: new Map() };
+async function enrichCaretakerAssignedRooms(subs) {
+  const need = subs.filter(s => String(s?.role || '').toLowerCase().trim() === 'caretaker'
+    && normalizeAssignedRoomsList(s.assignedRooms).length === 0);
+  if (!need.length) return;
+  if (Date.now() - _caretakerRoomsCache.at > 5 * 60 * 1000) {
+    try {
+      const [emps, profs] = await Promise.all([
+        fetchSupabaseJson('employees?select=emp_id,assigned_rooms&limit=200').catch(() => []),
+        fetchSupabaseJson('profiles?select=user_id,role,emp_id&limit=200').catch(() => [])
+      ]);
+      const byEmp = new Map();
+      for (const e of (Array.isArray(emps) ? emps : [])) {
+        if (e?.emp_id) byEmp.set(String(e.emp_id).trim(), normalizeAssignedRoomsList(e.assigned_rooms));
+      }
+      const byUser = new Map();
+      for (const p of (Array.isArray(profs) ? profs : [])) {
+        if (!p?.user_id) continue;
+        const roleStr = String(p.role || '');
+        const m = roleStr.match(/rooms=([A-Za-z0-9,\-_ ]+)/i);
+        let rooms = m ? normalizeAssignedRoomsList(m[1]) : [];
+        if (!rooms.length && p.emp_id) rooms = byEmp.get(String(p.emp_id).trim()) || [];
+        if (rooms.length) byUser.set(String(p.user_id).trim(), rooms);
+      }
+      _caretakerRoomsCache = { at: Date.now(), byEmp, byUser };
+    } catch (e) { /* fail-safe: rooms khali rahenge, galat caretaker ko push nahi jayega */ }
+  }
+  for (const s of need) {
+    const rooms = (s.empId && _caretakerRoomsCache.byEmp.get(String(s.empId).trim()))
+      || (s.userId && _caretakerRoomsCache.byUser.get(String(s.userId).trim()))
+      || [];
+    if (rooms.length) s.assignedRooms = rooms;
+  }
+}
+
 async function sendBackgroundWebPush(payload = {}) {
   // 🔒 Laundry entry/add + owner private task push PERMANENT OFF.
   // 🧺 Sirf laundry PAYMENT par owner ko push jayegi (master toggle OFF ho tab bhi), staff ko kabhi nahi.
@@ -6409,6 +6454,9 @@ async function sendBackgroundWebPush(payload = {}) {
   if (!subs.length) return { sent: 0, skipped: 0, total: 0, reason: 'no_subscribers' };
 
   const cat = resolvePushCategory(payload);
+  if ((payload.roomId || payload.room_id) && ['booking', 'checkin', 'checkout'].includes(cat)) {
+    await enrichCaretakerAssignedRooms(subs);
+  }
   const now = Date.now();
   const tag = String(payload.tag || (`tuhh-${cat}-${payload.entityId || now}`));
 

@@ -588,6 +588,13 @@
 
   async function syncWebPushSubscription(showAlertOnFail = false) {
     try {
+      // Caretaker ke assigned rooms pehle resolve karo, taaki booking
+      // push sirf usi property ke caretaker ko jaye (sab ko nahi).
+      if (window.SESSION?.role === 'caretaker'
+        && !(Array.isArray(window._myAssignedRooms) && window._myAssignedRooms.length)
+        && typeof window.resolveCaretakerRooms === 'function') {
+        await window.resolveCaretakerRooms().catch(() => {});
+      }
       if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
       if (Notification.permission !== 'granted') return false;
       const gw = getPushGatewayUrl();
