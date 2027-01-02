@@ -604,7 +604,7 @@
       try { vkData = JSON.parse(text); } catch (e) { vkData = null; }
       if (!vkData || !vkData.ok || !vkData.publicKey) {
         if (showAlertOnFail && window.fsn) {
-          fsn.info('Gateway Restart Needed', 'VPS par restart chalayein taaki Background Push Alerts active ho jayein.');
+          fsn.info('Server Restart Chahiye', 'Background notification active karne ke liye server restart karna hoga.');
         }
         return false;
       }
@@ -697,7 +697,7 @@
   async function testBackgroundWebPush() {
     const ok = await syncWebPushSubscription(true);
     if (!ok) {
-      if (window.fsn) fsn.info('Enable Push First', 'Pehle "📲 Push Alerts" dabakar permission Allow karein (iPhone par Home Screen PWA me open karein).');
+      if (window.fsn) fsn.info('Notifications Off Hain', 'Pehle Settings me "Enable Notifications" dabakar permission Allow karein (iPhone par Home Screen app me open karein).');
       return;
     }
     try {
@@ -884,12 +884,12 @@
       const time = new Date(r.reminder_time);
       const timeStr = time.toLocaleString('en-IN', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
       return `
-        <div class="notif-item unread" style="background:${isOverdue ? '#FEE2E2' : '#FEF3C7'};border-left:4px solid ${isOverdue ? '#DC2626' : '#F59E0B'};cursor:pointer;" data-rem-id="${r.id}" data-booking-id="${r.booking_id || ''}">
+        <div class="notif-item unread" style="cursor:pointer;" data-rem-id="${r.id}" data-booking-id="${r.booking_id || ''}">
           <div class="notif-icon">${typeIcon(r.reminder_type)}</div>
           <div class="notif-body">
-            <div class="notif-title" style="color:${isOverdue ? '#991B1B' : '#78350F'};">
+            <div class="notif-title">
               ${r.reminder_type.toUpperCase()}${r.amount > 0 ? ' — ₹' + r.amount : ''}
-              ${isOverdue ? ' <span style="background:#DC2626;color:#fff;padding:1px 6px;border-radius:8px;font-size:9px;">OVERDUE</span>' : ''}
+              ${isOverdue ? ' <span class="notif-overdue-chip">OVERDUE</span>' : ''}
             </div>
             <div class="notif-msg"><strong>${r.bk.guest_name || 'Unknown'}</strong> — ${r.bk.room_id || '-'}${r.reminder_note ? '<br><em>"' + r.reminder_note + '"</em>' : ''}${(r.assigned_to && r.assigned_to.length > 0) ? '<br>👥 <em>' + r.assigned_to.length + ' assigned</em>' : ''}</div>
             <div class="notif-time">⏰ ${timeStr}</div>
@@ -898,14 +898,10 @@
     };
     
     const remHtml = (overdueRem.length + upcomingRem.length) > 0 ? `
-      <div style="padding:8px 12px;background:#F9FAFB;border-bottom:1px solid #E5E7EB;font-weight:700;font-size:12px;color:#6B7280;text-transform:uppercase;letter-spacing:0.5px;">
-        📌 Reminders (${overdueRem.length + upcomingRem.length})
-      </div>
+      <div class="notif-section-head"><span>Reminders (${overdueRem.length + upcomingRem.length})</span></div>
       ${overdueRem.map(r => renderRemItem(r, true)).join('')}
       ${upcomingRem.map(r => renderRemItem(r, false)).join('')}
-      <div style="padding:8px 12px;background:#F9FAFB;border-bottom:1px solid #E5E7EB;font-weight:700;font-size:12px;color:#6B7280;text-transform:uppercase;letter-spacing:0.5px;margin-top:4px;">
-        🔔 Recent Activity
-      </div>
+      <div class="notif-section-head"><span>Recent Activity</span></div>
     ` : '';
     
     // Check Developer-only login feed
@@ -916,25 +912,20 @@
         const devAlerts = await window.DevLoginAlert.fetchAlerts(4);
         if (devAlerts && devAlerts.length > 0) {
           devLoginsHtml = `
-            <div style="padding:8px 12px;background:#F0FDF4;border-bottom:1px solid #DCFCE7;font-weight:800;font-size:11.5px;color:#166534;text-transform:uppercase;letter-spacing:0.5px;display:flex;justify-content:space-between;align-items:center;">
-              <span>👑 User Logins (Developer Only)</span>
-              <button type="button" onclick="navigate('user-mgmt');window._userMgmtTab='alerts';this.closest('.notif-panel-overlay')?.remove();" style="border:none;background:transparent;color:#15803D;font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline;">View All Alerts →</button>
+            <div class="notif-section-head">
+              <span>User Logins</span>
+              <button type="button" class="notif-section-link" onclick="navigate('user-mgmt');window._userMgmtTab='alerts';this.closest('.notif-panel-overlay')?.remove();">View all</button>
             </div>
             ${devAlerts.map(a => `
-              <div class="notif-item" style="background:#F8FAFC;border-left:4px solid #10B981;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                  <div style="font-size:16px;">${(a.device || '').includes('Mobile') ? '📱' : '💻'}</div>
-                  <div style="min-width:0;">
-                    <div style="font-size:12px;font-weight:800;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                      ${(a.user_name || 'Staff')} <span style="background:#E2E8F0;font-size:9.5px;padding:1px 5px;border-radius:4px;color:#334155;font-weight:700;">${a.user_role || 'staff'}</span>
-                    </div>
-                    <div style="font-size:11px;color:#64748B;">${a.time_label || (a.timestamp ? timeAgo(a.timestamp) : 'Recently')}</div>
+              <div class="notif-login-row">
+                <div class="notif-login-main">
+                  <div class="notif-login-avatar">${(a.user_name || 'S').trim().charAt(0).toUpperCase()}</div>
+                  <div class="notif-login-text">
+                    <div class="notif-login-name">${(a.user_name || 'Staff')} <span class="notif-role-chip">${a.user_role || 'staff'}</span></div>
+                    <div class="notif-login-time">${(a.device || '').includes('Mobile') ? 'Mobile' : 'Desktop'} · ${a.time_label || (a.timestamp ? timeAgo(a.timestamp) : 'Recently')}</div>
                   </div>
                 </div>
-                <button type="button" class="btn-sm" onclick="window.openUserAuditModal('${a.user_id}','${(a.user_name||'').replace(/'/g, "\\'")}', '${a.user_role}');this.closest('.notif-panel-overlay')?.remove();"
-                  style="background:#FFFBEB;color:#3A071E;border:1px solid #FDE68A;font-weight:700;padding:4px 8px;font-size:11px;flex-shrink:0;">
-                  📊 Audit
-                </button>
+                <button type="button" class="notif-audit-btn" onclick="window.openUserAuditModal('${a.user_id}','${(a.user_name||'').replace(/'/g, "\\'")}', '${a.user_role}');this.closest('.notif-panel-overlay')?.remove();">Audit</button>
               </div>
             `).join('')}
           `;
@@ -947,37 +938,32 @@
     o.innerHTML = `
       <div class="notif-panel">
         <div class="notif-panel-header">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="notif-head-left">
             <button type="button" class="notif-panel-back-btn" onclick="this.closest('.notif-panel-overlay').querySelector('.notif-panel-close')?.click()" title="Back" aria-label="Back">‹</button>
-            <h3 style="margin:0;font-size:16px;font-weight:800;">🔔 Notifications</h3>
-            <button type="button" id="notifMuteToggle" title="Toggle sound alerts" style="background:${NOTIF.isMuted ? '#FEE2E2' : '#F1F5F9'};border:1px solid #CBD5E1;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;color:${NOTIF.isMuted ? '#DC2626' : '#334155'};display:inline-flex;align-items:center;gap:4px;">
-              ${NOTIF.isMuted ? '🔇 Muted' : '🔊 Sound ON'}
-            </button>
-            <button type="button" onclick="window.testNotificationSound('booking')" title="Test Chime Sound &amp; Notification Popup" style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;color:#059669;display:inline-flex;align-items:center;gap:4px;">
-              🔔 Test Sound
-            </button>
-            <button type="button" onclick="window.notifications.requestPushPermission()" title="Enable Background Push (Even When App Closed)" style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;color:#4F46E5;display:inline-flex;align-items:center;gap:4px;">
-              📲 Push Alerts
-            </button>
-            <button type="button" onclick="window.notifications.testBgPush && window.notifications.testBgPush()" title="Test App-Closed Push Alert" style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;color:#B45309;display:inline-flex;align-items:center;gap:4px;">
-              ⚡ Test BG Push
-            </button>
+            <div>
+              <h3>Notifications</h3>
+              <div class="notif-head-sub">${NOTIF.history.filter(n => !n.read).length > 0 ? NOTIF.history.filter(n => !n.read).length + ' unread' : 'Sab padh liya'}</div>
+            </div>
           </div>
-          <button class="notif-panel-close">×</button>
+          <div class="notif-head-right">
+            <button type="button" id="notifMuteToggle" class="notif-sound-btn" title="Sound on/off" aria-label="Sound on/off">${NOTIF.isMuted ? '🔇' : '🔊'}</button>
+            <button class="notif-panel-close" aria-label="Close">×</button>
+          </div>
         </div>
-        <div class="notif-panel-actions">
-          <button class="notif-mark-all">Mark all read</button>
-          <button class="notif-clear-all">Clear all</button>
-          ${window.SESSION?.role !== 'caretaker' ? `<button onclick="navigate('reminders');this.closest('.notif-panel-overlay').remove();" style="background:#7C3AED;color:#fff;">View All Reminders →</button>` : ''}
-        </div>
+        ${['owner','admin','developer'].includes(window.SESSION?.role || '') ? `
+        <div class="notif-master-row">
+          <div>
+            <div class="notif-master-title">Staff Notifications</div>
+            <div class="notif-master-sub">OFF karne par kisi staff ko notification nahi jayegi</div>
+          </div>
+          <label class="airbnb-block-toggle ${window._pushMasterOn !== false ? 'is-on' : ''}" data-push-master-wrap="1"><span class="abt-side abt-side-off">OFF</span><input type="checkbox" ${window._pushMasterOn !== false ? 'checked' : ''} onchange="window.handlePushMasterToggle && window.handlePushMasterToggle(this.checked)" /><span class="abt-side abt-side-on">ON</span></label>
+        </div>` : ''}
         <div class="notif-panel-list">
-          ${devLoginsHtml}
-          ${remHtml}
           ${(() => {
             const visibleHist = (window.SESSION?.role === 'caretaker')
               ? NOTIF.history.filter(n => isRoleNotificationAllowed(n.type || 'info', n))
               : NOTIF.history;
-            if (visibleHist.length === 0) return (remHtml ? '' : '<div class="notif-empty">No notifications yet</div>');
+            if (visibleHist.length === 0) return ('<div class="notif-empty"><div class="notif-empty-icon">🔔</div>Koi notification nahi hai</div>');
             return visibleHist.map(n => `
               <div class="notif-item ${n.read?'':'unread'}" data-id="${n.id}" data-page="${n.page||''}" data-entity-id="${n.entityId||''}" data-entity-type="${n.entityType||''}">
                 <div class="notif-icon">${n.icon}</div>
@@ -991,6 +977,15 @@
         </div>
       </div>`;
     document.body.appendChild(o);
+    // Master toggle ki sahi state server se sync (Settings wala toggle bhi yahi hai)
+    if (['owner','admin','developer'].includes(window.SESSION?.role || '') && window.sb) {
+      sb.from('app_settings').select('value').eq('key','push_master_toggle').maybeSingle().then(({data}) => {
+        let on = true;
+        try { const v = data?.value ? (typeof data.value === 'string' ? JSON.parse(data.value) : data.value) : null; if (v && v.enabled === false) on = false; } catch(e) {}
+        window._pushMasterOn = on;
+        o.querySelectorAll('[data-push-master-wrap]').forEach(el => { el.classList.toggle('is-on', on); const cb = el.querySelector('input'); if (cb) cb.checked = on; });
+      }).catch(() => {});
+    }
     
     const close = () => { o.classList.remove('show'); setTimeout(() => o.remove(), 250); };
 
@@ -1001,9 +996,7 @@
         e.stopPropagation();
         NOTIF.isMuted = !NOTIF.isMuted;
         localStorage.setItem('uh_notif_muted', String(NOTIF.isMuted));
-        muteBtn.textContent = NOTIF.isMuted ? '🔇 Muted' : '🔊 Sound ON';
-        muteBtn.style.background = NOTIF.isMuted ? '#FEE2E2' : '#F1F5F9';
-        muteBtn.style.color = NOTIF.isMuted ? '#DC2626' : '#334155';
+        muteBtn.textContent = NOTIF.isMuted ? '🔇' : '🔊';
         if (!NOTIF.isMuted) {
           playSound('info');
         }
@@ -1062,20 +1055,6 @@
     setTimeout(() => o.classList.add('show'), 10);
     o.onclick = e => { if (e.target === o) close(); };
     o.querySelector('.notif-panel-close').onclick = close;
-    o.querySelector('.notif-mark-all').onclick = () => {
-      const dbIds = NOTIF.history.filter(n => !n.read && n.dbId).map(n => n.dbId);
-      NOTIF.history.forEach(n => n.read = true);
-      localStorage.setItem('uh_notif_history', JSON.stringify(NOTIF.history));
-      updateBadge();
-      markReadDB(dbIds); // background
-      close();
-    };
-    o.querySelector('.notif-clear-all').onclick = () => {
-      NOTIF.history = []; localStorage.removeItem('uh_notif_history');
-      updateBadge();
-      clearAllDB(); // background
-      close();
-    };
   }
 
   function timeAgo(iso) {
@@ -1822,8 +1801,8 @@ window.notifSettings = (function() {
             <input type="checkbox" class="tuhh-switch-input" data-setting="vibrate" ${s.vibrate !== false ? 'checked' : ''}>
           </label>
           <div style="display:flex;gap:8px;margin-top:16px;">
-            <button type="button" class="btn-sm outline" style="flex:1;" onclick="window.notifications?.testSound('booking')">🔊 Test Alert</button>
-            <button type="button" class="btn-sm" style="flex:1;background:#4A1228;color:#fff;border:none;" onclick="window.notifications?.testBgPush()">📲 Test Push</button>
+            <button type="button" class="btn-sm outline" style="flex:1;" onclick="window.notifications?.testSound('booking')">🔊 Alert Sound</button>
+            <button type="button" class="btn-sm" style="flex:1;background:#4A1228;color:#fff;border:none;" onclick="window.notifications?.testBgPush()">📲 Sample Notification</button>
           </div>
         </div>
       </div>`;

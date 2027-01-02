@@ -5668,13 +5668,13 @@ async function renderSettings() {
             </label>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn-sm" style="background:var(--tuhh-brand);color:#fff;border:none;" onclick="window.notifications && window.notifications.requestPushPermission()">
-                ${permState === 'granted' ? '↻ Re-sync Device Push' : '🔔 Allow Browser Push'}
+                ${permState === 'granted' ? '↻ Refresh This Device' : '🔔 Enable Notifications'}
               </button>
               <button type="button" class="btn-sm outline" onclick="window.notifications && window.notifications.testSound('booking')">
-                🔊 Test Alert
+                🔊 Alert Sound
               </button>
               <button type="button" class="btn-sm outline" onclick="window.notifications && window.notifications.testBgPush()">
-                📲 Test Background Push
+                📲 Sample Notification
               </button>
             </div>
           </div>
@@ -8994,7 +8994,7 @@ function renderAppMenu() {
           <div class="tuhh-menu-row" onclick="${isAdminRole ? "window._settingsActiveTab='alerts';navigate('settings');" : "window.notifSettings && window.notifSettings.openSettings();"}">
             <div class="tuhh-row-icon"><i class="ti ti-bell-cog"></i></div>
             <div class="tuhh-row-content">
-              <div class="tuhh-row-title">Push Alerts &amp; Sound Settings</div>
+              <div class="tuhh-row-title">Notifications &amp; Sound</div>
               <div class="tuhh-row-sub">${permStatus === 'granted' ? 'Background Push Active' : 'Enable Push &amp; sound alerts'}</div>
             </div>
             <span class="tuhh-row-tag ${permStatus === 'granted' ? 'is-ok' : 'is-muted'}">${permStatus === 'granted' ? 'ON' : 'SETUP'}</span>
